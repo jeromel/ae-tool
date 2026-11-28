@@ -158,9 +158,25 @@ export function carriesImpact(itemId: string, objectId: string, via: { id: strin
 
 /** Phrase « Fait partie de » d'un processus sans place (maquette processus §5) : support, ou à rattacher. */
 export function noPlaceText(nature: string | null | undefined): { text: string; attach: boolean } {
+  // Seconde revue (E7, recette de Haussman) : un constat, pas un aveu de manque. Le DICT est hors chaîne par choix (27/11) ;
+  // « Rattacher » ne s'offre qu'à qui peut modifier, jamais imprimé.
   return nature === 'support' || nature === 'pilotage'
     ? { text: `Processus de ${nature} : ne fait partie d'aucune chaîne`, attach: false }
-    : { text: 'Fait partie de : aucune chaîne de valeur', attach: true };
+    : { text: 'Ne fait partie d\'aucune chaîne de valeur', attach: true };
+}
+
+/** Lignes des données d'une étape (E12) : ce qui entre, ce qui sort ; « Utilise » quand le modèle ne dit pas le sens. */
+export const DATA_ROWS: Record<string, string> = { lit: 'Lit', ecrit: 'Écrit', utilise: 'Utilise' };
+
+/** Données d'une ligne « Lit », « Écrit » ou « Utilise » : une donnée lue et écrite est dans les deux premières. */
+export function dataRow(items: { via: string | null }[], row: string): typeof items {
+  const reads = (v: string | null) => v === 'lu' || v === 'lu et écrit', writes = (v: string | null) => v === 'écrit' || v === 'lu et écrit';
+  return items.filter((i) => (row === 'lit' ? reads(i.via) : row === 'ecrit' ? writes(i.via) : !reads(i.via) && !writes(i.via)));
+}
+
+/** « Déclenché par » (E11) : l'événement, et l'étape qu'il déclenche si ce n'est pas la première. */
+export function triggerText(t: { name: string; via: string | null }, firstStep: string | null): string {
+  return t.via && t.via !== firstStep ? `${t.name}, à l'étape ${t.via}` : t.name;
 }
 
 /**

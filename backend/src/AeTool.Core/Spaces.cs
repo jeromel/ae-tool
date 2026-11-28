@@ -90,10 +90,10 @@ public sealed class SpaceReader
         {
             visited.Add(id);
             var kids = children.GetValueOrDefault(id, new List<string>()).Where(k => !visited.Contains(k)) // garde-fou contre un cycle
-                .Select(Build).OrderBy(n => n.Name).ToList();
+                .Select(Build).OrderBy(n => n.Name, Text.Order).ToList();
             return new CapabilityNode(id, capabilities[id].Name, kids, apps.GetValueOrDefault(id, new List<LinkedApplication>()));
         }
-        return capabilities.Keys.Where(id => !hasParent.Contains(id)).Select(Build).OrderBy(n => n.Name).ToList();
+        return capabilities.Keys.Where(id => !hasParent.Contains(id)).Select(Build).OrderBy(n => n.Name, Text.Order).ToList();
     }
 
     public List<ApplicationRow> Applications()

@@ -38,6 +38,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
           <label [class.on]="layer() === l"><input type="radio" name="couche" [value]="l" [checked]="layer() === l" (change)="setLayer(l)" />{{ label(l) }}</label>
         }
       </fieldset>
+      <!-- Sous 640 px, une liste déroulante native remplace les boutons (R3) et les onglets (E5). -->
+      <label class="nsel">Couche : <select (change)="setLayer($any($event.target).value)">@for (l of layers(); track l) { <option [value]="l" [selected]="layer() === l">{{ label(l) }}</option> }</select></label>
       <div class="pick">
         <span>Étapes touchées par :</span>
         @if (impact(); as im) {
@@ -75,6 +77,10 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
               (click)="setChain(OFF)">Hors chaîne ({{ g.offChain.length }})@if (offTabMark(); as m) { <span class="mark">{{ m }}</span> }</button>
           }
         </div>
+        <label class="nsel no-print">Chaîne : <select (change)="setChain($any($event.target).value)">
+          @for (c of g.chains; track c.id) { <option [value]="c.id" [selected]="open() === c.id">{{ c.name }}@if (mark(c.id); as m) { — {{ m }}}</option> }
+          @if (g.offChain.length) { <option [value]="OFF" [selected]="open() === OFF">Hors chaîne ({{ g.offChain.length }})@if (offTabMark(); as m) { — {{ m }}}</option> }
+        </select></label>
       }
 
       @if (openedChain(); as c) {
@@ -94,7 +100,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
                     <th scope="col" [class.hit]="isTouched(c.id, s.id)">
                       @if (c.ordered && !first) { <span class="arrow" aria-hidden="true"></span><span class="sr">puis </span> }
                       @if (c.hasSteps) {
-                        <div class="chevron-wrap" [class.chevron]="c.ordered">
+                        <div [class.chev-wrap]="c.ordered">
                           <button type="button" class="step" [id]="'etape-' + s.id" [class.chevron]="c.ordered" [class.card-step]="!c.ordered" (click)="openPanel(c.id, s.id)">
                             {{ s.name }}
                           </button>
@@ -183,8 +189,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
           @if (g.natureKnown) {
             <h4>Pilotage et support : hors chaîne par nature</h4>
             <ul>@for (p of offSupport(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}</span><ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
-            <h4>Rattachés à aucune chaîne</h4>
-            <ul>@for (p of offOther(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}</span> · <a [routerLink]="['/objets', p.id]">Rattacher</a><ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
+            <h4>Métier, hors des chaînes de valeur</h4>
+            <ul>@for (p of offOther(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}@if (editor()) {<span class="no-print"> · <a [routerLink]="['/objets', p.id]">Rattacher</a></span>}</span><ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
           } @else {
             <ul>@for (p of g.offChain; track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a>@if (p.topCapability) { <span class="via">{{ p.topCapability }}</span> }<ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
           }
@@ -228,14 +234,14 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
       @if (line.direct.length || line.indirect.length) {
         <p class="line">
           @for (i of directShown(s.id, line.direct); track i.id; let last = $last) {
-            <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) { <span class="via">&nbsp;·</span> }</span> 
+            <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) {<span class="via">&nbsp;·</span>}</span>&ngsp;
           }
           @if (moreDirect(s.id, line.direct.length); as m) { <button type="button" class="link small" (click)="expand(s.id, 'direct')">{{ m }}</button> }
           @for (gr of line.indirect; track gr.kind) {
             @if (isExpanded(s.id, gr.kind)) {
               <span class="ind"><span class="via">{{ gr.label }}&nbsp;: </span>
                 @for (i of gr.items; track i.id; let last = $last) {
-                  <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) { <span class="via">&nbsp;·</span> }</span> 
+                  <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) {<span class="via">&nbsp;·</span>}</span>&ngsp;
                 }
               </span>
             } @else {
@@ -245,7 +251,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
           }
         </p>
       } @else {
-        <span class="gap">{{ empty().text }}@if (empty().link) { · <a [routerLink]="['/objets', s.kind === 'capacite' ? s.id : s.capabilities[0]?.id ?? s.id]">Renseigner</a> }</span>
+        <span class="gap">{{ empty().text }}@if (empty().link && editor()) {<span class="no-print"> · <a [routerLink]="['/objets', s.kind === 'capacite' ? s.id : s.capabilities[0]?.id ?? s.id]">Renseigner</a></span>}</span>
       }
     </ng-template>
   `,
@@ -263,9 +269,11 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .chosen { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--ink); font-weight: 600; }
     .x { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: 16px; }
     .impact-line { margin: 0 0 12px; display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; }
-    /* Onglets : style commun de la charte (styles.css), seulement le retour à la ligne en plus (petit écran). */
-    .tabs { flex-wrap: wrap; }
-    .tabs button { white-space: normal; }
+    /* Onglets sur une ligne (E5) : la marque à droite du nom, la barre défile si elle déborde. */
+    .tabs { overflow: auto hidden; }
+    .tabs button { white-space: nowrap; padding: 8px 10px; flex: none; }
+    .nsel { display: none; font-size: 13.5px; color: var(--muted); margin-bottom: 10px; }
+    .nsel select { margin-left: 6px; max-width: 75%; }
     .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; padding: 0; list-style: none; }
     .dom { background: none; border: 0; padding: 0; color: var(--muted); font-size: 12.5px; font-weight: 400; display: flex; gap: 6px; align-items: center; }
     .dom:hover { background: none; }
@@ -283,10 +291,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     /* ▶ entre deux étapes, dessiné et non écrit : il ne dépend pas de la police (CH8, CH9). */
     .arrow { position: absolute; left: -16px; top: 25px; width: 10px; height: 14px; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
     .step { display: block; width: 100%; height: 100%; text-align: left; font-weight: 700; font-size: 13.5px; color: var(--ink); background: var(--accent-soft, #e0eef2); border: 0; padding: 8px 12px; min-height: 48px; white-space: normal; line-height: 1.25; }
-    /* Chevron à pointe franche (CH9) : pointe et creux d'environ un tiers de la hauteur ; le contour « --accent » est
-       dessiné par quatre ombres sur l'enveloppe, une bordure ne survivant pas au découpage. */
-    .chevron-wrap.chevron { filter: drop-shadow(1.5px 0 0 var(--accent)) drop-shadow(-1.5px 0 0 var(--accent)) drop-shadow(0 1.5px 0 var(--accent)) drop-shadow(0 -1.5px 0 var(--accent)); }
-    .step.chevron { height: 64px; display: flex; align-items: center; overflow: hidden; clip-path: polygon(0 0, calc(100% - 21px) 0, 100% 50%, calc(100% - 21px) 100%, 0 100%, 21px 50%); padding: 4px 24px 4px 28px; }
+    /* Chevron à pointe franche (CH9) : feuille commune (.chev-wrap, .step.chevron), le même que sur le processus. */
     .tband { background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600; padding: 3px 8px; white-space: normal; }
     .ohit { display: block; font-size: 12px; color: var(--accent); }
     .print, .line .ind.print { display: none; }
@@ -295,7 +300,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .step.dashed { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
     th.hit .step { background: var(--accent); color: #fff; }
     th.hit .step.dashed { border-color: var(--accent); color: var(--accent); background: transparent; }
-    .touched, .touched-via, .tabs .mark { display: block; font-size: 11.5px; font-weight: 600; }
+    .touched, .touched-via { display: block; font-size: 11.5px; font-weight: 600; }
+    .tabs .mark { margin-left: 6px; font-size: 11.5px; font-weight: 600; color: var(--accent); }
     td.whole, th.whole { border-left: 1px solid var(--line); padding-left: 6px; }
     td.hit { box-shadow: inset 3px 0 0 var(--accent); background: #f2f8fa; padding-left: 9px; }
     .caps { list-style: none; margin: 0; padding: 2px 0 0; font-size: 12.5px; font-weight: 600; }
@@ -305,10 +311,10 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .sq { flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
     .layer-row td { border-top: 1px solid var(--line); padding-top: 6px; }
     .line { margin: 0; font-size: 13px; line-height: 1.6; }
-    .line .it { display: inline-block; max-width: 100%; }
+    /* R1 : le « · » appartient au nom qui précède, sur sa dernière ligne, même encadré sur deux lignes ; l'espace vient après. */
+    .line .it { display: inline-flex; align-items: flex-end; max-width: 100%; }
     .line .name { color: var(--ink); font-weight: 600; text-decoration: none; }
     .line .name:hover { text-decoration: underline; }
-    .tabs .mark { color: var(--accent); }
     .line .name.carrier { display: inline-block; font-weight: 700; border: 1.5px solid var(--accent); border-radius: 3px; padding: 0 3px; }
     .line .more, .line .ind { display: block; }
     .via { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
@@ -331,9 +337,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .ncard .step { margin-bottom: 6px; }
     .nlabel { font-size: 12px; color: var(--muted); font-weight: 600; margin: 4px 0; }
     .down { text-align: center; color: var(--muted); line-height: 1.6; }
-    @media (max-width: 640px) { .scroll-x { display: none; } .narrow { display: block; } .settings .pick { min-width: 0; width: 100%; } }
-    .skeleton .bar.title { width: 260px; height: 20px; margin-bottom: 10px; }
-    .skeleton .bar.tall { height: 70px; }
+    @media (max-width: 640px) { .scroll-x { display: none; } .narrow { display: block; } .settings .pick { min-width: 0; width: 100%; } .tabs, fieldset.segmented { display: none; } .nsel { display: block; } }
     @media print { .step, .tband { print-color-adjust: exact; } th button.step { display: flex !important; } .print { display: inline; } .line .ind.print { display: block; } .panel { display: none; } .narrow { display: none !important; } .scroll-x { display: block !important; } }
   `,
 })
@@ -408,6 +412,8 @@ export class ChainsPage {
   offHit(processId: string): string {
     return (this.impact()?.offChainSteps ?? []).filter((t) => t.processId === processId).map(offTouchText).join(' ; ');
   }
+  /** « Rattacher » et « Renseigner » : pour qui peut modifier, jamais pour le lecteur ni à l'impression (E7). */
+  editor = computed(() => this.session.can('contributeur'));
   mark(chainId: string): string | null { return tabMark(this.touchedSteps().get(chainId) ?? 0); }
 
   columnsOf(c: Chain): Column[] { return c.whole ? [...c.columns, c.whole] : c.columns; }

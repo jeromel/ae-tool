@@ -1,7 +1,7 @@
 // Tests de chains-reading.ts (écran « Chaînes et processus », EV-06), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OFF_CHAIN, carriesImpact, chainDomains, noPlaceText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText } from '../src/app/chains-reading.ts';
+import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText } from '../src/app/chains-reading.ts';
 
 const I = (id: string, capability: string | null, via: string | null = null, viaKind: string | null = null) =>
   ({ id, name: id.toUpperCase(), typeLabel: 'Application', via, viaKind, viaId: null, capability });
@@ -114,7 +114,8 @@ test('§4.3 : le porteur de l\'impact est l\'objet désigné ou un maillon de so
 });
 
 test('§4.5 : processus sans place, support ou à rattacher', () => {
-  assert.deepEqual(noPlaceText(null), { text: 'Fait partie de : aucune chaîne de valeur', attach: true });
+  assert.deepEqual(noPlaceText(null), { text: 'Ne fait partie d\'aucune chaîne de valeur', attach: true });
+  assert.deepEqual(noPlaceText('cœur'), { text: 'Ne fait partie d\'aucune chaîne de valeur', attach: true }, 'E7 : un constat, pas « aucune chaîne · Rattacher »');
   assert.deepEqual(noPlaceText('support'), { text: 'Processus de support : ne fait partie d\'aucune chaîne', attach: false });
 });
 
@@ -126,4 +127,17 @@ test('§4.4 : la légende ne montre que les domaines de la chaîne affichée, da
     { id: 'c3', kind: 'capacite', capabilities: [], layers: {} },
   ];
   assert.deepEqual(chainDomains(cols, domainOf, domains).map((d) => d.id), ['d1', 'd2', 'd3'], 'd4 n\'est pas dans la chaîne');
+});
+
+test('E12 : les données d\'une étape en deux lignes, « Lit » et « Écrit » ; lue et écrite, dans les deux', () => {
+  const d = [{ name: 'Tronçon', via: 'lu' }, { name: 'Réponse', via: 'écrit' }, { name: 'Dossier', via: 'lu et écrit' }, { name: 'Plan', via: 'utilisé' }];
+  assert.deepEqual(dataRow(d, 'lit').map((i) => i.name), ['Tronçon', 'Dossier']);
+  assert.deepEqual(dataRow(d, 'ecrit').map((i) => i.name), ['Réponse', 'Dossier']);
+  assert.deepEqual(dataRow(d, 'utilise').map((i) => i.name), ['Plan']);
+});
+
+test('E11 : « Déclenché par » nomme l\'étape seulement si ce n\'est pas la première', () => {
+  assert.equal(triggerText({ name: 'Réception d\'une DICT', via: 'Recevoir' }, 'Recevoir'), 'Réception d\'une DICT');
+  assert.equal(triggerText({ name: 'Relance', via: 'Envoyer' }, 'Recevoir'), 'Relance, à l\'étape Envoyer');
+  assert.equal(triggerText({ name: 'Fuite signalée', via: null }, null), 'Fuite signalée');
 });

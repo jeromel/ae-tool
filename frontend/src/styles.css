@@ -107,6 +107,12 @@ td.actions { white-space: nowrap; text-align: right; }
 td.actions a { margin-left: 12px; font-size: 12.5px; }
 
 /* Onglets d'une page (par exemple tableau ou quadrant). */
+/* Chevron d'étape (EV-06), le même sur la chaîne et sur le processus (E7) : pointe et creux d'un tiers de la hauteur ; le
+   contour « --accent » est dessiné par quatre ombres sur l'enveloppe, une bordure ne survivant pas au découpage. */
+.chev-wrap { filter: drop-shadow(1.5px 0 0 var(--accent)) drop-shadow(-1.5px 0 0 var(--accent)) drop-shadow(0 1.5px 0 var(--accent)) drop-shadow(0 -1.5px 0 var(--accent)); }
+.chev-wrap > .step.chevron { height: 64px; min-height: 0; display: flex; align-items: center; overflow: hidden; border: 0; border-radius: 0; clip-path: polygon(0 0, calc(100% - 21px) 0, 100% 50%, calc(100% - 21px) 100%, 0 100%, 21px 50%); padding: 4px 24px 4px 28px; }
+.skeleton .bar.title { width: 260px; height: 20px; margin-bottom: 10px; }
+.skeleton .bar.tall { height: 70px; }
 .tabs { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .tabs button { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 14px; margin-bottom: -1px; }
 .tabs button:hover { background: transparent; color: var(--ink); }
@@ -210,7 +216,7 @@ label.btn:hover { background: var(--accent-soft); }
 /* Impression (charte §8) : une seule feuille, rien dans chaque écran sauf exception nommée. La page imprimée montre ce que
    l'écran affiche avec ses réglages, sans ce qui sert à agir. */
 .print-head { display: none; }
-@page { margin: 12mm; }
+@page { margin: 15mm; }
 @page paysage { size: A4 landscape; }
 @media print {
   body { background: #fff; }

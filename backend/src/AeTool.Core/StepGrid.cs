@@ -25,8 +25,12 @@ public sealed record ProcessPlace(string Kind, string ParentId, string ParentNam
 /// <summary>
 /// Un processus sur son propre écran (revue de Camille du 27/11, §4.5 ; maquette `maquette-processus-chaine-valeur` §4) :
 /// ses étapes en colonnes, ou une seule colonne s'il n'est pas découpé ; où il se place ; hors chaîne et sa nature sinon.
+/// En tête (seconde revue de Camille, E7 et E11) : les services qu'il rend (réalisation), les capacités qu'il sert avec
+/// leur domaine (<c>Via</c> : la capacité de premier niveau, null si c'est elle), les événements qui le déclenchent
+/// (<c>Via</c> : l'étape déclenchée, null si c'est le processus lui-même).
 /// </summary>
-public sealed record ProcessDetail(string Id, string Name, bool HasSteps, bool Ordered, List<StepColumn> Columns, List<ProcessPlace> Places, OffChainProcess? OffChain);
+public sealed record ProcessDetail(string Id, string Name, bool HasSteps, bool Ordered, List<StepColumn> Columns, List<ProcessPlace> Places, OffChainProcess? OffChain,
+    List<StepItem> Services, List<StepItem> Capabilities, List<StepItem> Triggers);
 
 /// <summary>Processus hors de toute chaîne ; <c>Nature</c> : celle de sa capacité de premier niveau (`capacite.nature`).</summary>
 public sealed record OffChainProcess(string Id, string Name, string? Nature, string? TopCapability);
@@ -154,7 +158,7 @@ public sealed class StepGrid
             {
                 // Sans étapes : les capacités qui servent la chaîne, côte à côte, sans ordre (C2).
                 ordered = false;
-                columns = whole.OrderBy(c => Obj(c).Name, StringComparer.CurrentCulture)
+                columns = whole.OrderBy(c => Obj(c).Name, Text.Order)
                     .Select(c => Column(c, Obj(c).Name, "capacite", new List<string> { c }, reached)).ToList();
                 whole = new List<string>();
             }
@@ -162,10 +166,10 @@ public sealed class StepGrid
             Chains.Add(new ChainView(chain.Id, chain.Name, steps.Count > 0, ordered, columns, wholeColumn));
         }
         // Les chaînes renseignées d'abord : ce sont elles que le comité lit ; puis par nom.
-        Chains.Sort((a, b) => a.HasSteps != b.HasSteps ? (a.HasSteps ? -1 : 1) : string.Compare(a.Name, b.Name, StringComparison.CurrentCulture));
+        Chains.Sort((a, b) => a.HasSteps != b.HasSteps ? (a.HasSteps ? -1 : 1) : Text.Order.Compare(a.Name, b.Name));
 
         // Niveau 2 : les processus découpés en étapes (sous-processus composés, ordre par déclenchement).
-        foreach (var p in _repo.ActiveObjects.Where(o => Is(o.Id, _processes)).OrderBy(o => o.Name, StringComparer.CurrentCulture))
+        foreach (var p in _repo.ActiveObjects.Where(o => Is(o.Id, _processes)).OrderBy(o => o.Name, Text.Order))
         {
             var steps = Children(p.Id, _processes).ToList();
             if (steps.Count == 0) continue;
@@ -174,7 +178,7 @@ public sealed class StepGrid
         }
 
         // Processus hors de toute chaîne : ni atteint par une chaîne, ni étape d'un autre processus.
-        foreach (var p in _repo.ActiveObjects.Where(o => Is(o.Id, _processes) && !reached.Contains(o.Id)).OrderBy(o => o.Name, StringComparer.CurrentCulture))
+        foreach (var p in _repo.ActiveObjects.Where(o => Is(o.Id, _processes) && !reached.Contains(o.Id)).OrderBy(o => o.Name, Text.Order))
         {
             if (_to[p.Id].Any(r => _decomposition.Contains(r.TypeKey) && Is(r.SourceId, _processes))) continue;
             var top = Linked(p.Id).Where(id => Is(id, _capabilities)).Select(Top).FirstOrDefault();
@@ -201,7 +205,7 @@ public sealed class StepGrid
         var next = steps.ToDictionary(s => s, s => _from[s].Where(r => _sequence.Contains(r.TypeKey) && set.Contains(r.TargetId)).Select(r => r.TargetId).Distinct().ToList());
         var indegree = steps.ToDictionary(s => s, _ => 0);
         foreach (var t in next.Values.SelectMany(x => x)) indegree[t]++;
-        var byName = Comparer<string>.Create((a, b) => string.Compare(Obj(a).Name, Obj(b).Name, StringComparison.CurrentCulture));
+        var byName = Comparer<string>.Create((a, b) => Text.Order.Compare(Obj(a).Name, Obj(b).Name));
         var ready = new SortedSet<string>(steps.Where(s => indegree[s] == 0), byName);
         var result = new List<string>();
         while (ready.Count > 0)
@@ -211,7 +215,7 @@ public sealed class StepGrid
             result.Add(s);
             foreach (var t in next[s]) if (--indegree[t] == 0) ready.Add(t);
         }
-        result.AddRange(steps.Where(s => !result.Contains(s)).OrderBy(s => Obj(s).Name, StringComparer.CurrentCulture)); // boucle
+        result.AddRange(steps.Where(s => !result.Contains(s)).OrderBy(s => Obj(s).Name, Text.Order)); // boucle
         var ordered = result.Zip(result.Skip(1)).All(p => next[p.First].Contains(p.Second));
         return (result, ordered);
     }
@@ -253,7 +257,7 @@ public sealed class StepGrid
             foreach (var a in apps.Keys)
                 foreach (var h in _hostsOfApp.GetValueOrDefault(a) ?? new List<string>())
                     servers.Add(Item(h, Obj(a).Name, "application", a) with { Capability = apps[a].Capability });
-            layers[Servers].AddRange(servers.OrderBy(s => s.Name, StringComparer.CurrentCulture).ThenBy(s => s.Via, StringComparer.CurrentCulture));
+            layers[Servers].AddRange(servers.OrderBy(s => s.Name, Text.Order).ThenBy(s => s.Via, Text.Order));
         }
         return new StepColumn(id, name, kind, layers[Capacities], layers);
     }
@@ -280,8 +284,8 @@ public sealed class StepGrid
         }
         var layers = new Dictionary<string, List<StepItem>>
         {
-            [Who] = who.OrderBy(i => i.Name, StringComparer.CurrentCulture).ToList(),
-            [Data] = data.DistinctBy(d => d.Id + d.Via).OrderBy(d => d.Name, StringComparer.CurrentCulture).ToList(),
+            [Who] = who.OrderBy(i => i.Name, Text.Order).ToList(),
+            [Data] = data.DistinctBy(d => d.Id + d.Via).OrderBy(d => d.Name, Text.Order).ToList(),
             [Applications] = Sorted(apps.Values).ToList(),
         };
         return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers);
@@ -300,10 +304,22 @@ public sealed class StepGrid
                     places.Add(new ProcessPlace("chaine", chain.Id, chain.Name, col.Id, col.Name, hit.Via));
         foreach (var parent in ProcessViews.Where(p => p.Columns.Any(c => c.Id == id)))
             places.Add(new ProcessPlace(Processes, parent.Id, parent.Name, id, Obj(id).Name, null));
-        return new ProcessDetail(id, Obj(id).Name, view is not null, view?.Ordered ?? true, columns, places, OffChain.SingleOrDefault(p => p.Id == id));
+        var services = _from[id].Where(r => RelConcept(r) == "Realization" && _m.ConceptOf(Obj(r.TargetId).TypeKey) is { } c && c.EndsWith("Service"))
+            .Select(r => Item(r.TargetId)).DistinctBy(i => i.Id).OrderBy(i => i.Name, Text.Order).ToList();
+        var capabilities = Linked(id).Where(c => Is(c, _capabilities))
+            .Select(c => Top(c) is var top && top != c ? Item(c, Obj(top).Name, "domaine", top) : Item(c)).OrderBy(i => i.Name, Text.Order).ToList();
+        // L'événement déclenche le processus ou l'une de ses étapes (la première, le plus souvent) : on le dit en tête.
+        var triggers = new[] { id }.Concat(view?.Columns.Select(c => c.Id) ?? Enumerable.Empty<string>())
+            .SelectMany(x => _to[x].Where(r => RelConcept(r) == "Triggering" && _m.ConceptOf(Obj(r.SourceId).TypeKey) == "BusinessEvent")
+                .Select(r => x == id ? Item(r.SourceId) : Item(r.SourceId, Obj(x).Name, "etape", x)))
+            .DistinctBy(i => i.Id).ToList();
+        return new ProcessDetail(id, Obj(id).Name, view is not null, view?.Ordered ?? true, columns, places, OffChain.SingleOrDefault(p => p.Id == id),
+            services, capabilities, triggers);
     }
 
-    private bool IsAccess(Relationship r) => _m.Transcoding.Relations.Any(t => t.TypeKey == r.TypeKey && t.ArchimateType == "Access");
+    private string? RelConcept(Relationship r) => _m.Transcoding.Relations.FirstOrDefault(t => t.TypeKey == r.TypeKey)?.ArchimateType;
+
+    private bool IsAccess(Relationship r) => RelConcept(r) == "Access";
 
     /// <summary>Le sens d'un accès, en mots : écrit, lu, lu et écrit, ou utilisé quand le modèle ne le dit pas.</summary>
     public static string AccessWord(string? accessType) => accessType switch
@@ -313,7 +329,7 @@ public sealed class StepGrid
 
     /// <summary>Directs d'abord, puis « via », par ordre alphabétique dans chaque groupe (maquette §2).</summary>
     private static IEnumerable<StepItem> Sorted(IEnumerable<StepItem> items) =>
-        items.OrderBy(i => i.Via is null ? 0 : 1).ThenBy(i => i.Name, StringComparer.CurrentCulture);
+        items.OrderBy(i => i.Via is null ? 0 : 1).ThenBy(i => i.Name, Text.Order);
 
     /// <summary>Couche où se lit l'impact d'un objet : serveur, application ou projet ; null pour un autre objet (maquette §7).</summary>
     public string? ImpactLayer(string objectId)
@@ -342,7 +358,7 @@ public sealed class StepGrid
                 if (hits.Count == 0) continue;
                 var via = layer == Applications
                     ? hits.Where(h => h.ViaId is not null).Select(h => Item(h.ViaId!)).ToList()
-                    : hits.Where(h => h.ViaId is not null).Select(h => Item(h.ViaId!)).DistinctBy(i => i.Id).OrderBy(i => i.Name, StringComparer.CurrentCulture).ToList();
+                    : hits.Where(h => h.ViaId is not null).Select(h => Item(h.ViaId!)).DistinctBy(i => i.Id).OrderBy(i => i.Name, Text.Order).ToList();
                 result.Add(new TouchedStep(chain.Id, column.Id, via));
             }
         return result;
@@ -372,7 +388,7 @@ public sealed class StepGrid
         var apps = layer == Applications ? new HashSet<string> { objectId }
             : _hostsOfApp.Where(kv => kv.Value.Contains(objectId)).Select(kv => kv.Key).ToHashSet();
         List<StepItem> Via(IEnumerable<string> linked) => layer == Servers
-            ? linked.Where(apps.Contains).Distinct().Select(id => Item(id)).OrderBy(i => i.Name, StringComparer.CurrentCulture).ToList()
+            ? linked.Where(apps.Contains).Distinct().Select(id => Item(id)).OrderBy(i => i.Name, Text.Order).ToList()
             : new List<StepItem>();
         foreach (var p in OffChain)
         {

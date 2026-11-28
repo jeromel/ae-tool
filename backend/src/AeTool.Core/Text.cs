@@ -55,6 +55,23 @@ public static class Text
         return sb.ToString().Trim('-');
     }
 
+    /// <summary>
+    /// Ordre alphabétique français, qui tient sous globalisation invariante (où la culture compare au code de caractère et
+    /// range « Épurer » après « Valoriser ») : sans accents ni casse d'abord, puis au code pour départager (revue E6).
+    /// </summary>
+    public static readonly StringComparer Order = new FrenchOrder();
+
+    private sealed class FrenchOrder : StringComparer
+    {
+        public override int Compare(string? x, string? y)
+        {
+            var c = string.CompareOrdinal(Plain(x), Plain(y));
+            return c != 0 ? c : string.CompareOrdinal(x, y);
+        }
+        public override bool Equals(string? x, string? y) => string.Equals(x, y, StringComparison.Ordinal);
+        public override int GetHashCode(string obj) => StringComparer.Ordinal.GetHashCode(obj);
+    }
+
     private static string Fold(char ch)
     {
         switch (ch)

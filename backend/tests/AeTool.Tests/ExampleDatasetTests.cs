@@ -115,6 +115,25 @@ public static class ExampleDatasetTests
             Equal("De l'incident à la remise en service › Intervenir", Places(fuite), "CH10 : une seule place");
             True(g.Process(Id("ONDINE")) is null, "une application n'est pas un processus");
         });
+        Test("jeu Hydréane, EV-06 : en tête d'un processus, le service rendu, la capacité et son domaine, l'événement déclencheur (E7, E11, C15)", () =>
+        {
+            var g = new StepGrid(repo);
+            string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name).Id;
+            string Read(List<StepItem> l) => string.Join(" ; ", l.Select(i => i.Name + (i.Via is null ? "" : $" ({i.Via})")));
+            var dict = g.Process(Id("Répondre à une déclaration de travaux"))!;
+            Equal("Réponse aux déclarations de travaux", Read(dict.Services), "rend le service (réalisation)");
+            Equal("Répondre aux déclarations de travaux (Gérer le patrimoine et les travaux)", Read(dict.Capabilities), "C15 : la capacité et son domaine");
+            Equal("Réception d'une déclaration de travaux (Recevoir la déclaration)", Read(dict.Triggers), "E11 : l'événement déclenche la première étape");
+            var fuite = g.Process(Id("Intervenir sur une fuite"))!;
+            Equal("Réparer les fuites (Distribuer l'eau)", Read(fuite.Capabilities), "CH10 : réalise Réparer les fuites");
+        });
+        Test("jeu Hydréane, EV-06 : une chaîne sans étapes range ses colonnes dans l'ordre alphabétique français (E6)", () =>
+        {
+            var chain = new StepGrid(repo).Chains.Single(c => !c.HasSteps && c.Columns.Any(col => col.Name.StartsWith("Épurer")));
+            var names = chain.Columns.Select(c => c.Name).ToList();
+            True(names.FindIndex(n => n.StartsWith("Épurer")) < names.FindIndex(n => n.StartsWith("Valoriser")), "Épurer avant Valoriser : " + string.Join(", ", names));
+            True(Text.Order.Compare("Épurer", "Exploiter") < 0 && Text.Order.Compare("Exploiter", "Valoriser") < 0, "É se range avec E");
+        });
         Test("jeu Hydréane, EV-06 : 7 processus hors chaîne, avec leur capacité de premier niveau (C8)", () =>
         {
             var g = new StepGrid(repo);
