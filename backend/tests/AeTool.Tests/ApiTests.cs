@@ -87,5 +87,28 @@ public static class ApiTests
             Equal(HttpStatusCode.OK, response.StatusCode, "import");
             Equal("ITSM-SUITE", server.GetJson("/api/objects/id-itsm").GetProperty("brief").GetProperty("name").GetString(), "nom de l'objet importé");
         });
+
+        // Anomalie du 28/11 (B1 à B3) : « Voir le parcours » depuis la fiche. La fiche dit si le parcours a un sens, et le
+        // parcours d'un objet métier suit les objets de données qui le réalisent.
+        Test("fiche → « Voir le parcours » : proposé seulement s'il a un sens, et le parcours d'un objet métier n'est pas vide (B1 à B3)", () =>
+        {
+            var dir = ExampleDatasetTests.Locate();
+            if (dir is null) return;
+            using var server = new Server();
+            var xml = new StringContent(File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml")));
+            Equal(HttpStatusCode.OK, server.Client.PostAsync("/api/import/archimate", xml).GetAwaiter().GetResult().StatusCode, "import");
+            bool Offered(string id) => server.GetJson($"/api/objects/{id}").GetProperty("lineage").GetBoolean();
+            string Names(string id, string band) => string.Join(", ", server.GetJson($"/api/parcours/{id}").GetProperty(band).EnumerateArray()
+                .Select(x => x.GetProperty("name").GetString()).OrderBy(n => n));
+            const string declaration = "id-b64821afae5b580f843fd8ee84f13438", dictExpress = "id-1d3bbe6f614153069e52b2337c2fa86a", dict = "id-53bcd5be32ae5c60803dc0c84edf2aa9";
+            True(Offered(declaration), "B1 : proposé sur la donnée");
+            Equal("Déclaration de travaux, Déclarations de travaux reçues", Names(declaration, "data"), "B1 : l'objet métier suit l'objet de données qui le réalise");
+            Equal("DICT Express", Names(declaration, "applications"), "B1 : l'application qui la tient");
+            var card = server.GetJson($"/api/parcours/{declaration}").GetProperty("data").EnumerateArray().Single(x => x.GetProperty("id").GetString() == declaration);
+            Equal("DICT Express", string.Join(", ", card.GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("appName").GetString())), "B1 : la fiche ne contredit pas le parcours");
+            True(Offered(dictExpress), "B2 : proposé sur une application");
+            True(server.GetJson($"/api/parcours/{dictExpress}").GetProperty("flows").GetArrayLength() > 0, "B2 : l'application a ses flux");
+            True(!Offered(dict), "B2 : pas proposé sur un processus, où il n'a pas de sens");
+        });
     }
 }

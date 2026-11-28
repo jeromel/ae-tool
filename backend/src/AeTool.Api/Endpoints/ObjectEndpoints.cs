@@ -58,6 +58,8 @@ public static class ObjectEndpoints
                 Projects = repo.Impacts.Where(i => i.ObjectId == id && repo.Objects.ContainsKey(i.ProjectId))
                     .Select(i => new { i.ProjectId, ProjectName = repo.Objects[i.ProjectId].Name, i.Nature, i.Origin }),
                 HasAssessment = repo.Assessments.ContainsKey(id),
+                // « Voir le parcours » seulement si le parcours a un sens depuis cet objet (anomalie B2 du 28/11).
+                Lineage = new LineageReader(repo).Supports(id),
                 // Décision d'urbanisation, retenue sinon calculée : la fiche la montre sous les propriétés de premier plan (§6).
                 Decision = repo.Assessments.TryGetValue(id, out var a)
                     ? a.RetainedDecision ?? ScoringEngine.Evaluate(repo.Metamodel.Scoring, a, an.IsRetired(o)).ComputedDecision : null,

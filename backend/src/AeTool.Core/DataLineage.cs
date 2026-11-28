@@ -75,6 +75,23 @@ public sealed class LineageReader
 
     // ------------------------------------------------------------ Briques
 
+    /// <summary>Nature du point de départ d'un parcours ; « autre » : le parcours n'a pas de sens pour cet objet.</summary>
+    private string KindOf(string id) =>
+        IsData(id) ? "donnee" : IsApp(id) ? "application" : IsTechnical(id) ? "flux-technique" : IsProfile(id) ? "poste"
+        : Is(id, _shares) ? "partage" : IsHost(id) ? "infrastructure" : "autre";
+
+    /// <summary>
+    /// Le parcours a-t-il un sens depuis cet objet (anomalie B2) : la fiche ne propose « Voir le parcours » que dans ce cas.
+    /// Un flux applicatif aussi, mais il n'a pas de fiche d'objet.
+    /// </summary>
+    public bool Supports(string id) =>
+        (_repo.Relationships.TryGetValue(id, out var rel) && !rel.Archived && IsFlow(rel)) || (Obj(id) is not null && KindOf(id) != "autre");
+
+    /// <summary>Données reliées par une réalisation : l'objet de données qui réalise un objet métier, ou l'objet métier réalisé.</summary>
+    private IEnumerable<string> Realizations(string dataId) =>
+        Links(dataId).Where(r => _meta.Transcoding.Relations.Any(t => t.TypeKey == r.TypeKey && t.ArchimateType == "Realization"))
+            .Select(r => Other(r, dataId)).Where(IsData);
+
     private IEnumerable<Relationship> AllFlows() => _repo.ActiveRelationships.Where(IsFlow);
     private List<string> Carried(Relationship flow) => Neighbours(flow.Id).Where(IsData).ToList();
 
@@ -93,6 +110,11 @@ public sealed class LineageReader
         Links(dataId).Where(r => IsApp(Other(r, dataId)) && !_flowTypes.Contains(r.TypeKey))
             .Select(r => new LineageRole(Other(r, dataId), Obj(Other(r, dataId))!.Name, P(r, CatalogueModel.DataRole) ?? "Accès (hors catalogue)", P(r, CatalogueModel.DataRole) is not null))
             .GroupBy(x => x.AppId).Select(g => g.OrderBy(x => RoleRank(x.Role)).First())
+            .OrderBy(x => RoleRank(x.Role)).ThenBy(x => x.AppName).ToList();
+
+    /// <summary>Rôles des applications sur la donnée, et sur celles qui la réalisent : la fiche ne contredit pas le parcours (B1).</summary>
+    private List<LineageRole> RolesWithRealizations(string dataId) =>
+        new[] { dataId }.Concat(Realizations(dataId)).SelectMany(RolesOn).GroupBy(x => x.AppId).Select(g => g.OrderBy(x => RoleRank(x.Role)).First())
             .OrderBy(x => RoleRank(x.Role)).ThenBy(x => x.AppName).ToList();
 
     private static int RoleRank(string role) => role switch { CatalogueModel.RoleMaster => 0, CatalogueModel.RoleRelay => 1, CatalogueModel.RoleConsumer => 2, _ => 3 };
@@ -139,14 +161,16 @@ public sealed class LineageReader
         }
         else if (Obj(id) is { } o)
         {
-            var kind = IsData(id) ? "donnee" : IsApp(id) ? "application" : IsTechnical(id) ? "flux-technique" : IsProfile(id) ? "poste"
-                : Is(id, _shares) ? "partage" : IsHost(id) ? "infrastructure" : "autre";
+            var kind = KindOf(id);
             focus = new LineageFocus(id, o.Name, kind, Label(o), kind != "autre",
                 kind == "autre" ? "Le parcours se lit depuis une donnée, une application, un flux, un serveur, un partage ou un profil de poste." : null);
             switch (kind)
             {
                 case "donnee":
                     dataSet.Add(id);
+                    // Un objet métier se lit par les objets de données qui le réalisent, et inversement : sans eux, le
+                    // parcours de « Déclaration de travaux » était vide (anomalie B1 du 28/11).
+                    dataSet.UnionWith(Realizations(id));
                     if (derived) { derivedSet = Derived(id); dataSet.UnionWith(derivedSet); }
                     foreach (var f in AllFlows()) if (Carried(f).Any(dataSet.Contains)) flowSet.Add(f.Id);
                     foreach (var d in dataSet) appSet.UnionWith(RolesOn(d).Select(r => r.AppId));
@@ -278,7 +302,7 @@ public sealed class LineageReader
         var o = Obj(id)!;
         return new LineageData(id, o.Name, Label(o), P(o, CatalogueModel.Code), P(o, CatalogueModel.DataCategory), P(o, CatalogueModel.DataSensitivity),
             P(o, CatalogueModel.DataPersonal), P(o, CatalogueModel.DataOwner), P(o, CatalogueModel.DataSteward), P(o, CatalogueModel.DataPivot),
-            P(o, CatalogueModel.InfoStatus), o.Documentation, derived, RolesOn(id), _repo.DataAttributes.GetValueOrDefault(id, new List<DataAttribute>()));
+            P(o, CatalogueModel.InfoStatus), o.Documentation, derived, RolesWithRealizations(id), _repo.DataAttributes.GetValueOrDefault(id, new List<DataAttribute>()));
     }
 
     /// <summary>
