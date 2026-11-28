@@ -8,7 +8,7 @@ rien anonymiser.
 
 | Fichier | Contenu |
 |---|---|
-| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 440 éléments, 959 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Répondre à une déclaration de travaux » en quatre étapes (EV-06) |
+| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 442 éléments, 962 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Répondre à une déclaration de travaux » en quatre étapes, DICT Express hébergé chez son éditeur (EV-06) |
 | `hydreane-catalogue-donnees-flux.xlsx` | catalogue des données et des flux : 23 applications, 18 objets de données, 87 attributs, 30 flux applicatifs, 11 flux techniques, 57 liens de traçabilité, listes de référence |
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
@@ -31,7 +31,7 @@ rattachés au référentiel, une application et quatre flux à créer, trois for
 
 | Couche | Contenu |
 |---|---|
-| Stratégie | 72 capacités sur 3 niveaux, 4 chaînes de valeur, moteurs, objectifs et principes |
+| Stratégie | 73 capacités sur 3 niveaux, nature (`capacite.nature` : cœur, support, pilotage) sur les 9 de premier niveau, 4 chaînes de valeur, moteurs, objectifs et principes |
 | Métier | 19 processus, acteurs, rôles, services et événements, 25 objets métier |
 | Fonctionnelle | plan d'occupation des sols : 5 zones, leurs quartiers et blocs fonctionnels |
 | Applicative | 51 applications, services et interfaces, 69 flux portant protocole et chiffrement |

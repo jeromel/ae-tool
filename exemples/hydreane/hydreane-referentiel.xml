@@ -81,6 +81,9 @@
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
         </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">pilotage</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-a9541d2cadca58b1b36fd3596f18ac59" xsi:type="Capability">
@@ -144,6 +147,9 @@
       <properties>
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
+        </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">cœur</value>
         </property>
       </properties>
     </element>
@@ -209,6 +215,9 @@
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
         </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">cœur</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-cd9c359e158a5246b74ebb0b68b4164a" xsi:type="Capability">
@@ -228,7 +237,15 @@
       </properties>
     </element>
     <element identifier="id-dd6f15b857145edc80bcbe9188884808" xsi:type="Capability">
-      <name xml:lang="fr">Détecter et réparer les fuites</name>
+      <name xml:lang="fr">Détecter les fuites</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value xml:lang="fr">3</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-cap-reparer-fuites" xsi:type="Capability">
+      <name xml:lang="fr">Réparer les fuites</name>
       <properties>
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">3</value>
@@ -281,6 +298,9 @@
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
         </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">cœur</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-33d39bbdb4f154688d59255396b17329" xsi:type="Capability">
@@ -320,6 +340,9 @@
       <properties>
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
+        </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">cœur</value>
         </property>
       </properties>
     </element>
@@ -384,6 +407,9 @@
       <properties>
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
+        </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">cœur</value>
         </property>
       </properties>
     </element>
@@ -457,6 +483,9 @@
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
         </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">cœur</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-5a078a2c03cc59b9947d45cc85ac13fa" xsi:type="Capability">
@@ -496,6 +525,9 @@
       <properties>
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
+        </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">support</value>
         </property>
       </properties>
     </element>
@@ -608,6 +640,9 @@
       <properties>
         <property propertyDefinitionRef="propid-2">
           <value xml:lang="fr">1</value>
+        </property>
+        <property propertyDefinitionRef="propid-24">
+          <value xml:lang="fr">support</value>
         </property>
       </properties>
     </element>
@@ -2725,6 +2760,15 @@
         </property>
       </properties>
     </element>
+    <element identifier="id-hyd-noeud-hebergement-dict-express" xsi:type="Node">
+      <name xml:lang="fr">Hébergement éditeur DICT Express</name>
+      <documentation xml:lang="fr">Logiciel en service : DICT Express tourne chez son éditeur. Les déclarations de travaux et les réponses sortent donc de l'entreprise.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-16">
+          <value xml:lang="fr">Hébergeurs SaaS en France</value>
+        </property>
+      </properties>
+    </element>
     <element identifier="id-df00ce8ad4fa500f8909a7570d478385" xsi:type="Node">
       <name xml:lang="fr">VM-SIG-01</name>
       <properties>
@@ -3258,6 +3302,7 @@
     <relationship identifier="id-6a198b10c3255b27a88b172e0876f633" source="id-8e0ef424e1865013818fed231c643feb" target="id-cd9c359e158a5246b74ebb0b68b4164a" xsi:type="Composition" />
     <relationship identifier="id-66251e6742fc5036b5b583d2438d48a4" source="id-8e0ef424e1865013818fed231c643feb" target="id-8719bf4f3fd65dedb5a6da4b1975df3e" xsi:type="Composition" />
     <relationship identifier="id-88ba05ae2ffb5cee9fddadc9d2d5a5d7" source="id-8719bf4f3fd65dedb5a6da4b1975df3e" target="id-dd6f15b857145edc80bcbe9188884808" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-distribution-compose-reparer-fuites" source="id-8719bf4f3fd65dedb5a6da4b1975df3e" target="id-hyd-cap-reparer-fuites" xsi:type="Composition" />
     <relationship identifier="id-aaa0a4e23c8d5af0912bfae2f61a617d" source="id-8719bf4f3fd65dedb5a6da4b1975df3e" target="id-cecc27bf9add5e6b93282e14662d4636" xsi:type="Composition" />
     <relationship identifier="id-4f86b4144eea5bc5a158b757192ef544" source="id-8e0ef424e1865013818fed231c643feb" target="id-c9bb82ce6f7355d1b4899859da5e756c" xsi:type="Composition" />
     <relationship identifier="id-132008e5d9c45ae1a21caa3eb16a0dff" source="id-8e0ef424e1865013818fed231c643feb" target="id-e422819bdd4e50ad9ef3e0ac17b0854e" xsi:type="Composition" />
@@ -3380,7 +3425,7 @@
     <relationship identifier="id-2197697dea82585eae5f5d83c1aecd29" source="id-39f5219ff8c05e9aab8c34fb3499d4bd" target="id-0ea49e296b3654e49631cc640e953f76" xsi:type="Assignment" />
     <relationship identifier="id-f0ad07e2fd6054c3b15beda0597f2975" source="id-0ea49e296b3654e49631cc640e953f76" target="id-7f51c12d030250d99ecd773b13a344c7" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-244ffc86cd2f5b1cbc53071f04b6631a" source="id-0ea49e296b3654e49631cc640e953f76" target="id-8e4db9a5c45b55beabb480107ca42dbe" xsi:type="Access" accessType="Read" />
-    <relationship identifier="id-8ae1b7dfb942585fa4da18afac96f13e" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-dd6f15b857145edc80bcbe9188884808" xsi:type="Realization" />
+    <relationship identifier="id-8ae1b7dfb942585fa4da18afac96f13e" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-hyd-cap-reparer-fuites" xsi:type="Realization" />
     <relationship identifier="id-d2498d6c92e05da591b2e76b4ff1d43e" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-e22e791fcd18535187e27a19e8e74c9c" xsi:type="Assignment" />
     <relationship identifier="id-a3e62219a51c5c5fa2e221f323252811" source="id-39f5219ff8c05e9aab8c34fb3499d4bd" target="id-e22e791fcd18535187e27a19e8e74c9c" xsi:type="Assignment" />
     <relationship identifier="id-8bf5092455875465909f38f10c62e276" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Write" />
@@ -4982,6 +5027,8 @@
     </relationship>
     <relationship identifier="id-821099b0229f5c5980530e092b5c3915" source="id-dd699f26342a53bdab00109e0554bbc0" target="id-cc1bae32d64656278a77dd131f332560" xsi:type="Serving" />
     <relationship identifier="id-2c24c3224c855c32aa8c00cc0f8b6bd4" source="id-ba07c69777d656c0a3c38cbb86bb7a2d" target="id-cc1bae32d64656278a77dd131f332560" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-hebergement-sert-dict-express" source="id-hyd-noeud-hebergement-dict-express" target="id-1d3bbe6f614153069e52b2337c2fa86a" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-saas-agrege-hebergement-dict-express" source="id-51695e9b5b535cd4878aa15eb3348513" target="id-hyd-noeud-hebergement-dict-express" xsi:type="Aggregation" />
     <relationship identifier="id-1044b215b9dc561687c354a28b83fec5" source="id-df00ce8ad4fa500f8909a7570d478385" target="id-82c9de28976159be80d005bb3ca2c81e" xsi:type="Serving">
       <name xml:lang="fr">héberge</name>
     </relationship>
@@ -5286,7 +5333,7 @@
     <relationship identifier="id-hyd-r-incident-compose-detecter" source="id-ea3c82f4e9d15b778a8e0f416bdd25cd" target="id-hyd-etape-incident-detecter" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-incident-compose-mobiliser" source="id-ea3c82f4e9d15b778a8e0f416bdd25cd" target="id-hyd-etape-incident-mobiliser" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-incident-compose-intervenir" source="id-ea3c82f4e9d15b778a8e0f416bdd25cd" target="id-hyd-etape-incident-intervenir" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-incident-sert-intervenir-dd6f15b8" source="id-dd6f15b857145edc80bcbe9188884808" target="id-hyd-etape-incident-intervenir" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-incident-sert-intervenir-reparer-fuites" source="id-hyd-cap-reparer-fuites" target="id-hyd-etape-incident-intervenir" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-incident-compose-retablir" source="id-ea3c82f4e9d15b778a8e0f416bdd25cd" target="id-hyd-etape-incident-retablir" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-incident-sert-retablir-1970072f" source="id-1970072f08115550a7b8ca175c0c8aaf" target="id-hyd-etape-incident-retablir" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-incident-flux-detecter-obiliser" source="id-hyd-etape-incident-detecter" target="id-hyd-etape-incident-mobiliser" xsi:type="Flow" />
@@ -5385,6 +5432,7 @@
           <item identifierRef="id-cd9c359e158a5246b74ebb0b68b4164a" />
           <item identifierRef="id-8719bf4f3fd65dedb5a6da4b1975df3e" />
           <item identifierRef="id-dd6f15b857145edc80bcbe9188884808" />
+          <item identifierRef="id-hyd-cap-reparer-fuites" />
           <item identifierRef="id-cecc27bf9add5e6b93282e14662d4636" />
           <item identifierRef="id-c9bb82ce6f7355d1b4899859da5e756c" />
           <item identifierRef="id-e422819bdd4e50ad9ef3e0ac17b0854e" />
@@ -5803,6 +5851,7 @@
           <item identifierRef="id-d7feb709f1f95f8699db8906b68440e8" />
           <item identifierRef="id-55bb877fe53d5b3d95a60eb93a64c50b" />
           <item identifierRef="id-68735d96dad55f2992a83377f99ffe35" />
+          <item identifierRef="id-hyd-noeud-hebergement-dict-express" />
           <item identifierRef="id-df00ce8ad4fa500f8909a7570d478385" />
           <item identifierRef="id-1280ede07afd5053a6db3f31e2108118" />
           <item identifierRef="id-ef05b766e3bf5b5893eb5f28a156a3b9" />
@@ -7000,6 +7049,9 @@
     <propertyDefinition identifier="propid-23" type="string">
       <name xml:lang="fr">asset.code</name>
     </propertyDefinition>
+    <propertyDefinition identifier="propid-24" type="string">
+      <name xml:lang="fr">capacite.nature</name>
+    </propertyDefinition>
   </propertyDefinitions>
   <views>
     <diagrams>
@@ -7762,7 +7814,7 @@
                 <color r="0" g="0" b="0" />
               </font>
             </style>
-            <node identifier="id-655475077d5c5c1e8405e65869f074f1" x="1682" y="80" w="150" h="55" elementRef="id-dd6f15b857145edc80bcbe9188884808" xsi:type="Element">
+            <node identifier="id-655475077d5c5c1e8405e65869f074f1" x="1682" y="80" w="100" h="55" elementRef="id-dd6f15b857145edc80bcbe9188884808" xsi:type="Element">
               <style>
                 <fillColor r="245" g="222" b="170" a="100" />
                 <lineColor r="92" g="92" b="92" a="100" />
@@ -7771,7 +7823,16 @@
                 </font>
               </style>
             </node>
-            <node identifier="id-1e393f046a22502792bff690afc9e689" x="1844" y="80" w="150" h="55" elementRef="id-cecc27bf9add5e6b93282e14662d4636" xsi:type="Element">
+            <node identifier="id-hyd-n-carte-reparer-fuites" x="1790" y="80" w="100" h="55" elementRef="id-hyd-cap-reparer-fuites" xsi:type="Element">
+              <style>
+                <fillColor r="245" g="222" b="170" a="100" />
+                <lineColor r="92" g="92" b="92" a="100" />
+                <font name="Segoe UI" size="9">
+                  <color r="0" g="0" b="0" />
+                </font>
+              </style>
+            </node>
+            <node identifier="id-1e393f046a22502792bff690afc9e689" x="1898" y="80" w="100" h="55" elementRef="id-cecc27bf9add5e6b93282e14662d4636" xsi:type="Element">
               <style>
                 <fillColor r="245" g="222" b="170" a="100" />
                 <lineColor r="92" g="92" b="92" a="100" />
@@ -8322,6 +8383,11 @@
           </style>
         </connection>
         <connection identifier="id-89f5f25918d1588482d3e39d2450e3f1" relationshipRef="id-88ba05ae2ffb5cee9fddadc9d2d5a5d7" xsi:type="Relationship" source="id-a373d227a2b05edeada25b024eb1e07e" target="id-655475077d5c5c1e8405e65869f074f1">
+          <style>
+            <lineColor r="92" g="92" b="92" a="100" />
+          </style>
+        </connection>
+        <connection identifier="id-hyd-c-carte-compose-reparer-fuites" relationshipRef="id-hyd-r-distribution-compose-reparer-fuites" xsi:type="Relationship" source="id-a373d227a2b05edeada25b024eb1e07e" target="id-hyd-n-carte-reparer-fuites">
           <style>
             <lineColor r="92" g="92" b="92" a="100" />
           </style>

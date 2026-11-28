@@ -20,8 +20,8 @@ public static class ExampleDatasetTests
             archi = ArchimateExchange.Import(s, repo);
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
-            Equal(440, repo.ActiveObjects.Count(), "objets");
-            Equal(959, repo.ActiveRelationships.Count(), "relations");
+            Equal(442, repo.ActiveObjects.Count(), "objets");
+            Equal(962, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -36,8 +36,12 @@ public static class ExampleDatasetTests
             True(!eaux.HasSteps && !eaux.Ordered && eaux.Whole is null, "C2 : étapes non renseignées, aucun ordre");
             True(eaux.Columns.All(c => c.Kind == "capacite"), "C2 : colonnes = capacités");
             var incident = g.Chains.Single(c => c.Name == "De l'incident à la remise en service");
-            var fuites = incident.Columns.Where(c => c.Capabilities.Any(x => x.Name == "Détecter et réparer les fuites")).Select(c => c.Name);
-            Equal("Détecter,Intervenir", string.Join(",", fuites), "une capacité sur deux étapes apparaît sous chacune");
+            // CH10, voie (a) (note de Haussman du 28/11) : la capacité est découpée, chaque moitié sert son étape.
+            string Steps(string cap) => string.Join(",", incident.Columns.Where(c => c.Capabilities.Any(x => x.Name == cap)).Select(c => c.Name));
+            Equal("Détecter", Steps("Détecter les fuites"), "CH10 : détecter sous Détecter");
+            Equal("Intervenir", Steps("Réparer les fuites"), "CH10 : réparer sous Intervenir");
+            var detecter = incident.Columns.Single(c => c.Name == "Détecter");
+            True(detecter.Layers[StepGrid.Processes].All(p => p.Name != "Intervenir sur une fuite"), "CH10 : plus d'intervention sous Détecter");
         });
         Test("jeu Hydréane, EV-06 : couches applications et processus, descente dans les sous-capacités (C3, C4)", () =>
         {
@@ -74,6 +78,11 @@ public static class ExampleDatasetTests
             Equal("DICT Express", string.Join(",", rediger.Layers[StepGrid.Applications].Select(a => a.Name)), "application");
             var localiser = dict.Columns.Single(c => c.Name == "Localiser les réseaux concernés").Layers[StepGrid.Applications];
             Equal("ATLAS SIG", string.Join(",", localiser.Select(a => a.Name)), "ATLAS SIG, directement (le service mène à la même application)");
+            // Note de Haussman du 28/11, §4 bis : DICT Express a un hébergement, chez son éditeur (logiciel en service).
+            var hosting = new HostedApplications(repo);
+            var editeur = repo.ActiveObjects.Single(o => o.Name == "Hébergement éditeur DICT Express").Id;
+            True(hosting.IsHost(editeur), "l'hébergement de l'éditeur est un serveur");
+            Equal("DICT Express", string.Join(",", hosting.Of(editeur).Select(id => repo.Objects[id].Name)), "il héberge DICT Express");
         });
         Test("jeu Hydréane, EV-06 : un processus sur son écran, ses étapes ou une colonne, et où il se place (revue §4.5)", () =>
         {
@@ -88,9 +97,8 @@ public static class ExampleDatasetTests
             Equal("Répondre à une déclaration de travaux › Rédiger la réponse", Places(step), "une étape de processus dit son processus");
             var fuite = g.Process(Id("Intervenir sur une fuite"))!;
             True(!fuite.HasSteps && fuite.Columns.Count == 1 && fuite.Columns[0].Id == fuite.Id, "sans étapes : une seule colonne, le processus");
-            // CH10 (revue de Camille, à Haussman) : la capacité « Détecter et réparer les fuites » sert deux étapes, le processus
-            // remonte donc sous les deux. Le test changera avec la décision de Haussman.
-            Equal("De l'incident à la remise en service › Détecter ; De l'incident à la remise en service › Intervenir", Places(fuite), "places, CH10 compris");
+            // CH10, voie (a) : « Intervenir sur une fuite » réalise « Réparer les fuites », qui ne sert que l'étape Intervenir.
+            Equal("De l'incident à la remise en service › Intervenir", Places(fuite), "CH10 : une seule place");
             True(g.Process(Id("ONDINE")) is null, "une application n'est pas un processus");
         });
         Test("jeu Hydréane, EV-06 : 7 processus hors chaîne, avec leur capacité de premier niveau (C8)", () =>
@@ -99,7 +107,9 @@ public static class ExampleDatasetTests
             Equal(7, g.OffChain.Count, "hors chaîne, après descente");
             Equal(4, g.OffChain.Count(p => p.TopCapability == "Gérer les ressources"), "support");
             Equal(3, g.OffChain.Count(p => p.TopCapability == "Gérer le patrimoine et les travaux"), "patrimoine");
-            True(!g.NatureKnown && g.OffChain.All(p => p.Nature is null), "capacite.nature pas encore posée : une seule liste");
+            True(g.NatureKnown, "capacite.nature posée sur les capacités de premier niveau (note de Haussman du 28/11, §2)");
+            Equal(4, g.OffChain.Count(p => p.Nature == "support"), "C8 : 4 processus de support");
+            Equal(3, g.OffChain.Count(p => p.Nature == "cœur" && p.TopCapability == "Gérer le patrimoine et les travaux"), "C8 : 3 trous de patrimoine, pas du support");
             True(g.OffChain.All(p => !p.Name.StartsWith("Recevoir") && !p.Name.StartsWith("Rédiger")), "une étape de processus n'est pas hors chaîne");
         });
         Test("jeu Hydréane, EV-06 : lecteur « métier », pas de couche serveurs ni d'impact de serveur (C9)", () =>
