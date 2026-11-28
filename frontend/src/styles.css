@@ -113,6 +113,11 @@ td.actions a { margin-left: 12px; font-size: 12.5px; }
 .chev-wrap > .step.chevron { height: 64px; min-height: 0; display: flex; align-items: center; overflow: hidden; border: 0; border-radius: 0; clip-path: polygon(0 0, calc(100% - 21px) 0, 100% 50%, calc(100% - 21px) 100%, 0 100%, 21px 50%); padding: 4px 24px 4px 28px; }
 .skeleton .bar.title { width: 260px; height: 20px; margin-bottom: 10px; }
 .skeleton .bar.tall { height: 70px; }
+/* Panneau d'étape des chaînes (EV-06, §4.6) : une ligne par objet, le chemin en gris, l'action à droite. */
+.plist { list-style: none; margin: 0; padding: 0; }
+.plist li { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); }
+.plist .via { display: inline; }
+.plist .act { margin-left: auto; white-space: nowrap; }
 .tabs { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .tabs button { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 14px; margin-bottom: -1px; }
 .tabs button:hover { background: transparent; color: var(--ink); }

@@ -225,7 +225,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
       @if (layer() === 'processus') {
         <a class="name" [class.faded]="faded(i.capability)" [routerLink]="['/processus', i.id]">{{ i.name }}</a>
       } @else {
-        <a class="name" [class.faded]="faded(i.capability)" [class.carrier]="carries(s.id, i.id)" [routerLink]="[]" [queryParams]="designation(i.id)" queryParamsHandling="merge" [replaceUrl]="true">{{ i.name }}</a>
+        <a class="name" [class.faded]="faded(i.capability)" [class.carrier]="carries(s.id, i.id)" [class.designated]="impact()?.object?.id === i.id" [routerLink]="[]" [queryParams]="designation(i.id)" queryParamsHandling="merge" [replaceUrl]="true">{{ i.name }}</a>
       }
     </ng-template>
 
@@ -318,8 +318,10 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .line .it { display: inline-block; max-width: 100%; }
     .line .name { color: var(--ink); font-weight: 600; text-decoration: none; }
     .line .name:hover { text-decoration: underline; }
-    /* Porteur (§4.3) : le nom reste en ligne et le cadre est un contour, que Chromium trace autour du nom entier sur deux lignes. */
-    .line .name.carrier { font-weight: 700; outline: 1.5px solid var(--accent); outline-offset: 1px; border-radius: 3px; padding: 0 2px; }
+    /* Porteur (§4.3, R5) : surligné comme au marqueur, en ligne, d'un seul passage sur deux lignes ; le « · » reste collé.
+       Le cadre est réservé à l'objet désigné, s'il figure dans la ligne. */
+    .line .name.carrier { color: var(--accent); background: var(--accent-soft, #e0eef2); padding: 0 3px; border-radius: 3px; box-decoration-break: clone; }
+    .line .name.designated { outline: 1.5px solid var(--accent); outline-offset: 1px; }
     .line .more, .line .ind { display: block; }
     .via { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
     .line .via { display: inline; }
@@ -329,10 +331,6 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .panel-head { display: flex; justify-content: space-between; align-items: center; }
     .panel dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
     .panel dt { color: var(--muted); }
-    .plist { list-style: none; margin: 0; padding: 0; }
-    .plist li { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); }
-    .plist .via { display: inline; }
-    .plist .act { margin-left: auto; white-space: nowrap; }
     .narrow { display: none; }
     .ncard { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
     .ncard.hit { border: 2px solid var(--accent); }
@@ -342,7 +340,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .nlabel { font-size: 12px; color: var(--muted); font-weight: 600; margin: 4px 0; }
     .down { text-align: center; color: var(--muted); line-height: 1.6; }
     @media (max-width: 640px) { .scroll-x { display: none; } .narrow { display: block; } .settings .pick { min-width: 0; width: 100%; } .tabs, fieldset.segmented { display: none; } .nsel { display: block; } }
-    @media print { .step, .tband { print-color-adjust: exact; } th button.step { display: flex !important; } .print { display: inline; } .line .ind.print { display: block; } .panel { display: none; } .narrow { display: none !important; } .scroll-x { display: block !important; } }
+    @media print { .line .name.carrier { text-decoration: underline 2px var(--accent); text-underline-offset: 2px; } .step, .tband { print-color-adjust: exact; } th button.step { display: flex !important; } .print { display: inline; } .line .ind.print { display: block; } .panel { display: none; } .narrow { display: none !important; } .scroll-x { display: block !important; } }
   `,
 })
 export class ChainsPage {
