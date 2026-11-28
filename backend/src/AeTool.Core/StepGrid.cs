@@ -63,6 +63,10 @@ public sealed class StepGrid
     public const string Capacities = "capacites", Processes = "processus", Applications = "applications", Servers = "serveurs", Projects = "projets";
     public const string Who = "qui", Data = "donnees";
     public const string NatureProperty = "capacite.nature";
+    /// <summary>Origine d'une application (`asset.origin`) ; « SaaS » : elle tourne chez son éditeur.</summary>
+    public const string OriginProperty = "asset.origin";
+    /// <summary>Ligne Serveurs d'un processus : <c>ViaKind</c> d'une application hébergée chez son éditeur, ou sans hébergement connu.</summary>
+    public const string HostedByVendor = "editeur", HostingUnknown = "inconnu";
     public static readonly string[] LayerKeys = { Capacities, Processes, Applications, Servers, Projects };
 
     private readonly Repository _repo;
@@ -70,6 +74,7 @@ public sealed class StepGrid
     private readonly ILookup<string, Relationship> _from, _to;
     private readonly HashSet<string> _chains, _processes, _capabilities, _apps, _projects, _who, _data, _decomposition, _sequence;
     private readonly Dictionary<string, List<string>> _hostsOfApp = new();
+    private HostedApplications? _hosting;
     private readonly Dictionary<string, string> _parentCapability = new();
 
     public bool ServersAvailable { get; }
@@ -99,7 +104,7 @@ public sealed class StepGrid
         ServersAvailable = repo.Scope is null;
         if (ServersAvailable)
         {
-            var hosting = new HostedApplications(repo);
+            var hosting = _hosting = new HostedApplications(repo);
             foreach (var host in repo.ActiveObjects.Where(o => hosting.IsHost(o.Id) && _m.ConceptOf(o.TypeKey) is "Node" or "Device"))
                 foreach (var app in hosting.Of(host.Id))
                     (_hostsOfApp.TryGetValue(app, out var l) ? l : _hostsOfApp[app] = new List<string>()).Add(host.Id);
@@ -288,7 +293,35 @@ public sealed class StepGrid
             [Data] = data.DistinctBy(d => d.Id + d.Via).OrderBy(d => d.Name, Text.Order).ToList(),
             [Applications] = Sorted(apps.Values).ToList(),
         };
+        if (ServersAvailable) layers[Servers] = ProcessServers(apps.Keys);
         return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers);
+    }
+
+    /// <summary>
+    /// Ligne Serveurs d'une étape (EV-06 point 3, note de Haussman du 28/11, règle validée) : les serveurs qui portent ses
+    /// applications (règle `HostedApplications`), « via » l'application. Une application SaaS (`asset.origin`) est
+    /// « hébergée chez l'éditeur », ce qui prime sur un nœud modélisé ; <c>Id</c> est alors ce nœud s'il existe, sinon vide.
+    /// Une application sans hébergement connu donne une entrée « inconnu » : l'écran dit « Non renseigné ». Un tiers qui
+    /// n'est pas l'éditeur (infogérance, cloud loué) passe par ses serveurs modélisés.
+    /// </summary>
+    private List<StepItem> ProcessServers(IEnumerable<string> apps)
+    {
+        var servers = new List<StepItem>();
+        foreach (var a in apps)
+        {
+            var all = _hostsOfApp.GetValueOrDefault(a) ?? new List<string>();
+            // Le serveur le plus proche : une grappe qui agrège la machine virtuelle de l'application n'est pas redite (C16).
+            var hosts = all.Where(h => !all.Any(o => o != h && _hosting!.Scope(h).Contains(o))).ToList();
+            if (string.Equals(Obj(a).Get(OriginProperty)?.Trim(), "SaaS", StringComparison.OrdinalIgnoreCase))
+                servers.Add(new StepItem(hosts.FirstOrDefault() ?? "", "hébergé chez l'éditeur", "", Obj(a).Name, HostedByVendor, a));
+            else if (hosts.Count == 0)
+                servers.Add(new StepItem("", "", "", Obj(a).Name, HostingUnknown, a));
+            else
+                servers.AddRange(hosts.Select(h => Item(h, Obj(a).Name, "application", a)));
+        }
+        // Serveurs nommés d'abord, puis chez l'éditeur, puis les inconnus.
+        return servers.OrderBy(i => i.ViaKind == HostedByVendor ? 1 : i.ViaKind == HostingUnknown ? 2 : 0)
+            .ThenBy(i => i.Name, Text.Order).ThenBy(i => i.Via, Text.Order).ToList();
     }
 
     /// <summary>Un processus seul (§4.5) ; null si l'identifiant n'est pas un processus actif.</summary>

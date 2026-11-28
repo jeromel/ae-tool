@@ -127,6 +127,18 @@ public static class ExampleDatasetTests
             var fuite = g.Process(Id("Intervenir sur une fuite"))!;
             Equal("Réparer les fuites (Distribuer l'eau)", Read(fuite.Capabilities), "CH10 : réalise Réparer les fuites");
         });
+        Test("jeu Hydréane, EV-06 point 3 : ligne Serveurs du DICT, serveurs modélisés et hébergement chez l'éditeur (C16)", () =>
+        {
+            var dict = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            string Read(StepColumn c) => string.Join(", ", c.Layers[StepGrid.Servers].Select(i => i.ViaKind == StepGrid.HostingUnknown ? $"inconnu ({i.Via})" : $"{i.Name} ({i.Via})"));
+            Equal("Recevoir la déclaration : hébergé chez l'éditeur (DICT Express) | Localiser les réseaux concernés : VM-SIG-01 (ATLAS SIG) | Rédiger la réponse : hébergé chez l'éditeur (DICT Express) | Envoyer la réponse : hébergé chez l'éditeur (DICT Express)",
+                string.Join(" | ", dict.Columns.Select(c => c.Name + " : " + Read(c))), "C16");
+            var editeur = dict.Columns[0].Layers[StepGrid.Servers].Single();
+            Equal("Hébergement éditeur DICT Express", repo.Objects[editeur.Id].Name, "le lien mène au nœud d'hébergement modélisé");
+            var renouv = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Programmer le renouvellement des réseaux").Id)!;
+            Equal("VM-SIG-01 (ATLAS SIG), hébergé chez l'éditeur (PATRIMO), inconnu (MODHYD)", Read(renouv.Columns.Single()), "serveur, SaaS sans nœud, hébergement inconnu");
+            Equal("", renouv.Columns.Single().Layers[StepGrid.Servers][1].Id, "SaaS sans nœud modélisé : rien à ouvrir");
+        });
         Test("jeu Hydréane, EV-06 : une chaîne sans étapes range ses colonnes dans l'ordre alphabétique français (E6)", () =>
         {
             var chain = new StepGrid(repo).Chains.Single(c => !c.HasSteps && c.Columns.Any(col => col.Name.StartsWith("Épurer")));
@@ -150,6 +162,8 @@ public static class ExampleDatasetTests
             var g = new StepGrid(ReadScope.Project(repo));
             True(!g.ServersAvailable, "couche serveurs absente");
             True(g.Chains.SelectMany(c => c.Columns).All(c => !c.Layers.ContainsKey(StepGrid.Servers)), "aucune cellule serveurs");
+            var dict = g.Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            True(dict.Columns.All(c => !c.Layers.ContainsKey(StepGrid.Servers)), "C17 : pas de ligne Serveurs sur le processus");
         });
         Test("jeu Hydréane : rejeu du modèle sans écart", () =>
         {

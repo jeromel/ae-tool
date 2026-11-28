@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
+import { ScopeNote } from '../scope-note';
 import { DATA_ROWS, LAYER_LABELS, type StepItem, dataRow, noPlaceText, triggerText, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; }
@@ -21,7 +22,7 @@ interface Detail {
  * applications.
  */
 @Component({
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [RouterLink, NgTemplateOutlet, ScopeNote],
   // Impression en paysage (C13, recette de la 0.15.39) : en portrait, « Localiser les réseaux concernés » débordait du chevron.
   host: { class: 'print-landscape' },
   template: `
@@ -56,6 +57,7 @@ interface Detail {
       @if (!d.hasSteps) { <p class="muted small">Étapes non renseignées : ce processus est décrit d'un seul bloc.</p> }
       @else if (!d.ordered) { <p class="muted small">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
 
+      @if (!servers()) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
       <section class="card grid-card">
         <div class="scroll-x">
           <table [class.band]="d.hasSteps && d.ordered">
@@ -75,7 +77,7 @@ interface Detail {
                   @for (s of d.columns; track s.id) {
                     <td>
                       @for (i of cell(s, l); track i.id + (i.via ?? '')) {
-                        <div class="item"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a>@if (via(i, l); as v) { <span class="via">{{ v }}</span> }</div>
+                        <ng-container *ngTemplateOutlet="itemTpl; context: { $implicit: i, l: l, s: s }" />
                       } @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
                     </td>
                   }
@@ -92,7 +94,7 @@ interface Detail {
               @for (l of rows(); track l) {
                 <div class="nlabel">{{ label(l) }}</div>
                 @for (i of cell(s, l); track i.id + (i.via ?? '')) {
-                  <div class="item"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a>@if (via(i, l); as v) { <span class="via">{{ v }}</span> }</div>
+                  <ng-container *ngTemplateOutlet="itemTpl; context: { $implicit: i, l: l, s: s }" />
                 } @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
               }
             </div>
@@ -108,6 +110,18 @@ interface Detail {
         @for (k of [1, 2, 3]; track k) { <div class="row-bars">@for (b of [1, 2, 3, 4]; track b) { <div class="bar"></div> }</div> }
       </div>
     }
+    <!-- Un objet de la grille. Ligne Serveurs (EV-06 point 3, forme de Camille) : « hébergé chez l'éditeur » en texte normal,
+         lié au nœud d'hébergement s'il est modélisé ; hébergement inconnu : « Non renseigné », comme Lit et Écrit. -->
+    <ng-template #itemTpl let-i let-l="l" let-s="s">
+      <div class="item">
+        @if (i.viaKind === 'inconnu') {
+          <ng-container *ngTemplateOutlet="gap; context: { $implicit: i.viaId }" />
+        } @else if (i.id) {
+          <a [routerLink]="['/objets', i.id]">{{ i.name }}</a>
+        } @else { {{ i.name }} }
+        @if (via(i, l, s); as v) { <span class="via">{{ v }}</span> }
+      </div>
+    </ng-template>
     <ng-template #gap let-id><span class="gap">Non renseigné@if (editor()) {<span class="no-print"> · <a [routerLink]="['/objets', id]">Renseigner</a></span>}</span></ng-template>
   `,
   styles: `
@@ -144,11 +158,13 @@ export class ProcessPage {
   noPlace = computed(() => noPlaceText(this.detail()?.offChain?.nature));
   /** « Rattacher » et « Renseigner » : pour qui peut modifier, jamais pour le lecteur ni à l'impression (E7). */
   editor = computed(() => this.session.can('contributeur'));
+  /** Ligne Serveurs (EV-06 point 3) : servie par l'API sauf au lecteur « métier » (décision 012, C17), qui a le bandeau. */
+  servers = computed(() => (this.detail()?.columns ?? []).some((c) => 'serveurs' in c.layers));
   /** Qui, données lues, données écrites (E12), « Utilise » seulement si le modèle tait le sens d'un accès, applications. */
   rows = computed(() => {
     const cols = this.detail()?.columns ?? [];
     const unknown = cols.some((c) => dataRow(c.layers['donnees'] ?? [], 'utilise').length > 0);
-    return ['qui', 'lit', 'ecrit', ...(unknown ? ['utilise'] : []), 'applications'];
+    return ['qui', 'lit', 'ecrit', ...(unknown ? ['utilise'] : []), 'applications', ...(this.servers() ? ['serveurs'] : [])];
   });
 
   constructor() {
@@ -167,8 +183,9 @@ export class ProcessPage {
     return l in DATA_ROWS ? dataRow(s.layers['donnees'] ?? [], l) as StepItem[] : s.layers[l] ?? [];
   }
   trigger(t: StepItem): string { return triggerText(t, this.detail()?.columns[0]?.name ?? null); }
-  /** Données : le sens est la ligne, rien à ajouter ; applications : « via le service … ». */
-  via(i: StepItem, layer: string): string | null {
+  /** Serveurs : « via {application} » seulement si l'étape en a plusieurs (forme de Camille). Données : le sens est la ligne, rien à ajouter ; applications : « via le service … ». */
+  via(i: StepItem, layer: string, s: Column): string | null {
+    if (layer === 'serveurs') return (s.layers['applications']?.length ?? 0) > 1 && i.via ? `via ${i.via}` : null;
     return layer in DATA_ROWS ? null : viaText(i);
   }
 }
