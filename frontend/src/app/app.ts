@@ -204,6 +204,9 @@ export class App {
     if (!this.session.user()) return;
     // Mot de passe temporaire : le serveur refuse tout sauf le compte ; pas de bandeau.
     if (this.session.user()?.mustChangePassword) return this.states.set([]);
+    // Lecteur « métier » : les trajectoires lui sont fermées (décision 012) ; ne pas les demander (revue du 28/11 : un 403
+    // par page dans la console).
+    if (this.session.business()) return this.states.set([]);
     try {
       this.states.set(await this.api.get('/trajectoires/etats'));
     } catch {

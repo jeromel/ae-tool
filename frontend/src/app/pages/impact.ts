@@ -31,6 +31,7 @@ type Side = 'aval' | 'amont';
       </div>
     </div>
 
+    @if (missing()) { <div class="error" role="alert">Cet objet n'existe pas, ou n'est pas visible pour votre accès.</div> }
     @if (subject(); as s) {
       @if (loading()) {
         <div class="card muted">Recherche des relations…</div>
@@ -147,6 +148,8 @@ export class ImpactPage {
   objet = input<string>();
   depth = signal(3);
   subject = signal<Brief | null>(null);
+  /** Objet demandé par l'adresse, introuvable ou hors du périmètre de l'accès (revue du 28/11) : on le dit. */
+  missing = signal(false);
   reached = signal<ReachedItem[]>([]);
   loading = signal(false);
   types = signal<Record<string, TypeInfo>>({});
@@ -219,10 +222,12 @@ export class ImpactPage {
       this.open.set(new Set());
       if (!id) {
         this.subject.set(null);
+        this.missing.set(false);
         return this.reached.set([]);
       }
       this.loading.set(true);
-      this.api.get(`/objects/${id}`).then((o) => this.subject.set(o.brief)).catch(() => this.subject.set(null));
+      this.missing.set(false);
+      this.api.get(`/objects/${id}`).then((o) => this.subject.set(o.brief)).catch(() => { this.subject.set(null); this.missing.set(true); });
       this.api.get<ReachedItem[]>(`/analysis/impact/${id}?depth=${depth}&direction=tous`)
         .then((r) => this.reached.set(r))
         .catch(() => this.reached.set([]))

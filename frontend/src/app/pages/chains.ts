@@ -53,6 +53,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     @if (grid() && !grid()!.serversAvailable) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
     @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
 
+    @if (missing()) { <div class="impact-line error" role="alert">L'objet désigné n'existe pas, ou n'est pas visible pour votre accès.</div> }
     @if (impact(); as im) {
       <div class="impact-line" role="status">
         @if (im.layer) {
@@ -357,6 +358,8 @@ export class ChainsPage {
 
   grid = signal<Grid | null>(null);
   impact = signal<Impact | null>(null);
+  /** Objet désigné par l'adresse, introuvable ou hors du périmètre de l'accès (revue du 28/11) : on le dit. */
+  missing = signal(false);
   error = signal('');
   meta = signal<any>(null);
   panel = signal<{ chainId: string; columnId: string } | null>(null);
@@ -402,8 +405,9 @@ export class ChainsPage {
     this.api.get('/chaines').then((g) => this.grid.set(g)).catch((e) => this.error.set((e as Error).message));
     effect(() => {
       const id = this.objet();
-      if (!id) { this.impact.set(null); return; }
-      this.api.get(`/chaines/impact/${encodeURIComponent(id)}`).then((r) => this.impact.set(r)).catch(() => this.impact.set(null));
+      if (!id) { this.impact.set(null); this.missing.set(false); return; }
+      this.missing.set(false);
+      this.api.get(`/chaines/impact/${encodeURIComponent(id)}`).then((r) => this.impact.set(r)).catch(() => { this.impact.set(null); this.missing.set(true); });
     });
   }
 
