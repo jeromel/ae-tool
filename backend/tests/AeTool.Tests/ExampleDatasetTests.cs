@@ -139,6 +139,38 @@ public static class ExampleDatasetTests
             Equal("VM-SIG-01 (ATLAS SIG), hébergé chez l'éditeur (PATRIMO), inconnu (MODHYD)", Read(renouv.Columns.Single()), "serveur, SaaS sans nœud, hébergement inconnu");
             Equal("", renouv.Columns.Single().Layers[StepGrid.Servers][1].Id, "SaaS sans nœud modélisé : rien à ouvrir");
         });
+        Test("jeu Hydréane, EV-06 : l'impact hors chaîne voit ce que montre l'écran du processus, service applicatif compris (I1, I2)", () =>
+        {
+            var g = new StepGrid(repo);
+            var missing = new List<string>();
+            foreach (var p in g.OffChain)
+            {
+                var detail = g.Process(p.Id)!;
+                foreach (var col in detail.Columns)
+                {
+                    var step = detail.HasSteps ? col.Id : null;
+                    bool Seen(string objectId) => g.TouchedOffChainSteps(objectId).Any(t => t.ProcessId == p.Id && t.StepId == step);
+                    foreach (var a in col.Layers[StepGrid.Applications].Where(a => !Seen(a.Id))) missing.Add($"{p.Name} › {col.Name} : {a.Name}");
+                    foreach (var h in col.Layers[StepGrid.Servers].Where(h => h.Id != "" && h.ViaKind != StepGrid.HostedByVendor && !Seen(h.Id))) missing.Add($"{p.Name} › {col.Name} : {h.Name}");
+                }
+            }
+            Equal("", string.Join(" ; ", missing), "I1 : rien de ce que l'écran montre ne manque à l'impact");
+        });
+        Test("jeu Hydréane, EV-06 : une étape servie seulement par un service applicatif est touchée par le serveur de l'application (I2)", () =>
+        {
+            // Dans Hydréane, Localiser est servi par ATLAS SIG directement et par « Consultation de la cartographie » : le
+            // service redouble le lien direct. On retire le lien direct, dans une copie : il ne reste que le service.
+            var xml = File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"));
+            var direct = xml.Split('\n').Single(l => l.Contains("identifier=\"id-hyd-r-dict-sert-localiser-a2c81e\""));
+            var copy = new Repository();
+            using (var s2 = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml.Replace(direct + "\n", "")))) ArchimateExchange.Import(s2, copy);
+            var g = new StepGrid(copy);
+            var localiser = g.ProcessViews.Single(v => v.Name == "Répondre à une déclaration de travaux").Columns.Single(c => c.Name == "Localiser les réseaux concernés");
+            Equal("ATLAS SIG via le service", string.Join(", ", localiser.Layers[StepGrid.Applications].Select(a => $"{a.Name} via le {a.ViaKind}")), "l'écran : ATLAS SIG par le service seulement");
+            var vm = copy.ActiveObjects.Single(o => o.Name == "VM-SIG-01").Id;
+            True(g.TouchedOffChainSteps(vm).Any(t => t.StepName == "Localiser les réseaux concernés"), "I2 : l'impact de VM-SIG-01 touche Localiser");
+            True(g.TouchedOffChainSteps(copy.ActiveObjects.Single(o => o.Name == "ATLAS SIG").Id).Any(t => t.StepName == "Localiser les réseaux concernés"), "I2 : l'impact d'ATLAS SIG aussi");
+        });
         Test("jeu Hydréane, EV-06 : une chaîne sans étapes range ses colonnes dans l'ordre alphabétique français (E6)", () =>
         {
             var chain = new StepGrid(repo).Chains.Single(c => !c.HasSteps && c.Columns.Any(col => col.Name.StartsWith("Épurer")));

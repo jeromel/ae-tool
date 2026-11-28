@@ -75,6 +75,7 @@ public sealed class StepGrid
     private readonly HashSet<string> _chains, _processes, _capabilities, _apps, _projects, _who, _data, _decomposition, _sequence;
     private readonly Dictionary<string, List<string>> _hostsOfApp = new();
     private HostedApplications? _hosting;
+    private readonly Dictionary<string, StepColumn> _processColumns = new();
     private readonly Dictionary<string, string> _parentCapability = new();
 
     public bool ServersAvailable { get; }
@@ -271,7 +272,13 @@ public sealed class StepGrid
     /// Colonne d'une étape de processus (grille ratifiée du 26/11, C7) : qui la porte, quelles données elle lit ou écrit (le
     /// sens toujours dit), quelles applications la servent (directement, ou par un service applicatif, « via » le service).
     /// </summary>
-    private StepColumn ProcessColumn(string step)
+    private StepColumn ProcessColumn(string step) =>
+        _processColumns.TryGetValue(step, out var c) ? c : _processColumns[step] = BuildProcessColumn(step);
+
+    /// <summary>Applications d'une colonne de processus, telles que l'écran les montre : directes et par un service applicatif.</summary>
+    private IEnumerable<string> AppsAt(string step) => ProcessColumn(step).Layers[Applications].Select(i => i.Id);
+
+    private StepColumn BuildProcessColumn(string step)
     {
         var who = Linked(step).Where(x => Is(x, _who)).Select(x => Item(x));
         var data = new List<StepItem>();
@@ -404,8 +411,7 @@ public sealed class StepGrid
         if (layer is not (Applications or Servers)) return new List<string>();
         var apps = layer == Applications ? new HashSet<string> { objectId }
             : _hostsOfApp.Where(kv => kv.Value.Contains(objectId)).Select(kv => kv.Key).ToHashSet();
-        return OffChain.Where(p => Linked(p.Id).Any(apps.Contains)
-            || (ProcessViews.SingleOrDefault(v => v.Id == p.Id)?.Columns.Any(c => Linked(c.Id).Any(apps.Contains)) ?? false)).Select(p => p.Id).ToList();
+        return TouchedOffChainSteps(objectId).Select(t => t.ProcessId).Distinct().ToList();
     }
 
     /// <summary>
@@ -420,14 +426,16 @@ public sealed class StepGrid
         if (layer is not (Applications or Servers)) return result;
         var apps = layer == Applications ? new HashSet<string> { objectId }
             : _hostsOfApp.Where(kv => kv.Value.Contains(objectId)).Select(kv => kv.Key).ToHashSet();
-        List<StepItem> Via(IEnumerable<string> linked) => layer == Servers
-            ? linked.Where(apps.Contains).Distinct().Select(id => Item(id)).OrderBy(i => i.Name, Text.Order).ToList()
+        // Lu dans les colonnes déjà calculées, comme Touched côté chaîne : une application venue d'un service applicatif
+        // compte, puisque l'écran du processus la montre (constat de Colbert, demande de Haussman du 28/11, I1 et I2).
+        List<StepItem> Via(string column) => layer == Servers
+            ? AppsAt(column).Where(apps.Contains).Distinct().Select(id => Item(id)).OrderBy(i => i.Name, Text.Order).ToList()
             : new List<StepItem>();
         foreach (var p in OffChain)
         {
-            var steps = ProcessViews.SingleOrDefault(v => v.Id == p.Id)?.Columns.Where(c => Linked(c.Id).Any(apps.Contains)).ToList() ?? new();
-            foreach (var c in steps) result.Add(new TouchedProcess(p.Id, c.Id, c.Name, Via(Linked(c.Id))));
-            if (steps.Count == 0 && Linked(p.Id).Any(apps.Contains)) result.Add(new TouchedProcess(p.Id, null, null, Via(Linked(p.Id))));
+            var steps = ProcessViews.SingleOrDefault(v => v.Id == p.Id)?.Columns.Where(c => AppsAt(c.Id).Any(apps.Contains)).ToList() ?? new();
+            foreach (var c in steps) result.Add(new TouchedProcess(p.Id, c.Id, c.Name, Via(c.Id)));
+            if (steps.Count == 0 && AppsAt(p.Id).Any(apps.Contains)) result.Add(new TouchedProcess(p.Id, null, null, Via(p.Id)));
         }
         return result;
     }
