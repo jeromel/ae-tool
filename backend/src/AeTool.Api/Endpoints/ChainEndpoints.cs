@@ -37,7 +37,7 @@ public static class ChainEndpoints
             return Results.Ok(new
             {
                 Object = Dto.Brief(repo, o), Layer = g.ImpactLayer(id),
-                Steps = g.Touched(id), OffChain = g.TouchedOffChain(id),
+                Steps = g.Touched(id), OffChain = g.TouchedOffChain(id), OffChainSteps = g.TouchedOffChainSteps(id),
             });
         }));
     }

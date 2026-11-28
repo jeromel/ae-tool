@@ -33,10 +33,10 @@ interface Detail {
             @if (!last) { <span class="muted"> · </span> }
           }
         } @else {
-          {{ noPlace().text }}@if (noPlace().attach) { · <a [routerLink]="['/objets', d.id]">Rattacher</a> }
+          {{ noPlace().text }}@if (noPlace().attach) { <span class="no-print"> · <a [routerLink]="['/objets', d.id]">Rattacher</a></span> }
         }
       </p>
-      <p class="links"><a [routerLink]="['/objets', d.id]">Ouvrir la carte</a></p>
+      <p class="links no-print"><a [routerLink]="['/objets', d.id]">Ouvrir la carte</a></p>
       @if (!d.hasSteps) { <p class="muted small">Étapes non renseignées : ce processus est décrit d'un seul bloc.</p> }
       @else if (!d.ordered) { <p class="muted small">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
 
@@ -60,7 +60,7 @@ interface Detail {
                     <td>
                       @for (i of s.layers[l]; track i.id + (i.via ?? '')) {
                         <div class="item"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a>@if (via(i, l); as v) { <span class="via">{{ v }}</span> }</div>
-                      } @empty { <span class="gap">Non renseigné · <a [routerLink]="['/objets', s.id]">Renseigner</a></span> }
+                      } @empty { <span class="gap">Non renseigné<span class="no-print"> · <a [routerLink]="['/objets', s.id]">Renseigner</a></span></span> }
                     </td>
                   }
                 </tr>
@@ -77,7 +77,7 @@ interface Detail {
                 <div class="nlabel">{{ label(l) }}</div>
                 @for (i of s.layers[l]; track i.id + (i.via ?? '')) {
                   <div class="item"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a>@if (via(i, l); as v) { <span class="via">{{ v }}</span> }</div>
-                } @empty { <span class="gap">Non renseigné · <a [routerLink]="['/objets', s.id]">Renseigner</a></span> }
+                } @empty { <span class="gap">Non renseigné<span class="no-print"> · <a [routerLink]="['/objets', s.id]">Renseigner</a></span></span> }
               }
             </div>
             @if (d.ordered && !last) { <div class="down" aria-hidden="true">▼</div> }
@@ -110,10 +110,7 @@ interface Detail {
     .item { font-size: 13px; margin-bottom: 4px; }
     .via { display: block; color: var(--muted); font-size: 11.5px; }
     .gap { color: var(--muted); font-size: 12.5px; }
-    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .skeleton { padding: 14px; }
-    .skeleton .row-bars { display: flex; gap: 8px; margin-bottom: 8px; }
-    .skeleton .bar { background: #e6eced; border-radius: 6px; height: 40px; flex: 1; }
     .narrow { display: none; }
     .ncard { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
     .nlabel { font-size: 12px; color: var(--muted); font-weight: 600; margin: 6px 0 2px; }
@@ -142,9 +139,12 @@ export class ProcessPage {
   }
 
   label(l: string): string { return LAYER_LABELS[l] ?? l; }
-  /** Données : le sens, en symbole et en mot (« ✎ écrit », « ◉ lu ») ; applications : « via le service … ». */
+  /**
+   * Données : le sens en toutes lettres, « écrit » ou « lu » (CH8 : ✎ et ◉ sont des carrés vides selon la police ; un
+   * visiteur lit un mot, pas un symbole) ; applications : « via le service … ».
+   */
   via(i: StepItem, layer: string): string | null {
-    if (layer === 'donnees') return i.via ? (i.via === 'écrit' ? '✎ ' : '◉ ') + i.via : null;
+    if (layer === 'donnees') return i.via;
     return viaText(i);
   }
 }

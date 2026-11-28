@@ -155,6 +155,9 @@ code { font-family: Consolas, 'Courier New', monospace; background: #fff; paddin
 
 /* Lot B1a : écran du métamodèle (onglets types, relations, propriétés, transcodification). */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Squelette de chargement (chaînes, processus) : des barres grises à la place du contenu. */
+.skeleton .row-bars { display: flex; gap: 8px; margin-bottom: 8px; }
+.skeleton .bar { background: #e6eced; border-radius: 6px; height: 34px; flex: 1; }
 .mm-split { display: flex; gap: 16px; align-items: flex-start; }
 .mm-main { flex: 1; min-width: 0; margin-bottom: 0; }
 .mm-aside { width: 400px; flex: none; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; margin-bottom: 0; }

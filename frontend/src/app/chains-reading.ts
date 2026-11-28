@@ -30,13 +30,15 @@ export function stepsByChain(steps: { chainId: string }[]): Map<string, number> 
 }
 
 /**
- * Onglet ouvert (revue §4.1) : celui de l'adresse s'il existe ; sinon, avec un objet désigné, la première chaîne touchée ;
- * sinon la première chaîne (ordre de la carte des capacités) ; sans chaîne, « Hors chaîne ».
+ * Onglet ouvert (revue §4.1) : celui de l'adresse s'il existe ; sinon, avec un objet désigné, la première chaîne touchée,
+ * puis « Hors chaîne » s'il n'y touche que des processus hors chaîne (E9) ; sinon la première chaîne (ordre de la carte des capacités) ; sans chaîne, « Hors chaîne ».
  */
-export function openChain(chainIds: string[], wanted: string | null | undefined, touched: Map<string, number>, hasOffChain: boolean): string | null {
+export function openChain(chainIds: string[], wanted: string | null | undefined, touched: Map<string, number>, hasOffChain: boolean, offTouched = false): string | null {
   if (wanted && (chainIds.includes(wanted) || (wanted === OFF_CHAIN && hasOffChain))) return wanted;
   const firstTouched = chainIds.find((id) => (touched.get(id) ?? 0) > 0);
   if (firstTouched) return firstTouched;
+  // E9 : l'objet ne touche que des processus hors chaîne, on ouvre cet onglet-là.
+  if (offTouched && hasOffChain) return OFF_CHAIN;
   return chainIds[0] ?? (hasOffChain ? OFF_CHAIN : null);
 }
 
@@ -74,10 +76,21 @@ export function emptyText(layer: string): { text: string; link: boolean } {
   }
 }
 
-/** Résumé de l'impact : il compte les étapes, pas les applications (maquette §3). */
-export function touchedSummary(name: string, typeLabel: string, steps: number, chains: number): string {
-  if (steps === 0) return `${name} ne touche aucune étape : aucune de ses applications ne porte une capacité rattachée à une chaîne ou à un processus.`;
-  return `${name} · ${typeLabel} — touche ${steps} ${steps > 1 ? 'étapes' : 'étape'} dans ${chains} ${chains > 1 ? 'chaînes' : 'chaîne'}.`;
+/**
+ * Résumé de l'impact : il compte les étapes, pas les applications (maquette §3), et les processus hors chaîne touchés
+ * (revue du 28/11, E9 : « ne touche aucune étape » mentait quand l'onglet Hors chaîne en comptait deux).
+ */
+export function touchedSummary(name: string, typeLabel: string, steps: number, chains: number, offChain = 0): string {
+  const off = offChain > 0 ? `${offChain} ${offChain > 1 ? 'processus hors chaîne' : 'processus hors chaîne'}` : '';
+  if (steps === 0 && offChain === 0) return `${name} ne touche aucune étape : aucune de ses applications ne porte une capacité rattachée à une chaîne ou à un processus.`;
+  if (steps === 0) return `${name} · ${typeLabel} — ne touche aucune chaîne ; touche ${off}.`;
+  return `${name} · ${typeLabel} — touche ${steps} ${steps > 1 ? 'étapes' : 'étape'} dans ${chains} ${chains > 1 ? 'chaînes' : 'chaîne'}${off ? ` et ${off}` : ''}.`;
+}
+
+/** Ce qu'un processus hors chaîne touché dit de l'impact (E9) : « Localiser les réseaux concernés, via ATLAS SIG ». */
+export function offTouchText(t: { stepName: string | null; via: { name: string }[] }): string {
+  const via = t.via.length ? `via ${t.via.map((v) => v.name).join(', ')}` : '';
+  return [t.stepName ?? 'le processus entier', via].filter(Boolean).join(', ');
 }
 
 /**
@@ -96,24 +109,21 @@ export function domainQuery(current: string | null, clicked: string): Record<str
 }
 
 /**
- * Ligne d'une couche sous une étape (revue de Camille, 27/11, §4.2) : les noms dédoublonnés, directs d'abord ; les
- * indirects regroupés en fin de cellule par nature (« + 4 par processus »), le chemin restant dans le panneau d'étape.
- * Pour les serveurs et les projets, le « via » est le chemin normal (l'application, la capacité) : tous sont directs.
+ * Ligne d'une couche sous une étape (revue de Camille, 27/11, §4.2) : les noms dédoublonnés, directs d'abord ; ceux qui
+ * arrivent par un processus regroupés en fin de cellule (« + 4 par processus »), le chemin restant dans le panneau d'étape.
+ * Une sous-capacité fait partie de la capacité de l'étape, un service mène à son application : leurs objets sont directs
+ * (revue du 28/11, E10 : CAPTA sous Relever, C3). Pour les serveurs et les projets, tous sont directs.
  */
 export interface CellLine { direct: StepItem[]; indirect: { kind: string; label: string; items: StepItem[] }[]; }
 
 export function cellLine(items: StepItem[], layer: string): CellLine {
   const unique = (list: StepItem[]) => list.filter((i, k) => list.findIndex((j) => j.id === i.id) === k);
   const allDirect = layer === 'serveurs' || layer === 'projets';
-  const direct = unique(items.filter((i) => allDirect || !i.via));
+  const byProcess = (i: StepItem) => !allDirect && !!i.via && i.viaKind === 'processus';
+  const direct = unique(items.filter((i) => !byProcess(i)));
   const seen = new Set(direct.map((i) => i.id));
-  const indirect: CellLine['indirect'] = [];
-  for (const [kind, label] of [['processus', 'par processus'], ['capacite', 'par sous-capacité'], ['service', 'par service']]) {
-    const group = unique(items.filter((i) => !allDirect && i.via && i.viaKind === kind && !seen.has(i.id)));
-    group.forEach((i) => seen.add(i.id));
-    if (group.length) indirect.push({ kind, label, items: group });
-  }
-  return { direct, indirect };
+  const group = unique(items.filter((i) => byProcess(i) && !seen.has(i.id)));
+  return { direct, indirect: group.length ? [{ kind: 'processus', label: 'par processus', items: group }] : [] };
 }
 
 /** Au-delà de 6 noms directs : « + N autres » (revue §4.2). */

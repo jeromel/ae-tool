@@ -67,6 +67,20 @@ public static class ExampleDatasetTests
             Equal("Souscrire via Gérer les contrats d'abonnement ; Facturer via Facturer les consommations ; Encaisser via Encaisser et recouvrer", Read(g.Touched(projet)), "C6");
             Equal(0, g.Touched(repo.ActiveObjects.First(o => o.Name == "Facture").Id).Count, "une donnée n'a pas d'impact par étape dans cette livraison");
         });
+        Test("jeu Hydréane, EV-06 : un serveur qui ne touche aucune chaîne touche des processus hors chaîne, étape et chemin (E9)", () =>
+        {
+            var g = new StepGrid(repo);
+            var vm = repo.ActiveObjects.Single(o => o.Name == "VM-SIG-01").Id;
+            Equal(0, g.Touched(vm).Count, "aucune étape de chaîne");
+            string Read(TouchedProcess t) => g.OffChain.Single(p => p.Id == t.ProcessId).Name + (t.StepName is null ? "" : " › " + t.StepName)
+                + " via " + string.Join(",", t.Via.Select(v => v.Name));
+            Equal("Programmer le renouvellement des réseaux via ATLAS SIG ; Répondre à une déclaration de travaux › Localiser les réseaux concernés via ATLAS SIG",
+                string.Join(" ; ", g.TouchedOffChainSteps(vm).Select(Read)), "DICT : l'étape Localiser s'arrête, via ATLAS SIG");
+            Equal(2, g.TouchedOffChain(vm).Count, "2 processus hors chaîne touchés");
+            var dictExpress = repo.ActiveObjects.Single(o => o.Name == "DICT Express").Id;
+            Equal("Recevoir la déclaration,Rédiger la réponse,Envoyer la réponse",
+                string.Join(",", g.TouchedOffChainSteps(dictExpress).Where(t => t.StepName is not null).Select(t => t.StepName)), "une application : ses étapes, sans chemin");
+        });
         Test("jeu Hydréane, EV-06 : processus DICT en quatre étapes, qui, données avec le sens, applications (C7)", () =>
         {
             var dict = new StepGrid(repo).ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux");

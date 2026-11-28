@@ -175,6 +175,7 @@ export class App {
     this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) {
         this.inAdmin.set(isAdminUrl(e.urlAfterRedirects));
+        this.nav.navigated();
         this.refreshCount();
         this.refreshStates();
       }

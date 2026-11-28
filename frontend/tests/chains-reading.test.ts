@@ -1,7 +1,7 @@
 // Tests de chains-reading.ts (écran « Chaînes et processus », EV-06), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OFF_CHAIN, carriesImpact, chainDomains, noPlaceText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, openChain, stepsByChain, tabMark, touchedSummary, viaText } from '../src/app/chains-reading.ts';
+import { OFF_CHAIN, carriesImpact, chainDomains, noPlaceText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText } from '../src/app/chains-reading.ts';
 
 const I = (id: string, capability: string | null, via: string | null = null, viaKind: string | null = null) =>
   ({ id, name: id.toUpperCase(), typeLabel: 'Application', via, viaKind, viaId: null, capability });
@@ -29,6 +29,10 @@ test('cellule vide : « Renseigner » sauf pour les projets, qui ne sont pas un 
 test('résumé de l\'impact : il compte les étapes et les chaînes, accordés', () => {
   assert.equal(touchedSummary('VM-FACT-01', 'Serveur', 3, 1), 'VM-FACT-01 · Serveur — touche 3 étapes dans 1 chaîne.');
   assert.match(touchedSummary('VM-X', 'Serveur', 0, 0), /ne touche aucune étape/);
+  assert.equal(touchedSummary('VM-SIG-01', 'Serveur', 0, 0, 2), 'VM-SIG-01 · Serveur — ne touche aucune chaîne ; touche 2 processus hors chaîne.', 'E9');
+  assert.equal(touchedSummary('X', 'Serveur', 1, 1, 1), 'X · Serveur — touche 1 étape dans 1 chaîne et 1 processus hors chaîne.');
+  assert.equal(offTouchText({ stepName: 'Localiser les réseaux concernés', via: [{ name: 'ATLAS SIG' }] }), 'Localiser les réseaux concernés, via ATLAS SIG');
+  assert.equal(offTouchText({ stepName: null, via: [] }), 'le processus entier');
   assert.equal(moreDirectText(8), '+ 2 autres');
   assert.equal(moreDirectText(7), '+ 1 autre');
   assert.equal(moreDirectText(6), null);
@@ -52,8 +56,14 @@ test('C10 : chaque réglage ne touche que sa clé de l\'adresse ; changer de cou
 test('ligne d\'une couche : noms dédoublonnés, directs d\'abord, indirects regroupés par nature', () => {
   const items = [I('ondine', 'c1'), I('ondine', 'c2'), I('mee', 'c1', 'Souscrire', 'processus'), I('capta', 'c3', 'Relever', 'capacite'), I('mee', 'c2', 'Autre', 'processus')];
   const line = cellLine(items, 'applications');
-  assert.deepEqual(line.direct.map((i) => i.id), ['ondine'], 'ONDINE une seule fois');
-  assert.deepEqual(line.indirect.map((g) => [g.label, g.items.map((i) => i.id).join(',')]), [['par processus', 'mee'], ['par sous-capacité', 'capta']]);
+  assert.deepEqual(line.direct.map((i) => i.id), ['ondine', 'capta'], 'ONDINE une seule fois, CAPTA directe (E10)');
+  assert.deepEqual(line.indirect.map((g) => [g.label, g.items.map((i) => i.id).join(',')]), [['par processus', 'mee']]);
+});
+
+test('E10 : les applications d\'une sous-capacité ou d\'un service sont directes ; seul « par processus » se replie', () => {
+  const line = cellLine([I('capta', 'c3', 'Relever les compteurs', 'capacite'), I('atlas', 'c4', 'Consultation', 'service'), I('mee', 'c1', 'Souscrire', 'processus')], 'applications');
+  assert.deepEqual(line.direct.map((i) => i.id), ['capta', 'atlas'], 'CAPTA sous Relever (C3)');
+  assert.deepEqual(line.indirect.map((g) => g.kind), ['processus']);
 });
 
 test('serveurs et projets : le « via » est leur chemin normal, tous directs', () => {
@@ -84,6 +94,8 @@ test('onglet ouvert : celui de l\'adresse, sinon la première chaîne touchée, 
   assert.equal(openChain(ids, OFF_CHAIN, none, true), OFF_CHAIN);
   assert.equal(openChain(ids, OFF_CHAIN, none, false), 'ch-facture', 'pas d\'onglet Hors chaîne sans processus hors chaîne');
   assert.equal(openChain([], null, none, true), OFF_CHAIN);
+  assert.equal(openChain(ids, null, none, true, true), OFF_CHAIN, 'E9 : seuls des processus hors chaîne touchés');
+  assert.equal(openChain(ids, null, touched, true, true), 'ch-incident', 'une chaîne touchée passe avant');
   assert.equal(offMark(2), '● 2 touchés');
   assert.equal(offMark(0), null);
 });

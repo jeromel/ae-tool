@@ -31,6 +31,12 @@ public sealed record ProcessDetail(string Id, string Name, bool HasSteps, bool O
 /// <summary>Processus hors de toute chaîne ; <c>Nature</c> : celle de sa capacité de premier niveau (`capacite.nature`).</summary>
 public sealed record OffChainProcess(string Id, string Name, string? Nature, string? TopCapability);
 
+/// <summary>
+/// Un processus hors chaîne touché par l'objet désigné (revue de Camille du 28/11, E9) : l'étape qui s'arrête (absente si le
+/// processus n'est pas découpé ou si l'application le sert en entier) et le chemin (les applications d'un serveur).
+/// </summary>
+public sealed record TouchedProcess(string ProcessId, string? StepId, string? StepName, List<StepItem> Via);
+
 /// <summary>Une étape touchée par l'objet désigné, avec le chemin (les applications, serveurs ou capacités par où).</summary>
 public sealed record TouchedStep(string ChainId, string ColumnId, List<StepItem> Via);
 
@@ -349,6 +355,31 @@ public sealed class StepGrid
         if (layer is not (Applications or Servers)) return new List<string>();
         var apps = layer == Applications ? new HashSet<string> { objectId }
             : _hostsOfApp.Where(kv => kv.Value.Contains(objectId)).Select(kv => kv.Key).ToHashSet();
-        return OffChain.Where(p => Linked(p.Id).Any(apps.Contains)).Select(p => p.Id).ToList();
+        return OffChain.Where(p => Linked(p.Id).Any(apps.Contains)
+            || (ProcessViews.SingleOrDefault(v => v.Id == p.Id)?.Columns.Any(c => Linked(c.Id).Any(apps.Contains)) ?? false)).Select(p => p.Id).ToList();
+    }
+
+    /// <summary>
+    /// Détail de <see cref="TouchedOffChain"/> (E9) : pour chaque processus touché, les étapes où l'objet arrive, sinon le
+    /// processus entier ; « via » les applications quand l'objet est un serveur. Une question de la présentation DICT : « si
+    /// VM-SIG-01 tombe, quelle étape s'arrête ? ».
+    /// </summary>
+    public List<TouchedProcess> TouchedOffChainSteps(string objectId)
+    {
+        var layer = ImpactLayer(objectId);
+        var result = new List<TouchedProcess>();
+        if (layer is not (Applications or Servers)) return result;
+        var apps = layer == Applications ? new HashSet<string> { objectId }
+            : _hostsOfApp.Where(kv => kv.Value.Contains(objectId)).Select(kv => kv.Key).ToHashSet();
+        List<StepItem> Via(IEnumerable<string> linked) => layer == Servers
+            ? linked.Where(apps.Contains).Distinct().Select(id => Item(id)).OrderBy(i => i.Name, StringComparer.CurrentCulture).ToList()
+            : new List<StepItem>();
+        foreach (var p in OffChain)
+        {
+            var steps = ProcessViews.SingleOrDefault(v => v.Id == p.Id)?.Columns.Where(c => Linked(c.Id).Any(apps.Contains)).ToList() ?? new();
+            foreach (var c in steps) result.Add(new TouchedProcess(p.Id, c.Id, c.Name, Via(Linked(c.Id))));
+            if (steps.Count == 0 && Linked(p.Id).Any(apps.Contains)) result.Add(new TouchedProcess(p.Id, null, null, Via(Linked(p.Id))));
+        }
+        return result;
     }
 }

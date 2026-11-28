@@ -5,7 +5,7 @@ import { Api, Brief } from '../api';
 import { Session } from '../session';
 import { ObjectSearch } from '../object-search';
 import { ScopeNote } from '../scope-note';
-import { LAYER_LABELS, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
+import { LAYER_LABELS, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; capabilities: StepItem[]; layers: Record<string, StepItem[]>; }
 interface Chain { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; whole: Column | null; }
@@ -15,7 +15,7 @@ interface Grid {
   domainOf: Record<string, string>; chains: Chain[]; offChain: OffChain[];
 }
 interface Touched { chainId: string; columnId: string; via: StepItem[]; }
-interface Impact { object: Brief; layer: string | null; steps: Touched[]; offChain: string[]; }
+interface Impact { object: Brief; layer: string | null; steps: Touched[]; offChain: string[]; offChainSteps: { processId: string; stepName: string | null; via: StepItem[] }[]; }
 
 /**
  * Chaînes et processus (EV-06, maquette `maquette-chaines-couches-impact-camille`, reprise selon
@@ -57,8 +57,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
         } @else {
           Les étapes touchées se lisent à partir d'un serveur, d'une application ou d'un projet.
         }
-        <a [routerLink]="['/objets', im.object.id]">Ouvrir la carte</a>
-        <a routerLink="/impact" [queryParams]="{ objet: im.object.id }">Analyser l'impact</a>
+        <a class="no-print" [routerLink]="['/objets', im.object.id]">Ouvrir la carte</a>
+        <a class="no-print" routerLink="/impact" [queryParams]="{ objet: im.object.id }">Analyser l'impact</a>
       </div>
     }
 
@@ -83,6 +83,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
             <h2>{{ c.name }}</h2>
             @if (!c.hasSteps) { <span class="muted small">Étapes non renseignées : l'ordre affiché n'est pas un enchaînement</span> }
             @else if (!c.ordered) { <span class="muted small">Ordre incomplet : l'ordre affiché n'est pas un enchaînement</span> }
+            <span class="print">Couche : {{ label(layer()) }}</span>
           </header>
           <div class="scroll-x">
             <table [class.band]="c.ordered">
@@ -95,18 +96,20 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
                       @if (c.hasSteps) {
                         <div class="chevron-wrap" [class.chevron]="c.ordered">
                           <button type="button" class="step" [id]="'etape-' + s.id" [class.chevron]="c.ordered" [class.card-step]="!c.ordered" (click)="openPanel(c.id, s.id)">
-                            {{ s.name }}@if (touch(c.id, s.id); as t) { <span class="touched">● touchée</span>@if (t.via.length) { <span class="touched-via">via {{ names(t.via) }}</span> } }
+                            {{ s.name }}
                           </button>
                         </div>
+                        @if (touch(c.id, s.id); as t) { <ng-container *ngTemplateOutlet="bandTpl; context: { $implicit: t }" /> }
                       } @else {
                         <button type="button" class="step card-step cap-step" [id]="'etape-' + s.id" [class.faded]="faded(s.id)"
                           [style.--fond]="fond(s.id)" [style.--trait]="trait(s.id)" [style.--texte]="texte(s.id)" (click)="openPanel(c.id, s.id)">
-                          {{ s.name }}@if (touch(c.id, s.id); as t) { <span class="touched">● touchée</span>@if (t.via.length) { <span class="touched-via">via {{ names(t.via) }}</span> } }
+                          {{ s.name }}
                         </button>
+                        @if (touch(c.id, s.id); as t) { <ng-container *ngTemplateOutlet="bandTpl; context: { $implicit: t }" /> }
                       }
                     </th>
                   }
-                  @if (c.whole) { <th scope="col" class="whole" [class.hit]="isTouched(c.id, c.whole.id)"><button type="button" class="step card-step dashed" [id]="'etape-' + c.whole.id" (click)="openPanel(c.id, c.whole.id)">Toute la chaîne@if (touch(c.id, c.whole.id); as t) { <span class="touched">● touchée</span>@if (t.via.length) { <span class="touched-via">via {{ names(t.via) }}</span> } }</button></th> }
+                  @if (c.whole) { <th scope="col" class="whole" [class.hit]="isTouched(c.id, c.whole.id)"><button type="button" class="step card-step dashed" [id]="'etape-' + c.whole.id" (click)="openPanel(c.id, c.whole.id)">Toute la chaîne</button>@if (touch(c.id, c.whole.id); as t) { <ng-container *ngTemplateOutlet="bandTpl; context: { $implicit: t }" /> }</th> }
                 </tr>
               </thead>
               <tbody>
@@ -179,11 +182,11 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
           <header><h2>{{ g.offChain.length }} processus hors de toute chaîne</h2></header>
           @if (g.natureKnown) {
             <h4>Pilotage et support : hors chaîne par nature</h4>
-            <ul>@for (p of offSupport(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}</span></li> }</ul>
+            <ul>@for (p of offSupport(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}</span><ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
             <h4>Rattachés à aucune chaîne</h4>
-            <ul>@for (p of offOther(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}</span> · <a [routerLink]="['/objets', p.id]">Rattacher</a></li> }</ul>
+            <ul>@for (p of offOther(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}</span> · <a [routerLink]="['/objets', p.id]">Rattacher</a><ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
           } @else {
-            <ul>@for (p of g.offChain; track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a>@if (p.topCapability) { <span class="via">{{ p.topCapability }}</span> }@if (touchedOff().includes(p.id)) { <b> ● touché</b> }</li> }</ul>
+            <ul>@for (p of g.offChain; track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a>@if (p.topCapability) { <span class="via">{{ p.topCapability }}</span> }<ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
           }
         </section>
       }
@@ -193,6 +196,12 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
         <section class="chain card skeleton"><div class="bar title"></div><div class="row-bars">@for (b of [1, 2, 3, 4]; track b) { <div class="bar"></div> }</div><div class="row-bars">@for (b of [1, 2, 3, 4]; track b) { <div class="bar tall"></div> }</div></section>
       </div>
     }
+
+    <!-- Processus hors chaîne touché : quelle étape s'arrête, et par où (E9). -->
+    <ng-template #offTpl let-id>@if (offHit(id); as h) { <b class="ohit">● touché : {{ h }}</b> }</ng-template>
+
+    <!-- Étape touchée : une bande sous le chevron, qui garde sa hauteur (revue du 28/11, E2). -->
+    <ng-template #bandTpl let-t><div class="tband">● touchée@if (t.via.length) { · via {{ names(t.via) }} }</div></ng-template>
 
     <!-- Capacités de l'étape, toujours sous le chevron : ■ et nom dans la teinte du domaine (revue §4.2). -->
     <ng-template #capsTpl let-s>
@@ -219,18 +228,19 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
       @if (line.direct.length || line.indirect.length) {
         <p class="line">
           @for (i of directShown(s.id, line.direct); track i.id; let last = $last) {
-            <ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) { <span class="via">&nbsp;· </span> }
+            <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) { <span class="via">&nbsp;·</span> }</span> 
           }
           @if (moreDirect(s.id, line.direct.length); as m) { <button type="button" class="link small" (click)="expand(s.id, 'direct')">{{ m }}</button> }
           @for (gr of line.indirect; track gr.kind) {
             @if (isExpanded(s.id, gr.kind)) {
               <span class="ind"><span class="via">{{ gr.label }}&nbsp;: </span>
                 @for (i of gr.items; track i.id; let last = $last) {
-                  <ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) { <span class="via">&nbsp;· </span> }
+                  <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) { <span class="via">&nbsp;·</span> }</span> 
                 }
               </span>
             } @else {
               <button type="button" class="link small more" (click)="expand(s.id, gr.kind)">+ {{ gr.items.length }} {{ gr.label }}</button>
+              <span class="ind print"><span class="via">{{ gr.label }}&nbsp;: </span>{{ names(gr.items) }}</span>
             }
           }
         </p>
@@ -251,43 +261,43 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .pick { display: flex; align-items: center; gap: 8px; min-width: 340px; font-size: 13.5px; color: var(--muted); }
     .pick app-object-search { flex: 1; }
     .chosen { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--ink); font-weight: 600; }
-    .x { background: none; border: 0; padding: 0 4px; color: var(--muted); cursor: pointer; font-size: 16px; }
+    .x { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: 16px; }
     .impact-line { margin: 0 0 12px; display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; }
     /* Onglets : style commun de la charte (styles.css), seulement le retour à la ligne en plus (petit écran). */
     .tabs { flex-wrap: wrap; }
     .tabs button { white-space: normal; }
     .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; padding: 0; list-style: none; }
     .dom { background: none; border: 0; padding: 0; color: var(--muted); font-size: 12.5px; font-weight: 400; display: flex; gap: 6px; align-items: center; }
-    .dom:hover { background: none; color: var(--ink); }
+    .dom:hover { background: none; }
     .dom.off { opacity: 0.35; }
     .chain { padding: 12px 14px; }
     .chain header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
-    .chain h2, .chain h3 { margin: 0; font-size: 17px; }
+    .chain h2 { margin: 0; font-size: 17px; }
     .scroll-x { overflow-x: auto; }
     /* Aucun mot coupé (charte §2.1, CH4) : retour à la ligne entre les mots seulement, la colonne prend la largeur du plus long. */
-    table { border-collapse: separate; border-spacing: 8px 4px; width: 100%; }
+    table { border-collapse: separate; border-spacing: 8px 4px; width: 100%; table-layout: fixed; }
     table.band { border-spacing: 22px 4px; }
     th, td { vertical-align: top; text-align: left; padding: 0; overflow-wrap: normal; }
     thead th { position: relative; }
-    th.corner, tbody th { width: 92px; font-size: 12.5px; color: var(--muted); font-weight: 600; padding-top: 4px; position: sticky; left: 0; background: var(--card); z-index: 1; }
+    th.corner, tbody th { width: 110px; font-size: 12.5px; color: var(--muted); font-weight: 600; padding-top: 4px; position: sticky; left: 0; background: var(--card); z-index: 1; }
     /* ▶ entre deux étapes, dessiné et non écrit : il ne dépend pas de la police (CH8, CH9). */
-    .arrow { position: absolute; left: -16px; top: calc(50% - 7px); width: 10px; height: 14px; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-    .step { display: block; width: 100%; height: 100%; text-align: left; font: inherit; font-weight: 700; font-size: 13.5px; color: var(--ink); background: var(--accent-soft, #e0eef2); border: 0; padding: 8px 12px; cursor: pointer; min-height: 48px; white-space: normal; line-height: 1.25; }
+    .arrow { position: absolute; left: -16px; top: 25px; width: 10px; height: 14px; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .step { display: block; width: 100%; height: 100%; text-align: left; font-weight: 700; font-size: 13.5px; color: var(--ink); background: var(--accent-soft, #e0eef2); border: 0; padding: 8px 12px; min-height: 48px; white-space: normal; line-height: 1.25; }
     /* Chevron à pointe franche (CH9) : pointe et creux d'environ un tiers de la hauteur ; le contour « --accent » est
        dessiné par quatre ombres sur l'enveloppe, une bordure ne survivant pas au découpage. */
-    thead th:has(.chevron-wrap) { height: 1px; }
-    .chevron-wrap { height: 100%; }
     .chevron-wrap.chevron { filter: drop-shadow(1.5px 0 0 var(--accent)) drop-shadow(-1.5px 0 0 var(--accent)) drop-shadow(0 1.5px 0 var(--accent)) drop-shadow(0 -1.5px 0 var(--accent)); }
-    .step.chevron { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%, 18px 50%); padding: 8px 24px 8px 26px; }
+    .step.chevron { height: 64px; display: flex; align-items: center; overflow: hidden; clip-path: polygon(0 0, calc(100% - 21px) 0, 100% 50%, calc(100% - 21px) 100%, 0 100%, 21px 50%); padding: 4px 24px 4px 28px; }
+    .tband { background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600; padding: 3px 8px; white-space: normal; }
+    .ohit { display: block; font-size: 12px; color: var(--accent); }
+    .print, .line .ind.print { display: none; }
     .step.card-step { border-radius: 8px; border: 1.5px solid var(--accent); }
     .step.cap-step { background: var(--fond, #f6f8f8); border: 0; border-left: 4px solid var(--trait, var(--line)); color: var(--texte, var(--ink)); border-radius: 8px; }
     .step.dashed { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
     th.hit .step { background: var(--accent); color: #fff; }
     th.hit .step.dashed { border-color: var(--accent); color: var(--accent); background: transparent; }
-    .touched, .tabs .mark { display: block; font-size: 11.5px; font-weight: 600; }
+    .touched, .touched-via, .tabs .mark { display: block; font-size: 11.5px; font-weight: 600; }
     td.whole, th.whole { border-left: 1px solid var(--line); padding-left: 6px; }
     td.hit { box-shadow: inset 3px 0 0 var(--accent); background: #f2f8fa; padding-left: 9px; }
-    .touched-via { display: block; font-size: 11.5px; font-weight: 400; }
     .caps { list-style: none; margin: 0; padding: 2px 0 0; font-size: 12.5px; font-weight: 600; }
     .caps li { display: flex; gap: 6px; align-items: baseline; margin-bottom: 3px; }
     .faded { opacity: 0.35; }
@@ -295,15 +305,16 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .sq { flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
     .layer-row td { border-top: 1px solid var(--line); padding-top: 6px; }
     .line { margin: 0; font-size: 13px; line-height: 1.6; }
+    .line .it { display: inline-block; max-width: 100%; }
     .line .name { color: var(--ink); font-weight: 600; text-decoration: none; }
     .line .name:hover { text-decoration: underline; }
     .tabs .mark { color: var(--accent); }
-    .line .name.carrier { font-weight: 700; border: 1.5px solid var(--accent); border-radius: 3px; padding: 0 3px; }
+    .line .name.carrier { display: inline-block; font-weight: 700; border: 1.5px solid var(--accent); border-radius: 3px; padding: 0 3px; }
     .line .more, .line .ind { display: block; }
     .via { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
     .line .via { display: inline; }
     .gap { color: var(--muted); font-size: 12.5px; }
-    .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; white-space: normal; }
+    .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-align: left; white-space: normal; }
     .panel { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
     .panel-head { display: flex; justify-content: space-between; align-items: center; }
     .panel dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
@@ -312,8 +323,6 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .plist li { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); }
     .plist .via { display: inline; }
     .plist .act { margin-left: auto; white-space: nowrap; }
-    li.hit { font-weight: 600; }
-    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .narrow { display: none; }
     .ncard { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
     .ncard.hit { border: 2px solid var(--accent); }
@@ -323,11 +332,9 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .nlabel { font-size: 12px; color: var(--muted); font-weight: 600; margin: 4px 0; }
     .down { text-align: center; color: var(--muted); line-height: 1.6; }
     @media (max-width: 640px) { .scroll-x { display: none; } .narrow { display: block; } .settings .pick { min-width: 0; width: 100%; } }
-    .skeleton .bar { background: #e6eced; border-radius: 6px; height: 34px; flex: 1; }
-    .skeleton .bar.title { width: 260px; height: 20px; flex: none; margin-bottom: 10px; }
+    .skeleton .bar.title { width: 260px; height: 20px; margin-bottom: 10px; }
     .skeleton .bar.tall { height: 70px; }
-    .skeleton .row-bars { display: flex; gap: 8px; margin-bottom: 8px; }
-    @media print { .step { print-color-adjust: exact; } .panel { display: none; } .narrow { display: none !important; } .scroll-x { display: block !important; } }
+    @media print { .step, .tband { print-color-adjust: exact; } th button.step { display: flex !important; } .print { display: inline; } .line .ind.print { display: block; } .panel { display: none; } .narrow { display: none !important; } .scroll-x { display: block !important; } }
   `,
 })
 export class ChainsPage {
@@ -367,7 +374,7 @@ export class ChainsPage {
   touchedChains = computed(() => new Set((this.impact()?.steps ?? []).map((t) => t.chainId)));
   open = computed(() => {
     const g = this.grid();
-    return g ? openChain(g.chains.map((c) => c.id), this.chaine(), this.touchedSteps(), g.offChain.length > 0) : null;
+    return g ? openChain(g.chains.map((c) => c.id), this.chaine(), this.touchedSteps(), g.offChain.length > 0, this.touchedOff().length > 0) : null;
   });
   openedChain = computed(() => this.grid()?.chains.find((c) => c.id === this.open()) ?? null);
   touchedOff = computed(() => this.impact()?.offChain ?? []);
@@ -381,7 +388,7 @@ export class ChainsPage {
   });
   summary = computed(() => {
     const im = this.impact();
-    return im ? touchedSummary(im.object.name, im.object.typeLabel, im.steps.length, this.touchedChains().size) : '';
+    return im ? touchedSummary(im.object.name, im.object.typeLabel, im.steps.length, this.touchedChains().size, this.touchedOff().length) : '';
   });
 
   constructor() {
@@ -398,6 +405,9 @@ export class ChainsPage {
   via = viaText;
   names(items: StepItem[]): string { return items.map((i) => i.name).join(', '); }
   emptyOf(l: string): string { return emptyText(l).text; }
+  offHit(processId: string): string {
+    return (this.impact()?.offChainSteps ?? []).filter((t) => t.processId === processId).map(offTouchText).join(' ; ');
+  }
   mark(chainId: string): string | null { return tabMark(this.touchedSteps().get(chainId) ?? 0); }
 
   columnsOf(c: Chain): Column[] { return c.whole ? [...c.columns, c.whole] : c.columns; }
