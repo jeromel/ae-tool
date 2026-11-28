@@ -314,11 +314,12 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .sq { flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
     .layer-row td { border-top: 1px solid var(--line); padding-top: 6px; }
     .line { margin: 0; font-size: 13px; line-height: 1.6; }
-    /* R1 : le « · » appartient au nom qui précède, sur sa dernière ligne, même encadré sur deux lignes ; l'espace vient après. */
-    .line .it { display: inline-flex; align-items: flex-end; max-width: 100%; }
+    /* R1, R5 : le « · » colle à la fin du nom qui précède (espace insécable), même encadré sur deux lignes ; l'espace vient après. */
+    .line .it { display: inline-block; max-width: 100%; }
     .line .name { color: var(--ink); font-weight: 600; text-decoration: none; }
     .line .name:hover { text-decoration: underline; }
-    .line .name.carrier { display: inline-block; font-weight: 700; border: 1.5px solid var(--accent); border-radius: 3px; padding: 0 3px; }
+    /* Porteur (§4.3) : le nom reste en ligne et le cadre est un contour, que Chromium trace autour du nom entier sur deux lignes. */
+    .line .name.carrier { font-weight: 700; outline: 1.5px solid var(--accent); outline-offset: 1px; border-radius: 3px; padding: 0 2px; }
     .line .more, .line .ind { display: block; }
     .via { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
     .line .via { display: inline; }
