@@ -5,7 +5,7 @@ import { Api, Brief } from '../api';
 import { Session } from '../session';
 import { ObjectSearch } from '../object-search';
 import { ScopeNote } from '../scope-note';
-import { LAYER_LABELS, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
+import { LAYER_LABELS, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, impactTypeLabel, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; capabilities: StepItem[]; layers: Record<string, StepItem[]>; }
 interface Chain { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; whole: Column | null; }
@@ -26,7 +26,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
  */
 @Component({
   imports: [RouterLink, NgTemplateOutlet, ObjectSearch, ScopeNote],
-  host: { '(document:keydown.escape)': 'onEscape()' },
+  // Impression en paysage (C13, recette de la 0.15.39) : en portrait, un nom d'étape débordait de la pointe du chevron.
+  host: { class: 'print-landscape', '(document:keydown.escape)': 'onEscape()' },
   template: `
     <h1>Chaînes et processus</h1>
     <p class="lead">Ce que l'entreprise produit, étape par étape, et ce qui porte chaque étape.</p>
@@ -263,7 +264,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .segmented label:first-of-type { border-radius: 6px 0 0 6px; } .segmented label:last-of-type { border-radius: 0 6px 6px 0; }
     .segmented label.on { background: var(--accent); color: #fff; border-color: var(--accent); }
     .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-    .segmented label:focus-within { outline: 2px solid var(--signal, #f2b705); outline-offset: 1px; }
+    .segmented label:has(:focus-visible) { outline: 2px solid var(--signal, #f2b705); outline-offset: 1px; }
     .pick { display: flex; align-items: center; gap: 8px; min-width: 340px; font-size: 13.5px; color: var(--muted); }
     .pick app-object-search { flex: 1; }
     .chosen { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--ink); font-weight: 600; }
@@ -278,6 +279,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .dom { background: none; border: 0; padding: 0; color: var(--muted); font-size: 12.5px; font-weight: 400; display: flex; gap: 6px; align-items: center; }
     .dom:hover { background: none; }
     .dom.off { opacity: 0.35; }
+    .dom[aria-pressed=true] { font-weight: 700; color: var(--ink); }
     .chain { padding: 12px 14px; }
     .chain header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
     .chain h2 { margin: 0; font-size: 17px; }
@@ -297,6 +299,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .print, .line .ind.print { display: none; }
     .step.card-step { border-radius: 8px; border: 1.5px solid var(--accent); }
     .step.cap-step { background: var(--fond, #f6f8f8); border: 0; border-left: 4px solid var(--trait, var(--line)); color: var(--texte, var(--ink)); border-radius: 8px; }
+    th.whole .step { height: 64px; display: flex; align-items: center; }
     .step.dashed { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
     th.hit .step { background: var(--accent); color: #fff; }
     th.hit .step.dashed { border-color: var(--accent); color: var(--accent); background: transparent; }
@@ -392,7 +395,7 @@ export class ChainsPage {
   });
   summary = computed(() => {
     const im = this.impact();
-    return im ? touchedSummary(im.object.name, im.object.typeLabel, im.steps.length, this.touchedChains().size, this.touchedOff().length) : '';
+    return im ? touchedSummary(im.object.name, impactTypeLabel(im.layer, im.object.typeLabel), im.steps.length, this.touchedChains().size, this.touchedOff().length) : '';
   });
 
   constructor() {

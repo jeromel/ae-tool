@@ -87,6 +87,11 @@ export function touchedSummary(name: string, typeLabel: string, steps: number, c
   return `${name} · ${typeLabel} — touche ${steps} ${steps > 1 ? 'étapes' : 'étape'} dans ${chains} ${chains > 1 ? 'chaînes' : 'chaîne'}${off ? ` et ${off}` : ''}.`;
 }
 
+/** Nom du type dans le résumé d'impact (E8) : un objet lu en couche Serveurs est un « Serveur », comme la couche et la recherche le disent. */
+export function impactTypeLabel(layer: string | null, typeLabel: string): string {
+  return layer === 'serveurs' ? 'Serveur' : typeLabel;
+}
+
 /** Ce qu'un processus hors chaîne touché dit de l'impact (E9) : « Localiser les réseaux concernés, via ATLAS SIG ». */
 export function offTouchText(t: { stepName: string | null; via: { name: string }[] }): string {
   const via = t.via.length ? `via ${t.via.map((v) => v.name).join(', ')}` : '';

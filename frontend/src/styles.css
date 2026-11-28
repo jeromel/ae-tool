@@ -225,6 +225,10 @@ label.btn:hover { background: var(--accent-soft); }
   main { padding: 0; }
   .print-head { display: block; font-size: 10pt; color: #333; border-bottom: 1px solid #999; padding-bottom: 4px; margin-bottom: 10px; }
   .print-landscape { page: paysage; display: block; }
+  /* Toute la page en paysage, en-tête d'impression compris : sinon il partait seul sur une première page en portrait. */
+  body:has(.print-landscape) { page: paysage; }
+  /* Garde-fou d'impression (Camille, 28/11) : un nom d'étape ne déborde jamais de son chevron, le chevron grandit. */
+  .chev-wrap > .step.chevron { height: auto; min-height: 64px; overflow: visible; }
   .card { border: 0; padding: 0; margin-bottom: 10px; }
   .scroll, .scroll.tall { max-height: none !important; overflow: visible !important; }
   table { width: 100%; }

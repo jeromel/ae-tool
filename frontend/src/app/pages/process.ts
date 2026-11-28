@@ -22,6 +22,8 @@ interface Detail {
  */
 @Component({
   imports: [RouterLink, NgTemplateOutlet],
+  // Impression en paysage (C13, recette de la 0.15.39) : en portrait, « Localiser les réseaux concernés » débordait du chevron.
+  host: { class: 'print-landscape' },
   template: `
     @if (detail(); as d) {
       <h1>{{ d.name }}</h1>
@@ -117,14 +119,14 @@ interface Detail {
     table.band { border-spacing: 22px 4px; }
     th, td { vertical-align: top; text-align: left; padding: 0; white-space: normal; }
     thead th { position: relative; }
-    th.corner, tbody th { width: 110px; font-size: 12.5px; color: var(--muted); font-weight: 600; padding-top: 4px; position: sticky; left: 0; background: var(--card); z-index: 1; }
+    th.corner, tbody th { width: 110px; font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.5; position: sticky; left: 0; background: var(--card); z-index: 1; }
     .arrow { position: absolute; left: -16px; top: 25px; width: 10px; height: 14px; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
     .step { display: block; font-weight: 700; font-size: 13.5px; color: var(--ink); background: var(--accent-soft, #e0eef2); padding: 8px 12px; min-height: 48px; text-decoration: none; border-radius: 8px; border: 1.5px solid var(--accent); line-height: 1.25; }
     /* Chevrons de la chaîne (E7) : feuille commune (.chev-wrap, .step.chevron). */
     .step:hover { text-decoration: underline; }
-    .item { font-size: 13px; margin-bottom: 4px; }
+    .item { font-size: 13px; line-height: 1.45; margin-bottom: 4px; }
     .via { display: block; color: var(--muted); font-size: 11.5px; }
-    .gap { color: var(--muted); font-size: 12.5px; }
+    .gap { color: var(--muted); font-size: 12.5px; font-style: italic; }
     .narrow { display: none; }
     .ncard { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
     .nlabel { font-size: 12px; color: var(--muted); font-weight: 600; margin: 6px 0 2px; }
