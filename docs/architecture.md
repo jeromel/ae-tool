@@ -84,7 +84,10 @@ L'outil n'appelle aucun service sur Internet en dehors de ces deux derniers flux
 - **Objet** : identifiant, type du métamodèle, nom, description, responsable, propriétés, source (`archi`, `urba`,
   `saisie` ou la clé d'une source externe), concept ArchiMate d'origine, liens vers les sources externes, état de
   validation et ses auteurs.
-- **Relation** : type, source, cible, nom, propriétés, concept ArchiMate d'origine.
+- **Relation** : type, source, cible, nom, propriétés, concept ArchiMate d'origine. Elle n'a pas d'état de validation :
+  elle relève de celle de son objet source. Une relation ajoutée, modifiée ou retirée par un non-valideur renvoie sa source
+  à « proposé », et elle ne part vers Archi qu'avec une source validée (décision du 29/11,
+  `note-decision-validation-relations-colbert`).
 - **Vue** : diagramme importé d'Archi ou de draw.io (nœuds, liens, géométrie), et sa disposition retouchée dans l'outil.
 - **Scénario** : proposition de trajectoire d'un projet ; étapes ordonnées (date facultative), changements (ajout, retrait,
   modification, remplacement) sur des objets, des relations ou des objets envisagés propres au scénario.
