@@ -58,7 +58,7 @@ interface Row {
       </div>
 
       <div class="field">
-        <label for="f-owner">Responsable</label>
+        <label for="f-owner">Responsable applicatif</label>
         <input id="f-owner" type="text" [value]="owner()" (input)="owner.set($any($event.target).value)" />
       </div>
 

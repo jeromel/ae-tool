@@ -264,6 +264,14 @@ public static class ExampleDatasetTests
             List<(string Key, string Label, string? Value)> Lines(params (string, string, string?)[] l) =>
                 PropertyLabels.MergeSources(l.ToList(), x => x.Item1, x => x.Item3, (x, label) => (x.Item1, label, x.Item3));
             Equal("Identifiant d'urbanisation=APP-008", string.Join(" | ", Lines(("urbanisation.id", "Identifiant d'urbanisation", "APP-008"), ("urba:ID", "Identifiant urbanisation", "APP-008")).Select(x => x.Label + "=" + x.Value)), "égales : une ligne");
+            Equal("Sur site", PropertyLabels.ValueLabel("urba:Hébergement", "On-premise"), "hébergement sur site");
+            Equal("Chez l'éditeur", PropertyLabels.ValueLabel("urba:Hébergement", "SaaS"), "hébergement SaaS");
+            Equal("Cloud", PropertyLabels.ValueLabel("urba:Hébergement", "Cloud"), "hébergement cloud");
+            Equal("Propriétaire métier=DPT", string.Join(" | ", Lines(("org.owner", "Propriétaire métier", "DPT"), ("urba:Responsable métier", "Responsable métier", "DPT")).Select(x => x.Label + "=" + x.Value)), "propriétaire : une ligne");
+            List<(string Key, string Label, string? Value)> Own(string owner, params (string, string, string?)[] l) =>
+                PropertyLabels.MergeOwner(l.ToList(), owner, x => x.Item1, x => x.Item3, (x, label) => (x.Item1, label, x.Item3));
+            Equal("Support=DSI/ETU", string.Join(" | ", Own("DSI/ETU", ("org.support", "Support", "DSI/ETU"), ("urba:Responsable applicatif", "Responsable applicatif", "DSI/ETU")).Select(x => x.Label + "=" + x.Value)), "colonne relue dans le champ : disparaît ; Support gardé");
+            Equal("Responsable applicatif (classeur)=DSI/GEO", string.Join(" | ", Own("DSI/ETU", ("urba:Responsable applicatif", "Responsable applicatif", "DSI/GEO")).Select(x => x.Label + "=" + x.Value)), "écart : marqué (classeur)");
             Equal("Identifiant d'urbanisation (Archi)=APP-008 | Identifiant d'urbanisation (classeur)=APP-009",
                 string.Join(" | ", Lines(("urbanisation.id", "Identifiant d'urbanisation", "APP-008"), ("urba:ID", "Identifiant urbanisation", "APP-009")).Select(x => x.Label + "=" + x.Value)), "différentes : deux lignes, avec leur source");
         });

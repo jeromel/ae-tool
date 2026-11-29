@@ -41,6 +41,7 @@ public static class RepositoryUpgrader
         if (root["Metamodel"] is JsonObject node && node.Deserialize<Metamodel>() is { } m)
         {
             RelationVerbs.RenameDefaults(m);
+            PropertyLabels.RenameDefaults(m); // N10 : « Propriétaire métier », « Support »
             root["Metamodel"] = JsonSerializer.SerializeToNode(m);
         }
         root["SchemaVersion"] = 6;

@@ -170,6 +170,8 @@ public static class UpgradeTests
             var m = Metamodel.Default();
             foreach (var d in RelationVerbs.Defaults) { m.RelType(d.Key)!.Label = d.OldLabel; m.RelType(d.Key)!.ReverseLabel = d.OldReverse; }
             m.RelType("flux")!.Label = "Échange avec"; // vocabulaire de l'administrateur
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = "org.owner", Label = "Responsable métier" });
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = "org.support", Label = "Équipe support SI" }); // libellé local
             var root = JsonNode.Parse(JsonSerializer.Serialize(new Repository { Metamodel = m }))!.AsObject();
             root["SchemaVersion"] = 5;
             var repo = RepositoryUpgrader.Read(new MemoryStream(Encoding.UTF8.GetBytes(root.ToJsonString())), out var upgraded);
@@ -179,6 +181,8 @@ public static class UpgradeTests
             Equal("Est assuré par", repo.Metamodel.RelType("affectation")!.ReverseLabel, "lecture inverse renommée");
             Equal("Échange avec", repo.Metamodel.RelType("flux")!.Label, "libellé local gardé");
             Equal("Reçoit de", repo.Metamodel.RelType("flux")!.ReverseLabel, "sa lecture inverse par défaut, elle, renommée");
+            Equal("Propriétaire métier", repo.Metamodel.Property("org.owner")!.Label, "N10 : définition du catalogue renommée");
+            Equal("Équipe support SI", repo.Metamodel.Property("org.support")!.Label, "N10 : libellé local gardé");
         });
         var index = Array.IndexOf(args, "--v1");
         if (index >= 0 && index + 1 < args.Length) RealFile(args[index + 1]);

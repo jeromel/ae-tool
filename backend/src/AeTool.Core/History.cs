@@ -37,7 +37,7 @@ public static class ChangeSet
     public const string NameField = "Nom";
     public const string TypeField = "Type";
     public const string DescriptionField = "Description";
-    public const string OwnerField = "Responsable";
+    public const string OwnerField = "Responsable applicatif";
     public const string VisualField = "Visuel propre";
     public const string ArchiveField = "Archivage";
     public const string StatusField = "État de validation";

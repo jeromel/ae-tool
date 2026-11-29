@@ -74,7 +74,7 @@ import { NotFoundPage } from './not-found';
           }
           @if (d.object.documentation) { <p class="doc">{{ d.object.documentation }}</p> }
           <dl class="kv">
-            @if (d.object.owner) { <dt>Responsable</dt><dd>{{ d.object.owner }}</dd> }
+            @if (d.object.owner) { <dt>Responsable applicatif</dt><dd>{{ d.object.owner }}</dd> }
             @for (p of props().front; track p.key) {
               <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
             }

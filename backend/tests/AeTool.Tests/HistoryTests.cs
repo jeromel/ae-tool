@@ -29,7 +29,7 @@ public static class HistoryTests
             Equal(new FieldChange("Nom", null, "Portail"), changes["Nom"], "nom");
             Equal(new FieldChange("Type", null, AppLabel), changes["Type"], "libellé du type et non sa clé");
             Equal("Portail des agents", changes["Description"].After, "description");
-            Equal("Dupont", changes["Responsable"].After, "responsable");
+            Equal("Dupont", changes["Responsable applicatif"].After, "responsable");
             True(!changes.ContainsKey("Visuel propre") && !changes.ContainsKey("Archivage"), "champs vides non listés");
         });
 
@@ -45,7 +45,7 @@ public static class HistoryTests
             var changes = ByField(ChangeSet.Between(M, before, ChangeSet.Capture(o)));
             Equal(new FieldChange("Nom", "Ancien nom", "Nouveau nom"), changes["Nom"], "nom");
             Equal(new FieldChange("Description", "Avant", "Après"), changes["Description"], "description");
-            Equal(new FieldChange("Responsable", null, "Martin"), changes["Responsable"], "responsable");
+            Equal(new FieldChange("Responsable applicatif", null, "Martin"), changes["Responsable applicatif"], "responsable");
             Equal(AppLabel, changes["Type"].Before, "type avant");
             Equal(M.Type(o.TypeKey)!.Label, changes["Type"].After, "type après");
         });
@@ -198,7 +198,7 @@ public static class HistoryTests
             var journal = new List<JournalEntry>
             {
                 E(1, "ann", "Objet créé", "objet", "Portail"),
-                E(2, "bob", "Objet modifié", "objet", "Portail", new FieldChange("Responsable", "Dupont", "Hélène")),
+                E(2, "bob", "Objet modifié", "objet", "Portail", new FieldChange("Responsable applicatif", "Dupont", "Hélène")),
                 E(3, "ann", "Import Archi", "import"),
                 E(4, "Ann", "Notation modifiée", "notation", "Portail"),
             };

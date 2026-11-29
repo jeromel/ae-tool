@@ -47,7 +47,7 @@ public static class ObjectEndpoints
                 ScopeTrimmed = repo.Scope?.Objects.Contains(o.Id) == true,
                 TypeVisual = repo.Metamodel.Type(o.TypeKey)?.Visual,
                 EffectiveVisual = repo.Metamodel.EffectiveVisual(o),
-                Properties = PropertyLabels.MergeSources(o.Properties.Select(p =>
+                Properties = PropertyLabels.MergeOwner(PropertyLabels.MergeSources(o.Properties.Select(p =>
                 {
                     var def = repo.Metamodel.Property(p.Key);
                     // Labeled : la fiche ne montre au lecteur que des libellés, jamais une clé (maquette carte objet §6, O1). Une
@@ -58,6 +58,7 @@ public static class ObjectEndpoints
                         def?.DataType ?? PropertyTypes.Text, def?.AllowedValues ?? new List<string>(), def?.Required ?? false,
                         PropertyLabels.ValueLabel(p.Key, p.Value));
                 }).ToList(), x => x.Key, x => x.Value, (x, label) => x with { Label = label, Labeled = true }),
+                    o.Owner, x => x.Key, x => x.Value, (x, label) => x with { Label = label, Labeled = true }),
                 MissingRequired = Conformity.MissingRequired(repo.Metamodel, o).Select(p => new { p.Key, Label = p.Label ?? p.Key, p.DataType, p.AllowedValues }),
                 Outgoing = an.Outgoing(id).Select(r => Rel(r, r.TargetId, true)),
                 Incoming = an.Incoming(id).Select(r => Rel(r, r.SourceId, false)),

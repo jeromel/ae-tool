@@ -39,6 +39,18 @@ public static class PropertyLabels
     public static string? LabelOf(string key) => Known.TryGetValue(key, out var k) ? k.Label : null;
 
     /// <summary>
+    /// Reprise (schéma 6, N10) : les définitions créées par l'import du catalogue avec les anciens libellés par défaut
+    /// prennent les nouveaux ; un libellé modifié localement n'est jamais touché (même règle que R4). Rend le nombre renommé.
+    /// </summary>
+    public static int RenameDefaults(Metamodel m)
+    {
+        var renamed = 0;
+        foreach (var (key, old) in new[] { (CatalogueModel.BusinessOwner, "Responsable métier"), (CatalogueModel.TechnicalOwner, "Responsable technique") })
+            if (m.Property(key) is { } d && d.Label == old) { d.Label = LabelOf(key); renamed++; }
+        return renamed;
+    }
+
+    /// <summary>
     /// Valeurs d'Archi en anglais, à l'affichage seulement (N10) : la valeur stockée ne change pas (la règle « SaaS → chez
     /// l'éditeur » du DICT la lit). Une valeur inconnue reste telle quelle.
     /// </summary>
@@ -47,6 +59,10 @@ public static class PropertyLabels
         ["asset.origin"] = new(StringComparer.OrdinalIgnoreCase)
         {
             ["PurchasedSoftware"] = "Progiciel acheté", ["SaaS"] = "SaaS, chez l'éditeur", ["DevelopedInHouse"] = "Développé en interne",
+        },
+        ["urba:Hébergement"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["On-premise"] = "Sur site", ["SaaS"] = "Chez l'éditeur", ["Cloud"] = "Cloud",
         },
         [CatalogueModel.Lifecycle] = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -65,7 +81,16 @@ public static class PropertyLabels
     public static readonly IReadOnlyList<(string Archi, string Classeur)> Equivalents = new[]
     {
         ("urbanisation.id", "urba:ID"),
+        (CatalogueModel.BusinessOwner, "urba:Responsable métier"),
     };
+
+    /// <summary>
+    /// Colonne du classeur relue dans le champ « Responsable applicatif » de l'objet (Owner) : même règle, la ligne du
+    /// classeur disparaît si elle répète ce champ, sinon elle est marquée « (classeur) ». « Support » n'est jamais fusionné :
+    /// deux rôles tenus par la même équipe, c'est une information (Haussman, 29/11).
+    /// </summary>
+    public const string OwnerColumn = "urba:Responsable applicatif";
+    public const string OwnerLabel = "Responsable applicatif";
 
     /// <summary>
     /// Applique <see cref="Equivalents"/> à la liste des propriétés d'une fiche : valeurs égales → la ligne du classeur
@@ -90,6 +115,16 @@ public static class PropertyLabels
                 items[c] = relabel(items[c], label + " (classeur)");
             }
         }
+        return items;
+    }
+
+    /// <summary>Applique <see cref="OwnerColumn"/> : rien si la colonne répète le champ, sinon elle prend « (classeur) ».</summary>
+    public static List<T> MergeOwner<T>(List<T> items, string? owner, Func<T, string> key, Func<T, string?> value, Func<T, string, T> relabel)
+    {
+        var c = items.FindIndex(x => key(x) == OwnerColumn);
+        if (c < 0 || string.IsNullOrWhiteSpace(owner)) return items;
+        if (string.Equals(value(items[c])?.Trim(), owner.Trim(), StringComparison.OrdinalIgnoreCase)) items.RemoveAt(c);
+        else items[c] = relabel(items[c], OwnerLabel + " (classeur)");
         return items;
     }
     public static bool IsTechnical(string key) => Known.TryGetValue(key, out var k) && k.Technical;
