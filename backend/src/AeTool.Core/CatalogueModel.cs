@@ -80,7 +80,7 @@ public static class CatalogueModel
         (DataSensitivity, "Sensibilité", null), (DataPersonal, "Données personnelles", "Oui, Non ou À confirmer"),
         (DataPivot, "Identifiant pivot", null), (DataRole, "Rôle vis-à-vis de la donnée", "Maître, Relais ou Consommateur"),
         (AppZone, "Zone", "IT, OT ou IT/OT"), (AppDataRole, "Rôle data", null),
-        (BusinessOwner, "Responsable métier", null), (TechnicalOwner, "Responsable technique", null), (Lifecycle, "Cycle de vie", null),
+        (BusinessOwner, "Propriétaire métier", null), (TechnicalOwner, "Support", null), (Lifecycle, "Cycle de vie", null),
         (FlowKind, "Type de flux", null), (FlowFrequency, "Périodicité", null), (FlowMode, "Mode", null),
         (FlowOrder, "Ordre", null), (FlowDependencies, "Dépendances", null),
         (TechStep, "Étape", "Extraction, transformation, transport, chargement"), (TechFormat, "Format", null),

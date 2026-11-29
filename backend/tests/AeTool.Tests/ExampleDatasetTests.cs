@@ -242,6 +242,31 @@ public static class ExampleDatasetTests
             var apps = eaux.Columns.SelectMany(c => c.Layers[StepGrid.Applications]).Select(a => a.Name).Distinct().ToList();
             True(apps.Count >= 2 && apps.Contains("MAINTEO") && apps.Contains("Historique process"), "H2 : " + string.Join(", ", apps));
         });
+        Test("N10 (29/11) : libellés et valeurs en français, une seule ligne d'identifiant quand Archi et le classeur s'accordent", () =>
+        {
+            Equal("Propriétaire métier", PropertyLabels.LabelOf("org.owner"), "org.owner");
+            Equal("Support", PropertyLabels.LabelOf("org.support"), "org.support");
+            Equal("Cycle de vie", PropertyLabels.LabelOf("lifecycle.state"), "lifecycle.state");
+            Equal("Progiciel acheté", PropertyLabels.ValueLabel("asset.origin", "PurchasedSoftware"), "progiciel");
+            Equal("SaaS, chez l'éditeur", PropertyLabels.ValueLabel("asset.origin", "SaaS"), "SaaS");
+            Equal("Développé en interne", PropertyLabels.ValueLabel("asset.origin", "DevelopedInHouse"), "interne");
+            Equal("Autre chose", PropertyLabels.ValueLabel("asset.origin", "Autre chose"), "valeur inconnue telle quelle");
+            Equal("En service", PropertyLabels.ValueLabel("lifecycle.state", "Active"), "Active");
+            Equal("Prévue", PropertyLabels.ValueLabel("lifecycle.state", "Planned"), "Planned");
+            Equal("Prévue", PropertyLabels.ValueLabel("lifecycle.state", "Plan"), "Plan");
+            Equal("En retrait", PropertyLabels.ValueLabel("lifecycle.state", "PhaseOut"), "PhaseOut");
+            Equal("Retirée", PropertyLabels.ValueLabel("lifecycle.state", "Retired"), "Retired");
+            Equal("Retirée", PropertyLabels.ValueLabel("lifecycle.state", "EndOfLife"), "EndOfLife");
+            var atlas = repo.ActiveObjects.Single(o => o.Name == "ATLAS SIG");
+            Equal("PurchasedSoftware", atlas.Get("asset.origin"), "valeur stockée inchangée");
+            True(repo.ActiveObjects.Count(o => o.Name == "ATLAS SIG") == 1, "le classeur rapproche ATLAS SIG, pas de second objet");
+            Equal(atlas.Get("urbanisation.id"), atlas.Get("urba:ID"), "même identifiant des deux sources");
+            List<(string Key, string Label, string? Value)> Lines(params (string, string, string?)[] l) =>
+                PropertyLabels.MergeSources(l.ToList(), x => x.Item1, x => x.Item3, (x, label) => (x.Item1, label, x.Item3));
+            Equal("Identifiant d'urbanisation=APP-008", string.Join(" | ", Lines(("urbanisation.id", "Identifiant d'urbanisation", "APP-008"), ("urba:ID", "Identifiant urbanisation", "APP-008")).Select(x => x.Label + "=" + x.Value)), "égales : une ligne");
+            Equal("Identifiant d'urbanisation (Archi)=APP-008 | Identifiant d'urbanisation (classeur)=APP-009",
+                string.Join(" | ", Lines(("urbanisation.id", "Identifiant d'urbanisation", "APP-008"), ("urba:ID", "Identifiant urbanisation", "APP-009")).Select(x => x.Label + "=" + x.Value)), "différentes : deux lignes, avec leur source");
+        });
         Test("jeu Hydréane : la notation de l'outil retrouve celle du classeur", () =>
         {
             var an = new Analyzer(repo);

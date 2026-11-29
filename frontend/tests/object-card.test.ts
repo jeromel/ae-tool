@@ -37,3 +37,9 @@ test('N9 : une propriété technique (exploitation, dessin) reste à l\'administ
   assert.deepEqual(cardProperties(props, false).front.map((p) => p.label), ['Sous-type']);
   assert.deepEqual(cardProperties(props, true).front.map((p) => p.label), ['Périmètre d\'exploitation', 'Sous-type']);
 });
+
+test('N10 : la valeur affichée est celle en français quand le serveur la donne, sinon la valeur stockée', () => {
+  const shown = cardProperties([{ key: 'asset.origin', label: 'Origine', labeled: true, value: 'PurchasedSoftware', displayValue: 'Progiciel acheté' },
+    { key: 'x', label: 'X', labeled: true, value: 'brut' }], false).front;
+  assert.deepEqual(shown.map((p) => p.value), ['Progiciel acheté', 'brut']);
+});

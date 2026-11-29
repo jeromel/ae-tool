@@ -12,6 +12,8 @@ public static class UrbaImporter
 {
     public const string Prefix = "urba:";
     public const string IdKey = Prefix + "ID";
+    /// <summary>Identifiant d'urbanisation porté par le modèle Archi.</summary>
+    public const string ArchiIdKey = "urbanisation.id";
     private const string SourceTag = "urba";
     private const string DefaultTechnicalType = "logiciel-systeme";
 
@@ -79,8 +81,12 @@ public static class UrbaImporter
             report.Error("type-application-absent", "Aucun type du métamodèle ne porte le rôle « application » : reprise des applications impossible.");
             return byUrbaId;
         }
+        // Rapprochement par identifiant : celui du classeur (déjà importé), puis celui venu d'Archi (N10 : les deux sources
+        // portent le même identifiant d'urbanisation et n'étaient pas rapprochées).
         var existingByUrbaId = repo.Objects.Values.Where(o => o.Get(IdKey) is not null)
             .GroupBy(o => o.Get(IdKey)!).ToDictionary(g => g.Key, g => g.First());
+        foreach (var o in repo.ActiveObjects.Where(o => appTypes.Contains(o.TypeKey) && o.Get(ArchiIdKey) is { Length: > 0 }))
+            existingByUrbaId.TryAdd(o.Get(ArchiIdKey)!.Trim(), o);
         var existingByName = repo.ActiveObjects.Where(o => appTypes.Contains(o.TypeKey))
             .GroupBy(o => Normalize(o.Name)).ToDictionary(g => g.Key, g => g.ToList());
         var tally = report.For("Applications");

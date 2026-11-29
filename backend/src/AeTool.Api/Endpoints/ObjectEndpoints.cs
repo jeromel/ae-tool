@@ -47,15 +47,17 @@ public static class ObjectEndpoints
                 ScopeTrimmed = repo.Scope?.Objects.Contains(o.Id) == true,
                 TypeVisual = repo.Metamodel.Type(o.TypeKey)?.Visual,
                 EffectiveVisual = repo.Metamodel.EffectiveVisual(o),
-                Properties = o.Properties.Select(p =>
+                Properties = PropertyLabels.MergeSources(o.Properties.Select(p =>
                 {
                     var def = repo.Metamodel.Property(p.Key);
                     // Labeled : la fiche ne montre au lecteur que des libellés, jamais une clé (maquette carte objet §6, O1). Une
-                    // définition sans libellé prend le libellé connu (N9) ; Technical : réservée à l'administrateur.
+                    // définition sans libellé prend le libellé connu (N9) ; Technical : réservée à l'administrateur. DisplayValue :
+                    // la valeur en français (N10), la valeur stockée restant celle que l'on modifie.
                     var label = !string.IsNullOrWhiteSpace(def?.Label) && def!.Label != p.Key ? def.Label : PropertyLabels.LabelOf(p.Key) ?? p.Key;
-                    return new { p.Key, Label = label, Labeled = label != p.Key, Technical = PropertyLabels.IsTechnical(p.Key), p.Value, Source = def?.Source,
-                        DataType = def?.DataType ?? PropertyTypes.Text, AllowedValues = def?.AllowedValues ?? new List<string>(), Required = def?.Required ?? false };
-                }),
+                    return new CardProperty(p.Key, label, label != p.Key, PropertyLabels.IsTechnical(p.Key), p.Value, def?.Source,
+                        def?.DataType ?? PropertyTypes.Text, def?.AllowedValues ?? new List<string>(), def?.Required ?? false,
+                        PropertyLabels.ValueLabel(p.Key, p.Value));
+                }).ToList(), x => x.Key, x => x.Value, (x, label) => x with { Label = label, Labeled = true }),
                 MissingRequired = Conformity.MissingRequired(repo.Metamodel, o).Select(p => new { p.Key, Label = p.Label ?? p.Key, p.DataType, p.AllowedValues }),
                 Outgoing = an.Outgoing(id).Select(r => Rel(r, r.TargetId, true)),
                 Incoming = an.Incoming(id).Select(r => Rel(r, r.SourceId, false)),
@@ -193,3 +195,7 @@ public static class ObjectEndpoints
     private static IResult InvalidValues(List<string> problems) =>
         Results.BadRequest(new { error = "Valeurs de propriétés invalides : " + string.Join(" ", problems), problems });
 }
+
+/// <summary>Propriété telle que la fiche la montre (libellé, valeur affichée, droits d'affichage).</summary>
+public sealed record CardProperty(string Key, string Label, bool Labeled, bool Technical, string? Value, string? Source,
+    string DataType, List<string> AllowedValues, bool Required, string? DisplayValue);

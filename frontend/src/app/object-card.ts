@@ -7,7 +7,7 @@
  *   type), puis les autres dans une section repliée.
  */
 
-export interface RawProperty { key: string; label: string; labeled?: boolean; technical?: boolean; value: string | null; }
+export interface RawProperty { key: string; label: string; labeled?: boolean; technical?: boolean; value: string | null; displayValue?: string | null; }
 export interface ShownProperty { key: string; label: string; value: string; unlabeled: boolean; }
 
 export const FRONT_COUNT = 6;
@@ -17,7 +17,8 @@ export function cardProperties(props: RawProperty[], admin: boolean, reserved = 
   const seen = new Set<string>();
   const shown: ShownProperty[] = [];
   for (const p of props) {
-    const value = (p.value ?? '').trim();
+    // N10 : la valeur en français quand le serveur en donne une (« Progiciel acheté »), sinon la valeur stockée.
+    const value = (p.displayValue ?? p.value ?? '').trim();
     if (!value) continue;
     const unlabeled = p.labeled === false;
     if ((unlabeled || p.technical) && !admin) continue;

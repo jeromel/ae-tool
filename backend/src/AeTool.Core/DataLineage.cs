@@ -263,7 +263,7 @@ public sealed class LineageReader
                     ProfilesOf(a), !_rule.IsApplicative(a));
             }).OrderBy(a => a.Name).ToList(),
             flows.Select(f => new LineageFlow(f.Id, P(f, CatalogueModel.Code), f.Name ?? $"{Obj(f.SourceId)!.Name} → {Obj(f.TargetId)!.Name}", f.SourceId, f.TargetId,
-                Carried(f), P(f, CatalogueModel.FlowKind), P(f, CatalogueModel.FlowFrequency), P(f, CatalogueModel.FlowMode), P(f, CatalogueModel.Lifecycle),
+                Carried(f), P(f, CatalogueModel.FlowKind), P(f, CatalogueModel.FlowFrequency), P(f, CatalogueModel.FlowMode), PropertyLabels.ValueLabel(CatalogueModel.Lifecycle, P(f, CatalogueModel.Lifecycle)),
                 P(f, CatalogueModel.InfoStatus), Steps(f))).OrderBy(f => f.Code ?? "~").ThenBy(f => f.Name).ToList(),
             technical.Select(t =>
             {
