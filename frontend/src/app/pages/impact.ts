@@ -37,7 +37,7 @@ type Side = 'aval' | 'amont';
         <div class="card muted">Recherche des relations…</div>
       } @else {
         <div class="stats">
-          <div class="stat" style="flex: 2"><b style="font-size: 20px">{{ s.name }}</b><span>{{ s.typeLabel }}, {{ s.layerLabel }} · <a [routerLink]="['/objets', s.id]">contexte</a></span></div>
+          <div class="stat" style="flex: 2"><b style="font-size: 20px">{{ s.name }}</b><span>{{ s.typeLabel }}, {{ s.layerLabel }}@if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: s.id }">Voir sur les chaînes</a> }</span></div>
           @for (c of counters(); track c.label) {
             <div class="stat" [class.alert]="c.alert"><b>{{ c.value }}</b><span>{{ c.label }}</span></div>
           }
@@ -54,7 +54,7 @@ type Side = 'aval' | 'amont';
                   <p class="muted">
                     @if (t.cells === 'technique') { Aucune application ne porte {{ s.name }} dans le référentiel. }
                     @else { Aucune application n'est touchée dans le référentiel. }
-                    <a [routerLink]="['/objets', s.id]">Voir la fiche</a>
+                    <a [routerLink]="['/objets', s.id]">Ouvrir la fiche</a>
                   </p>
                 } @else {
                   <div class="serves" role="table" [attr.aria-label]="side.title">
@@ -116,7 +116,7 @@ type Side = 'aval' | 'amont';
                     <span class="chip" title="Distance, en nombre de relations">{{ r.depth }}</span>
                     <a [routerLink]="['/objets', r.id]">{{ r.name || '(sans nom)' }}</a>
                     <span class="muted small">{{ types()[r.typeKey]?.label ?? r.typeKey }}, via {{ r.via }}</span>
-                    <a class="small right" routerLink="/impact" [queryParams]="{ objet: r.id }">Analyser</a>
+                    <a class="small right" routerLink="/impact" [queryParams]="{ objet: r.id }">Impact</a>
                   </div>
                 }
               }
@@ -150,6 +150,8 @@ export class ImpactPage {
   subject = signal<Brief | null>(null);
   /** Objet demandé par l'adresse, introuvable ou hors du périmètre de l'accès (revue du 28/11) : on le dit. */
   missing = signal(false);
+  /** L'objet touche une étape d'une chaîne ou d'un processus : « Voir sur les chaînes » (F4). */
+  onChains = signal(false);
   reached = signal<ReachedItem[]>([]);
   loading = signal(false);
   types = signal<Record<string, TypeInfo>>({});
@@ -227,7 +229,7 @@ export class ImpactPage {
       }
       this.loading.set(true);
       this.missing.set(false);
-      this.api.get(`/objects/${id}`).then((o) => this.subject.set(o.brief)).catch(() => { this.subject.set(null); this.missing.set(true); });
+      this.api.get(`/objects/${id}`).then((o) => { this.subject.set(o.brief); this.onChains.set(!!o.onChains); }).catch(() => { this.subject.set(null); this.missing.set(true); });
       this.api.get<ReachedItem[]>(`/analysis/impact/${id}?depth=${depth}&direction=tous`)
         .then((r) => this.reached.set(r))
         .catch(() => this.reached.set([]))

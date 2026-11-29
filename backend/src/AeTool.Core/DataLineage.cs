@@ -76,7 +76,7 @@ public sealed class LineageReader
     // ------------------------------------------------------------ Briques
 
     /// <summary>Nature du point de départ d'un parcours ; « autre » : le parcours n'a pas de sens pour cet objet.</summary>
-    private string KindOf(string id) =>
+    public string KindOf(string id) =>
         IsData(id) ? "donnee" : IsApp(id) ? "application" : IsTechnical(id) ? "flux-technique" : IsProfile(id) ? "poste"
         : Is(id, _shares) ? "partage" : IsHost(id) ? "infrastructure" : "autre";
 

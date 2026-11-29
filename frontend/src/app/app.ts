@@ -23,7 +23,6 @@ import { ProjectionState } from './projection';
     .regarde { padding: 5px 18px; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 13px; color: var(--muted); }
     .regarde select { margin-left: 6px; font-size: 12.5px; max-width: 520px; }
     .projected .change select { margin-left: 6px; font-size: 12.5px; max-width: 360px; }
-    nav.side a.admin { margin-top: 12px; padding-top: 9px; border-top: 1px solid #2a5a69; }
     .projected { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 18px; background: #fff4d6; border-bottom: 1px solid #ecd28a; font-size: 13.5px; }
     .projected b { font-weight: 650; }
     .projected details { position: relative; }
@@ -67,7 +66,7 @@ import { ProjectionState } from './projection';
 
         <!-- Premier onglet permis : le Journal (lecture sous /api/journal → valideur) ; les autres, /api/admin → administrateur. -->
         @if (session.can('valideur')) {
-          <a class="admin" routerLink="/administration" [class.on]="inAdmin()">⚙ Administration</a>
+          <a class="admin" routerLink="/administration" [class.on]="inAdmin()">Administration</a>
         }
         @if (session.user(); as u) {
           <div class="me">

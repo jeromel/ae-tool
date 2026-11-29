@@ -108,7 +108,8 @@ const DUPLICATE_FROM = 3;
               <p class="note small">{{ deduced(p) }} rattachement(s) viennent d'une imbrication dans une vue Archi. Ils ne sont pas encore des relations du référentiel.</p>
             }
             <div class="foot">
-              <a class="btn" [routerLink]="['/objets', p.id]">Contexte</a>
+              <a class="btn" [routerLink]="['/objets', p.id]">Ouvrir la fiche</a>
+              @if (chainOf(); as ch) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: ch }">Voir sur la chaîne</a> }
               <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: p.id }">Analyser l'impact</a>
             </div>
           </aside>
@@ -173,6 +174,8 @@ export class CapabilitiesPage {
   selected = signal('couverture');
   mode = signal<'carte' | 'matrice'>('carte');
   picked = signal<Capability | null>(null);
+  /** Chaîne servie par la capacité ouverte, lue sur sa fiche (F4) : « Voir sur la chaîne » seulement s'il y en a une. */
+  chainOf = signal<string | null>(null);
 
   domains = computed(() => this.roots().filter((r) => r.children.length > 0));
   loose = computed(() => this.roots().filter((r) => r.children.length === 0));
@@ -188,6 +191,11 @@ export class CapabilitiesPage {
   });
 
   constructor() {
+    effect(() => {
+      const p = this.picked();
+      this.chainOf.set(null);
+      if (p) this.api.get(`/objects/${encodeURIComponent(p.id)}`).then((o) => this.picked()?.id === p.id && this.chainOf.set(o.chain ?? null)).catch(() => {});
+    });
     this.api.get<Capability[]>('/spaces/capabilities').then((roots) => {
       for (const r of roots) prepare(r, null);
       this.roots.set(roots);

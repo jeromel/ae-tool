@@ -58,8 +58,15 @@ public static class ObjectEndpoints
                 Projects = repo.Impacts.Where(i => i.ObjectId == id && repo.Objects.ContainsKey(i.ProjectId))
                     .Select(i => new { i.ProjectId, ProjectName = repo.Objects[i.ProjectId].Name, i.Nature, i.Origin }),
                 HasAssessment = repo.Assessments.ContainsKey(id),
-                // « Voir le parcours » seulement si le parcours a un sens depuis cet objet (anomalie B2 du 28/11).
-                Lineage = new LineageReader(repo).Supports(id),
+                // Actions de la fiche selon le type (inventaire des liens de Camille, F4, règle de sens de Haussman) : calculées
+                // ici, pour qu'aucun bouton ne mène à un écran vide.
+                // Concept ArchiMate du type, en infobulle (N6 : « Serveur » à l'écran, « Node » pour qui connaît ArchiMate).
+                Concept = repo.Metamodel.ConceptOf(o.TypeKey),
+                Lineage = Actions.LineageLabel(repo, id) is not null,
+                LineageLabel = Actions.LineageLabel(repo, id),
+                ImpactUseful = Actions.ImpactUseful(repo, id),
+                Chain = Actions.ChainOf(repo, id),
+                OnChains = Actions.OnChains(repo, id),
                 // Décision d'urbanisation, retenue sinon calculée : la fiche la montre sous les propriétés de premier plan (§6).
                 Decision = repo.Assessments.TryGetValue(id, out var a)
                     ? a.RetainedDecision ?? ScoringEngine.Evaluate(repo.Metamodel.Scoring, a, an.IsRetired(o)).ComputedDecision : null,

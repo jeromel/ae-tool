@@ -33,7 +33,10 @@ const requires = (minimum: Role): CanActivateFn => (route, state) => {
   const router = inject(Router);
   const ok = authenticated(route, state);
   if (ok !== true) return ok;
-  return session.can(minimum) ? true : router.parseUrl('/');
+  if (session.can(minimum)) return true;
+  // Route fermée à ce rôle : la page introuvable, sans changer l'adresse (N7) ; elle ne dit pas si la page existe.
+  router.navigate(['/introuvable'], { skipLocationChange: true });
+  return false;
 };
 
 /** Connexion et premier lancement : inutiles une fois connecté, et le premier lancement l'est dès qu'un compte existe. */
@@ -107,7 +110,8 @@ const protectedRoutes: Routes = [
       { path: 'sauvegardes', loadComponent: () => import('./pages/backups').then((m) => m.BackupsPage), canActivate: [requires('administrateur')] },
     ],
   },
-  { path: '**', redirectTo: '' },
+  { path: 'introuvable', loadComponent: () => import('./pages/not-found').then((m) => m.NotFoundPage) },
+  { path: '**', loadComponent: () => import('./pages/not-found').then((m) => m.NotFoundPage) },
 ];
 
 export const routes: Routes = [

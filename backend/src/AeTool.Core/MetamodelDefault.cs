@@ -53,7 +53,7 @@ public static class MetamodelDefault
             "traitement-applicatif|Traitement applicatif|ApplicationProcess|", "evenement-applicatif|Événement applicatif|ApplicationEvent|",
             "service-applicatif|Service applicatif|ApplicationService|");
         Add("donnees", "#ffe9b5", "rectangle", "objet-metier|Objet métier|BusinessObject|donnee", "objet-donnees|Objet de données|DataObject|donnee");
-        Add("technique", "#c9e7b7", "rectangle", "noeud|Nœud|Node|infrastructure", "equipement|Équipement informatique|Device|infrastructure",
+        Add("technique", "#c9e7b7", "rectangle", "noeud|Serveur|Node|infrastructure", "equipement|Équipement informatique|Device|infrastructure",
             "logiciel-systeme|Logiciel système|SystemSoftware|infrastructure",
             "collaboration-technique|Collaboration technique|TechnologyCollaboration|infrastructure",
             "interface-technique|Interface technique|TechnologyInterface|infrastructure", "chemin|Chemin|Path|infrastructure",

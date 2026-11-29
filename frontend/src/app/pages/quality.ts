@@ -86,7 +86,7 @@ const CODE_LABELS: Record<string, string> = {
                 <tr>
                   <td><span class="chip" [class.bad]="i.severity === 'erreur'" [class.warn]="i.severity !== 'erreur'">{{ codeLabel(i.code) }}</span></td>
                   <td>{{ i.message }}</td>
-                  <td class="actions">@if (i.kind === 'objet') { <a [routerLink]="['/objets', i.id]">Ouvrir l'objet</a> } @else { <span class="muted small">Relation</span> }</td>
+                  <td class="actions">@if (i.kind === 'objet') { <a [routerLink]="['/objets', i.id]">Ouvrir la fiche</a> } @else { <span class="muted small">Relation</span> }</td>
                 </tr>
               }
             </table>

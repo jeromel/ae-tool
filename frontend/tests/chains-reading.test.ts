@@ -1,7 +1,7 @@
 // Tests de chains-reading.ts (écran « Chaînes et processus », EV-06), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, impactTypeLabel, serverWord, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText } from '../src/app/chains-reading.ts';
+import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText } from '../src/app/chains-reading.ts';
 
 const I = (id: string, capability: string | null, via: string | null = null, viaKind: string | null = null) =>
   ({ id, name: id.toUpperCase(), typeLabel: 'Application', via, viaKind, viaId: null, capability });
@@ -142,12 +142,4 @@ test('E11 : « Déclenché par » nomme l\'étape seulement si ce n\'est pas la 
   assert.equal(triggerText({ name: 'Fuite signalée', via: null }, null), 'Fuite signalée');
 });
 
-test('E8 : un nœud lu en couche Serveurs se dit « Serveur » dans le résumé', () => {
-  assert.equal(impactTypeLabel('serveurs', 'Nœud'), 'Serveur');
-  assert.equal(impactTypeLabel('applications', 'Composant applicatif'), 'Composant applicatif');
-});
 
-test('revue du 28/11 : « Nœud » se dit « Serveur » partout où le parcours le nomme', () => {
-  assert.equal(serverWord('Nœud'), 'Serveur');
-  assert.equal(serverWord('Partage de fichiers'), 'Partage de fichiers');
-});

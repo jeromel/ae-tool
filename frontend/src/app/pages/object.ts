@@ -10,6 +10,7 @@ import { ObjectValidation } from '../object-validation';
 import { HistoryRefresh, ObjectHistory } from '../object-history';
 import { cardProperties } from '../object-card';
 import { decisionTone } from '../decision-tone';
+import { NotFoundPage } from './not-found';
 
 /**
  * Fiche d'un objet (maquette carte objet §6, addendum du 27/11) : titre, type et provenance, actions, propriétés de premier
@@ -17,22 +18,19 @@ import { decisionTone } from '../decision-tone';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote],
+  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
            (décision 012). L'écran ne peut donc pas trancher entre les deux, et le dit. -->
-      <a routerLink="/referentiel">← Tous les objets</a>
-      <h1>Objet non disponible</h1>
-      <p>Cet objet n'existe pas, ou n'est pas dans votre accès.</p>
-      <app-scope-note text="Votre accès couvre les processus, applications, flux et données." />
+      <app-not-found />
     }
     @if (d(); as d) {
       <a routerLink="/referentiel">← Tous les objets</a>
       <h1><span class="swatch" [style.background]="d.effectiveVisual.fill"></span>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
       <!-- Fiche (maquette carte objet §6, addendum du 27/11) : titre, type et provenance, puis les actions. -->
       <p class="lead" style="max-width: none">
-        <span class="chip info">{{ d.brief.typeLabel }}</span>
+        <span class="chip info" [title]="d.concept ? 'Concept ArchiMate : ' + d.concept : ''">{{ d.brief.typeLabel }}</span>
         @if (d.brief.source === 'archi') {
           <span class="chip" title="Nom, description, propriétés et relations venus d'Archi : à modifier dans Archi">Maîtrisée dans Archi</span>
         } @else { <span class="chip">Source : {{ sources[d.brief.source] ?? d.brief.source }}</span> }
@@ -42,10 +40,13 @@ import { decisionTone } from '../decision-tone';
       </p>
       <div class="actions">
         @if (canEdit() && !editing() && !confirmArchive()) { <button type="button" (click)="editing.set(true)">Modifier</button> }
-        @if (d.lineage) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">Voir le parcours</a> }
-        <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: d.brief.id }">Analyser l'impact</a>
+        <!-- Actions selon le type (inventaire des liens de Camille, F4) : le serveur dit lesquelles ont un sens. -->
+        @if (d.lineageLabel) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">{{ d.lineageLabel }}</a> }
+        @if (d.impactUseful) { <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: d.brief.id }">Analyser l'impact</a> }
         @if (isProcess(d.brief.typeKey)) { <a class="btn ghost" [routerLink]="['/processus', d.brief.id]">Voir les étapes</a> }
-        @if (d.hasAssessment) { <a class="btn ghost" [routerLink]="['/portefeuille', d.brief.id]">Voir la notation</a> }
+        @if (d.chain) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: d.chain }">Voir la chaîne</a> }
+        @if (d.onChains) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ objet: d.brief.id }">Voir sur les chaînes</a> }
+        @if (d.hasAssessment) { <a class="btn ghost" [routerLink]="['/portefeuille', d.brief.id]">{{ canEdit() ? 'Noter' : 'Voir la notation' }}</a> }
         @if (canEdit() && !editing() && !confirmArchive() && d.object.source !== 'archi') {
           <button type="button" class="ghost right" (click)="confirmArchive.set(true)">Archiver</button>
         }

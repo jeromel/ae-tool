@@ -16,7 +16,7 @@ interface Detail {
 
 /**
  * Un processus sur son propre écran (EV-06, revue de Camille du 27/11 §4.5 ; maquette `maquette-processus-chaine-valeur`
- * §4 et §5). En tête (seconde revue, E7 et E11) : où il se place et « Ouvrir la carte » sur la même ligne, la capacité et
+ * §4 et §5). En tête (seconde revue, E7 et E11) : où il se place et « Ouvrir la fiche » sur la même ligne, la capacité et
  * son domaine pour un processus hors chaîne, le service rendu, l'événement qui le déclenche. Ses étapes en chevrons, ceux
  * de la chaîne, ou une seule colonne s'il n'est pas découpé ; lignes : qui, données lues, données écrites (E12),
  * applications.
@@ -43,7 +43,7 @@ interface Detail {
         } @else {
           {{ noPlace().text }}@if (noPlace().attach && editor()) { <span class="no-print"> · <a [routerLink]="['/objets', d.id]">Rattacher</a></span> }
         }
-        <span class="no-print"> · <a [routerLink]="['/objets', d.id]">Ouvrir la carte</a></span>
+        <span class="no-print"> · <a [routerLink]="['/objets', d.id]">Ouvrir la fiche</a></span>
       </p>
       @if (d.offChain && d.capabilities.length) {
         <p class="hd"><span class="k">Capacité&nbsp;: </span>@for (c of d.capabilities; track c.id; let last = $last) {<a [routerLink]="['/objets', c.id]">{{ c.name }}</a>@if (c.via) { ({{ c.via }})}@if (!last) {, } }</p>

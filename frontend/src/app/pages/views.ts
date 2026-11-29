@@ -220,9 +220,9 @@ import { readPref, readText, writePref, writeText } from '../prefs';
             }
           </div>
           <div class="pane-foot">
-            <a class="btn" [routerLink]="['/objets', o.brief.id]">Contexte</a>
-            <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: o.brief.id }">Impact</a>
-            @if (o.hasAssessment) { <a class="btn ghost" [routerLink]="['/portefeuille', o.brief.id]">Noter</a> }
+            <a class="btn" [routerLink]="['/objets', o.brief.id]">Ouvrir la fiche</a>
+            <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: o.brief.id }">Analyser l'impact</a>
+            @if (o.hasAssessment) { <a class="btn ghost" [routerLink]="['/portefeuille', o.brief.id]">{{ session.can('contributeur') ? 'Noter' : 'Voir la notation' }}</a> }
           </div>
         </aside>
       }

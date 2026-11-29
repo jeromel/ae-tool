@@ -8,7 +8,7 @@ import { Api } from '../api';
   template: `
     <a routerLink="/portefeuille">← Portefeuille</a>
     <h1>{{ name() }}</h1>
-    <p class="lead"><a [routerLink]="['/objets', id()]">Voir la fiche de l'objet</a></p>
+    <p class="lead"><a [routerLink]="['/objets', id()]">Ouvrir la fiche</a></p>
     @if (error()) { <div class="error">{{ error() }}</div> }
     @if (a(); as a) {
       @if (result(); as r) {

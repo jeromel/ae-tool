@@ -66,9 +66,9 @@ import { firstTypeWith } from '../metamodel-types';
                 }
                 @if (c.actionsIdKey; as key) {
                   <td class="actions">
-                    <a [routerLink]="['/objets', r[key]]">Contexte</a>
+                    <!-- Le nom de la ligne mène déjà à la fiche (F4) : pas de « Contexte » en double. -->
                     <a routerLink="/impact" [queryParams]="{ objet: r[key] }">Impact</a>
-                    <a [routerLink]="['/parcours', r[key]]">Parcours</a>
+                    @if (c.lineageLink; as label) { <a [routerLink]="['/parcours', r[key]]">{{ label }}</a> }
                   </td>
                 }
               </tr>

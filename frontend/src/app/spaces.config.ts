@@ -25,6 +25,8 @@ export interface SpaceConfig {
   questions: SpaceQuestion[];
   /** Clé de l'identifiant d'objet d'une ligne : active les actions « Contexte » et « Impact ». */
   actionsIdKey?: string;
+  /** Lien de ligne vers le parcours (F4) : « Parcours » pour une donnée, « Ses données » pour une application ; absent sinon. */
+  lineageLink?: string;
   /** Rôle fonctionnel des objets de l'espace : active le bouton de création, qui propose le premier type portant ce rôle. */
   createRole?: string;
   /** Libellé du bouton de création (« Nouvelle application »). */
@@ -40,6 +42,7 @@ export const APPLICATIONS: SpaceConfig = {
   noun: 'application(s)',
   searchKeys: ['name', 'decision'],
   actionsIdKey: 'id',
+  lineageLink: 'Ses données',
   createRole: 'application',
   createLabel: 'Nouvelle application',
   matrix: { rows: 'role:application', cols: 'role:capacite', label: 'Applications × capacités' },
@@ -100,6 +103,7 @@ export const DATA: SpaceConfig = {
   noun: 'objet(s) de données',
   searchKeys: ['name', 'typeLabel'],
   actionsIdKey: 'id',
+  lineageLink: 'Parcours',
   createRole: 'donnee',
   createLabel: 'Nouvelle donnée',
   columns: [
@@ -122,7 +126,7 @@ export const DATA: SpaceConfig = {
 
 export const INFRASTRUCTURE: SpaceConfig = {
   title: 'Infrastructure',
-  lead: 'Nœuds, équipements, logiciels système et réseaux, IT comme OT, avec les applications qu\'ils portent jusqu\'à trois relations de distance.',
+  lead: 'Serveurs, équipements, logiciels système et réseaux, IT comme OT, avec les applications qu\'ils portent jusqu\'à trois relations de distance.',
   endpoint: '/spaces/infrastructure',
   noun: 'élément(s) technique(s)',
   searchKeys: ['name', 'typeLabel'],

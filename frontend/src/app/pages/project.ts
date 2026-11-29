@@ -14,7 +14,8 @@ import { ScopeNote } from '../scope-note';
       <h1>{{ d.project.name }}</h1>
       <p class="lead">
         @for (p of d.properties; track $index) { <span class="chip" style="margin-right: 6px">{{ p.label }} : {{ p.value }}</span> }
-        <a [routerLink]="['/objets', d.project.id]">Fiche de l'objet</a>
+        <a [routerLink]="['/objets', d.project.id]">Ouvrir la fiche</a>
+        @if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: d.project.id }">Voir sur les chaînes</a> }
       </p>
       @if (d.documentation) { <div class="card" style="white-space: pre-wrap">{{ d.documentation }}</div> }
       <!-- Scénarios et trajectoires : lus sans le filtre de périmètre, fermés à un accès sans l'infrastructure (décision 012). -->
@@ -75,9 +76,12 @@ export class ProjectPage {
   shown = computed(() => (this.d()?.impacts ?? []).filter((i: any) => !this.layer() || i.object.layerLabel === this.layer()));
   toQualify = computed(() => (this.d()?.impacts ?? []).filter((i: any) => i.nature === 'À qualifier').length);
 
+  onChains = signal(false);
   constructor() {
     effect(() => {
       this.api.get(`/projects/${this.id()}`).then((d) => this.d.set(d));
+      // « Voir sur les chaînes » seulement si le projet touche une étape (F4).
+      this.api.get(`/objects/${this.id()}`).then((o) => this.onChains.set(!!o.onChains)).catch(() => this.onChains.set(false));
     });
   }
 

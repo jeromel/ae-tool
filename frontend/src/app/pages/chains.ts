@@ -5,7 +5,7 @@ import { Api, Brief } from '../api';
 import { Session } from '../session';
 import { ObjectSearch } from '../object-search';
 import { ScopeNote } from '../scope-note';
-import { LAYER_LABELS, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, impactTypeLabel, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
+import { LAYER_LABELS, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; capabilities: StepItem[]; layers: Record<string, StepItem[]>; }
 interface Chain { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; whole: Column | null; }
@@ -61,7 +61,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
         } @else {
           Les étapes touchées se lisent à partir d'un serveur, d'une application ou d'un projet.
         }
-        <a class="no-print" [routerLink]="['/objets', im.object.id]">Ouvrir la carte</a>
+        <a class="no-print" [routerLink]="['/objets', im.object.id]">Ouvrir la fiche</a>
         <a class="no-print" routerLink="/impact" [queryParams]="{ objet: im.object.id }">Analyser l'impact</a>
       </div>
     }
@@ -397,7 +397,7 @@ export class ChainsPage {
   });
   summary = computed(() => {
     const im = this.impact();
-    return im ? touchedSummary(im.object.name, impactTypeLabel(im.layer, im.object.typeLabel), im.steps.length, this.touchedChains().size, this.touchedOff().length) : '';
+    return im ? touchedSummary(im.object.name, im.object.typeLabel, im.steps.length, this.touchedChains().size, this.touchedOff().length) : '';
   });
 
   constructor() {

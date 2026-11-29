@@ -142,6 +142,20 @@ public static class ApiTests
             True(Offered(dictExpress), "B2 : proposé sur une application");
             True(server.GetJson($"/api/parcours/{dictExpress}").GetProperty("flows").GetArrayLength() > 0, "B2 : l'application a ses flux");
             True(!Offered(dict), "B2 : pas proposé sur un processus, où il n'a pas de sens");
+            // Inventaire des liens de Camille (F4) : un nom par destination, une action seulement si elle mène à quelque chose.
+            JsonElement Card(string id) => server.GetJson($"/api/objects/{id}");
+            Equal("Voir le parcours", Card(declaration).GetProperty("lineageLabel").GetString(), "F4 : une donnée");
+            Equal("Voir ses données", Card(dictExpress).GetProperty("lineageLabel").GetString(), "F4 : une application");
+            True(Card(dictExpress).GetProperty("onChains").GetBoolean(), "F4 : DICT Express touche des étapes (hors chaîne)");
+            True(!Card(dict).GetProperty("onChains").GetBoolean(), "F4 : pas « Voir sur les chaînes » sur un processus");
+            string Id(string name) => server.GetJson($"/api/objects?q={Uri.EscapeDataString(name)}&limit=50").GetProperty("items").EnumerateArray()
+                .First(x => x.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+            var facture = Id("Du raccordement à la facture");
+            Equal(facture, Card(facture).GetProperty("chain").GetString(), "F4 : « Voir la chaîne » sur une chaîne");
+            Equal(facture, Card(Id("Compter l'eau distribuée")).GetProperty("chain").GetString(), "F4 : « Voir sur la chaîne » pour une capacité qui la sert");
+            True(!Card(Id("Chef de projet travaux")).GetProperty("impactUseful").GetBoolean(), "F4 : pas d'impact sur un acteur");
+            Equal("Serveur", server.GetJson($"/api/objects/{Id("VM-SIG-01")}").GetProperty("brief").GetProperty("typeLabel").GetString(), "N6 : « Serveur »");
+            Equal("Node", Card(Id("VM-SIG-01")).GetProperty("concept").GetString(), "N6 : le concept ArchiMate en infobulle");
         });
     }
 }

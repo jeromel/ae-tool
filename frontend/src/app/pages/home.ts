@@ -44,9 +44,13 @@ const ENTRIES: Entry[] = [
     <h1>{{ data()?.modelName ?? 'Référentiel d\\'architecture' }}</h1>
     <p class="lead">Partez d'une question. Chaque question ouvre l'espace qui y répond, déjà réglé.</p>
     @if (data(); as d) {
+      <!-- Référentiel vide (inventaire des liens, F4) : un seul geste, aucune question qui mènerait à une page vide. -->
       @if (d.objects === 0) {
-        <div class="note">Le référentiel est vide. Commencez par <a routerLink="/imports">importer un modèle Archi</a>.</div>
-      }
+        <div class="note">Le référentiel est vide.
+          @if (session.can('administrateur')) { <a class="btn" routerLink="/imports">Importer un modèle Archi</a> }
+          @else { Un administrateur doit d'abord importer un modèle Archi. }
+        </div>
+      } @else {
       <div class="tools">
         <label>Je suis
           <select (change)="setProfile($any($event.target).value)">
@@ -105,6 +109,7 @@ const ENTRIES: Entry[] = [
         </div>
       </div>
       <p><a routerLink="/referentiel">Voir tous les objets du référentiel</a></p>
+      }
     }
   `,
   styles: `
@@ -120,7 +125,7 @@ const ENTRIES: Entry[] = [
 })
 export class HomePage {
   private api = inject(Api);
-  private session = inject(Session);
+  session = inject(Session);
   /** Sans l'infrastructure, une question qui y mène ouvrirait un espace vide : elle disparaît (maquette périmètre, §2). */
   private entries = computed(() => ENTRIES.filter((e) => !(this.session.business() && e.to === '/infrastructure') && (!e.role || this.session.can(e.role))));
   /** Le profil Contributeur n'est proposé qu'à qui a ce rôle. */
