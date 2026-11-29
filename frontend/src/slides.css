@@ -208,6 +208,9 @@ a.sl-card-head:hover { background: var(--nav-survol); }
 :root:fullscreen .sl-rub.empty { visibility: hidden; }
 :root:fullscreen .sl-act { display: none !important; }
 :root:fullscreen .sl-hidden-note { display: block; }
+/* P1 (Camille, 29/11) : en plein écran, la ligne d'aide du processus s'efface ; avec le déclencheur et le produit, le DICT
+   débordait de 1080 px. Sur les chaînes, le pied porte la légende des domaines et tient : il reste. */
+:root:fullscreen .sl-help { display: none; }
 @media print {
   .sl-rub.empty { visibility: hidden; }
   .sl-hidden-note { display: block; }

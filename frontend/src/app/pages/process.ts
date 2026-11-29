@@ -145,7 +145,7 @@ interface Detail {
         }
       </ol>
       @if (hasEmpty(d)) { <p class="sl-hidden-note">Rubriques non renseignées non affichées</p> }
-      <footer class="sl-foot no-print"><span>Qui · ce qui entre · ce qui sort · avec quoi@if (servers()) { · où ça tourne}</span><span class="sl-hint">clic sur une étape : son détail · <kbd>F</kbd> plein écran</span></footer>
+      <footer class="sl-foot sl-help no-print"><span>Qui · ce qui entre · ce qui sort · avec quoi@if (servers()) { · où ça tourne}</span><span class="sl-hint">clic sur une étape : son détail · <kbd>F</kbd> plein écran</span></footer>
     } @else if (error()) {
       <h1>Processus</h1>
       <div class="error" role="alert">{{ error() }}</div>
