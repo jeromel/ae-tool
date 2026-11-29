@@ -375,6 +375,12 @@ public static class MetamodelEndpoints
             }
             catch (JsonException) { return Bad("JSON invalide : le fichier n'est pas un métamodèle lisible."); }
             if (incoming is null || incoming.ObjectTypes.Count == 0) return Bad("Métamodèle vide.");
+            // Un métamodèle exporté avant la 0.15.49 reçoit les reprises des schémas 5 et 6 (rôles des processus, verbes des
+            // relations, libellés du catalogue), comme un référentiel : sans elles, « Composition » revenait à l'écran
+            // (revue ET-13 de Colbert). Les trois sont idempotentes et ne touchent jamais un libellé modifié.
+            Roles.EnsureProcessRoles(incoming);
+            RelationVerbs.RenameDefaults(incoming);
+            PropertyLabels.RenameDefaults(incoming);
             return ws.Write(repo =>
             {
                 KeepUsedTypes(repo, incoming);

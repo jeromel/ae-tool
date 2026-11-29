@@ -19,7 +19,7 @@ fi
 # L'interface compilée porte un témoin (version et empreinte de ses sources) : absente, ou d'une autre version, ou
 # construite sur d'autres sources que celles du dossier, elle est reconstruite.
 version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$root/backend/Directory.Build.props")"
-empreinte="$(cd "$root/frontend" && find src public -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -c1-12)"
+empreinte="$("$root/build.sh" --empreinte)"
 temoin="$root/backend/src/AeTool.Api/wwwroot/version.txt"
 if [ "${CONSTRUIRE:-0}" = "1" ] || [ ! -f "$temoin" ] || [ "$(cat "$temoin")" != "$version $empreinte" ]; then "$root/build.sh"; fi
 

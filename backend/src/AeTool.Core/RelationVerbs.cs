@@ -41,10 +41,11 @@ public static class RelationVerbs
             if (t.Label == d.OldLabel && t.Label != d.Label) { t.Label = d.Label; renamed++; }
             if (t.ReverseLabel == d.OldReverse && t.ReverseLabel != d.Reverse) { t.ReverseLabel = d.Reverse; renamed++; }
         }
-        // Type de repli des relations sans règle (Transcoding) : créé avec « Association » comme libellé.
-        foreach (var t in m.RelationshipTypes.Where(t => t.Label == "Association" && t.ReverseLabel == "Est associé à"))
+        // Type de repli des relations sans règle (Transcoding), créé avec « Association » comme libellé : lui seul, jamais
+        // un autre type qu'un administrateur aurait appelé ainsi (revue ET-13 de Colbert).
+        if (m.RelType(m.Transcoding.UnmappedRelationTypeKey) is { Label: "Association", ReverseLabel: "Est associé à" } fallback)
         {
-            t.Label = "Est associé à";
+            fallback.Label = "Est associé à";
             renamed++;
         }
         return renamed;

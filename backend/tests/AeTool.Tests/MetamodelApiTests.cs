@@ -189,6 +189,16 @@ public static class MetamodelApiTests
             True(types["zone-speciale"].GetProperty("archived").GetBoolean(), "type utilisé mais absent du fichier : conservé, archivé");
             Equal("zone-speciale", server.GetJson("/api/objects/" + specialId).GetProperty("brief").GetProperty("typeKey").GetString(), "objet conservé");
             Equal(HttpStatusCode.BadRequest, server.Client.PostAsync("/api/metamodel/import", new StringContent("pas du json")).GetAwaiter().GetResult().StatusCode, "JSON invalide");
+            // Revue ET-13 (Colbert, 29/11) : un métamodèle exporté avant la 0.15.49, réimporté, reçoit les verbes des relations.
+            var old = AeTool.Core.Metamodel.Default();
+            foreach (var d in AeTool.Core.RelationVerbs.Defaults) { old.RelType(d.Key)!.Label = d.OldLabel; old.RelType(d.Key)!.ReverseLabel = d.OldReverse; }
+            old.RelType("specialisation")!.Label = "Association"; old.RelType("specialisation")!.ReverseLabel = "Est associé à"; // libellé local, pas le repli
+            var reimport = server.Client.PostAsync("/api/metamodel/import", new StringContent(System.Text.Json.JsonSerializer.Serialize(old), Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+            Equal(HttpStatusCode.OK, reimport.StatusCode, "réimport d'un ancien métamodèle");
+            var rels = server.GetJson("/api/metamodel").GetProperty("relationshipTypes").EnumerateArray().ToDictionary(t => t.GetProperty("key").GetString()!, t => t.GetProperty("label").GetString());
+            Equal("Se compose de", rels["composition"], "« Composition » ne revient pas");
+            Equal("Regroupe", rels["agregation"], "« Agrégation » non plus");
+            Equal("Association", rels["specialisation"], "un type nommé « Association » par l'administrateur n'est pas le repli : gardé");
         });
     }
 }

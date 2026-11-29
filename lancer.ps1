@@ -24,9 +24,7 @@ if (-not (Test-Path $fichier)) {
 # L'interface compilée porte un témoin (version et empreinte de ses sources) : absente, ou d'une autre version, ou
 # construite sur d'autres sources que celles du dossier, elle est reconstruite.
 $version = [regex]::Match((Get-Content "$root\backend\Directory.Build.props" -Raw), '<Version>([^<]+)</Version>').Groups[1].Value
-$sources = Get-ChildItem "$root\frontend\src", "$root\frontend\public" -Recurse -File | Sort-Object FullName
-$empreinte = (($sources | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA1).Hash }) -join '').ToLower()
-$empreinte = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::ASCII.GetBytes($empreinte))) -Algorithm SHA1).Hash.Substring(0, 12).ToLower()
+$empreinte = & "$root\build.ps1" -Empreinte
 $temoin = "$root\backend\src\AeTool.Api\wwwroot\version.txt"
 $aJour = (Test-Path $temoin) -and ("$(Get-Content $temoin -Raw)".Trim() -eq "$version $empreinte")
 if ($Construire -or -not $aJour) { & "$root\build.ps1" }
