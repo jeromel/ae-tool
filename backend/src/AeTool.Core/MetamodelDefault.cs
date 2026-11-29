@@ -69,20 +69,20 @@ public static class MetamodelDefault
         Add("autre", "#f0f0f0", "rectangle", "lieu|Lieu|Location|fond-de-carte", "jonction-et|Jonction ET|AndJunction|fond-de-carte",
             "jonction-ou|Jonction OU|OrJunction|fond-de-carte", "autre|Autre (non classé)||");
 
-        // Clé | libellé | lecture inverse | concept | trait | trait soigné | tête | rôles.
+        // Clé | libellé | lecture inverse | concept (verbes dans les deux sens : RelationVerbs, R4 du 29/11) | trait | trait soigné | tête | rôles.
         string[][] rels =
         {
-            new[] { "composition", "Composition", "Fait partie de", "Composition", "plein", "plein", "losange", "decomposition" },
-            new[] { "agregation", "Agrégation", "Est regroupé dans", "Aggregation", "plein", "plein", "losange-creux", "decomposition" },
-            new[] { "affectation", "Affectation", "Reçoit l'affectation de", "Assignment", "plein", "plein", "point", "" },
-            new[] { "realisation", "Réalisation", "Est réalisé par", "Realization", "pointillés", "tirets", "triangle", "" },
+            new[] { "composition", "Se compose de", "Fait partie de", "Composition", "plein", "plein", "losange", "decomposition" },
+            new[] { "agregation", "Regroupe", "Est regroupé dans", "Aggregation", "plein", "plein", "losange-creux", "decomposition" },
+            new[] { "affectation", "Est affecté à", "Est assuré par", "Assignment", "plein", "plein", "point", "" },
+            new[] { "realisation", "Réalise", "Est réalisé par", "Realization", "pointillés", "tirets", "triangle", "" },
             new[] { "service", "Sert", "Est servi par", "Serving", "plein", "plein", "ouverte", "" },
-            new[] { "acces", "Accès", "Est accédé par", "Access", "pointillés", "pointillés", "aucune", "" },
+            new[] { "acces", RelationVerbs.AccessLabel, RelationVerbs.AccessReverse, "Access", "pointillés", "pointillés", "aucune", "" },
             new[] { "influence", "Influence", "Est influencé par", "Influence", "tirets", "tirets", "ouverte", "" },
             new[] { "declenchement", "Déclenche", "Est déclenché par", "Triggering", "plein", "plein", "fleche", "" },
-            new[] { "flux", "Flux", "Reçoit un flux de", "Flow", "tirets", "plein", "fleche", "flux" },
-            new[] { "specialisation", "Spécialisation", "Est spécialisé par", "Specialization", "plein", "plein", "triangle", "" },
-            new[] { "association", "Association", "Est associé à", "Association", "plein", "plein", "aucune", "" },
+            new[] { "flux", "Envoie à", "Reçoit de", "Flow", "tirets", "plein", "fleche", "flux" },
+            new[] { "specialisation", "Est une sorte de", "A pour sorte", "Specialization", "plein", "plein", "triangle", "" },
+            new[] { "association", "Est associé à", "Est associé à", "Association", "plein", "plein", "aucune", "" },
         };
         foreach (var r in rels)
         {

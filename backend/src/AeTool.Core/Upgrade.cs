@@ -22,11 +22,29 @@ public static class RepositoryUpgrader
         if (version < 3) MigrateToV3(root);
         if (version < 4) MigrateToV4(root);
         if (version < 5) MigrateToV5(root);
+        if (version < 6) MigrateToV6(root);
         return root.Deserialize<Repository>() ?? new Repository();
     }
 
     /// <summary>Indique si un métamodèle exporté est au format 1 (sans matrice de transcodification).</summary>
     public static bool IsV1Metamodel(JsonNode metamodel) => metamodel is JsonObject o && o["Transcoding"] is null;
+
+    // ------------------------------------------------------------ 5 -> 6
+
+    /// <summary>
+    /// Vocabulaire des relations (R4, 29/11) : les libellés de relation restés à leur valeur par défaut deviennent des verbes
+    /// (« Agrégation » → « Regroupe », « Reçoit l'affectation de » → « Est assuré par »…). Un libellé modifié localement
+    /// n'est jamais touché.
+    /// </summary>
+    private static void MigrateToV6(JsonObject root)
+    {
+        if (root["Metamodel"] is JsonObject node && node.Deserialize<Metamodel>() is { } m)
+        {
+            RelationVerbs.RenameDefaults(m);
+            root["Metamodel"] = JsonSerializer.SerializeToNode(m);
+        }
+        root["SchemaVersion"] = 6;
+    }
 
     // ------------------------------------------------------------ 4 -> 5
 

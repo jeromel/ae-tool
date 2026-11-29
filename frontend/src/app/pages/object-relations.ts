@@ -23,7 +23,7 @@ interface Allowed { typeKey: string; label: string; reverseLabel: string | null;
         <table>
           @for (r of outgoing(); track r.id) {
             <tr>
-              <td class="muted" style="width: 130px">{{ r.typeLabel }} →</td>
+              <td class="muted" style="width: 130px" [title]="r.concept ? 'Relation ArchiMate : ' + r.concept : ''">{{ r.verb ?? r.typeLabel }}</td>
               <td>
                 <a [routerLink]="['/objets', r.other.id]">{{ r.other.name }}</a> <span class="muted small kind">{{ r.other.typeLabel }}</span>
                 @if (r.name) { <div class="small muted">{{ r.name }}</div> }
@@ -39,7 +39,7 @@ interface Allowed { typeKey: string; label: string; reverseLabel: string | null;
         <table>
           @for (r of incoming(); track r.id) {
             <tr>
-              <td class="muted" style="width: 130px">{{ reverseOf(r.typeKey) ?? (r.typeLabel + ' ←') }}</td>
+              <td class="muted" style="width: 130px" [title]="r.concept ? 'Relation ArchiMate : ' + r.concept : ''">{{ r.verb ?? reverseOf(r.typeKey) ?? (r.typeLabel + ' ←') }}</td>
               <td>
                 <a [routerLink]="['/objets', r.other.id]">{{ r.other.name }}</a> <span class="muted small kind">{{ r.other.typeLabel }}</span>
                 @if (r.name) { <div class="small muted">{{ r.name }}</div> }

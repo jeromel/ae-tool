@@ -30,9 +30,13 @@ public static class ObjectEndpoints
         api.MapGet("/objects/{id}", (Workspace ws, string id) => ws.Read((repo, an) =>
         {
             if (!repo.Objects.TryGetValue(id, out var o)) return Results.NotFound();
-            object Rel(Relationship r, string otherId) => new
+            // Verbe de la relation lu depuis cette fiche (R4) : sortante ou entrante, accès précisé par son sens ; le concept
+            // ArchiMate va en infobulle.
+            object Rel(Relationship r, string otherId, bool outgoing) => new
             {
                 r.Id, r.TypeKey, TypeLabel = repo.Metamodel.RelType(r.TypeKey)?.Label ?? r.TypeKey, r.Name,
+                Verb = RelationVerbs.Verb(repo.Metamodel.RelType(r.TypeKey), r.TypeKey, r.AccessType, outgoing),
+                Concept = repo.Metamodel.RelConceptOf(r.TypeKey),
                 Other = repo.Objects.TryGetValue(otherId, out var other) ? Dto.Brief(repo, other) : null,
             };
             return Results.Ok(new
@@ -53,8 +57,8 @@ public static class ObjectEndpoints
                         DataType = def?.DataType ?? PropertyTypes.Text, AllowedValues = def?.AllowedValues ?? new List<string>(), Required = def?.Required ?? false };
                 }),
                 MissingRequired = Conformity.MissingRequired(repo.Metamodel, o).Select(p => new { p.Key, Label = p.Label ?? p.Key, p.DataType, p.AllowedValues }),
-                Outgoing = an.Outgoing(id).Select(r => Rel(r, r.TargetId)),
-                Incoming = an.Incoming(id).Select(r => Rel(r, r.SourceId)),
+                Outgoing = an.Outgoing(id).Select(r => Rel(r, r.TargetId, true)),
+                Incoming = an.Incoming(id).Select(r => Rel(r, r.SourceId, false)),
                 Diagrams = repo.ActiveDiagrams.Where(d => d.AllNodes().Any(n => n.ElementId == id)).Select(d => new { d.Id, d.Name }),
                 Folders = an.FolderPaths(id),
                 Projects = repo.Impacts.Where(i => i.ObjectId == id && repo.Objects.ContainsKey(i.ProjectId))

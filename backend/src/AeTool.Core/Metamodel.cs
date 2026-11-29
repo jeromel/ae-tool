@@ -133,6 +133,12 @@ public sealed class Metamodel
         return IsA(typeKey, Core.Roles.Application) ? "ApplicationComponent" : null;
     }
     public RelationshipType? RelType(string key) => RelationshipTypes.FirstOrDefault(t => t.Key == key);
+    /// <summary>Concept ArchiMate d'un type de relation (règle principale, sinon la première) : l'infobulle du verbe (R4).</summary>
+    public string? RelConceptOf(string typeKey)
+    {
+        var rules = Transcoding.Relations.Where(r => r.TypeKey == typeKey && !string.IsNullOrEmpty(r.ArchimateType)).ToList();
+        return (rules.FirstOrDefault(r => r.Principal) ?? rules.FirstOrDefault())?.ArchimateType;
+    }
     public PropertyDefinition? Property(string key) => PropertyDefinitions.FirstOrDefault(p => p.Key == key);
     public string LayerOf(string typeKey) => Type(typeKey)?.LayerKey ?? "autre";
 

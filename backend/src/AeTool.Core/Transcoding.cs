@@ -176,7 +176,7 @@ public sealed class Transcoder
     {
         var key = Rules.UnmappedRelationTypeKey;
         if (_m.RelType(key) is null)
-            _m.RelationshipTypes.Add(new RelationshipType { Key = key, Label = "Association", ReverseLabel = "Est associé à" });
+            _m.RelationshipTypes.Add(new RelationshipType { Key = key, Label = "Est associé à", ReverseLabel = "Est associé à" });
         return key;
     }
 

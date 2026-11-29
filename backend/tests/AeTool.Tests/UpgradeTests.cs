@@ -147,6 +147,39 @@ public static class UpgradeTests
             Equal("application", RepositoryUpgrader.MigrateMetamodel(v1).Type("application")!.Key, "type migré");
         });
 
+        Test("R4 (29/11) : relations lues par un verbe dans les deux sens, accès précisé par son sens, nom ArchiMate hors écran", () =>
+        {
+            var m = Metamodel.Default();
+            string Out(string key, string? access = null) => RelationVerbs.Verb(m.RelType(key), key, access, true);
+            string In(string key, string? access = null) => RelationVerbs.Verb(m.RelType(key), key, access, false);
+            Equal("Regroupe / Est regroupé dans", $"{Out("agregation")} / {In("agregation")}", "agrégation");
+            Equal("Se compose de / Fait partie de", $"{Out("composition")} / {In("composition")}", "composition");
+            Equal("Est affecté à / Est assuré par", $"{Out("affectation")} / {In("affectation")}", "affectation");
+            Equal("Envoie à / Reçoit de", $"{Out("flux")} / {In("flux")}", "flux");
+            Equal("Est une sorte de / A pour sorte", $"{Out("specialisation")} / {In("specialisation")}", "spécialisation");
+            Equal("Lit / Est lu par", $"{Out("acces", "Read")} / {In("acces", "Read")}", "accès en lecture");
+            Equal("Écrit / Est écrit par", $"{Out("acces", "Write")} / {In("acces", "Write")}", "accès en écriture");
+            Equal("Lit et écrit / Est lu et écrit par", $"{Out("acces", "ReadWrite")} / {In("acces", "ReadWrite")}", "accès dans les deux sens");
+            Equal("Lit ou écrit", Out("acces"), "accès sans sens");
+            var archimate = new[] { "Composition", "Agrégation", "Affectation", "Réalisation", "Accès", "Flux", "Spécialisation", "Association" };
+            True(m.RelationshipTypes.All(t => !archimate.Contains(t.Label) && !archimate.Contains(t.ReverseLabel)), "aucun nom ArchiMate en libellé");
+            Equal("Aggregation", m.RelConceptOf("agregation"), "le nom ArchiMate, pour l'infobulle");
+        });
+        Test("R4 (29/11) : la reprise en version 6 renomme les libellés par défaut, jamais ceux modifiés localement", () =>
+        {
+            var m = Metamodel.Default();
+            foreach (var d in RelationVerbs.Defaults) { m.RelType(d.Key)!.Label = d.OldLabel; m.RelType(d.Key)!.ReverseLabel = d.OldReverse; }
+            m.RelType("flux")!.Label = "Échange avec"; // vocabulaire de l'administrateur
+            var root = JsonNode.Parse(JsonSerializer.Serialize(new Repository { Metamodel = m }))!.AsObject();
+            root["SchemaVersion"] = 5;
+            var repo = RepositoryUpgrader.Read(new MemoryStream(Encoding.UTF8.GetBytes(root.ToJsonString())), out var upgraded);
+            True(upgraded, "reprise faite");
+            Equal(6, repo.SchemaVersion, "version 6");
+            Equal("Regroupe", repo.Metamodel.RelType("agregation")!.Label, "libellé par défaut renommé");
+            Equal("Est assuré par", repo.Metamodel.RelType("affectation")!.ReverseLabel, "lecture inverse renommée");
+            Equal("Échange avec", repo.Metamodel.RelType("flux")!.Label, "libellé local gardé");
+            Equal("Reçoit de", repo.Metamodel.RelType("flux")!.ReverseLabel, "sa lecture inverse par défaut, elle, renommée");
+        });
         var index = Array.IndexOf(args, "--v1");
         if (index >= 0 && index + 1 < args.Length) RealFile(args[index + 1]);
     }
