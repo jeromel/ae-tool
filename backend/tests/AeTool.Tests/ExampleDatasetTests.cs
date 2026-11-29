@@ -20,8 +20,8 @@ public static class ExampleDatasetTests
             archi = ArchimateExchange.Import(s, repo);
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
-            Equal(442, repo.ActiveObjects.Count(), "objets");
-            Equal(970, repo.ActiveRelationships.Count(), "relations"); // +8 réalisations (H1, H2, 29/11)
+            Equal(443, repo.ActiveObjects.Count(), "objets"); // + « Emprise des réseaux concernés » (répétition DICT, 29/11)
+            Equal(972, repo.ActiveRelationships.Count(), "relations"); // +8 réalisations (H1, H2), +2 accès à l'emprise (29/11)
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -88,7 +88,9 @@ public static class ExampleDatasetTests
             Equal("Recevoir la déclaration,Localiser les réseaux concernés,Rédiger la réponse,Envoyer la réponse", string.Join(",", dict.Columns.Select(c => c.Name)), "4 étapes");
             var rediger = dict.Columns.Single(c => c.Name == "Rédiger la réponse");
             Equal("Chef de projet travaux", string.Join(",", rediger.Layers[StepGrid.Who].Select(w => w.Name)), "qui");
-            Equal("Réponse à la déclaration de travaux (écrit),Tronçon de canalisation (lu)", string.Join(",", rediger.Layers[StepGrid.Data].Select(d => $"{d.Name} ({d.Via})")), "C7 : réponse écrite à l'étape Rédiger");
+            Equal("Emprise des réseaux concernés (lu),Réponse à la déclaration de travaux (écrit),Tronçon de canalisation (lu)", string.Join(",", rediger.Layers[StepGrid.Data].Select(d => $"{d.Name} ({d.Via})").Order(StringComparer.Ordinal)), "C7 : réponse écrite à l'étape Rédiger, emprise lue (répétition DICT)");
+            var localiserData = dict.Columns.Single(c => c.Name == "Localiser les réseaux concernés").Layers[StepGrid.Data];
+            True(localiserData.Any(d => d.Name == "Emprise des réseaux concernés" && d.Via == "écrit"), "répétition DICT : l'étape 2 écrit l'emprise");
             Equal("DICT Express", string.Join(",", rediger.Layers[StepGrid.Applications].Select(a => a.Name)), "application");
             var localiser = dict.Columns.Single(c => c.Name == "Localiser les réseaux concernés").Layers[StepGrid.Applications];
             Equal("ATLAS SIG", string.Join(",", localiser.Select(a => a.Name)), "ATLAS SIG, directement (le service mène à la même application)");

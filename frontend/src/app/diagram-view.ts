@@ -215,7 +215,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
             <span class="badge-key"><svg class="lock-key" width="16" height="14" viewBox="0 0 10 10" aria-hidden="true"><path class="lock" stroke="var(--ink)" d="M2 4.5h6v5H2zM3.5 4.5V3a1.5 1.5 0 0 1 3 0v1.5" /></svg>chiffré</span>
           }
           @if (l.title) { <b>{{ l.title }}</b> }
-          @for (e of l.entries; track e.label) { <span><i [style.background]="e.color" [style.border-color]="e.border"></i>{{ e.label }}</span> }
+          @for (e of l.entries; track e.label) { <span><i [class.layer-key]="!!e.border" [style.background]="e.color" [style.border-color]="e.border"></i>{{ e.label }}</span> }
         </div>
       }
       <div class="dock" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()">
@@ -301,6 +301,8 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     .legend b { font-size: 12px; }
     .legend span { display: flex; align-items: center; gap: 7px; }
     .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #0002; flex: none; }
+    /* R7 (Camille, 29/11) : la pastille d'une couche est un rectangle, pas une case à cocher. */
+    .legend i.layer-key { width: 22px; height: 12px; border-radius: 4px; border-width: 1.5px; border-style: solid; cursor: default; }
     .dock { right: 14px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; }
     .dock button { border: 0; background: transparent; color: var(--ink); min-width: 34px; height: 30px; padding: 0 6px; border-radius: 6px;
       font-size: 17px; line-height: 1; }

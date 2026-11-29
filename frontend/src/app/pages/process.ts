@@ -90,18 +90,21 @@ interface Detail {
                 </div>
               } @else { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
             </div></div>
-            <div class="sl-rub" [class.empty]="!cell(s, 'lit').length">
+            <!-- Q3 (répétition DICT) : la première étape reçoit le déclencheur, la dernière rend le produit, en tête. -->
+            <div class="sl-rub" [class.empty]="!cell(s, 'lit').length && !startOf(d, i).length">
               <p class="sl-k">Entre</p>
               <div class="sl-data">
-                @for (i of cell(s, 'lit'); track i.id) { <span [title]="i.name + ' : ' + i.via"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a></span> }
-                @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
+                @for (t of startOf(d, i); track t.id) { <span class="sl-end-pill"><small>déclencheur</small><a [routerLink]="['/objets', t.id]">{{ t.name }}</a></span> }
+                @for (x of cell(s, 'lit'); track x.id) { <span [title]="x.name + ' : ' + x.via"><a [routerLink]="['/objets', x.id]">{{ x.name }}</a></span> }
+                @empty { @if (!startOf(d, i).length) { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> } }
               </div>
             </div>
-            <div class="sl-rub" [class.empty]="!cell(s, 'ecrit').length">
+            <div class="sl-rub" [class.empty]="!cell(s, 'ecrit').length && !endOf(d, i).length">
               <p class="sl-k">Sort</p>
               <div class="sl-data out">
-                @for (i of cell(s, 'ecrit'); track i.id) { <span [title]="i.name + ' : ' + i.via"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a></span> }
-                @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
+                @for (t of endOf(d, i); track t.id) { <span class="sl-end-pill"><small>produit</small><a [routerLink]="['/objets', t.id]">{{ t.name }}</a></span> }
+                @for (x of cell(s, 'ecrit'); track x.id) { <span [title]="x.name + ' : ' + x.via"><a [routerLink]="['/objets', x.id]">{{ x.name }}</a></span> }
+                @empty { @if (!endOf(d, i).length) { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> } }
               </div>
             </div>
             @if (unknownData()) {
@@ -130,7 +133,7 @@ interface Detail {
                       @if (h.viaKind === 'editeur') { <span class="sl-cloud" aria-hidden="true"></span> } @else { <span class="sl-rack" aria-hidden="true"></span> }
                       <span>
                         @if (h.viaKind === 'editeur') { @if (h.id) { <a [routerLink]="['/objets', h.id]">chez l'éditeur</a> } @else { chez l'éditeur } }
-                        @else { <a [routerLink]="['/objets', h.id]">{{ h.name }}</a> }
+                        @else { <b>chez nous</b><a class="sl-host-name" [routerLink]="['/objets', h.id]">{{ h.name }}</a> }
                         @if (hostVia(h, s); as v) { <small>{{ v }}</small> }
                       </span>
                     </div>
@@ -188,8 +191,12 @@ export class ProcessPage {
   /** Un serveur ou « chez l'éditeur » connu ; « inconnu » ne compte pas. */
   knownHosts(s: Column): boolean { return (s.layers['serveurs'] ?? []).some((h) => h.viaKind !== 'inconnu'); }
   /** Une rubrique au moins est vide : en plein écran et à l'impression, on le dit (E4). */
+  /** Q3 : le déclencheur à la première étape, le produit (service rendu) à la dernière ; rien ailleurs. */
+  startOf(d: Detail, i: number): StepItem[] { return i === 0 ? d.triggers : []; }
+  endOf(d: Detail, i: number): StepItem[] { return i === d.columns.length - 1 ? d.services : []; }
   hasEmpty(d: Detail): boolean {
-    return d.columns.some((s) => !s.layers['qui']?.length || !this.cell(s, 'lit').length || !this.cell(s, 'ecrit').length
+    return d.columns.some((s, i) => !s.layers['qui']?.length || (!this.cell(s, 'lit').length && !this.startOf(d, i).length)
+      || (!this.cell(s, 'ecrit').length && !this.endOf(d, i).length)
       || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
   }
   cols(d: Detail): number { return Math.max(1, Math.min(d.columns.length, 4)); }

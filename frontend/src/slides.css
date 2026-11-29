@@ -131,7 +131,13 @@ a.sl-card-head:hover { background: var(--nav-survol); }
   color: var(--etape-trait); font-size: calc(19px * var(--e)); font-weight: 900; }
 .sl-data { display: flex; flex-wrap: wrap; gap: 8px; }
 .sl-data > span:not(.sl-gap) { display: inline-block; padding: 7px 16px; border-radius: 14px; border: 2px solid var(--line-fort); font-size: calc(20px * var(--e)); font-weight: 800; }
-.sl-data.out > span:not(.sl-gap) { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+/* Q3 : déclencheur et produit, pastille au fond lavande de la bande « Démarre », précédée de leur rôle. */
+.sl-data > span.sl-end-pill { display: inline-flex; flex-direction: column; border-color: transparent; background: var(--accent-soft); color: var(--ink); }
+.sl-end-pill small { color: var(--muted); font-size: .7em; font-weight: 700; }
+.sl-data.out > span.sl-end-pill { color: var(--ink); }
+/* Q2 : « chez nous » en gras, le serveur à la ligne, discret : où, puis quoi (le pendant du nuage). */
+.sl-host-name { display: block; color: var(--muted) !important; font-size: .78em; font-weight: 700; }
+.sl-data.out > span:not(.sl-gap):not(.sl-end-pill) { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
 .sl-tool { display: flex; align-items: center; gap: 12px; padding: calc(14px * var(--e)) 20px; border-radius: 16px; border-left: 7px solid var(--app-trait); background: var(--app-fond);
   font-family: var(--display); font-size: calc(26px * var(--e)); font-weight: 900; }
 .sl-tool small { display: block; color: var(--muted); font-size: .62em; font-weight: 600; }
@@ -197,7 +203,8 @@ a.sl-card-head:hover { background: var(--nav-survol); }
 
 /* Plein écran (touche F) et impression (E4, Camille 29/11) : une rubrique vide disparaît, titre compris, en gardant sa
    rangée ; aucun lien d'action ; une ligne en pied dit que des rubriques manquent. Ailleurs, rien ne change. */
-.sl-hidden-note { display: none; margin: calc(18px * var(--e)) 0 0; color: var(--muted); font-size: calc(17px * var(--e)); }
+/* Q3 : la mention monte sous les cartes, à la taille du texte courant, à l'encre (elle n'avait pas été vue). */
+.sl-hidden-note { display: none; margin: calc(10px * var(--e)) 0 0; color: var(--ink); font-size: calc(15px * var(--e)); }
 :root:fullscreen .sl-rub.empty { visibility: hidden; }
 :root:fullscreen .sl-act { display: none !important; }
 :root:fullscreen .sl-hidden-note { display: block; }

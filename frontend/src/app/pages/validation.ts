@@ -7,7 +7,7 @@ import { Session } from '../session';
 import { type ArchiPendingSummary, citedLine, exclusionLine, pendingState, pendingTotals, viewsLine } from '../archi-pending';
 
 interface PendingObject { brief: Brief; validatedBy: string | null; validatedAt: string | null; }
-interface PendingRelation { id: string; name: string | null; typeLabel: string; source: string; from: string; to: string; }
+interface PendingRelation { id: string; name: string | null; typeLabel: string; verb?: string; concept?: string | null; source: string; from: string; to: string; }
 interface ArchiPending extends ArchiPendingSummary { objects: PendingObject[]; relations: PendingRelation[]; }
 
 interface PendingItem {
@@ -134,11 +134,11 @@ interface PendingItem {
               }
               @if (archi()!.relations.length) {
                 <table>
-                  <tr><th>Relation</th><th>Type</th><th>Source</th></tr>
+                  <tr><th>Relation</th><th>Source</th></tr>
                   @for (r of archi()!.relations; track r.id) {
                     <tr>
-                      <td>{{ r.from }} → {{ r.to }} @if (r.name) { <span class="muted small">« {{ r.name }} »</span> }</td>
-                      <td><span class="chip info">{{ r.typeLabel }}</span></td>
+                      <!-- R8 (Camille, 29/11) : une phrase, le verbe discret, le nom ArchiMate en infobulle. -->
+                      <td>{{ r.from }} <span class="muted" [title]="r.concept ? 'Relation ArchiMate : ' + r.concept : ''">{{ r.verb ?? r.typeLabel }}</span> {{ r.to }} @if (r.name) { <span class="muted small">« {{ r.name }} »</span> }</td>
                       <td class="small">{{ sources[r.source] ?? r.source }}</td>
                     </tr>
                   }

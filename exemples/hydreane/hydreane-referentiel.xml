@@ -3268,6 +3268,10 @@
       <name xml:lang="fr">Réponse à la déclaration de travaux</name>
       <documentation xml:lang="fr">Réponse adressée au déclarant : réseaux concernés et recommandations.</documentation>
     </element>
+    <element identifier="id-hyd-emprise-dict" xsi:type="BusinessObject">
+      <name xml:lang="fr">Emprise des réseaux concernés</name>
+      <documentation xml:lang="fr">Extrait cartographique des réseaux situés dans l'emprise des travaux déclarés, produit avec ATLAS SIG.</documentation>
+    </element>
     <element identifier="id-hyd-evt-reception-dict" xsi:type="BusinessEvent">
       <name xml:lang="fr">Réception d'une déclaration de travaux</name>
     </element>
@@ -5363,6 +5367,8 @@
     <relationship identifier="id-hyd-r-dict-compose-rediger" source="id-53bcd5be32ae5c60803dc0c84edf2aa9" target="id-hyd-dict-rediger" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-dict-qui-rediger" source="id-0f9d2e6c5f495bd8984688fd9fde4887" target="id-hyd-dict-rediger" xsi:type="Assignment" />
     <relationship identifier="id-hyd-r-dict-acces-rediger-08f2ac" source="id-hyd-dict-rediger" target="id-fdfc28b8a2a25b5ca68dd40c1908f2ac" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-dict-acces-localiser-emprise" source="id-hyd-dict-localiser" target="id-hyd-emprise-dict" xsi:type="Access" accessType="Write" />
+    <relationship identifier="id-hyd-r-dict-acces-rediger-emprise" source="id-hyd-dict-rediger" target="id-hyd-emprise-dict" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-acces-rediger-e-dict" source="id-hyd-dict-rediger" target="id-hyd-reponse-dict" xsi:type="Access" accessType="Write" />
     <relationship identifier="id-hyd-r-dict-sert-rediger-2fa86a" source="id-1d3bbe6f614153069e52b2337c2fa86a" target="id-hyd-dict-rediger" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-compose-envoyer" source="id-53bcd5be32ae5c60803dc0c84edf2aa9" target="id-hyd-dict-envoyer" xsi:type="Composition" />

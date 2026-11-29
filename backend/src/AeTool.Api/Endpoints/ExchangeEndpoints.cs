@@ -30,10 +30,13 @@ public static class ExchangeEndpoints
             Relations = p.Relations.Select(r => new
             {
                 r.Id, r.Name, TypeLabel = meta.RelType(r.TypeKey)?.Label ?? r.TypeKey, r.Source,
+                // R8 : la relation se lit en phrase, « source verbe cible » ; le nom ArchiMate en infobulle du verbe.
+                Verb = RelationVerbs.Phrase(RelationVerbs.Verb(meta.RelType(r.TypeKey), r.TypeKey, r.AccessType, true)), Concept = meta.RelConceptOf(r.TypeKey),
                 From = NameOf(r.SourceId), To = NameOf(r.TargetId),
             }).Concat(p.Impacts.Select(i => new
             {
                 Id = ArchiPending.ImpactId(i), Name = (string?)$"Impact : {i.Nature}", TypeLabel = "Impact de projet", Source = "impact",
+                Verb = "a un impact sur", Concept = (string?)"Association",
                 From = NameOf(i.ProjectId), To = NameOf(i.ObjectId),
             })),
             p.ExcludedProposed, p.ExcludedDrafts, p.ExcludedRelations,

@@ -50,6 +50,9 @@ public static class RelationVerbs
         return renamed;
     }
 
+    /// <summary>Verbe au fil d'une phrase (« DICT Express se compose de ATLAS SIG ») : sa première lettre en minuscule.</summary>
+    public static string Phrase(string verb) => verb.Length == 0 ? verb : char.ToLowerInvariant(verb[0]) + verb[1..];
+
     /// <summary>
     /// Verbe d'une relation lue depuis l'un de ses bouts. Accès au libellé par défaut : le sens de la relation le précise
     /// (« Lit », « Écrit », « Lit et écrit » ; « Est lu par »…). Sans lecture inverse, le libellé suivi de « (entrante) ».
