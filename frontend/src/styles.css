@@ -192,7 +192,8 @@ details > summary { cursor: pointer; padding: 3px 0; }
 .quadrant h3 { margin: 0 0 8px; font-family: var(--display); font-size: 15px; }
 .quadrant h3 span { font: 400 12.5px 'Segoe UI', system-ui, sans-serif; }
 
-@media (max-width: 760px) {
+/* Écran étroit seulement : à l'impression, la largeur évaluée est celle de la page par défaut (R10, voir slides.css). */
+@media screen and (max-width: 760px) {
   main { padding: 16px 12px 40px; }
   .quadrant { grid-template-columns: 1fr; }
   .quadrant > div { border-right: 0; border-bottom: 1px solid var(--line) !important; }

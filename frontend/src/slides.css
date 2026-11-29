@@ -151,7 +151,10 @@ a.sl-card-head:hover { background: var(--nav-survol); }
   border-radius: 3px; }
 
 /* Téléphone (390 px) : tout en une colonne, chevrons en cartes, réglages sous le titre. */
-@media (max-width: 760px) {
+/* Écran étroit seulement (R10, 29/11) : à l'impression, Chrome évalue les largeurs sur la page par défaut (Letter
+   portrait, ≈ 700 px utiles) avant d'appliquer @page paysage ; sans « screen », la diapositive passait en une colonne et
+   sortait une carte par page. */
+@media screen and (max-width: 760px) {
   .sl-page { --e: .62; }
   .sl-head { flex-direction: column; }
   .sl-pills { max-width: none; justify-content: flex-start; }
