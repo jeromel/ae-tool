@@ -63,7 +63,7 @@ interface PendingItem {
                 <td class="small">
                   @if (i.recent?.length) {
                     <button type="button" class="link" (click)="toggleDetail(i.brief.id)">
-                      {{ i.recent![0].action }} par {{ i.recent![0].user }} {{ detail() === i.brief.id ? '▾' : '▸' }}
+                      {{ i.recent![0].action }} par {{ i.recent![0].user }} <span class="tri" [class.open]="detail() === i.brief.id" aria-hidden="true"></span>
                     </button>
                   } @else { <span class="muted">aucune</span> }
                 </td>
@@ -145,7 +145,7 @@ interface PendingItem {
                 </table>
               }
             </details>
-            @if (exclusion()) { <p class="warn small">⚠ {{ exclusion() }} <a routerLink="." fragment="file">À valider d'abord.</a></p> }
+            @if (exclusion()) { <p class="warn small"><span class="ico-warn" aria-hidden="true"></span>{{ exclusion() }} <a routerLink="." fragment="file">À valider d'abord.</a></p> }
             @if (cited()) { <p class="small">{{ cited() }}</p> }
             @if (views()) { <p class="small">{{ views() }}</p> }
             <details>

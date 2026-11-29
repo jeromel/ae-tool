@@ -76,6 +76,8 @@ public static class Dto
                 n.Id, n.Kind, ElementId = elementId, Name = o?.Name ?? n.Label ?? "", Replaces = replaced,
                 Mark = elementId is null ? null : repo.Projection?.GetValueOrDefault(elementId), TypeKey = o?.TypeKey,
                 TypeLabel = o is null ? null : meta.Type(o.TypeKey)?.Label, n.ViewRefId,
+                // Concept ArchiMate du type : la couleur de la couche en mode « Lisible » (T5, décision de Camille du 29/11).
+                Concept = o is null ? null : meta.ConceptOf(o.TypeKey),
                 b.X, b.Y, b.W, b.H, Depth = depth, ParentId = parentId,
                 Fill = (useStyle ? n.Style?.Fill?.Hex : null) ?? visual.Fill ?? "#ffffff",
                 Stroke = (useStyle ? n.Style?.Line?.Hex : null) ?? visual.Stroke ?? "#5c5c5c",

@@ -31,7 +31,8 @@ interface Entries { refused: Entry[]; toPropose: Entry[]; pending: Entry[]; rece
     .line .what { flex: 1; min-width: 260px; }
     .line .acts { display: flex; gap: 10px; align-items: baseline; }
     .comment { margin: 4px 0 0; font-style: italic; }
-    .refused .what b::before { content: '⚠ '; }
+    .refused .what b::before { content: ''; display: inline-block; width: 1.05em; height: .95em; vertical-align: -.12em; margin-right: .3em; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      background: linear-gradient(var(--card), var(--card)) 50% 45% / .13em .36em no-repeat, linear-gradient(var(--card), var(--card)) 50% 84% / .13em .13em no-repeat, currentColor; }
     summary { cursor: pointer; color: var(--accent); font-weight: 600; }
     button.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 500; text-decoration: underline; cursor: pointer; }
     button.link:hover { background: none; }

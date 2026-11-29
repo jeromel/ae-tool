@@ -29,7 +29,10 @@ import { ProjectionState } from './projection';
     .projected details > div { position: absolute; z-index: 30; top: 26px; left: 0; width: 560px; max-height: 60vh; overflow: auto; background: var(--card);
       border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
     .projected .issue { color: var(--bad); }
-    .count { display: inline-block; margin-left: 8px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--signal); color: var(--sur-accent); font-size: 11.5px; font-weight: 700; text-align: center; line-height: 18px; }
+    /* Compteur du menu (Camille, 29/11) : en accent, comme tout état de l'interface ; en rouge quand il compte des refus. */
+    .count.bad { background: var(--bad); }
+    nav.side a.on .count:not(.bad) { background: var(--sur-accent); color: var(--accent); }
+    .count { display: inline-block; margin-left: 8px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--sur-accent); font-size: 11.5px; font-weight: 700; text-align: center; line-height: 18px; }
   `,
   template: `
     @if (session.user()) {
@@ -57,7 +60,7 @@ import { ProjectionState } from './projection';
 
         <div class="group">Contribuer</div>
         <!-- Mes saisies (maquette du 27/11) : compteur des seules saisies refusées, comme « À valider » pour le valideur. -->
-        @if (session.can('contributeur')) { <a routerLink="/mes-saisies" routerLinkActive="on">Mes saisies@if (refused() > 0) { <span class="count" aria-label="saisies refusées">{{ refused() }}</span> }</a> }
+        @if (session.can('contributeur')) { <a routerLink="/mes-saisies" routerLinkActive="on">Mes saisies@if (refused() > 0) { <span class="count bad" aria-label="saisies refusées">{{ refused() }}</span> }</a> }
         <!-- Droit serveur : AccessRules.cs, écriture sous /api/validation → valideur. -->
         @if (session.can('valideur')) { <a routerLink="/validations" routerLinkActive="on">À valider@if (toValidate() > 0) { <span class="count" aria-label="objets à valider">{{ toValidate() }}</span> }</a> }
         <a routerLink="/qualite" routerLinkActive="on">Qualité</a>

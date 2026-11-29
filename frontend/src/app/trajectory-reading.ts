@@ -12,7 +12,7 @@ const NATURES: Record<string, Nature> = {
   ajout: { symbol: '+', singular: 'ajout', plural: 'ajouts', spoken: 'ajout' },
   retrait: { symbol: '−', singular: 'retrait', plural: 'retraits', spoken: 'retrait' },
   modification: { symbol: '~', singular: 'modification', plural: 'modifications', spoken: 'modification' },
-  remplacement: { symbol: '⇄', singular: 'remplacement', plural: 'remplacements', spoken: 'remplacement' },
+  remplacement: { symbol: '↔', singular: 'remplacement', plural: 'remplacements', spoken: 'remplacement' },
 };
 
 /** « ajout-objet » et « ajout-lien » sont tous deux des ajouts. */

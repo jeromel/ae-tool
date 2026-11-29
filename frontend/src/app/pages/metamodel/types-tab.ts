@@ -38,7 +38,7 @@ import { TypeDetail } from './type-detail';
             @for (g of groups(); track g.layer.key) {
               <tr class="group"><td colspan="6">
                 <button type="button" class="fold" [attr.aria-expanded]="!folded().has(g.layer.key)" (click)="fold(g.layer.key)">
-                  {{ folded().has(g.layer.key) ? '▸' : '▾' }} {{ g.layer.label }} <span class="muted">({{ g.types.length }})</span></button>
+                  <span class="tri" [class.open]="!folded().has(g.layer.key)" aria-hidden="true"></span>{{ g.layer.label }} <span class="muted">({{ g.types.length }})</span></button>
               </td></tr>
               @if (!folded().has(g.layer.key)) {
                 @for (t of g.types; track t.key) {

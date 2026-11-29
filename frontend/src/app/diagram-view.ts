@@ -6,12 +6,13 @@ import { Point, Rect, Side, bezier, bezierMiddle, contains, facingSides, polylin
 import { RouteRequest, routeAll } from './routing';
 import { LABEL_MIN_FONT, LabelFit, Measure, canvasMeasure, fitLabel } from './label-fit';
 import { grownHeight, roomBelow } from './card-grow';
+import { layerColors, layerOf } from './archi-layer';
 
 export interface DiagramNode {
   id: string; kind: string; elementId: string | null; name: string; typeLabel: string | null;
   x: number; y: number; w: number; h: number; fill: string; stroke: string; textColor: string;
   fontSize: number; bold: boolean; shape: string; hasChildren: boolean; viewRefId: string | null; outlined?: boolean; parentId?: string | null; mark?: string | null; replaces?: string | null;
-  template: string | null; glyph: string | null; layers: Record<string, string> | null;
+  template: string | null; glyph: string | null; layers: Record<string, string> | null; concept?: string | null;
 }
 interface Connection {
   id: string; sourceNodeId: string; targetNodeId: string; bendpoints: Point[];
@@ -38,6 +39,7 @@ interface NodeView extends DiagramNode {
   glyphBox: Rect | null;
   header: number;         // zone : hauteur libre au-dessus du premier élément contenu
   badge: string | null;   // valeur du calque
+  themed?: boolean;       // couleurs du thème (mode Lisible) : trait de la couche, pas la teinte assombrie
   innerZones: string[];   // zone : identifiants des zones qu'elle contient
   room: number;           // carte : hauteur libre sous elle, où son nom peut descendre (palier 3)
   innerCards: string[];   // zone : identifiants des éléments (hors zones) qu'elle contient
@@ -109,7 +111,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
         <!-- Ordre des calques, du fond vers le dessus : zones, traits, boîtes, pastilles et lien sélectionné, surcouches.
              Un lien passe sous une boîte qui n'est pas l'une de ses extrémités, jamais dessus. -->
         <ng-template #nodeShape let-n>
-            <svg:g class="node" [class]="n.look" [class.link]="n.elementId || n.viewRefId" [class.selected]="n.elementId && n.elementId === selectedId()"
+            <svg:g class="node" [class]="n.look" [class.link]="n.elementId || n.viewRefId" [class.themed]="n.themed" [class.selected]="n.elementId && n.elementId === selectedId()"
               [class.dim]="isDimmed(n)" [class.moving]="movingIds().has(n.id)" [attr.data-mark]="n.mark || null" (click)="pick(n, $event)" (dblclick)="open(n, $event)"
               (pointerdown)="onNodeDown(n, $event, 'move')">
               @if (n.look === 'carte' || n.look === 'rond') {
@@ -135,7 +137,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
               @if (showName(n)) {
                 <foreignObject [attr.x]="textOf(n).x" [attr.y]="textOf(n).y" [attr.width]="textOf(n).w" [attr.height]="textOf(n).h">
                   <div class="label" [class.top]="n.look === 'zone'" [class.left]="leftOf(n)" [style.color]="n.look === 'zone' && dark() ? null : n.textColor"
-                    [style.font-size.px]="fontOf(n)" [style.font-weight]="n.bold || n.look === 'zone' ? 650 : n.look === 'exact' || n.look === 'note' ? 400 : 550"
+                    [style.font-size.px]="fontOf(n)" [style.font-weight]="weightOf(n)"
                     [title]="(n.typeLabel ? n.typeLabel + ' : ' + n.name : n.name) + (n.replaces ? ' (remplace ' + n.replaces + ' à cette étape)' : '')">
                     @for (line of fitOf(n).lines; track $index) { <span>{{ line }}</span> }
                   </div>
@@ -210,7 +212,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
           @if (l.badge) { <span class="badge-key"><i class="pill-key round">1</i>{{ l.badge }}</span> }
           @if (l.flows) { <span class="badge-key"><i class="pill-key">F1</i>{{ l.flows }}</span> }
           @if (l.flows && l.lock) {
-            <span class="badge-key"><svg class="lock-key" width="16" height="14" viewBox="0 0 10 10" aria-hidden="true"><path class="lock" stroke="#14262d" d="M2 4.5h6v5H2zM3.5 4.5V3a1.5 1.5 0 0 1 3 0v1.5" /></svg>chiffré</span>
+            <span class="badge-key"><svg class="lock-key" width="16" height="14" viewBox="0 0 10 10" aria-hidden="true"><path class="lock" stroke="var(--ink)" d="M2 4.5h6v5H2zM3.5 4.5V3a1.5 1.5 0 0 1 3 0v1.5" /></svg>chiffré</span>
           }
           @if (l.title) { <b>{{ l.title }}</b> }
           @for (e of l.entries; track e.label) { <span><i [style.background]="e.color"></i>{{ e.label }}</span> }
@@ -251,18 +253,22 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     .node .shadow { fill: var(--ink); opacity: .14; }
     :host(.dark) .node .shadow { fill: #000; opacity: .45; }
     .node.zone > .body { fill-opacity: .28; stroke-width: 1.2; }
+    /* Mode Lisible (T5) : la zone est une surface pleine du thème, son titre à l'encre. */
+    .node.zone.themed > .body { fill-opacity: 1; }
+    :host(.dark) .node.zone.themed > .body { fill-opacity: .15; }
     :host(.dark) .node.zone > .body { fill-opacity: .15; }
     .node.zone:not(.link) > .body { stroke-dasharray: 5 4; }
     .node.link:hover > .body { stroke-width: 2.2; }
-    .node.selected > .body { stroke: var(--signal, #e5a50a) !important; stroke-width: 3; }
+    .node.selected > .body { stroke: var(--signal) !important; stroke-width: 3; }
     .node.dim { opacity: .18; }
     .glyph { fill: none; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
     .disc { fill: var(--card); fill-opacity: .7; stroke-width: 1; vector-effect: non-scaling-stroke; }
     .badge rect { fill: var(--card); stroke-width: 1; vector-effect: non-scaling-stroke; }
-    .badge text { font: 600 10px 'Segoe UI', system-ui, sans-serif; fill: var(--ink); }
+    .badge text { font: 600 10px var(--display); fill: var(--ink); }
 
     .label { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-      line-height: 1.16; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+      line-height: 1.16; overflow: hidden; font-family: var(--display); }
+    .exact .label { font-family: 'Segoe UI', system-ui, sans-serif; }
     .label span { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .label.left { align-items: flex-start; text-align: left; }
     .label.top { align-items: flex-start; justify-content: flex-start; text-align: left; color: var(--zone-ink); }
@@ -274,29 +280,29 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     /* Pastille de flux: fond clair, bordure et texte de la couleur du lien, pour se détacher du trait comme des cartes. */
     .tag.pill { fill: var(--card, #fff); stroke-width: 1.4; }
     :host(.dark) .tag.pill { fill: var(--stage); }
-    .tagtext { font: 700 8.5px 'Segoe UI', system-ui, sans-serif; letter-spacing: .02em; }
+    .tagtext { font: 700 8.5px var(--display); letter-spacing: .02em; }
     .lock { fill: none; stroke-width: 1.2; }
     .pastille { cursor: pointer; }
     .pastille.picked .tag.pill { stroke: var(--signal) !important; stroke-width: 2.6; }
     .legend .badge-key { display: flex; align-items: center; gap: 6px; }
-    .legend i.pill-key { font: 600 10px 'Segoe UI', system-ui, sans-serif; font-style: normal; display: inline-grid; place-items: center;
+    .legend i.pill-key { font: 600 10px var(--display); font-style: normal; display: inline-grid; place-items: center;
       width: auto; min-width: 18px; padding: 0 4px; height: 16px; border-radius: 8px; border: 1px solid var(--muted); background: var(--card); color: var(--ink); }
     .legend i.pill-key.round { width: 16px; min-width: 0; padding: 0; border-radius: 50%; }
-    .flowlabel { font: 10px 'Segoe UI', system-ui, sans-serif; fill: var(--zone-ink); paint-order: stroke; stroke: var(--stage); stroke-width: 3.5px; stroke-linejoin: round; }
-    .wire.on path { stroke: var(--signal, #e5a50a) !important; stroke-width: 2.6; }
+    .flowlabel { font: 10px var(--display); fill: var(--zone-ink); paint-order: stroke; stroke: var(--stage); stroke-width: 3.5px; stroke-linejoin: round; }
+    .wire.on path { stroke: var(--signal) !important; stroke-width: 2.6; }
     .wire.dim { opacity: .22; }
-    .overlay { font-family: Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif; font-weight: 600; fill: var(--zone-ink);
+    .overlay { font-family: var(--display); font-weight: 600; fill: var(--zone-ink);
       paint-order: stroke; stroke: var(--stage); stroke-opacity: .85; stroke-width: .28em; stroke-linejoin: round; pointer-events: none; }
     .overlay.edge { stroke-opacity: 1; stroke-width: .5em; }
 
     .legend, .dock { position: absolute; bottom: 14px; background: var(--card, #fff); border: 1px solid var(--line, #d9e0e2); border-radius: 10px;
-      box-shadow: 0 4px 14px #14262d1f; cursor: default; }
+      box-shadow: var(--ombre); cursor: default; }
     .legend { left: 14px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; max-width: 260px; font-size: 12px; }
     .legend b { font-size: 12px; }
     .legend span { display: flex; align-items: center; gap: 7px; }
     .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #0002; flex: none; }
     .dock { right: 14px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; }
-    .dock button { border: 0; background: transparent; color: var(--ink, #14262d); min-width: 34px; height: 30px; padding: 0 6px; border-radius: 6px;
+    .dock button { border: 0; background: transparent; color: var(--ink); min-width: 34px; height: 30px; padding: 0 6px; border-radius: 6px;
       font-size: 17px; line-height: 1; }
     .dock button.wide { font-size: 11.5px; font-weight: 600; }
     .dock button:hover { background: var(--accent-soft, #e0eef2); }
@@ -402,6 +408,7 @@ export class DiagramView implements OnDestroy {
   });
 
   nodes = computed<NodeView[]>(() => {
+    this.fontTick();
     const all = this.placed();
     const exact = this.exact();
     const layer = this.activeLayer();
@@ -415,8 +422,12 @@ export class DiagramView implements OnDestroy {
       const isZone = zones.has(n.id) || (!exact && n.template === 'zone');
       const look: NodeView['look'] = isZone ? 'zone' : exact ? 'exact' : !n.elementId ? 'note' : n.template === 'rond' && n.w >= 1.6 * n.h ? 'rond' : 'carte';
       const value = layer && n.elementId ? (n.layers?.[layer.key] ?? null) : null;
+      // Mode « Lisible » (T5, décision de Camille du 29/11) : la couleur de la couche du thème, la même que sur Chaînes et
+      // processus ; la couleur propre posée dans Archi est ignorée. Zones : surface et filet. « Comme dans Archi » : inchangé.
+      const themed = exact ? null : isZone ? { fill: 'var(--surface)', stroke: 'var(--line-fort)' } : n.elementId ? layerColors(layerOf(n.concept)) : null;
+      if (themed) n = { ...n, fill: themed.fill, stroke: themed.stroke, textColor: 'var(--ink)' };
       const view: NodeView = {
-        ...n, look, hasChildren: isZone,
+        ...n, look, hasChildren: isZone, themed: !!themed,
         // Calque coloré : une carte sans valeur garde sa teinte, très estompée, pour ne pas concurrencer les autres.
         shown: colorize && look !== 'zone' && n.elementId ? (value ? colors.get(value)! : `color-mix(in srgb, ${n.fill} 22%, ${NEUTRAL})`) : n.fill,
         radius: n.kind === 'Label' ? 3 : look === 'zone' ? 9 : look === 'rond' ? n.h / 2 : look === 'exact' ? (n.shape === 'arrondi' ? 12 : 2) : Math.min(8, n.h / 5),
@@ -621,7 +632,11 @@ export class DiagramView implements OnDestroy {
     return [...legends, ...zones.filter((z) => centred.has(z.id) && !z.innerZones.some((id) => centred.has(id))).map((z) => centred.get(z.id)!)];
   });
 
+  /** Relevé quand la police du thème est chargée : les noms sont recoupés avec ses vraies mesures (T5). */
+  private fontTick = signal(0);
+
   constructor() {
+    themeFontReady().then(() => this.fontTick.update((v) => v + 1));
     // À l'ouverture d'une vue : toute la vue si elle reste lisible, sinon son coin haut gauche à 70 %.
     effect(() => {
       this.diagram();
@@ -964,23 +979,40 @@ export class DiagramView implements OnDestroy {
 
   /** Contour : la couleur de fond assombrie, pour que chaque forme garde sa teinte sans cerne noir. */
   edge(n: NodeView): string {
-    return `color-mix(in srgb, ${n.shown} 58%, ${this.dark() ? '#ffffff' : '#14262d'})`;
+    if (n.themed && !this.colorize()) return n.stroke;
+    return `color-mix(in srgb, ${n.shown} 58%, ${this.dark() ? '#ffffff' : 'var(--ink)'})`;
   }
 
   /** Trait du pictogramme : la teinte de la famille, nettement assombrie. */
   ink(n: NodeView): string {
-    return `color-mix(in srgb, ${n.shown} 30%, #14262d)`;
+    return n.themed && !this.colorize() ? n.stroke : `color-mix(in srgb, ${n.shown} 30%, var(--ink))`;
   }
+  weightOf = weightOf;
 }
 
-const FAMILY = "'Segoe UI', system-ui, sans-serif";
-const measures = new Map<number, Measure>();
-/** Mesure du nom avec la graisse qu'il aura à l'écran (voir le gabarit : 650 zone ou gras, 400 note et rendu exact, 550 sinon). */
+/** Police du rendu exact (Archi) ; le mode Lisible prend celle du thème (`--display`, Nunito), lue au moment de mesurer. */
+const EXACT_FAMILY = "'Segoe UI', system-ui, sans-serif";
+function displayFamily(): string {
+  const v = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--display').trim();
+  return v || EXACT_FAMILY;
+}
+/** Graisse du nom (T5) : 800 zone, 600 carte (800 si Archi la met en gras), 400 note et rendu exact. */
+export function weightOf(n: { bold: boolean; look: string }): number {
+  return n.look === 'exact' ? (n.bold ? 650 : 400) : n.look === 'zone' ? 800 : n.look === 'note' ? 400 : n.bold ? 800 : 600;
+}
+const measures = new Map<string, Measure>();
+/** Mesure du nom avec la police et la graisse qu'il aura à l'écran. */
 function measureFor(n: NodeView): Measure {
-  const weight = n.bold || n.look === 'zone' ? 650 : n.look === 'exact' || n.look === 'note' ? 400 : 550;
-  let m = measures.get(weight);
-  if (!m) measures.set(weight, (m = canvasMeasure(weight, FAMILY)));
+  const weight = weightOf(n), family = n.look === 'exact' ? EXACT_FAMILY : displayFamily();
+  const key = weight + '|' + family;
+  let m = measures.get(key);
+  if (!m) measures.set(key, (m = canvasMeasure(weight, family)));
   return m;
+}
+/** La police du thème arrive après le premier rendu : on vide les mesures et on recalcule une fois qu'elle est là. */
+export function themeFontReady(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
+  return document.fonts.load('600 16px ' + displayFamily()).then(() => { measures.clear(); }, () => undefined);
 }
 
 /** Carte ou rond : pictogramme devant le nom si la forme est allongée, sinon nom centré et pictogramme en coin. */

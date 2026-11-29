@@ -35,7 +35,7 @@ const PAGE = 50;
           @for (e of items(); track $index) {
             <tr class="jrow" [class.open]="open() === $index" (click)="toggle($index)">
               <td class="caret" [attr.aria-label]="open() === $index ? 'Replier' : 'Déplier'">
-                <button type="button" class="caret-btn" [attr.aria-expanded]="open() === $index" (click)="toggle($index); $event.stopPropagation()">{{ open() === $index ? '▾' : '▸' }}</button>
+                <button type="button" class="caret-btn" [attr.aria-expanded]="open() === $index" [attr.aria-label]="open() === $index ? 'Replier le détail' : 'Déplier le détail'" (click)="toggle($index); $event.stopPropagation()"><span class="tri" [class.open]="open() === $index" aria-hidden="true"></span></button>
               </td>
               <td class="small nowrap">{{ e.at | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
               <td>{{ e.user }}</td>

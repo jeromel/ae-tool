@@ -15,10 +15,12 @@ if [ ! -f "$fichier" ]; then
   if [ -n "$ancien" ]; then cp "$ancien" "$fichier"; echo "Données reprises de $ancien"; fi
 fi
 
-# L'interface compilée porte un témoin de version : absente ou d'une autre version que le code, elle est reconstruite.
+# L'interface compilée porte un témoin (version et empreinte de ses sources) : absente, ou d'une autre version, ou
+# construite sur d'autres sources que celles du dossier, elle est reconstruite.
 version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$root/backend/Directory.Build.props")"
+empreinte="$(cd "$root/frontend" && find src public -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -c1-12)"
 temoin="$root/backend/src/AeTool.Api/wwwroot/version.txt"
-if [ "${CONSTRUIRE:-0}" = "1" ] || [ ! -f "$temoin" ] || [ "$(cat "$temoin")" != "$version" ]; then "$root/build.sh"; fi
+if [ "${CONSTRUIRE:-0}" = "1" ] || [ ! -f "$temoin" ] || [ "$(cat "$temoin")" != "$version $empreinte" ]; then "$root/build.sh"; fi
 
 echo "Données : $donnees"
 echo "Adresse : http://localhost:$port  (Ctrl+C pour arrêter)"

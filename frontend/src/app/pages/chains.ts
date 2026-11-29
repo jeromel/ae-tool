@@ -27,322 +27,193 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
 @Component({
   imports: [RouterLink, NgTemplateOutlet, ObjectSearch, ScopeNote],
   // Impression en paysage (C13, recette de la 0.15.39) : en portrait, un nom d'étape débordait de la pointe du chevron.
-  host: { class: 'print-landscape', '(document:keydown.escape)': 'onEscape()' },
+  host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'onEscape()', '(document:keydown)': 'onArrow($event)' },
   template: `
-    <h1>Chaînes et processus</h1>
-    <p class="lead">Ce que l'entreprise produit, étape par étape, et ce qui porte chaque étape.</p>
-
-    <div class="settings no-print">
-      <fieldset class="segmented">
-        <legend>Afficher sous les étapes :</legend>
-        @for (l of layers(); track l) {
-          <label [class.on]="layer() === l"><input type="radio" name="couche" [value]="l" [checked]="layer() === l" (change)="setLayer(l)" />{{ label(l) }}</label>
-        }
-      </fieldset>
-      <!-- Sous 640 px, une liste déroulante native remplace les boutons (R3) et les onglets (E5). -->
-      <label class="nsel">Couche : <select (change)="setLayer($any($event.target).value)">@for (l of layers(); track l) { <option [value]="l" [selected]="layer() === l">{{ label(l) }}</option> }</select></label>
-      <div class="pick">
-        <span>Étapes touchées par :</span>
-        @if (impact(); as im) {
-          <span class="chosen">{{ im.object.name }} <button type="button" class="x" aria-label="Effacer l'objet désigné" (click)="designate(null)">×</button></span>
-        } @else {
-          <app-object-search placeholder="Serveur, application ou projet…" [types]="searchTypes()" [showAll]="false" (picked)="designate($event.id)" />
-        }
-      </div>
-    </div>
-    @if (grid() && !grid()!.serversAvailable) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
-    @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
-
-    @if (missing()) { <div class="impact-line error" role="alert">L'objet désigné n'existe pas, ou n'est pas visible pour votre accès.</div> }
-    @if (impact(); as im) {
-      <div class="impact-line" role="status">
-        @if (im.layer) {
-          {{ summary() }}
-        } @else {
-          Les étapes touchées se lisent à partir d'un serveur, d'une application ou d'un projet.
-        }
-        <a class="no-print" [routerLink]="['/objets', im.object.id]">Ouvrir la fiche</a>
-        <a class="no-print" routerLink="/impact" [queryParams]="{ objet: im.object.id }">Analyser l'impact</a>
-      </div>
-    }
-
     @if (grid(); as g) {
-      @if (g.chains.length === 0 && g.offChain.length === 0) { <p>Aucune chaîne de valeur dans le référentiel.</p> }
+      @if (g.chains.length === 0 && g.offChain.length === 0) { <h1>Chaînes et processus</h1><p>Aucune chaîne de valeur dans le référentiel.</p> }
       @else {
-        <div class="tabs" role="tablist" aria-label="Chaînes de valeur">
-          @for (c of g.chains; track c.id) {
-            <button type="button" role="tab" [attr.aria-selected]="open() === c.id"
-              (click)="setChain(c.id)">{{ c.name }}@if (mark(c.id); as m) { <span class="mark">{{ m }}</span> }</button>
-          }
-          @if (g.offChain.length) {
-            <button type="button" role="tab" [attr.aria-selected]="open() === OFF"
-              (click)="setChain(OFF)">Hors chaîne ({{ g.offChain.length }})@if (offTabMark(); as m) { <span class="mark">{{ m }}</span> }</button>
-          }
-        </div>
-        <label class="nsel no-print">Chaîne : <select (change)="setChain($any($event.target).value)">
-          @for (c of g.chains; track c.id) { <option [value]="c.id" [selected]="open() === c.id">{{ c.name }}@if (mark(c.id); as m) { — {{ m }}}</option> }
-          @if (g.offChain.length) { <option [value]="OFF" [selected]="open() === OFF">Hors chaîne ({{ g.offChain.length }})@if (offTabMark(); as m) { — {{ m }}}</option> }
-        </select></label>
-      }
-
-      @if (openedChain(); as c) {
-        <section class="chain card" role="tabpanel" [attr.aria-label]="c.name">
-          <header>
-            <h2>{{ c.name }}</h2>
-            @if (!c.hasSteps) { <span class="muted small">Étapes non renseignées : l'ordre affiché n'est pas un enchaînement</span> }
-            @else if (!c.ordered) { <span class="muted small">Ordre incomplet : l'ordre affiché n'est pas un enchaînement</span> }
-            <span class="print">Couche : {{ label(layer()) }}</span>
-          </header>
-          <div class="scroll-x">
-            <table [class.band]="c.ordered">
-              <thead>
-                <tr>
-                  <th scope="col" class="corner"></th>
-                  @for (s of c.columns; track s.id; let first = $first) {
-                    <th scope="col" [class.hit]="isTouched(c.id, s.id)">
-                      @if (c.ordered && !first) { <span class="arrow" aria-hidden="true"></span><span class="sr">puis </span> }
-                      @if (c.hasSteps) {
-                        <div [class.chev-wrap]="c.ordered">
-                          <button type="button" class="step" [id]="'etape-' + s.id" [class.chevron]="c.ordered" [class.card-step]="!c.ordered" (click)="openPanel(c.id, s.id)">
-                            {{ s.name }}
-                          </button>
-                        </div>
-                        @if (touch(c.id, s.id); as t) { <ng-container *ngTemplateOutlet="bandTpl; context: { $implicit: t }" /> }
-                      } @else {
-                        <button type="button" class="step card-step cap-step" [id]="'etape-' + s.id" [class.faded]="faded(s.id)"
-                          [style.--fond]="fond(s.id)" [style.--trait]="trait(s.id)" [style.--texte]="texte(s.id)" (click)="openPanel(c.id, s.id)">
-                          {{ s.name }}
-                        </button>
-                        @if (touch(c.id, s.id); as t) { <ng-container *ngTemplateOutlet="bandTpl; context: { $implicit: t }" /> }
-                      }
-                    </th>
-                  }
-                  @if (c.whole) { <th scope="col" class="whole" [class.hit]="isTouched(c.id, c.whole.id)"><button type="button" class="step card-step dashed" [id]="'etape-' + c.whole.id" (click)="openPanel(c.id, c.whole.id)">Toute la chaîne</button>@if (touch(c.id, c.whole.id); as t) { <ng-container *ngTemplateOutlet="bandTpl; context: { $implicit: t }" /> }</th> }
-                </tr>
-              </thead>
-              <tbody>
-                @if (c.hasSteps) {
-                  <tr class="caps-row">
-                    <th scope="row">Capacités</th>
-                    @for (s of columnsOf(c); track s.id) {
-                      <td [class.whole]="s.kind === 'toute'"><ng-container *ngTemplateOutlet="capsTpl; context: { $implicit: s }" /></td>
-                    }
-                  </tr>
+        <!-- Diapositive (EV-09, maquette §3) : la nature en petites capitales et les points d'avancement, le titre, les
+             réglages en deux pastilles en haut à droite ; ← → passent d'une chaîne à l'autre. -->
+        <header class="sl-head">
+          <div class="sl-titles">
+            <p class="sl-kicker">{{ open() === OFF ? 'Processus' : 'Chaîne de valeur' }}
+              <span class="sl-dots no-print" role="tablist" aria-label="Chaînes de valeur">
+                @for (id of order(); track id) {
+                  <button type="button" role="tab" class="sl-dot" [class.on]="open() === id" [class.hit]="!!mark(id) || (id === OFF && !!offTabMark())"
+                    [attr.aria-selected]="open() === id" [attr.aria-label]="nameOf(id)" [title]="nameOf(id)" (click)="setChain(id)"></button>
                 }
-                @if (layer() !== NONE) {
-                  <tr class="layer-row">
-                    <th scope="row">{{ label(layer()) }}</th>
-                    @for (s of columnsOf(c); track s.id) {
-                      <td [class.hit]="isTouched(c.id, s.id)" [class.whole]="s.kind === 'toute'">
-                        <ng-container *ngTemplateOutlet="lineTpl; context: { $implicit: s }" />
-                      </td>
-                    }
-                  </tr>
-                }
-              </tbody>
-            </table>
+              </span>
+            </p>
+            <h1 class="sl-title">{{ openedChain()?.name ?? (g.offChain.length + ' processus hors de toute chaîne') }}</h1>
+            @if (openedChain(); as c) {
+              @if (!c.hasSteps) { <p class="sl-sub">Étapes non renseignées : l'ordre affiché n'est pas un enchaînement</p> }
+              @else if (!c.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement</p> }
+            }
+            <p class="print">Couche : {{ label(layer()) }}</p>
           </div>
-          <!-- Sous 640 px : une carte par étape, l'une sous l'autre ; ▶ devient ▼ ; « Toute la chaîne » en dernière carte (§6). -->
-          <div class="narrow">
-            @for (s of columnsOf(c); track s.id; let last = $last) {
-              <div class="ncard" [class.hit]="isTouched(c.id, s.id)" [class.whole]="s.kind === 'toute'">
-                <button type="button" class="step card-step" [class.dashed]="s.kind === 'toute'" (click)="openPanel(c.id, s.id)">
-                  {{ s.kind === 'toute' ? 'Toute la chaîne' : s.name }}@if (touch(c.id, s.id); as t) { <span class="touched">● touchée</span>@if (t.via.length) { <span class="touched-via">via {{ names(t.via) }}</span> } }
-                </button>
-                @if (c.hasSteps) { <ng-container *ngTemplateOutlet="capsTpl; context: { $implicit: s }" /> }
-                @if (layer() !== NONE) {
-                  <div class="nlabel">{{ label(layer()) }}</div>
-                  <ng-container *ngTemplateOutlet="lineTpl; context: { $implicit: s }" />
-                }
-              </div>
-              @if (c.ordered && !last && columnsOf(c)[$index + 1]?.kind !== 'toute') { <div class="down" aria-hidden="true">▼</div> }
+          <div class="sl-pills no-print">
+            <label class="sl-pill">Sous les étapes
+              <select (change)="setLayer($any($event.target).value)" aria-label="Afficher sous les étapes">
+                @for (l of layers(); track l) { <option [value]="l" [selected]="layer() === l">{{ label(l) }}</option> }
+              </select>
+            </label>
+            @if (impact(); as im) {
+              <span class="sl-pill sl-pill-hit">Impact de <b>{{ im.object.name }}</b>
+                <button type="button" class="sl-x" aria-label="Effacer l'objet désigné" (click)="designate(null)"></button></span>
+            } @else {
+              <span class="sl-pill sl-search"><app-object-search placeholder="Impact de…" [types]="searchTypes()" [showAll]="false" (picked)="designate($event.id)" /></span>
             }
           </div>
-          <!-- Légende (§4.4) : les seuls domaines de la chaîne, sous elle, en texte discret ; un clic estompe les autres. -->
-          @if (domainsShown().length) {
-            <ul class="legend" aria-label="Domaines de la chaîne">
-              @for (d of domainsShown(); track d.id) {
-                <li><button type="button" class="dom" [class.off]="domain() && domain() !== d.id" [attr.aria-pressed]="domain() === d.id" (click)="setDomain(d.id)"><span class="sq" [style.background]="trait(d.id)" aria-hidden="true"></span>{{ d.name }}</button></li>
+        </header>
+        @if (!g.serversAvailable) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
+        @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
+        @if (missing()) { <div class="error" role="alert">L'objet désigné n'existe pas, ou n'est pas visible pour votre accès.</div> }
+
+        <!-- Impact : une seule phrase, dans une tuile flottante (maquette §3, 6) ; la fiche et l'analyse à côté. -->
+        @if (impact(); as im) {
+          <div class="sl-tile" role="status">
+            <span class="sl-tile-dot" aria-hidden="true"></span>
+            <b>@if (im.layer) { {{ tileText() }} } @else { Les étapes touchées se lisent à partir d'un serveur, d'une application ou d'un projet. }</b>
+            <span class="sl-tile-links no-print"><a [routerLink]="['/objets', im.object.id]">Ouvrir la fiche</a> · <a routerLink="/impact" [queryParams]="{ objet: im.object.id }">Analyser l'impact</a></span>
+          </div>
+        }
+
+        @if (openedChain(); as c) {
+          <section class="sl-chain" role="tabpanel" [attr.aria-label]="c.name" [class.sl-impact]="!!impact()?.layer">
+            <ol class="sl-grid" [style.grid-template-columns]="gridCols(c)">
+              @for (s of columnsOf(c); track s.id; let i = $index) {
+                <li class="sl-col" [class.whole]="s.kind === 'toute'" [class.hit]="isTouched(c.id, s.id)"
+                  [class.dim]="!!impact()?.layer && s.kind !== 'toute' && !isTouched(c.id, s.id)">
+                  @if (s.kind === 'toute') {
+                    <button type="button" class="sl-whole" [id]="'etape-' + s.id" (click)="openPanel(c.id, s.id)">Pour toute la chaîne</button>
+                  } @else if (c.hasSteps) {
+                    <button type="button" class="sl-step" [class.chev]="c.ordered" [id]="'etape-' + s.id" (click)="openPanel(c.id, s.id)">
+                      <span class="sl-num" aria-hidden="true">{{ i + 1 }}</span><span class="sl-step-name">{{ s.name }}</span>
+                    </button>
+                  } @else {
+                    <button type="button" class="sl-capstep" [id]="'etape-' + s.id" [style.--fond]="fond(s.id)" [style.--trait]="trait(s.id)"
+                      [class.faded]="faded(s.id)" (click)="openPanel(c.id, s.id)">{{ s.name }}</button>
+                  }
+                  @if (touch(c.id, s.id); as t) { <span class="sl-badge">touchée</span> }
+                  @if (c.hasSteps) {
+                    @for (k of s.capabilities; track k.id) {
+                      <a class="sl-cap" [routerLink]="['/objets', k.id]" [style.--fond]="fond(k.id)" [style.--trait]="trait(k.id)" [class.faded]="faded(k.id)">{{ k.name }}</a>
+                    } @empty { <p class="sl-gap">Aucune capacité ne sert cette étape</p> }
+                  }
+                  @if (layer() !== NONE) { <ng-container *ngTemplateOutlet="lineTpl; context: { $implicit: s }" /> }
+                </li>
+              }
+            </ol>
+          </section>
+          <footer class="sl-foot no-print">
+            @if (domainsShown().length) {
+              <ul class="sl-legend" aria-label="Domaines de la chaîne">
+                @for (d of domainsShown(); track d.id) {
+                  <li><button type="button" class="dom" [class.off]="domain() && domain() !== d.id" [attr.aria-pressed]="domain() === d.id" (click)="setDomain(d.id)"><span class="sq" [style.background]="trait(d.id)" aria-hidden="true"></span>{{ d.name }}</button></li>
+                }
+              </ul>
+            }
+            <span class="sl-hint"><kbd>←</kbd> <kbd>→</kbd> autre chaîne · clic sur une étape : son détail · <kbd>F</kbd> plein écran</span>
+          </footer>
+        } @else if (open() === OFF) {
+          <section class="sl-off" role="tabpanel" aria-label="Processus hors de toute chaîne">
+            @if (g.natureKnown) {
+              <h2>Pilotage et support : hors chaîne par nature</h2>
+              <ul class="sl-plist">@for (p of offSupport(); track p.id) { <ng-container *ngTemplateOutlet="offItem; context: { $implicit: p, attach: false }" /> }</ul>
+              <h2>Métier, hors des chaînes de valeur</h2>
+              <ul class="sl-plist">@for (p of offOther(); track p.id) { <ng-container *ngTemplateOutlet="offItem; context: { $implicit: p, attach: true }" /> }</ul>
+            } @else {
+              <ul class="sl-plist">@for (p of g.offChain; track p.id) { <ng-container *ngTemplateOutlet="offItem; context: { $implicit: p, attach: false }" /> }</ul>
+            }
+          </section>
+          <footer class="sl-foot no-print"><span></span><span class="sl-hint"><kbd>←</kbd> <kbd>→</kbd> autre chaîne · <kbd>F</kbd> plein écran</span></footer>
+        }
+
+        <!-- Diapositive d'une étape (maquette §4) : tout ce qu'elle mobilise, en grand ; ← → étape voisine, Échap revient. -->
+        @if (panelCol(); as pc) {
+          <div class="sl-stepslide" role="dialog" aria-modal="true" [attr.aria-label]="pc.col.name + ', ce que l\\'étape mobilise'">
+            <header class="sl-head">
+              <div class="sl-titles">
+                <p class="sl-kicker">Étape {{ pc.index + 1 }} sur {{ pc.count }} · {{ pc.chain.name }}</p>
+                <h1 class="sl-title">{{ pc.col.kind === 'toute' ? 'Pour toute la chaîne' : pc.col.name }}</h1>
+              </div>
+              <div class="sl-pills"><button type="button" class="ghost" (click)="panel.set(null)">Revenir à la chaîne</button></div>
+            </header>
+            <div class="sl-layers">
+              @for (l of panelLayers(); track l) {
+                <section class="sl-layer">
+                  <h2>{{ label(l) }}</h2>
+                  <ul class="sl-plist">
+                    @for (i of pc.col.layers[l]; track i.id + (i.via ?? '')) {
+                      <li><a [routerLink]="[l === 'processus' ? '/processus' : '/objets', i.id]">{{ i.name }}</a>@if (via(i); as v) { <span class="via">{{ v }}</span> }@if (l === 'applications' || l === 'serveurs') { <a class="act" routerLink="/impact" [queryParams]="{ objet: i.id }">Analyser l'impact</a> }</li>
+                    } @empty { <li class="sl-gap">{{ emptyOf(l) }}</li> }
+                  </ul>
+                </section>
+              }
+            </div>
+            <footer class="sl-foot"><span></span><span class="sl-hint"><kbd>←</kbd> <kbd>→</kbd> étape voisine · <kbd>Échap</kbd> revenir à la chaîne</span></footer>
+          </div>
+        }
+
+        <!-- « + N » ouvre un tiroir latéral (maquette §4) au lieu de déplier sur place. -->
+        @if (drawer(); as dr) {
+          <aside class="sl-drawer" role="dialog" [attr.aria-label]="dr.title">
+            <div class="sl-drawer-head"><b>{{ dr.title }}</b><button type="button" class="ghost" (click)="drawer.set(null)">Fermer</button></div>
+            <ul class="sl-plist">
+              @for (i of dr.items; track i.id) {
+                <li><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: dr.col }" />@if (via(i); as v) { <span class="via">{{ v }}</span> }</li>
               }
             </ul>
-          }
-          @if (panelOf(c.id); as col) {
-            <div class="panel" role="region" [attr.aria-label]="col.name + ', ce que l\\'étape mobilise'">
-              <div class="panel-head"><b>{{ col.name }} — ce que l'étape mobilise</b><button type="button" class="ghost" (click)="panel.set(null)">Fermer</button></div>
-              <dl>
-                @for (l of panelLayers(); track l) {
-                  <dt>{{ label(l) }}</dt>
-                  <dd>
-                    <!-- Une ligne par objet (§4.6) : le nom, le chemin en gris, « Analyser l'impact » à droite (applications, serveurs). -->
-                    <ul class="plist">
-                      @for (i of col.layers[l]; track i.id + (i.via ?? '')) {
-                        <li><a [routerLink]="[l === 'processus' ? '/processus' : '/objets', i.id]">{{ i.name }}</a>@if (via(i); as v) { <span class="via">{{ v }}</span> }@if (l === 'applications' || l === 'serveurs') { <a class="act" routerLink="/impact" [queryParams]="{ objet: i.id }">Analyser l'impact</a> }</li>
-                      } @empty { <li class="gap">{{ emptyOf(l) }}</li> }
-                    </ul>
-                  </dd>
-                }
-              </dl>
-            </div>
-          }
-        </section>
-      } @else if (open() === OFF) {
-        <section class="chain card" role="tabpanel" aria-label="Processus hors de toute chaîne">
-          <header><h2>{{ g.offChain.length }} processus hors de toute chaîne</h2></header>
-          @if (g.natureKnown) {
-            <h4>Pilotage et support : hors chaîne par nature</h4>
-            <ul>@for (p of offSupport(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}</span><ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
-            <h4>Métier, hors des chaînes de valeur</h4>
-            <ul>@for (p of offOther(); track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a> <span class="via">{{ p.topCapability }}@if (editor()) {<span class="no-print"> · <a [routerLink]="['/objets', p.id]">Rattacher</a></span>}</span><ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
-          } @else {
-            <ul>@for (p of g.offChain; track p.id) { <li [class.hit]="touchedOff().includes(p.id)"><a [routerLink]="['/processus', p.id]">{{ p.name }}</a>@if (p.topCapability) { <span class="via">{{ p.topCapability }}</span> }<ng-container *ngTemplateOutlet="offTpl; context: { $implicit: p.id }" /></li> }</ul>
-          }
-        </section>
+          </aside>
+        }
       }
-
-    } @else if (!error()) {
+    } @else if (error()) {
+      <h1>Chaînes et processus</h1><div class="error" role="alert">{{ error() }}</div>
+    } @else {
       <div aria-busy="true" aria-label="Chargement des chaînes">
-        <section class="chain card skeleton"><div class="bar title"></div><div class="row-bars">@for (b of [1, 2, 3, 4]; track b) { <div class="bar"></div> }</div><div class="row-bars">@for (b of [1, 2, 3, 4]; track b) { <div class="bar tall"></div> }</div></section>
+        <section class="card skeleton"><div class="bar title"></div><div class="row-bars">@for (b of [1, 2, 3, 4]; track b) { <div class="bar tall"></div> }</div></section>
       </div>
     }
 
-    <!-- Processus hors chaîne touché : quelle étape s'arrête, et par où (E9). -->
-    <ng-template #offTpl let-id>@if (offHit(id); as h) { <b class="ohit">● touché : {{ h }}</b> }</ng-template>
-
-    <!-- Étape touchée : une bande sous le chevron, qui garde sa hauteur (revue du 28/11, E2). -->
-    <ng-template #bandTpl let-t><div class="tband">● touchée@if (t.via.length) { · via {{ names(t.via) }} }</div></ng-template>
-
-    <!-- Capacités de l'étape, toujours sous le chevron : ■ et nom dans la teinte du domaine (revue §4.2). -->
-    <ng-template #capsTpl let-s>
-      <ul class="caps">
-        @for (k of s.capabilities; track k.id) {
-          <li [class.faded]="faded(k.id)"><span class="sq" [style.background]="trait(k.id)" aria-hidden="true"></span><a [routerLink]="['/objets', k.id]" [style.color]="texte(k.id)">{{ k.name }}</a></li>
-        } @empty { <li class="gap">Aucune capacité ne sert cette étape</li> }
-      </ul>
+    <!-- Un processus hors chaîne : son nom, sa capacité, ce que l'impact y touche (E9). -->
+    <ng-template #offItem let-p let-attach="attach">
+      <li [class.hit]="touchedOff().includes(p.id)">
+        <a [routerLink]="['/processus', p.id]">{{ p.name }}</a>
+        @if (p.topCapability) { <span class="via">{{ p.topCapability }}@if (attach && editor()) {<span class="no-print"> · <a [routerLink]="['/objets', p.id]">Rattacher</a></span>}</span> }
+        @if (offHit(p.id); as h) { <b class="sl-ohit">● touché : {{ h }}</b> }
+      </li>
     </ng-template>
 
-    <!-- Un nom de la ligne : un processus ouvre son écran (§4.5) ; tout autre objet est désigné, par l'adresse (lien et non
-         bouton : le « · » reste collé au nom). Le porteur de l'impact est encadré (§4.3). -->
+    <!-- Un nom de la couche : pastille ; un processus ouvre son écran ; tout autre objet est désigné, par l'adresse. Le
+         porteur de l'impact est en jaune doux (maquette §3, 6) ; l'objet désigné lui-même est encadré. -->
     <ng-template #nameTpl let-i let-s="col">
       @if (layer() === 'processus') {
-        <a class="name" [class.faded]="faded(i.capability)" [routerLink]="['/processus', i.id]">{{ i.name }}</a>
+        <a class="sl-app" [class.faded]="faded(i.capability)" [routerLink]="['/processus', i.id]">{{ i.name }}</a>
       } @else {
-        <a class="name" [class.faded]="faded(i.capability)" [class.carrier]="carries(s.id, i.id)" [class.designated]="impact()?.object?.id === i.id" [routerLink]="[]" [queryParams]="designation(i.id)" queryParamsHandling="merge" [replaceUrl]="true">{{ i.name }}</a>
+        <a class="sl-app" [class.faded]="faded(i.capability)" [class.carrier]="carries(s.id, i.id)" [class.designated]="impact()?.object?.id === i.id"
+          [routerLink]="[]" [queryParams]="designation(i.id)" queryParamsHandling="merge" [replaceUrl]="true">{{ i.name }}</a>
       }
     </ng-template>
 
-    <!-- Ligne d'une couche sous une étape : noms dédoublonnés séparés par « · », directs d'abord, indirects regroupés (§4.2). -->
+    <!-- Couche sous une étape : pastilles dédoublonnées, directes d'abord ; le reste derrière « + N » (tiroir). -->
     <ng-template #lineTpl let-s>
       @let line = lineOf(s);
       @if (line.direct.length || line.indirect.length) {
-        <p class="line">
-          @for (i of directShown(s.id, line.direct); track i.id; let last = $last) {
-            <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) {<span class="via">&nbsp;·</span>}</span>&ngsp;
-          }
-          @if (moreDirect(s.id, line.direct.length); as m) { <button type="button" class="link small" (click)="expand(s.id, 'direct')">{{ m }}</button> }
+        <div class="sl-apps">
+          @for (i of directShown(s.id, line.direct); track i.id) { <ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" /> }
+          @if (moreDirect(s.id, line.direct.length); as m) { <button type="button" class="link sl-more" (click)="openDrawer(s, label(layer()), line.direct)">{{ m }}</button> }
           @for (gr of line.indirect; track gr.kind) {
-            @if (isExpanded(s.id, gr.kind)) {
-              <span class="ind"><span class="via">{{ gr.label }}&nbsp;: </span>
-                @for (i of gr.items; track i.id; let last = $last) {
-                  <span class="it"><ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: i, col: s }" />@if (!last) {<span class="via">&nbsp;·</span>}</span>&ngsp;
-                }
-              </span>
-            } @else {
-              <button type="button" class="link small more" (click)="expand(s.id, gr.kind)">+ {{ gr.items.length }} {{ gr.label }}</button>
-              <span class="ind print"><span class="via">{{ gr.label }}&nbsp;: </span>{{ names(gr.items) }}</span>
-            }
+            <button type="button" class="link sl-more" (click)="openDrawer(s, gr.label, gr.items)">+ {{ gr.items.length }} {{ gr.label }}</button>
+            <span class="print sl-printed">{{ gr.label }} : {{ names(gr.items) }}</span>
           }
-        </p>
+        </div>
       } @else {
-        <span class="gap">{{ empty().text }}@if (empty().link && editor()) {<span class="no-print"> · <a [routerLink]="['/objets', s.kind === 'capacite' ? s.id : s.capabilities[0]?.id ?? s.id]">Renseigner</a></span>}</span>
+        <p class="sl-gap">{{ empty().text }}@if (empty().link && editor()) {<span class="no-print"> · <a [routerLink]="['/objets', s.kind === 'capacite' ? s.id : s.capabilities[0]?.id ?? s.id]">Renseigner</a></span>}</p>
       }
     </ng-template>
   `,
-  styles: `
-    .settings { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; margin-bottom: 12px; }
-    fieldset.segmented { border: 0; padding: 0; margin: 0; display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
-    fieldset.segmented legend { float: left; margin-right: 10px; font-size: 13.5px; color: var(--muted); }
-    .segmented label { border: 1px solid var(--line); padding: 6px 12px; cursor: pointer; background: var(--card); font-size: 13.5px; margin-left: -1px; }
-    .segmented label:first-of-type { border-radius: 6px 0 0 6px; } .segmented label:last-of-type { border-radius: 0 6px 6px 0; }
-    .segmented label.on { background: var(--accent); color: var(--sur-accent); border-color: var(--accent); }
-    .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-    .segmented label:has(:focus-visible) { outline: 2px solid var(--signal, #f2b705); outline-offset: 1px; }
-    .pick { display: flex; align-items: center; gap: 8px; min-width: 340px; font-size: 13.5px; color: var(--muted); }
-    .pick app-object-search { flex: 1; }
-    .chosen { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--ink); font-weight: 600; }
-    .x { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: 16px; }
-    .impact-line { margin: 0 0 12px; display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; }
-    /* Onglets sur une ligne (E5) : la marque à droite du nom, la barre défile si elle déborde. */
-    .tabs { overflow: auto hidden; }
-    .tabs button { white-space: nowrap; padding: 8px 10px; flex: none; }
-    .nsel { display: none; font-size: 13.5px; color: var(--muted); margin-bottom: 10px; }
-    .nsel select { margin-left: 6px; max-width: 75%; }
-    .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; padding: 0; list-style: none; }
-    .dom { background: none; border: 0; padding: 0; color: var(--muted); font-size: 12.5px; font-weight: 400; display: flex; gap: 6px; align-items: center; }
-    .dom:hover { background: none; }
-    .dom.off { opacity: 0.35; }
-    .dom[aria-pressed=true] { font-weight: 700; color: var(--ink); }
-    .chain { padding: 12px 14px; }
-    .chain header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
-    .chain h2 { margin: 0; font-size: 17px; }
-    .scroll-x { overflow-x: auto; }
-    /* Aucun mot coupé (charte §2.1, CH4) : retour à la ligne entre les mots seulement, la colonne prend la largeur du plus long. */
-    table { border-collapse: separate; border-spacing: 8px 4px; width: 100%; table-layout: fixed; }
-    table.band { border-spacing: 22px 4px; }
-    th, td { vertical-align: top; text-align: left; padding: 0; overflow-wrap: normal; }
-    thead th { position: relative; }
-    th.corner, tbody th { width: 110px; font-size: 12.5px; color: var(--muted); font-weight: 600; padding-top: 4px; position: sticky; left: 0; background: var(--card); z-index: 1; }
-    /* ▶ entre deux étapes, dessiné et non écrit: il ne dépend pas de la police (CH8, CH9). */
-    .arrow { position: absolute; left: -16px; top: 25px; width: 10px; height: 14px; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-    .step { display: block; width: 100%; height: 100%; text-align: left; font-weight: 700; font-size: 13.5px; color: var(--ink); background: var(--accent-soft, #e0eef2); border: 0; padding: 8px 12px; min-height: 48px; white-space: normal; line-height: 1.25; }
-    /* Chevron à pointe franche (CH9) : feuille commune (.chev-wrap, .step.chevron), le même que sur le processus. */
-    .tband { background: var(--accent); color: var(--sur-accent); font-size: 11.5px; font-weight: 600; padding: 3px 8px; white-space: normal; }
-    .ohit { display: block; font-size: 12px; color: var(--accent); }
-    .print, .line .ind.print { display: none; }
-    .step.card-step { border-radius: 8px; border: 1.5px solid var(--accent); }
-    .step.cap-step { background: var(--fond, #f6f8f8); border: 0; border-left: 4px solid var(--trait, var(--line)); color: var(--texte, var(--ink)); border-radius: 8px; }
-    th.whole .step { height: 64px; display: flex; align-items: center; }
-    .step.dashed { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
-    th.hit .step { background: var(--accent); color: var(--sur-accent); }
-    th.hit .step.dashed { border-color: var(--accent); color: var(--accent); background: transparent; }
-    .touched, .touched-via { display: block; font-size: 11.5px; font-weight: 600; }
-    .tabs .mark { margin-left: 6px; font-size: 11.5px; font-weight: 600; color: var(--accent); }
-    td.whole, th.whole { border-left: 1px solid var(--line); padding-left: 6px; }
-    td.hit { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); padding-left: 9px; }
-    .caps { list-style: none; margin: 0; padding: 2px 0 0; font-size: 12.5px; font-weight: 600; }
-    .caps li { display: flex; gap: 6px; align-items: baseline; margin-bottom: 3px; }
-    .faded { opacity: 0.35; }
-    .caps a { text-decoration: none; }
-    .sq { flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
-    .layer-row td { border-top: 1px solid var(--line); padding-top: 6px; }
-    .line { margin: 0; font-size: 13px; line-height: 1.6; }
-    /* R1, R5: le « · » colle à la fin du nom qui précède (espace insécable), même encadré sur deux lignes ; l'espace vient après. */
-    .line .it { display: inline-block; max-width: 100%; }
-    .line .name { color: var(--ink); font-weight: 600; text-decoration: none; }
-    .line .name:hover { text-decoration: underline; }
-    /* Porteur (§4.3, R5) : surligné comme au marqueur, en ligne, d'un seul passage sur deux lignes ; le « · » reste collé.
-       Le cadre est réservé à l'objet désigné, s'il figure dans la ligne. */
-    .line .name.carrier { color: var(--accent); background: var(--accent-soft, #e0eef2); padding: 0 3px; border-radius: 3px; box-decoration-break: clone; }
-    .line .name.designated { outline: 1.5px solid var(--accent); outline-offset: 1px; }
-    .line .more, .line .ind { display: block; }
-    .via { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
-    .line .via { display: inline; }
-    .gap { color: var(--muted); font-size: 12.5px; }
-    .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-align: left; white-space: normal; }
-    .panel { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
-    .panel-head { display: flex; justify-content: space-between; align-items: center; }
-    .panel dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
-    .panel dt { color: var(--muted); }
-    .narrow { display: none; }
-    .ncard { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
-    .ncard.hit { border: 2px solid var(--accent); }
-    .ncard.hit .step { background: var(--accent); color: var(--sur-accent); }
-    .ncard.whole { border-style: dashed; margin-top: 10px; }
-    .ncard .step { margin-bottom: 6px; }
-    .nlabel { font-size: 12px; color: var(--muted); font-weight: 600; margin: 4px 0; }
-    .down { text-align: center; color: var(--muted); line-height: 1.6; }
-    @media (max-width: 640px) { .scroll-x { display: none; } .narrow { display: block; } .settings .pick { min-width: 0; width: 100%; } .tabs, fieldset.segmented { display: none; } .nsel { display: block; } }
-    @media print { .line .name.carrier { text-decoration: underline 2px var(--accent); text-underline-offset: 2px; } .step, .tband { print-color-adjust: exact; } th button.step { display: flex !important; } .print { display: inline; } .line .ind.print { display: block; } .panel { display: none; } .narrow { display: none !important; } .scroll-x { display: block !important; } }
-  `,
+  // Styles de la diapositive : feuille commune `slides.css` (EV-09), partagée avec l'écran du processus.
+  styles: `:host { display: block; }`,
 })
 export class ChainsPage {
   private api = inject(Api);
@@ -423,6 +294,8 @@ export class ChainsPage {
   mark(chainId: string): string | null { return tabMark(this.touchedSteps().get(chainId) ?? 0); }
 
   columnsOf(c: Chain): Column[] { return c.whole ? [...c.columns, c.whole] : c.columns; }
+  /** Colonnes de la diapositive : les étapes à parts égales, « Pour toute la chaîne » un peu plus étroite (planche). */
+  gridCols(c: Chain): string { return `repeat(${c.columns.length}, minmax(0, 1fr))${c.whole ? ' minmax(0, .85fr)' : ''}`; }
   lineOf(s: Column): CellLine { return cellLine(s.layers[this.layer()] ?? [], this.layer()); }
 
   private key(col: string, part: string): string { return `${col}|${this.layer()}|${part}`; }
@@ -468,6 +341,7 @@ export class ChainsPage {
 
   /** Échap : ferme le panneau d'étape et rend le focus à son en-tête ; sans panneau, efface l'objet désigné. */
   onEscape(): void {
+    if (this.drawer()) { this.drawer.set(null); return; }
     const p = this.panel();
     if (p) {
       this.panel.set(null);
@@ -491,4 +365,51 @@ export class ChainsPage {
     return !!im && carriesImpact(itemId, im.object.id, this.touch(this.open() ?? '', columnId)?.via ?? []);
   }
   setDomain(id: string): void { this.go(domainQuery(this.domain(), id)); }
+
+  // ------------------------------------------------------------------ Diapositive (EV-09, maquette §3 et §4)
+
+  /** Les chaînes dans l'ordre, puis « Hors chaîne » : ← → les parcourent comme des diapositives. */
+  order = computed(() => {
+    const g = this.grid();
+    return g ? [...g.chains.map((c) => c.id), ...(g.offChain.length ? [OFF_CHAIN] : [])] : [];
+  });
+  nameOf(id: string): string {
+    return id === OFF_CHAIN ? `Hors chaîne (${this.grid()?.offChain.length ?? 0})` : this.grid()?.chains.find((c) => c.id === id)?.name ?? '';
+  }
+  /** La phrase de la tuile d'impact : « VM-FACT-01 touche 3 étapes sur 4 » sur la chaîne ouverte, sinon le résumé. */
+  tileText = computed(() => {
+    const im = this.impact(), c = this.openedChain();
+    if (!im || !c || !im.layer) return this.summary();
+    const steps = c.columns.filter((s) => this.isTouched(c.id, s.id)).length;
+    return steps ? `${im.object.name} touche ${steps} ${steps > 1 ? 'étapes' : 'étape'} sur ${c.columns.length}` : this.summary();
+  });
+  /** Étape ouverte en diapositive, avec son rang, pour « Étape 2 sur 4 » et ← →. */
+  panelCol = computed(() => {
+    const p = this.panel(), c = this.grid()?.chains.find((x) => x.id === p?.chainId);
+    if (!p || !c) return null;
+    const cols = this.columnsOf(c), index = cols.findIndex((x) => x.id === p.columnId);
+    return index < 0 ? null : { chain: c, col: cols[index], index, count: cols.length };
+  });
+  /** Tiroir « + N » : la liste complète d'une couche sous une étape. */
+  drawer = signal<{ title: string; items: StepItem[]; col: Column } | null>(null);
+  openDrawer(col: Column, group: string, items: StepItem[]): void {
+    this.drawer.set({ title: `${col.kind === 'toute' ? 'Pour toute la chaîne' : col.name} · ${group}`, items, col });
+  }
+
+  /** ← → : étape voisine dans la diapositive d'étape, sinon chaîne voisine ; jamais dans un champ de saisie. */
+  onArrow(e: KeyboardEvent): void {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    const pc = this.panelCol();
+    if (pc) {
+      const cols = this.columnsOf(pc.chain), next = cols[pc.index + dir];
+      if (next) this.panel.set({ chainId: pc.chain.id, columnId: next.id });
+    } else {
+      const ids = this.order(), at = ids.indexOf(this.open() ?? ''), next = ids[at + dir];
+      if (next) this.setChain(next);
+    }
+    e.preventDefault();
+  }
 }

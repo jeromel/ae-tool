@@ -62,14 +62,14 @@ const ENTRIES: Entry[] = [
 
       <div class="entries">
         @for (e of mine(); track e.label) {
-          <a class="entry main" [routerLink]="e.to" [queryParams]="paramsOf(e)"><b>{{ e.label }}</b><span>{{ e.where }}</span>@if (e.mine && refused() > 0) { <span class="refused">⚠ {{ refused() }} refusée{{ refused() > 1 ? 's' : '' }}</span> }</a>
+          <a class="entry main" [routerLink]="e.to" [queryParams]="paramsOf(e)"><b>{{ e.label }}</b><span>{{ e.where }}</span>@if (e.mine && refused() > 0) { <span class="refused"><span class="ico-warn" aria-hidden="true"></span>{{ refused() }} refusée{{ refused() > 1 ? 's' : '' }}</span> }</a>
         }
       </div>
       @if (others().length) {
         <h2 style="margin-top: 20px">Autres questions</h2>
         <div class="entries">
           @for (e of others(); track e.label) {
-            <a class="entry" [routerLink]="e.to" [queryParams]="paramsOf(e)"><b>{{ e.label }}</b><span>{{ e.where }}</span>@if (e.mine && refused() > 0) { <span class="refused">⚠ {{ refused() }} refusée{{ refused() > 1 ? 's' : '' }}</span> }</a>
+            <a class="entry" [routerLink]="e.to" [queryParams]="paramsOf(e)"><b>{{ e.label }}</b><span>{{ e.where }}</span>@if (e.mine && refused() > 0) { <span class="refused"><span class="ico-warn" aria-hidden="true"></span>{{ refused() }} refusée{{ refused() > 1 ? 's' : '' }}</span> }</a>
           }
         </div>
       }

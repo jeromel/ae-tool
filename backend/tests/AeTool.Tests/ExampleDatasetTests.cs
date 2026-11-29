@@ -21,7 +21,7 @@ public static class ExampleDatasetTests
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
             Equal(442, repo.ActiveObjects.Count(), "objets");
-            Equal(962, repo.ActiveRelationships.Count(), "relations");
+            Equal(970, repo.ActiveRelationships.Count(), "relations"); // +8 réalisations (H1, H2, 29/11)
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -225,6 +225,22 @@ public static class ExampleDatasetTests
             Equal(0, urba.For("Applications").Added, "applications créées par le classeur");
             Equal(38, repo.Assessments.Count, "évaluations");
             Equal(1080, urba.For("Preuves").Added, "preuves");
+        });
+        Test("jeu Hydréane, assainissement (note de Haussman du 29/11) : après le classeur, une seule capacité sans application, la chaîne des eaux usées outillée (H1 à H3)", () =>
+        {
+            var map = new SpaceReader(repo, new Analyzer(repo)).CapabilityMap();
+            IEnumerable<CapabilityNode> All(IEnumerable<CapabilityNode> l) => l.SelectMany(n => All(n.Children).Prepend(n));
+            bool Covered(CapabilityNode n) => n.Applications.Count > 0 || n.Children.Any(Covered);
+            // H1 (note de Haussman du 29/11, complétée le même jour) : « Valoriser les boues » est le seul trou, voulu.
+            Equal("Valoriser les boues", string.Join(",", All(map).Where(n => !Covered(n)).Select(n => n.Name)), "H1 : le seul trou voulu");
+            string Apps(string cap) => string.Join(",", All(map).Single(n => n.Name == cap).Applications.Select(a => a.Name));
+            Equal("MAINTEO", Apps("Réparer les fuites"), "H1 : la GMAO répare les fuites");
+            Equal("FINEO,PATRIMO", Apps("Définir la stratégie et les investissements"), "H1 : plan d'investissement et budget");
+            Equal("Historique process,MARCHÉS+", Apps("Gérer les réactifs de traitement"), "H1 : consommation et commandes");
+            Equal("HYDROVISION", Apps("Exploiter les captages et forages"), "H1 : supervision des pompages");
+            var eaux = new StepGrid(repo).Chains.Single(c => c.Name == "De l'eau usée au milieu naturel");
+            var apps = eaux.Columns.SelectMany(c => c.Layers[StepGrid.Applications]).Select(a => a.Name).Distinct().ToList();
+            True(apps.Count >= 2 && apps.Contains("MAINTEO") && apps.Contains("Historique process"), "H2 : " + string.Join(", ", apps));
         });
         Test("jeu Hydréane : la notation de l'outil retrouve celle du classeur", () =>
         {

@@ -7,7 +7,7 @@ const C = (op: string, issue: string | null = null) => ({ op, issue });
 
 test('résumé : compteurs par nature, accordés, sans zéro, puis les points à revoir', () => {
   assert.deepEqual(stepSummary([C('ajout-objet'), C('ajout-lien'), C('retrait', 'encore utilisée')]), ['+ 2 ajouts', '− 1 retrait', '⚠ 1 à revoir']);
-  assert.deepEqual(stepSummary([C('remplacement')]), ['⇄ 1 remplacement']);
+  assert.deepEqual(stepSummary([C('remplacement')]), ['↔ 1 remplacement']);
   assert.deepEqual(stepSummary([]), []);
 });
 

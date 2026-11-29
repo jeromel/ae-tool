@@ -1,3 +1,4 @@
+import { Sym } from '../sym';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api } from '../api';
@@ -11,7 +12,7 @@ import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-
  * S'imprime en paysage (charte §8).
  */
 @Component({
-  imports: [NoteGauge, RouterLink],
+  imports: [Sym, NoteGauge, RouterLink],
   host: { class: 'print-landscape' },
   styles: `
     td.nowrap, th { white-space: nowrap; }
@@ -118,7 +119,7 @@ import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-
                       @for (c of grid()?.criteria ?? []; track c.code) { <td><app-note-gauge [value]="r.result.notes[c.code]" [lowUnder]="2" /></td> }
                     }
                     <td class="nowrap">
-                      @if (control(r.result.control); as cc) { <span [class]="cc.tone ? 'chip ' + cc.tone : 'muted'">{{ cc.symbol }} {{ cc.word }}</span> }
+                      @if (control(r.result.control); as cc) { <span [class]="cc.tone ? 'chip ' + cc.tone : 'muted'"><app-sym [text]="cc.symbol + ' ' + cc.word" /></span> }
                     </td>
                   </tr>
                 }

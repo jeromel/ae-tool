@@ -1,0 +1,171 @@
+/*
+ * Diapositives (EV-09, bloc 2) : Chaînes et processus, d'après la planche de Camille (`maquette-ecrans-presentation-camille`
+ * §3, §4, §9). Une feuille commune aux deux écrans, hors budget de style par composant. Tailles prévues pour 1920 px et
+ * réduites par --echelle (styles.css) ; aucun glyphe exotique : croix, puces, nuage et serveur sont dessinés en CSS.
+ */
+.sl-page { --e: var(--echelle, 1); display: block; }
+.sl-page .print { display: none; }
+
+/* En-tête : nature en petites capitales et points d'avancement, titre, réglages en pastilles en haut à droite. */
+.sl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: calc(22px * var(--e)); }
+.sl-titles { min-width: 0; }
+.sl-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin: 0 0 6px; color: var(--accent); font-family: var(--display);
+  font-weight: 800; font-size: calc(19px * var(--e)); letter-spacing: .14em; text-transform: uppercase; }
+.sl-dots { display: inline-flex; gap: 8px; align-items: center; }
+.sl-dot { width: 11px; height: 11px; padding: 0; border: 0; border-radius: 999px; background: var(--line-fort); }
+.sl-dot:hover { background: var(--accent); }
+.sl-dot.on { width: 36px; background: var(--accent); }
+.sl-dot.hit:not(.on) { background: var(--signal-doux); }
+.sl-title { font-family: var(--display); font-weight: 900; font-size: calc(62px * var(--e)); line-height: 1.04; letter-spacing: -.02em; margin: 0; overflow-wrap: anywhere; }
+.sl-sub { margin: 8px 0 0; color: var(--muted); font-size: calc(21px * var(--e)); font-weight: 600; }
+.sl-sub a { color: var(--ink); text-decoration: none; font-weight: 800; }
+.sl-sub a:hover { text-decoration: underline; }
+.sl-pills { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; align-items: center; flex: none; max-width: 52%; }
+.sl-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 18px; border-radius: 999px; background: var(--accent-soft);
+  color: var(--muted); font-size: calc(17px * var(--e)); white-space: nowrap; }
+.sl-pill b { color: var(--ink); font-weight: 800; font-size: calc(20px * var(--e)); }
+.sl-pill select { border: 0; background: transparent; color: var(--ink); font-weight: 800; font-size: calc(20px * var(--e)); padding: 2px 4px; }
+.sl-pill-hit { background: var(--signal-doux); color: var(--ink); }
+.sl-search { padding: 4px 6px; }
+.sl-search input { border: 0; background: var(--card); min-width: 230px; }
+.sl-dom { display: inline-block; padding: 4px 14px; border-radius: 999px; background: var(--trait, var(--accent)); color: var(--sur, var(--sur-accent));
+  font-size: calc(16px * var(--e)); font-weight: 800; letter-spacing: 0; text-transform: none; }
+/* Croix d'effacement : deux traits, pas de glyphe (✕ manque à Nunito). */
+.sl-x { position: relative; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--ink); }
+.sl-x::before, .sl-x::after { content: ''; position: absolute; left: 5px; right: 5px; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: currentColor; rotate: 45deg; }
+.sl-x::after { rotate: -45deg; }
+.sl-x:hover { background: #ffffff80; }
+
+/* Tuile d'impact : une phrase, une pastille jaune, une ombre douce. */
+.sl-tile { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 14px; margin: 0 0 calc(26px * var(--e)); padding: 14px 26px; border-radius: 22px;
+  background: var(--card); box-shadow: var(--ombre); font-family: var(--display); font-size: calc(28px * var(--e)); }
+.sl-tile b { font-weight: 900; }
+.sl-tile-dot { width: 28px; height: 28px; border-radius: 999px; background: var(--signal-doux); box-shadow: 0 0 0 5px #ffd95a55; flex: none; }
+.sl-tile-links { font-size: 15px; font-weight: 600; }
+
+/* La chaîne : une colonne par étape, « Pour toute la chaîne » à droite. */
+.sl-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: calc(20px * var(--e)); align-items: start; }
+.sl-col { display: flex; flex-direction: column; gap: calc(14px * var(--e)); min-width: 0; transition: opacity .15s; }
+.sl-col.dim { opacity: .32; }
+.sl-step, .sl-whole, .sl-capstep { width: 100%; min-height: calc(150px * var(--e)); border: 0; font-family: var(--display); text-align: left; white-space: normal; cursor: pointer; }
+.sl-step { display: flex; align-items: center; gap: calc(14px * var(--e)); padding: 14px calc(22px * var(--e)); border-radius: 24px; background: var(--accent-soft);
+  color: var(--ink); font-size: calc(36px * var(--e)); font-weight: 900; line-height: 1.08; }
+.sl-step.chev { border-radius: 24px 0 0 24px; padding-right: calc(52px * var(--e)); clip-path: polygon(0 0, calc(100% - 48px * var(--e)) 0, 100% 50%, calc(100% - 48px * var(--e)) 100%, 0 100%); }
+.sl-step:hover { background: var(--nav-survol); }
+.sl-step-name { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.sl-num { flex: none; display: grid; place-items: center; width: calc(50px * var(--e)); height: calc(50px * var(--e)); border-radius: 999px; background: var(--accent);
+  color: var(--sur-accent); font-size: calc(27px * var(--e)); font-weight: 900; }
+.sl-col.hit .sl-step { background: var(--accent); color: var(--sur-accent); }
+.sl-col.hit .sl-num { background: var(--sur-accent); color: var(--accent); }
+.sl-whole { display: grid; place-items: center; text-align: center; padding: 14px 24px; border: 3px dashed var(--line-fort); border-radius: 24px; background: transparent;
+  color: var(--muted); font-size: calc(25px * var(--e)); font-weight: 800; }
+.sl-whole:hover { background: var(--surface); color: var(--ink); }
+.sl-capstep { padding: 18px 26px; border-radius: 24px; background: var(--fond, var(--surface)); border-left: 10px solid var(--trait, var(--line-fort)); color: var(--ink);
+  font-size: calc(30px * var(--e)); font-weight: 900; }
+.sl-badge { align-self: flex-start; margin: calc(-34px * var(--e)) 0 0 calc(70px * var(--e)); position: relative; padding: 4px 16px; border-radius: 999px;
+  background: var(--signal-doux); color: var(--ink); font-size: calc(19px * var(--e)); font-weight: 800; }
+.sl-badge::before { content: ''; display: inline-block; width: .45em; height: .45em; margin-right: .4em; border-radius: 999px; background: currentColor; vertical-align: .1em; }
+.sl-cap { display: block; padding: calc(20px * var(--e)) calc(26px * var(--e)); border-radius: 24px; background: var(--fond, var(--surface)); border-left: 10px solid var(--trait, var(--line-fort));
+  color: var(--ink); text-decoration: none; font-family: var(--display); font-size: calc(26px * var(--e)); font-weight: 800; line-height: 1.2; }
+.sl-cap:hover { text-decoration: underline; }
+.sl-gap { margin: 0; color: var(--muted); font-style: italic; font-size: calc(19px * var(--e)); }
+.sl-apps { display: flex; flex-direction: column; align-items: flex-start; gap: calc(12px * var(--e)); }
+.sl-app { display: inline-block; max-width: 100%; padding: calc(10px * var(--e)) calc(22px * var(--e)); border-radius: 999px; background: var(--card); box-shadow: var(--ombre);
+  color: var(--ink); text-decoration: none; font-family: var(--display); font-size: calc(23px * var(--e)); font-weight: 800; line-height: 1.25; }
+.sl-app:hover { background: var(--accent-soft); }
+.sl-app.carrier { background: var(--signal-doux); }
+.sl-app.designated { box-shadow: 0 0 0 3px var(--ink); }
+.faded { opacity: .35; }
+.sl-more { padding: 0; border: 0; background: none; color: var(--accent); font-size: calc(19px * var(--e)); font-weight: 800; white-space: normal; text-align: left; }
+.sl-more:hover { background: none; text-decoration: underline; }
+
+/* Pied : légende des domaines à gauche, touches à droite. */
+.sl-foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: calc(48px * var(--e)); color: var(--muted);
+  font-size: calc(18px * var(--e)); }
+.sl-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; }
+.sl-legend .dom { display: inline-flex; align-items: center; gap: 9px; padding: 4px 0; border: 0; background: none; color: var(--ink); font-size: calc(18px * var(--e)); font-weight: 700; }
+.sl-legend .dom:hover { background: none; text-decoration: underline; }
+.sl-legend .dom.off { opacity: .4; }
+.sl-legend .sq { width: 18px; height: 18px; border-radius: 5px; flex: none; }
+.sl-hint kbd, .sl-page kbd { display: inline-block; min-width: 34px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  box-shadow: 0 2px 0 var(--line); color: var(--ink); font: inherit; text-align: center; }
+
+/* Hors chaîne, diapositive d'une étape, tiroir « + N ». */
+.sl-off h2, .sl-layer h2 { font-size: calc(26px * var(--e)); margin: calc(24px * var(--e)) 0 10px; }
+.sl-plist { list-style: none; margin: 0; padding: 0; }
+.sl-plist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: calc(20px * var(--e)); }
+.sl-plist li > a:first-child { font-weight: 800; color: var(--ink); text-decoration: none; }
+.sl-plist li > a:first-child:hover { text-decoration: underline; }
+.sl-plist li.hit { background: var(--signal-doux); border-radius: 14px; }
+.sl-plist .via { color: var(--muted); font-size: .85em; }
+.sl-plist .act { margin-left: auto; font-size: .8em; white-space: nowrap; }
+.sl-ohit { padding: 2px 12px; border-radius: 999px; background: var(--signal-doux); font-size: .85em; }
+.sl-stepslide { position: fixed; inset: 0; z-index: 40; overflow: auto; background: var(--bg); padding: calc(48px * var(--e)) calc(72px * var(--e)); }
+.sl-layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+.sl-layer { padding: 4px 24px 18px; border-radius: 24px; background: var(--surface); }
+.sl-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: min(480px, 100vw); overflow: auto; padding: 22px 24px; background: var(--card); box-shadow: -10px 0 40px rgba(30, 27, 75, .16); }
+.sl-drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; font-family: var(--display); font-size: 20px; }
+
+/* Processus (DICT) : une carte par étape, qui, ce qui entre, ce qui sort, avec quoi, où ça tourne. */
+.sl-band { display: flex; align-items: center; gap: 18px; margin: 0 0 calc(26px * var(--e)); }
+.sl-band .sl-end { flex: none; max-width: 46%; padding: 10px 22px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); font-size: calc(21px * var(--e)); font-weight: 700; }
+.sl-band .sl-end b { font-weight: 900; }
+.sl-band .sl-rule { flex: 1; min-width: 30px; border-top: 3px dashed var(--line-fort); }
+.sl-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: calc(26px * var(--e)); align-items: stretch; }
+.sl-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; border-radius: 26px; background: var(--card); box-shadow: var(--ombre); overflow: hidden; min-width: 0; }
+.sl-card-head { display: flex; align-items: center; gap: 16px; min-height: calc(116px * var(--e)); padding: 16px calc(24px * var(--e)); background: var(--accent-soft);
+  color: var(--ink); text-decoration: none; font-family: var(--display); font-size: calc(31px * var(--e)); font-weight: 900; line-height: 1.1; }
+a.sl-card-head:hover { background: var(--nav-survol); }
+.sl-card-body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: calc(18px * var(--e)) calc(24px * var(--e)) calc(24px * var(--e)); }
+.sl-k { margin: calc(12px * var(--e)) 0 2px; color: var(--muted); font-size: calc(16px * var(--e)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.sl-who { padding-bottom: calc(14px * var(--e)); border-bottom: 2px solid var(--line); }
+.sl-person { display: flex; align-items: center; gap: 12px; font-size: calc(22px * var(--e)); font-weight: 600; }
+.sl-who-list { display: flex; flex-direction: column; gap: 8px; }
+.sl-person a, .sl-data a, .sl-tool a { color: inherit; text-decoration: none; }
+.sl-person a:hover, .sl-data a:hover, .sl-tool a:hover { text-decoration: underline; }
+.sl-ini { display: grid; place-items: center; flex: none; width: calc(46px * var(--e)); height: calc(46px * var(--e)); border-radius: 999px; background: var(--etape-fond);
+  color: var(--etape-trait); font-size: calc(19px * var(--e)); font-weight: 900; }
+.sl-data { display: flex; flex-wrap: wrap; gap: 8px; }
+.sl-data > span:not(.sl-gap) { display: inline-block; padding: 7px 16px; border-radius: 14px; border: 2px solid var(--line-fort); font-size: calc(20px * var(--e)); font-weight: 800; }
+.sl-data.out > span:not(.sl-gap) { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+.sl-tool { display: flex; align-items: center; gap: 12px; padding: calc(14px * var(--e)) 20px; border-radius: 16px; border-left: 7px solid var(--app-trait); background: var(--app-fond);
+  font-family: var(--display); font-size: calc(26px * var(--e)); font-weight: 900; }
+.sl-tool small { display: block; color: var(--muted); font-size: .62em; font-weight: 600; }
+.sl-host { border-left: 0; background: var(--hote-fond); font-size: calc(23px * var(--e)); font-weight: 800; padding-left: 16px; }
+.sl-card .sl-gap { font-size: calc(19px * var(--e)); }
+/* Nuage (chez l'éditeur) et serveur (empilement) : formes CSS, pas d'icône. */
+.sl-cloud { position: relative; flex: none; width: 34px; height: 22px; margin-top: 6px; }
+.sl-cloud::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; border-radius: 999px; background: var(--hote-trait); }
+.sl-cloud::after { content: ''; position: absolute; left: 7px; top: -4px; width: 18px; height: 18px; border-radius: 999px; background: var(--hote-trait); box-shadow: 9px 4px 0 -3px var(--hote-trait); }
+.sl-rack { flex: none; width: 28px; height: 24px; background: linear-gradient(var(--hote-trait) 0 5px, transparent 5px 9px, var(--hote-trait) 9px 14px, transparent 14px 19px, var(--hote-trait) 19px 24px);
+  border-radius: 3px; }
+
+/* Téléphone (390 px) : tout en une colonne, chevrons en cartes, réglages sous le titre. */
+@media (max-width: 760px) {
+  .sl-page { --e: .62; }
+  .sl-head { flex-direction: column; }
+  .sl-pills { max-width: none; justify-content: flex-start; }
+  .sl-title { font-size: 34px; }
+  .sl-grid, .sl-cards { grid-template-columns: 1fr !important; }
+  .sl-card { grid-row: auto; display: flex; flex-direction: column; }
+  .sl-step.chev { clip-path: none; border-radius: 24px; padding-right: 22px; }
+  .sl-step, .sl-whole, .sl-capstep { min-height: 84px; }
+  .sl-band { flex-wrap: wrap; } .sl-band .sl-end { flex: 1 1 100%; max-width: none; } .sl-band .sl-rule { display: none; }
+  .sl-stepslide { padding: 20px 16px; }
+  .sl-search input { min-width: 0; width: 100%; }
+  .sl-search, .sl-pill { white-space: normal; }
+}
+
+/* Impression : la diapositive en paysage, aplats gardés, ombres retirées (charte §8). */
+@media print {
+  .sl-page { --e: .5; }
+  .sl-page .print { display: block; }
+  .sl-step, .sl-whole, .sl-capstep { display: flex !important; }
+  .sl-whole { display: grid !important; }
+  .sl-step, .sl-capstep, .sl-cap, .sl-num, .sl-badge, .sl-app, .sl-tool, .sl-host, .sl-card-head, .sl-data > span, .sl-ini, .sl-cloud, .sl-rack, .sl-band .sl-end, .sl-dom {
+    print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .sl-app, .sl-card, .sl-tile { box-shadow: none !important; border: 1px solid var(--line-fort); }
+  .sl-stepslide, .sl-drawer { display: none !important; }
+  .sl-col, .sl-card { break-inside: avoid; }
+  .sl-more { display: none !important; }
+}

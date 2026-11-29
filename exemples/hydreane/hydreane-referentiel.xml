@@ -3373,6 +3373,14 @@
     <relationship identifier="id-f6395086265351cfb56d7b955ced0e79" source="id-1f70fe13ba7c5e0bb19332296a26240e" target="id-366d198ac6f15134b2b8cdd5021ed68a" xsi:type="Influence" />
     <relationship identifier="id-b5c7ebf52dff57418a70aba7954caede" source="id-affcac2be51e527cb9c104496978dd02" target="id-5f22bf56089b5688aa7fd56e3576183c" xsi:type="Influence" />
     <relationship identifier="id-69a4c5b097a658ac8e944415707e1253" source="id-affcac2be51e527cb9c104496978dd02" target="id-51c45c82f73459b7aa5dd2c5ed95194e" xsi:type="Influence" />
+    <relationship identifier="id-hyd-rel-mainteo-reparer-fuites" source="id-b4d23d415c2f51dea9ba085361f2c2c7" target="id-hyd-cap-reparer-fuites" xsi:type="Realization" />
+    <relationship identifier="id-hyd-rel-histo-epurer" source="id-cc1bae32d64656278a77dd131f332560" target="id-f4f12f8c70305bb7bd31aea478f11bbe" xsi:type="Realization" />
+    <relationship identifier="id-hyd-rel-mainteo-collecte" source="id-b4d23d415c2f51dea9ba085361f2c2c7" target="id-33d39bbdb4f154688d59255396b17329" xsi:type="Realization" />
+    <relationship identifier="id-hyd-rel-hydrovision-captages" source="id-477097e44fed5cccb5a4a8f655e2338b" target="id-d0fc14e5eea457c79d9485a56c91f954" xsi:type="Realization" />
+    <relationship identifier="id-hyd-rel-histo-reactifs" source="id-cc1bae32d64656278a77dd131f332560" target="id-236307a830c55d2bbe8e4b1546884a99" xsi:type="Realization" />
+    <relationship identifier="id-hyd-rel-marches-reactifs" source="id-1d6a2e92c72559d69a8c2745eecfae36" target="id-236307a830c55d2bbe8e4b1546884a99" xsi:type="Realization" />
+    <relationship identifier="id-hyd-rel-patrimo-strategie" source="id-c6c525321bd951dab5e24f99764a714c" target="id-a9541d2cadca58b1b36fd3596f18ac59" xsi:type="Realization" />
+    <relationship identifier="id-hyd-rel-fineo-strategie" source="id-bb67328581d75a34b04840953308a3d1" target="id-a9541d2cadca58b1b36fd3596f18ac59" xsi:type="Realization" />
     <relationship identifier="id-4bc0dd6ba5585b1a99b27a8c620605f0" source="id-0674daaabb6754219809c3574e4d568d" target="id-50949b0d836253c4b38e4eeb6ac5c7cd" xsi:type="Realization" />
     <relationship identifier="id-cfc5b5e084aa5f4f90ccaf8903a57f7e" source="id-6f994aae9c6c52228d6002aa286ceb02" target="id-366d198ac6f15134b2b8cdd5021ed68a" xsi:type="Realization" />
     <relationship identifier="id-62a4d2c83d6d550db09e3aec0dba5469" source="id-ef4909c7feaf511ca7023c4bcfcaffd8" target="id-5f22bf56089b5688aa7fd56e3576183c" xsi:type="Realization" />

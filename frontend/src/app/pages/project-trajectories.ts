@@ -1,3 +1,4 @@
+import { Sym } from '../sym';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Api, Brief } from '../api';
 import { ObjectSearch } from '../object-search';
@@ -25,7 +26,7 @@ interface Pick { id: string; name: string; }
  */
 @Component({
   selector: 'app-project-trajectories',
-  imports: [ObjectSearch],
+  imports: [Sym, ObjectSearch],
   styles: `
     .scenario { border: 1px solid var(--line, #d9e2e4); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
     .scenario header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -118,7 +119,7 @@ interface Pick { id: string; name: string; }
                     </span>
                   } @else {
                     <span class="summary">
-                      @for (part of summary(st); track part) { <span [class.review]="part.startsWith('⚠')">{{ part }}</span> }
+                      @for (part of summary(st); track part) { <span [class.review]="part.startsWith('⚠')"><app-sym [text]="part" /></span> }
                     </span>
                   }
                 </header>
@@ -126,7 +127,7 @@ interface Pick { id: string; name: string; }
                   @for (c of st.changes; track c.id) {
                     <li><span class="sym" aria-hidden="true">{{ symbol(c.op) }}</span><span class="sr">{{ spoken(c.op) }}</span> {{ c.label }}@if (c.note) { <span class="muted small"> — {{ c.note }}</span> }
                       @if (editing(s)) { <button type="button" class="x" title="Retirer ce changement" (click)="removeChange(s, st, c)">×</button> }
-                      @if (c.issue) { <div class="issue">⚠ {{ c.issue }}</div> }
+                      @if (c.issue) { <div class="issue"><span class="ico-warn" aria-hidden="true"></span>{{ c.issue }}</div> }
                     </li>
                   } @empty { <li class="muted small">Aucun changement : l'étape montre le même SI que la précédente.</li> }
                 </ul>

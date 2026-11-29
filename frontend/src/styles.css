@@ -41,6 +41,15 @@
 body { margin: 0; background: var(--bg); }
 app-root { display: flex; min-height: 100vh; }
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+/* Symboles dessinés (T4, recette du 29/11) : ▸ ▾ ⚠ ✓ manquent à Nunito et aux polices de repli d'un poste sans Segoe UI
+   Symbol, et s'affichaient en carré vide. Triangle de repli (.tri, tourné d'un quart quand il est ouvert), avertissement,
+   coche : en CSS, à la couleur du texte, et gardés à l'impression. */
+.tri { display: inline-block; width: .62em; height: .62em; background: currentColor; clip-path: polygon(18% 4%, 92% 50%, 18% 96%); transition: rotate .12s; vertical-align: .02em; margin-right: .3em; }
+.tri.open { rotate: 90deg; }
+.ico-warn { display: inline-block; width: 1.05em; height: .95em; vertical-align: -.12em; margin-right: .15em; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: linear-gradient(var(--card), var(--card)) 50% 45% / .13em .36em no-repeat, linear-gradient(var(--card), var(--card)) 50% 84% / .13em .13em no-repeat, currentColor; }
+.ico-ok { display: inline-block; width: .38em; height: .72em; border: solid currentColor; border-width: 0 .16em .16em 0; rotate: 45deg; margin: 0 .3em .05em .15em; }
+.tri, .ico-warn { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 
 /* Menu latéral clair, entrées en pilules, entrée active en accent ; repliable en un rail étroit. */
 nav.side { width: 220px; flex: none; background: var(--nav-fond); color: var(--ink); padding: 14px 0 18px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; overflow-y: auto; }
@@ -142,7 +151,7 @@ td.actions a { margin-left: 12px; font-size: 12.5px; }
 .tabs { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .tabs button { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 14px; margin-bottom: -1px; }
 .tabs button:hover { background: transparent; color: var(--ink); }
-.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--signal); }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
 
 .chip { display: inline-block; padding: 2px 9px; border-radius: 11px; font-size: 12px; font-weight: 600; background: var(--surface); color: var(--muted); white-space: nowrap; }
 .chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.warn { background: var(--warn-soft); color: var(--warn); }
@@ -224,7 +233,7 @@ table.rules td input[type=text], table.rules td select { width: 100%; min-width:
 button.danger, .confirm button.danger { background: var(--bad); border-color: var(--bad); color: var(--sur-accent); }
 button.ghost.danger { background: var(--card); color: var(--bad); border-color: var(--bad-soft); }
 button.ghost.danger:hover { background: var(--bad-soft); }
-.confirm { background: var(--warn-soft); border: 1px solid var(--signal); border-left-width: 5px; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; }
+.confirm { background: var(--warn-soft); border: 1px solid var(--warn); border-left-width: 5px; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; }
 .confirm h3 { margin: 0 0 6px; font-family: var(--display); font-size: 15px; }
 .tools.sticky { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 8px 0; margin-bottom: 4px; }
 .partbody { margin-top: 12px; }
