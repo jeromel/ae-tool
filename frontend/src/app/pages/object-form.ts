@@ -144,19 +144,19 @@ interface Row {
     button.draft { background: none; border: 0; padding: 0 4px; color: var(--accent); font-weight: 500; text-decoration: underline; }
     button.draft:hover { background: none; }
     .oform > .field:not(.wide), .oform > .field { max-width: 640px; width: 100%; }
-    /* Un type porte souvent des dizaines de propriétés : deux ou trois colonnes plutôt qu'une page interminable. */
+    /* Un type porte souvent des dizaines de propriétés: deux ou trois colonnes plutôt qu'une page interminable. */
     .props { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px 16px; }
     .props .wide { grid-column: 1 / -1; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label, .add label { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .field input, .field select, .field textarea { width: 100%; }
-    .field input[readonly], .field textarea[readonly], .field select:disabled { background: #f1f4f4; color: var(--muted); }
+    .field input[readonly], .field textarea[readonly], .field select:disabled { background: var(--surface); color: var(--muted); }
     [aria-invalid=true] { border-color: var(--bad) !important; }
     .req { color: var(--bad); }
     .hint { margin: 0; font-size: 12px; color: var(--muted); }
     .err { margin: 0; font-size: 12.5px; color: var(--bad); }
     h3 { font-family: var(--display); font-size: 14px; margin: 8px 0 -4px; padding-top: 12px; border-top: 1px solid var(--line); }
-    .add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: #f6f8f8; border-radius: 6px; }
+    .add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: var(--surface); border-radius: 6px; }
     .add select { min-width: 200px; }
     .actions { display: flex; gap: 10px; margin-top: 4px; }
   `,

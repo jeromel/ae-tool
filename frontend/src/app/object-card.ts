@@ -1,12 +1,13 @@
 /**
  * Propriétés de la fiche d'un objet (maquette carte objet §6, addendum du 27/11). Module pur, testé sans navigateur.
- * - O1 : jamais une clé. Une propriété sans libellé dans le métamodèle n'est montrée qu'à l'administrateur, avec la
- *   mention « sans libellé ». Les doublons (même libellé, même valeur) sont fusionnés.
+ * - O1 : jamais une clé. Une propriété sans libellé dans le métamodèle, ou technique (exploitation, dessin), n'est montrée
+ *   qu'à l'administrateur, sous sa clé si elle n'a pas de libellé, sans autre mention (N9). Les doublons (même libellé,
+ *   même valeur) sont fusionnés.
  * - Ordre : 6 propriétés de premier plan (les 6 premières renseignées, tant que le métamodèle ne les désigne pas par
  *   type), puis les autres dans une section repliée.
  */
 
-export interface RawProperty { key: string; label: string; labeled?: boolean; value: string | null; }
+export interface RawProperty { key: string; label: string; labeled?: boolean; technical?: boolean; value: string | null; }
 export interface ShownProperty { key: string; label: string; value: string; unlabeled: boolean; }
 
 export const FRONT_COUNT = 6;
@@ -19,7 +20,7 @@ export function cardProperties(props: RawProperty[], admin: boolean, reserved = 
     const value = (p.value ?? '').trim();
     if (!value) continue;
     const unlabeled = p.labeled === false;
-    if (unlabeled && !admin) continue;
+    if ((unlabeled || p.technical) && !admin) continue;
     const label = unlabeled ? p.key : p.label;
     const id = `${label}\u0000${value}`;
     if (seen.has(id)) continue;

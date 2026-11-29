@@ -50,9 +50,9 @@ export class ProjectionState {
   template: `@if (state.mark(id()); as m) { <span class="mark" [class]="m" [title]="'À cette étape : ' + m">{{ m }}</span> }`,
   styles: `
     .mark { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 8px; font-size: 11px; font-weight: 650; line-height: 17px; vertical-align: 1px; }
-    .mark.ajouté { background: #d6f0dc; color: #1d6b35; }
-    .mark.modifié { background: #fbe7c4; color: #7a4a00; }
-    .mark.retiré { background: #f6d2cd; color: #8c2a1c; text-decoration: line-through; }
+    .mark.ajouté { background: var(--ok-soft); color: var(--ok); }
+    .mark.modifié { background: var(--warn-soft); color: var(--warn); }
+    .mark.retiré { background: var(--bad-soft); color: var(--bad); text-decoration: line-through; }
   `,
 })
 export class Mark {

@@ -138,8 +138,8 @@ const DUPLICATE_FROM = 3;
     .cap b { font-variant-numeric: tabular-nums; min-width: 1.5em; text-align: right; }
     .cap:hover { filter: brightness(.96); }
     .cap.on { outline: 3px solid var(--signal); outline-offset: 1px; }
-    .tone.c0 { background: #f6d9d3; } .tone.c1 { background: #e3eef1; } .tone.c2 { background: #b9dbe5; } .tone.c3 { background: #7fbdd0; }
-    .tone.alert { background: #f1b3aa; } .tone.warn { background: #f4c98a; } .tone.quiet { background: #f1f4f4; color: var(--muted); }
+    .tone.c0 { background: var(--bad-soft); } .tone.c1 { background: var(--accent-soft); } .tone.c2 { background: var(--line-fort); } .tone.c3 { background: var(--line-fort); }
+    .tone.alert { background: var(--bad-soft); } .tone.warn { background: var(--warn-soft); } .tone.quiet { background: var(--surface); color: var(--muted); }
     .cap.tone.c0:hover, .cap.tone.c1:hover, .cap.tone.c2:hover, .cap.tone.c3:hover, .cap.tone.alert:hover, .cap.tone.warn:hover, .cap.tone.quiet:hover { color: var(--ink); }
     .drawer { width: 360px; flex: none; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; background: var(--card);
       border: 1px solid var(--line); border-radius: 10px; padding: 14px; }

@@ -280,12 +280,12 @@ function plain(text: string | null | undefined): string {
   `,
   styles: `
     .calm { margin-bottom: 10px; }
-    .warn-note { background: #fbe9cc; color: var(--warn); }
+    .warn-note { background: var(--warn-soft); color: var(--warn); }
     .meta { margin: 8px 0 0; }
     .stats button.stat { background: none; color: inherit; border: 0; border-right: 1px solid var(--line); border-radius: 0; text-align: left; font-weight: 400; min-width: 112px; white-space: normal; }
     .stats button.stat:hover { background: var(--accent-soft); }
     .stats button.stat.on { background: var(--accent-soft); box-shadow: inset 0 -3px 0 var(--signal); }
-    .stats button.stat.apart { background: #f6f8f8; }
+    .stats button.stat.apart { background: var(--surface); }
     .stats button.stat.apart.on { background: var(--accent-soft); }
     .stats button.stat b { color: var(--ink); }
     .recap { border-left: 4px solid var(--signal); }

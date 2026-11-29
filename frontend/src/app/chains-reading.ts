@@ -43,7 +43,8 @@ export function openChain(chainIds: string[], wanted: string | null | undefined,
 }
 
 /** Les 9 teintes de la charte (§9.1), dans l'ordre ; au-delà, la teinte neutre. */
-export const HUES = ['bleu', 'sarcelle', 'vert', 'olive', 'orange', 'rose', 'magenta', 'violet', 'indigo'];
+/** Domaines par rang (EV-09, réserve de Colbert) : `--dom-1` à `--dom-9`, dans l'ordre de la carte des capacités. */
+export const HUES = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 export function hueOf(domainIndex: number): string | null {
   return domainIndex >= 0 && domainIndex < HUES.length ? HUES[domainIndex] : null;

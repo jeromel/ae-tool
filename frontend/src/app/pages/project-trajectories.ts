@@ -31,14 +31,14 @@ interface Pick { id: string; name: string; }
     .scenario header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .scenario h3 { margin: 0; font-size: 17px; }
     .steps { display: grid; gap: 10px; margin-top: 10px; }
-    .step { background: #f6f9f9; border-radius: 8px; padding: 10px 12px; }
+    .step { background: var(--surface); border-radius: 8px; padding: 10px 12px; }
     .step header h4 { margin: 0; font-size: 14.5px; }
     .step ul { margin: 8px 0 0; padding-left: 18px; }
     .step li { margin: 3px 0; }
-    .issue { color: #8c2a1c; font-size: 12.5px; }
+    .issue { color: var(--bad); font-size: 12.5px; }
     .step header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
     .summary { margin-left: auto; display: flex; gap: 12px; font-size: 12.5px; color: var(--muted); }
-    .summary .review { color: #8c2a1c; font-weight: 600; }
+    .summary .review { color: var(--bad); font-weight: 600; }
     .step ul { list-style: none; padding-left: 4px; }
     .sym { display: inline-block; width: 16px; font-weight: 700; text-align: center; }
     .step footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
@@ -46,11 +46,11 @@ interface Pick { id: string; name: string; }
     .scenario.editing { border-color: var(--accent); }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     @media print { .step { break-inside: avoid; } .step footer { display: none; } }
-    .form { display: grid; gap: 8px; margin-top: 10px; padding: 10px; background: #fff; border: 1px dashed #b9cdd2; border-radius: 8px; }
+    .form { display: grid; gap: 8px; margin-top: 10px; padding: 10px; background: var(--card); border: 1px dashed var(--line-fort); border-radius: 8px; }
     .form .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .form .row > * { flex: 1; min-width: 180px; }
     .picked { font-weight: 600; }
-    .x { border: none; background: none; color: #8c2a1c; cursor: pointer; padding: 0 4px; }
+    .x { border: none; background: none; color: var(--bad); cursor: pointer; padding: 0 4px; }
   `,
   template: `
     <div class="card">

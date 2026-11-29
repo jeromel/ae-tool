@@ -46,8 +46,10 @@ public static class ObjectEndpoints
                 Properties = o.Properties.Select(p =>
                 {
                     var def = repo.Metamodel.Property(p.Key);
-                    // Labeled : la fiche ne montre au lecteur que des libellés, jamais une clé (maquette carte objet §6, O1).
-                    return new { p.Key, Label = def?.Label ?? p.Key, Labeled = !string.IsNullOrWhiteSpace(def?.Label) && def!.Label != p.Key, p.Value, Source = def?.Source,
+                    // Labeled : la fiche ne montre au lecteur que des libellés, jamais une clé (maquette carte objet §6, O1). Une
+                    // définition sans libellé prend le libellé connu (N9) ; Technical : réservée à l'administrateur.
+                    var label = !string.IsNullOrWhiteSpace(def?.Label) && def!.Label != p.Key ? def.Label : PropertyLabels.LabelOf(p.Key) ?? p.Key;
+                    return new { p.Key, Label = label, Labeled = label != p.Key, Technical = PropertyLabels.IsTechnical(p.Key), p.Value, Source = def?.Source,
                         DataType = def?.DataType ?? PropertyTypes.Text, AllowedValues = def?.AllowedValues ?? new List<string>(), Required = def?.Required ?? false };
                 }),
                 MissingRequired = Conformity.MissingRequired(repo.Metamodel, o).Select(p => new { p.Key, Label = p.Label ?? p.Key, p.DataType, p.AllowedValues }),

@@ -150,10 +150,10 @@ interface Allowed { typeKey: string; label: string; reverseLabel: string | null;
     .hint { margin: 0; font-size: 12px; color: var(--muted); }
     .picked { display: flex; gap: 10px; align-items: center; padding: 6px 10px; background: var(--accent-soft); border-radius: 6px; }
     .picked button { margin-left: auto; padding: 3px 9px; }
-    .preview { margin: 0; padding: 8px 12px; background: #f6f8f8; border-radius: 6px; font-weight: 600; overflow-wrap: anywhere; }
+    .preview { margin: 0; padding: 8px 12px; background: var(--surface); border-radius: 6px; font-weight: 600; overflow-wrap: anywhere; }
     .preview span { color: var(--accent); font-weight: 400; }
     .buttons { display: flex; gap: 10px; }
-    .inline-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px; background: #f6f8f8; border-radius: 6px; }
+    .inline-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px; background: var(--surface); border-radius: 6px; }
     .inline-edit label { display: flex; flex-direction: column; gap: 3px; font-weight: 600; }
     .inline-edit input, .inline-edit select { width: 100%; font-weight: 400; }
     .inline-edit .error { margin: 0; }

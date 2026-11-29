@@ -42,8 +42,8 @@ export interface JournalItem {
     .changes th, .changes td { padding: 4px 10px; vertical-align: top; }
     .changes td:first-child { color: var(--muted); overflow-wrap: anywhere; }
     .changes td { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .before { background: #f9dedb; border-radius: 3px; padding: 1px 5px; }
-    .after { background: #dcefe3; border-radius: 3px; padding: 1px 5px; }
+    .before { background: var(--bad-soft); border-radius: 3px; padding: 1px 5px; }
+    .after { background: var(--ok-soft); border-radius: 3px; padding: 1px 5px; }
     .none span { background: none; color: var(--muted); font-style: italic; }
   `,
 })

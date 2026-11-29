@@ -199,6 +199,32 @@
           "content": "e149b34141797f1bdf7181e56e30667a353ec3e85b0e7585c78692f24071ee73c11dc3b64aa3dba401bcb276dd83e5ec7b8a5179f47df2182316020c088fd484"
         }
       ]
+    },
+    {
+      "type": "file",
+      "name": "Nunito (graisse variable, sous-ensemble latin)",
+      "version": "5.3.0",
+      "description": "Police servie par l'outil (frontend/public/polices/), sans appel externe : décision 016. Fichier nunito-latin-wght-normal.woff2 du paquet @fontsource-variable/nunito 5.3.0 ; licence dans OFL.txt à côté.",
+      "purl": "pkg:npm/%40fontsource-variable/nunito@5.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba344451eab25b217a165363b1982048a5e5830a0daf36577973955a04cac793"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/googlefonts/nunito"
+        }
+      ]
     }
   ]
 }

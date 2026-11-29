@@ -176,7 +176,7 @@ interface PendingItem {
     .archi ol { margin: 6px 0; padding-left: 20px; }
     .archi .warn { color: var(--warn, #8a5a00); }
     .empty { padding: 20px 16px; margin: 0; }
-    .sub td { background: #f6f8f8; }
+    .sub td { background: var(--surface); }
     form { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
     textarea { width: 100%; box-sizing: border-box; }
     .row-actions { display: flex; gap: 8px; }

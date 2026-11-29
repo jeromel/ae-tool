@@ -128,7 +128,7 @@ type Side = 'aval' | 'amont';
     .cell .type { margin-left: 4px; }
     details.others summary { cursor: pointer; }
     .item { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-    /* L'alignement remplace la flèche : une ligne par application, ce qui la sert à droite (maquette, §3). */
+    /* L'alignement remplace la flèche: une ligne par application, ce qui la sert à droite (maquette, §3). */
     .serves .head, .serves .line { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
     .serves .head { font-size: 12px; color: var(--muted); font-weight: 600; }
     .serves .cell { line-height: 1.6; }

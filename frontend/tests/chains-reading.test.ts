@@ -15,8 +15,8 @@ test('« via » nomme la nature du maillon, sauf l\'application sous un serveur'
 });
 
 test('teinte du domaine par son rang, neutre au-delà de 9', () => {
-  assert.equal(hueOf(0), 'bleu');
-  assert.equal(hueOf(8), 'indigo');
+  assert.equal(hueOf(0), '1');
+  assert.equal(hueOf(8), '9');
   assert.equal(hueOf(9), null);
   assert.equal(hueOf(-1), null);
 });

@@ -127,14 +127,14 @@ const NEW_PROPERTY = '__nouvelle';
   styles: `
     .preview { max-height: 230px; border: 1px solid var(--line); border-radius: 6px; }
     .preview td { white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
-    .warn-note { background: #fbe9cc; color: var(--warn); margin-top: 10px; }
+    .warn-note { background: var(--warn-soft); color: var(--warn); margin-top: 10px; }
     .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 14px; }
     .grid label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
     .check { display: flex; gap: 10px; align-items: flex-start; }
     .check input { margin-top: 3px; }
     .form-table input[type=text], .form-table select { width: 100%; min-width: 150px; }
     .form-table input.newkey { margin-top: 6px; }
-    .form-table tr.default td { background: #f6f8f8; }
+    .form-table tr.default td { background: var(--surface); }
     .tools.top { margin: 10px 0 0; }
     .has-error { border-color: var(--bad); }
     .save { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 0; background: var(--bg); }

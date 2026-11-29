@@ -76,7 +76,7 @@ import { NotFoundPage } from './not-found';
           <dl class="kv">
             @if (d.object.owner) { <dt>Responsable</dt><dd>{{ d.object.owner }}</dd> }
             @for (p of props().front; track p.key) {
-              <dt>{{ p.label }} @if (p.unlabeled) { <span class="muted small">(sans libellé)</span> }</dt><dd>{{ p.value }}</dd>
+              <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
             }
             @if (d.decision) { <dt>Décision</dt><dd><span [class]="tone(d.decision)">{{ d.decision }}</span></dd> }
           </dl>
@@ -84,7 +84,7 @@ import { NotFoundPage } from './not-found';
             <summary>Autres propriétés ({{ props().rest.length + 1 + d.folders.length }})</summary>
             <dl class="kv">
               @for (p of props().rest; track p.key) {
-                <dt>{{ p.label }} @if (p.unlabeled) { <span class="muted small">(sans libellé)</span> }</dt><dd>{{ p.value }}</dd>
+                <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
               }
               @for (f of d.folders; track f) { <dt>Dossier</dt><dd>{{ f }}</dd> }
               <dt>Identifiant</dt><dd class="small muted">{{ d.brief.id }}</dd>
@@ -145,7 +145,7 @@ import { NotFoundPage } from './not-found';
     .views { max-height: 180px; overflow: auto; margin-top: 6px; }
     .advanced summary { font-size: 14px; }
     .confirm { display: flex; gap: 8px; margin-top: 8px; }
-    .warn-note { background: #fbe9cc; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .warn-note { background: var(--warn-soft); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   `,
 })
 export class ObjectPage {

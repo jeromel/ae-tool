@@ -66,14 +66,14 @@ const PAGE = 50;
   styles: `
     .nowrap { white-space: nowrap; }
     .jrow { cursor: pointer; }
-    .jrow:hover td, .jrow.open td { background: #f1f6f7; }
+    .jrow:hover td, .jrow.open td { background: var(--surface); }
     .caret { width: 1%; padding: 0 0 0 6px; }
     .caret-btn { background: none; border: 0; color: var(--muted); padding: 2px 6px; font-weight: 400; }
     .caret-btn:hover { background: none; color: var(--ink); }
-    .sub td { background: #f6f8f8; }
+    .sub td { background: var(--surface); }
     .pager { border-top: 1px solid var(--line); border-bottom: 0; }
     .pager span { margin-right: auto; }
-    input[type=date] { font: inherit; padding: 5px 8px; border: 1px solid #b9c5ca; border-radius: 6px; }
+    input[type=date] { font: inherit; padding: 5px 8px; border: 1px solid var(--line-fort); border-radius: 6px; }
   `,
 })
 export class JournalPage {

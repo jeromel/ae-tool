@@ -114,13 +114,13 @@ const ENTRIES: Entry[] = [
   `,
   styles: `
     .entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-    .entry { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line);
-      border-radius: 8px; text-decoration: none; color: var(--ink); }
-    .entry.main { border-left-color: var(--signal); }
+    .entry { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-left: 8px solid var(--line);
+      border-radius: 18px; text-decoration: none; color: var(--ink); }
+    .entry.main { border-left-color: var(--accent); }
     .entry:hover { background: var(--accent-soft); }
-    .entry b { font-family: var(--display); font-size: 16.5px; font-weight: 600; line-height: 1.25; }
+    .entry b { font-family: var(--display); font-size: 17px; font-weight: 800; line-height: 1.25; }
     .entry span { font-size: 12.5px; color: var(--muted); }
-    .entry span.refused { color: #8c2a1c; font-weight: 600; }
+    .entry span.refused { color: var(--bad); font-weight: 600; }
   `,
 })
 export class HomePage {

@@ -14,7 +14,7 @@ import { Component, computed, input } from '@angular/core';
   `,
   styles: `
     .gauge { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-    i { width: 9px; height: 8px; background: #dfe6e8; }
+    i { width: 9px; height: 8px; background: var(--line); }
     i:first-child { border-radius: 4px 0 0 4px; }
     i:nth-last-child(2) { border-radius: 0 4px 4px 0; }
     i.on { background: var(--accent, #0c5a70); }

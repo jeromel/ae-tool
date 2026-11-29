@@ -247,7 +247,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
     .tree .count { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 4px; }
     .tree a { display: block; padding: 4px 8px 4px 14px; border-radius: 5px; text-decoration: none; color: var(--ink); font-size: 13px; }
     .tree a:hover { background: var(--accent-soft); }
-    .tree a.on { background: var(--accent); color: #fff; }
+    .tree a.on { background: var(--accent); color: var(--sur-accent); }
     .tree a .path { display: block; font-size: 11px; opacity: .7; }
 
     .plan { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -268,9 +268,9 @@ import { readPref, readText, writePref, writeText } from '../prefs';
     .menu select { width: 100%; }
     .menu p { margin: 0; }
     .menu .actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line); }
-    .dense { margin: 0; padding: 6px 14px; background: #fff4d6; border-bottom: 1px solid #ecd28a; }
+    .dense { margin: 0; padding: 6px 14px; background: var(--warn-soft); border-bottom: 1px solid var(--warn-soft); }
     app-diagram-view { flex: 1; }
-    .editbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 14px; background: #e8f3f6; border-bottom: 1px solid #c5dde4; }
+    .editbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 14px; background: var(--accent-soft); border-bottom: 1px solid var(--line-fort); }
     .editbar span { flex: 1; min-width: 240px; }
     .empty { flex: 1; display: grid; place-content: center; text-align: center; padding: 24px; }
     .empty p { margin: 0 0 6px; max-width: 46ch; }

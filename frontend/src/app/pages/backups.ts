@@ -109,7 +109,7 @@ const REASONS: Record<string, string> = {
   styles: `
     .nowrap { white-space: nowrap; }
     .stat b.date { font-size: 18px; line-height: 1.6; }
-    .confirm { padding: 12px 16px; background: #fffaf0; border-bottom: 1px solid var(--line); }
+    .confirm { padding: 12px 16px; background: var(--warn-soft); border-bottom: 1px solid var(--line); }
     .confirm p { margin: 4px 0 10px; max-width: 720px; }
     .confirm button + button { margin-left: 8px; }
     code { font-size: 12px; overflow-wrap: anywhere; }

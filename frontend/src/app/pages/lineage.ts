@@ -5,6 +5,7 @@ import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
 import { Kind, Lit, Selection, flowPill, flowTag, key, lit, stillThere } from '../lineage-selection';
 import { Measure, canvasMeasure, fitLabel } from '../label-fit';
+import { themePalette } from '../theme';
 
 interface Role { appId: string; appName: string; role: string; catalogue: boolean; }
 interface Attribute { name: string; nature: string | null; sourceApplication: string | null; sourceTable: string | null; sourceField: string | null;
@@ -40,10 +41,10 @@ const DIM = 0.35;
 const PAD = 16;
 const BAND_GAP = 26;
 const LABEL_H = 22;
-const COLORS: Record<Kind, [string, string]> = {
-  donnee: ['#ffefc7', '#b58a1f'], application: ['#dff1f5', '#0c5a70'], flux: ['#ffffff', '#0c5a70'], etape: ['#e6f2dd', '#4f7a2d'],
-  hote: ['#eef1f2', '#5c6c73'], poste: ['#f4ece0', '#8a6a3a'],
-};
+/** Couleurs des cases par nature, lues dans le thème (EV-09) : littérales dans le SVG, qui reste autonome une fois téléchargé. */
+function kindColors(p: ReturnType<typeof themePalette>): Record<Kind, [string, string]> {
+  return { donnee: p.donnee, application: p.application, flux: [p.card, p.accent], etape: p.etape, hote: p.hote, poste: p.poste };
+}
 const USAGE: Record<string, string> = { stockage: 'stockage', fichiers: 'fichiers', transit: 'transit' };
 const TRAIL_KEY = 'ae.parcours.fil';
 
@@ -76,7 +77,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
     .lin-split { display: flex; gap: 16px; align-items: flex-start; }
     .lin-main { flex: 1; min-width: 0; }
     .lin-aside { width: 340px; flex: none; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
-    .canvas { background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
+    .canvas { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
     .canvas svg { display: block; width: 100%; height: auto; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
     .canvas .box { cursor: pointer; }
     .canvas .box:hover rect { filter: brightness(.97); }
@@ -91,7 +92,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
     .roles span { margin: 0 6px 4px 0; }
     .gaps li { margin-bottom: 4px; }
     .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin: 8px 2px 0; }
-    .legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid #0c5a70; vertical-align: middle; margin-right: 5px; }
+    .legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 5px; }
     .legend i.d { border-top-style: dashed; }
     @media (max-width: 1200px) { .lin-split { flex-direction: column; } .lin-aside { width: 100%; position: static; } .fiche { grid-template-columns: 1fr; } }
   `,
@@ -196,39 +197,39 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
                 <svg [attr.viewBox]="'0 0 ' + g.width + ' ' + g.height" role="group" [attr.aria-label]="'Parcours de ' + l.focus.name" xmlns="http://www.w3.org/2000/svg">
                   <defs>
                     <marker id="lin-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                      <path d="M1 1L9 5L1 9" fill="none" stroke="#0c5a70" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M1 1L9 5L1 9" fill="none" [attr.stroke]="col.accent" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                     </marker>
                     <marker id="lin-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                      <path d="M1 1L9 5L1 9" fill="none" stroke="#e5a50a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M1 1L9 5L1 9" fill="none" [attr.stroke]="col.signal" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                     </marker>
                   </defs>
                   <!-- Clic sur le fond : plus de sélection, tout revient en plein contraste. -->
-                  <rect x="0" y="0" [attr.width]="g.width" [attr.height]="g.height" fill="#ffffff" (click)="clear()" />
+                  <rect x="0" y="0" [attr.width]="g.width" [attr.height]="g.height" [attr.fill]="col.card" (click)="clear()" />
                   @for (b of g.bands; track b.key) {
-                    <rect (click)="clear()" [attr.x]="4" [attr.y]="b.y" [attr.width]="g.width - 8" [attr.height]="b.h" rx="6" fill="#f7f9f9" stroke="#e3e8ea" />
-                    <text [attr.x]="PAD" [attr.y]="b.y + 15" font-size="12" fill="#5c6c73">{{ b.label }}</text>
+                    <rect (click)="clear()" [attr.x]="4" [attr.y]="b.y" [attr.width]="g.width - 8" [attr.height]="b.h" rx="12" [attr.fill]="col.surface" [attr.stroke]="col.line" />
+                    <text [attr.x]="PAD" [attr.y]="b.y + 15" font-size="12" [attr.fill]="col.muted">{{ b.label }}</text>
                   }
                   @for (k of g.leaders; track $index) {
-                    <line [attr.x1]="k.x1" [attr.y1]="k.y1" [attr.x2]="k.x2" [attr.y2]="k.y2" stroke="#9aa9ae" stroke-width="1" stroke-dasharray="3 3" [attr.opacity]="k.dim ? DIM : null" />
+                    <line [attr.x1]="k.x1" [attr.y1]="k.y1" [attr.x2]="k.x2" [attr.y2]="k.y2" [attr.stroke]="col.muted" stroke-width="1" stroke-dasharray="3 3" [attr.opacity]="k.dim ? DIM : null" />
                   }
                   @for (e of g.edges; track e.id) {
-                    <path [attr.d]="e.d" fill="none" [attr.stroke]="e.selected ? '#e5a50a' : '#0c5a70'" [attr.stroke-width]="e.selected ? 2.6 : 1.4"
+                    <path [attr.d]="e.d" fill="none" [attr.stroke]="e.selected ? col.signal : col.accent" [attr.stroke-width]="e.selected ? 2.6 : 1.4"
                       [attr.stroke-dasharray]="e.dashed ? '6 4' : null" [attr.marker-end]="e.selected ? 'url(#lin-arrow-sel)' : 'url(#lin-arrow)'" [attr.opacity]="e.dim ? DIM : null" />
                   }
                   @for (e of g.chain; track e.id) {
-                    <path [attr.d]="e.d" fill="none" stroke="#4f7a2d" stroke-width="1.4" [attr.stroke-dasharray]="e.dashed ? '6 4' : null" />
+                    <path [attr.d]="e.d" fill="none" [attr.stroke]="col.etape[1]" stroke-width="1.4" [attr.stroke-dasharray]="e.dashed ? '6 4' : null" />
                   }
                   <!-- Trait de rattachement : des données allumées à la pastille du flux choisi, seulement pour la sélection. -->
                   @for (k of g.ties; track $index) {
-                    <line [attr.x1]="k.x1" [attr.y1]="k.y1" [attr.x2]="k.x2" [attr.y2]="k.y2" stroke="#e5a50a" stroke-width="1.2" />
+                    <line [attr.x1]="k.x1" [attr.y1]="k.y1" [attr.x2]="k.x2" [attr.y2]="k.y2" [attr.stroke]="col.signal" stroke-width="1.2" />
                   }
                   @for (e of g.edges; track e.id) {
                     <g class="pill" (click)="select('flux', e.id)" (dblclick)="go(e.id)" tabindex="0" role="button" [attr.aria-label]="e.aria"
                       (keydown.enter)="select('flux', e.id)" (keydown.shift.enter)="go(e.id)" [attr.opacity]="e.dim ? DIM : null">
                       <title>{{ e.full }}</title>
                       <rect [attr.x]="e.lx - pillWidth(e.label) / 2" [attr.y]="e.ly - 9" [attr.width]="pillWidth(e.label)" height="18" rx="9"
-                        [attr.fill]="e.selected ? '#e5a50a' : '#ffffff'" [attr.stroke]="e.selected ? '#b88200' : '#0c5a70'" stroke-width="1" />
-                      <text [attr.x]="e.lx" [attr.y]="e.ly + 4" font-size="11" text-anchor="middle" pointer-events="none" [attr.fill]="e.selected ? '#14262d' : '#0c5a70'" font-weight="600">{{ e.label }}</text>
+                        [attr.fill]="e.selected ? col.signal : col.card" [attr.stroke]="e.selected ? col.warn : col.accent" stroke-width="1" />
+                      <text [attr.x]="e.lx" [attr.y]="e.ly + 4" font-size="11" text-anchor="middle" pointer-events="none" [attr.fill]="e.selected ? col.ink : col.accent" font-weight="600">{{ e.label }}</text>
                     </g>
                   }
                   @for (b of g.boxes; track b.kind + b.id) {
@@ -236,10 +237,10 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
                       role="button" [attr.aria-label]="b.full" [attr.opacity]="b.dim ? DIM : null">
                       <title>{{ b.full }}</title>
                       <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="6" [attr.fill]="b.fill"
-                        [attr.stroke]="isSelected(b) ? '#e5a50a' : b.stroke" [attr.stroke-width]="isSelected(b) ? 2.6 : b.strong ? 2 : 1"
+                        [attr.stroke]="isSelected(b) ? col.signal : b.stroke" [attr.stroke-width]="isSelected(b) ? 2.6 : b.strong ? 2 : 1"
                         [attr.stroke-dasharray]="b.dashed ? '5 4' : null" />
-                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 19" font-size="12.5" font-weight="600" fill="#14262d" pointer-events="none">{{ b.title }}</text>
-                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 36" font-size="11" fill="#5c6c73" pointer-events="none">{{ b.sub }}</text>
+                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 19" font-size="12.5" font-weight="700" [attr.fill]="col.ink" pointer-events="none">{{ b.title }}</text>
+                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 36" font-size="11" [attr.fill]="col.muted" pointer-events="none">{{ b.sub }}</text>
                     </g>
                   }
                 </svg>
@@ -321,6 +322,8 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
   `,
 })
 export class LineagePage {
+  /** Couleurs du thème, littérales pour le dessin (EV-09). */
+  readonly col = themePalette();
   readonly api = inject(Api);
   readonly session = inject(Session);
   private route = inject(ActivatedRoute);
@@ -582,7 +585,7 @@ export class LineagePage {
     let y = 8;
     const tech = new Map(l.technical.map((t) => [t.id, t]));
     const box = (b: Omit<Box, 'fill' | 'stroke' | 'dim'>): Box => {
-      const [fill, stroke] = COLORS[b.kind];
+      const [fill, stroke] = kindColors(this.col)[b.kind];
       const full = { ...b, fill, stroke, dim: dim(b.kind, b.id) };
       boxes.push(full);
       return full;

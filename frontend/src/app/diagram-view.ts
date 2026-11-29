@@ -226,29 +226,29 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     </div>
   `,
   styles: `
-    :host { display: block; height: 100%; min-height: 0; --stage: #f7f9f9; --dot: #c9d3d6; --zone-ink: #14262d; --flow: #1f6f8b; --link: #66787f; }
+    :host { display: block; height: 100%; min-height: 0; --stage: var(--surface); --dot: var(--line); --zone-ink: var(--ink); --flow: var(--accent); --link: var(--muted); }
     :host(.dark) { --stage: #0f1e24; --dot: #2a3f47; --zone-ink: #e4ecee; --flow: #6fc3d8; --link: #91a6ae; }
     .stage { position: relative; height: 100%; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
       background-color: var(--stage); background-image: radial-gradient(var(--dot) 1px, transparent 1.4px); }
     .stage.grabbing { cursor: grabbing; }
     .stage.editing { cursor: default; background-size: 10px 10px; }
     .stage.editing .node { cursor: move; }
-    .stage.editing .node.moving .body { stroke: #1f6f8b; stroke-width: 2; }
-    .node[data-mark='ajouté'] .body { stroke: #2e8b4e !important; stroke-width: 3; }
-    .node[data-mark='modifié'] .body { stroke: #d08a10 !important; stroke-width: 3; }
+    .stage.editing .node.moving .body { stroke: var(--accent); stroke-width: 2; }
+    .node[data-mark='ajouté'] .body { stroke: var(--ok) !important; stroke-width: 3; }
+    .node[data-mark='modifié'] .body { stroke: var(--warn) !important; stroke-width: 3; }
     .node[data-mark='retiré'] { opacity: .45; }
-    .node[data-mark='retiré'] .body { stroke: #b23a2a !important; stroke-width: 2; stroke-dasharray: 6 4; }
+    .node[data-mark='retiré'] .body { stroke: var(--bad) !important; stroke-width: 2; stroke-dasharray: 6 4; }
     .node[data-mark='retiré'] .label span { text-decoration: line-through; }
-    .wire[data-mark='ajouté'] path { stroke: #2e8b4e !important; stroke-width: 2.4; }
-    .wire[data-mark='modifié'] path { stroke: #d08a10 !important; stroke-width: 2.4; }
+    .wire[data-mark='ajouté'] path { stroke: var(--ok) !important; stroke-width: 2.4; }
+    .wire[data-mark='modifié'] path { stroke: var(--warn) !important; stroke-width: 2.4; }
     .wire[data-mark='retiré'] { opacity: .35; }
-    .wire[data-mark='retiré'] path { stroke: #b23a2a !important; stroke-dasharray: 5 4; }
-    .grip { fill: #fff; stroke: #1f6f8b; stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
+    .wire[data-mark='retiré'] path { stroke: var(--bad) !important; stroke-dasharray: 5 4; }
+    .grip { fill: var(--card); stroke: var(--accent); stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
     svg { display: block; }
 
     .node.link { cursor: pointer; }
     .node .body { stroke-width: 1; vector-effect: non-scaling-stroke; }
-    .node .shadow { fill: #14262d; opacity: .14; }
+    .node .shadow { fill: var(--ink); opacity: .14; }
     :host(.dark) .node .shadow { fill: #000; opacity: .45; }
     .node.zone > .body { fill-opacity: .28; stroke-width: 1.2; }
     :host(.dark) .node.zone > .body { fill-opacity: .15; }
@@ -257,9 +257,9 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     .node.selected > .body { stroke: var(--signal, #e5a50a) !important; stroke-width: 3; }
     .node.dim { opacity: .18; }
     .glyph { fill: none; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
-    .disc { fill: #fff; fill-opacity: .7; stroke-width: 1; vector-effect: non-scaling-stroke; }
-    .badge rect { fill: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
-    .badge text { font: 600 10px 'Segoe UI', system-ui, sans-serif; fill: #14262d; }
+    .disc { fill: var(--card); fill-opacity: .7; stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .badge rect { fill: var(--card); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .badge text { font: 600 10px 'Segoe UI', system-ui, sans-serif; fill: var(--ink); }
 
     .label { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
       line-height: 1.16; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -271,16 +271,16 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     .wire.flow path { stroke-width: 1.9; }
     .hollow { fill: var(--stage); }
     .tag { stroke: var(--stage); stroke-width: 1.5; }
-    /* Pastille de flux : fond clair, bordure et texte de la couleur du lien, pour se détacher du trait comme des cartes. */
+    /* Pastille de flux: fond clair, bordure et texte de la couleur du lien, pour se détacher du trait comme des cartes. */
     .tag.pill { fill: var(--card, #fff); stroke-width: 1.4; }
     :host(.dark) .tag.pill { fill: var(--stage); }
     .tagtext { font: 700 8.5px 'Segoe UI', system-ui, sans-serif; letter-spacing: .02em; }
     .lock { fill: none; stroke-width: 1.2; }
     .pastille { cursor: pointer; }
-    .pastille.picked .tag.pill { stroke: #e5a50a !important; stroke-width: 2.6; }
+    .pastille.picked .tag.pill { stroke: var(--signal) !important; stroke-width: 2.6; }
     .legend .badge-key { display: flex; align-items: center; gap: 6px; }
     .legend i.pill-key { font: 600 10px 'Segoe UI', system-ui, sans-serif; font-style: normal; display: inline-grid; place-items: center;
-      width: auto; min-width: 18px; padding: 0 4px; height: 16px; border-radius: 8px; border: 1px solid #5c6c73; background: #fff; color: #14262d; }
+      width: auto; min-width: 18px; padding: 0 4px; height: 16px; border-radius: 8px; border: 1px solid var(--muted); background: var(--card); color: var(--ink); }
     .legend i.pill-key.round { width: 16px; min-width: 0; padding: 0; border-radius: 50%; }
     .flowlabel { font: 10px 'Segoe UI', system-ui, sans-serif; fill: var(--zone-ink); paint-order: stroke; stroke: var(--stage); stroke-width: 3.5px; stroke-linejoin: round; }
     .wire.on path { stroke: var(--signal, #e5a50a) !important; stroke-width: 2.6; }

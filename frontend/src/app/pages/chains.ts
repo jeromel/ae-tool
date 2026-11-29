@@ -263,7 +263,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     fieldset.segmented legend { float: left; margin-right: 10px; font-size: 13.5px; color: var(--muted); }
     .segmented label { border: 1px solid var(--line); padding: 6px 12px; cursor: pointer; background: var(--card); font-size: 13.5px; margin-left: -1px; }
     .segmented label:first-of-type { border-radius: 6px 0 0 6px; } .segmented label:last-of-type { border-radius: 0 6px 6px 0; }
-    .segmented label.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .segmented label.on { background: var(--accent); color: var(--sur-accent); border-color: var(--accent); }
     .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     .segmented label:has(:focus-visible) { outline: 2px solid var(--signal, #f2b705); outline-offset: 1px; }
     .pick { display: flex; align-items: center; gap: 8px; min-width: 340px; font-size: 13.5px; color: var(--muted); }
@@ -291,23 +291,23 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     th, td { vertical-align: top; text-align: left; padding: 0; overflow-wrap: normal; }
     thead th { position: relative; }
     th.corner, tbody th { width: 110px; font-size: 12.5px; color: var(--muted); font-weight: 600; padding-top: 4px; position: sticky; left: 0; background: var(--card); z-index: 1; }
-    /* ▶ entre deux étapes, dessiné et non écrit : il ne dépend pas de la police (CH8, CH9). */
+    /* ▶ entre deux étapes, dessiné et non écrit: il ne dépend pas de la police (CH8, CH9). */
     .arrow { position: absolute; left: -16px; top: 25px; width: 10px; height: 14px; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
     .step { display: block; width: 100%; height: 100%; text-align: left; font-weight: 700; font-size: 13.5px; color: var(--ink); background: var(--accent-soft, #e0eef2); border: 0; padding: 8px 12px; min-height: 48px; white-space: normal; line-height: 1.25; }
     /* Chevron à pointe franche (CH9) : feuille commune (.chev-wrap, .step.chevron), le même que sur le processus. */
-    .tband { background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600; padding: 3px 8px; white-space: normal; }
+    .tband { background: var(--accent); color: var(--sur-accent); font-size: 11.5px; font-weight: 600; padding: 3px 8px; white-space: normal; }
     .ohit { display: block; font-size: 12px; color: var(--accent); }
     .print, .line .ind.print { display: none; }
     .step.card-step { border-radius: 8px; border: 1.5px solid var(--accent); }
     .step.cap-step { background: var(--fond, #f6f8f8); border: 0; border-left: 4px solid var(--trait, var(--line)); color: var(--texte, var(--ink)); border-radius: 8px; }
     th.whole .step { height: 64px; display: flex; align-items: center; }
     .step.dashed { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
-    th.hit .step { background: var(--accent); color: #fff; }
+    th.hit .step { background: var(--accent); color: var(--sur-accent); }
     th.hit .step.dashed { border-color: var(--accent); color: var(--accent); background: transparent; }
     .touched, .touched-via { display: block; font-size: 11.5px; font-weight: 600; }
     .tabs .mark { margin-left: 6px; font-size: 11.5px; font-weight: 600; color: var(--accent); }
     td.whole, th.whole { border-left: 1px solid var(--line); padding-left: 6px; }
-    td.hit { box-shadow: inset 3px 0 0 var(--accent); background: #f2f8fa; padding-left: 9px; }
+    td.hit { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); padding-left: 9px; }
     .caps { list-style: none; margin: 0; padding: 2px 0 0; font-size: 12.5px; font-weight: 600; }
     .caps li { display: flex; gap: 6px; align-items: baseline; margin-bottom: 3px; }
     .faded { opacity: 0.35; }
@@ -315,7 +315,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .sq { flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
     .layer-row td { border-top: 1px solid var(--line); padding-top: 6px; }
     .line { margin: 0; font-size: 13px; line-height: 1.6; }
-    /* R1, R5 : le « · » colle à la fin du nom qui précède (espace insécable), même encadré sur deux lignes ; l'espace vient après. */
+    /* R1, R5: le « · » colle à la fin du nom qui précède (espace insécable), même encadré sur deux lignes ; l'espace vient après. */
     .line .it { display: inline-block; max-width: 100%; }
     .line .name { color: var(--ink); font-weight: 600; text-decoration: none; }
     .line .name:hover { text-decoration: underline; }
@@ -335,7 +335,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     .narrow { display: none; }
     .ncard { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
     .ncard.hit { border: 2px solid var(--accent); }
-    .ncard.hit .step { background: var(--accent); color: #fff; }
+    .ncard.hit .step { background: var(--accent); color: var(--sur-accent); }
     .ncard.whole { border-style: dashed; margin-top: 10px; }
     .ncard .step { margin-bottom: 6px; }
     .nlabel { font-size: 12px; color: var(--muted); font-weight: 600; margin: 4px 0; }

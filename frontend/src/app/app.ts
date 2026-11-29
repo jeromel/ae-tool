@@ -17,19 +17,19 @@ import { ProjectionState } from './projection';
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, ObjectSearch, NgTemplateOutlet],
-  host: { '[class.nav-closed]': 'closed()' },
+  host: { '[class.nav-closed]': 'closed()', '(document:keydown)': 'onKey($event)', '(document:fullscreenchange)': 'onFullscreen()' },
   styles: `
     /* Bandeau « SI regardé » : hors du menu, parce qu'il change le contenu de toutes les pages. */
     .regarde { padding: 5px 18px; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 13px; color: var(--muted); }
     .regarde select { margin-left: 6px; font-size: 12.5px; max-width: 520px; }
     .projected .change select { margin-left: 6px; font-size: 12.5px; max-width: 360px; }
-    .projected { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 18px; background: #fff4d6; border-bottom: 1px solid #ecd28a; font-size: 13.5px; }
+    .projected { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 18px; background: var(--warn-soft); border-bottom: 1px solid var(--warn-soft); font-size: 13.5px; }
     .projected b { font-weight: 650; }
     .projected details { position: relative; }
-    .projected details > div { position: absolute; z-index: 30; top: 26px; left: 0; width: 560px; max-height: 60vh; overflow: auto; background: #fff;
-      border: 1px solid #d9e2e4; border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
-    .projected .issue { color: #8c2a1c; }
-    .count { display: inline-block; margin-left: 8px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--signal); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; line-height: 18px; }
+    .projected details > div { position: absolute; z-index: 30; top: 26px; left: 0; width: 560px; max-height: 60vh; overflow: auto; background: var(--card);
+      border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+    .projected .issue { color: var(--bad); }
+    .count { display: inline-block; margin-left: 8px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--signal); color: var(--sur-accent); font-size: 11.5px; font-weight: 700; text-align: center; line-height: 18px; }
   `,
   template: `
     @if (session.user()) {
@@ -153,6 +153,24 @@ export class App {
   version = signal('');
   /** Menu replié en rail : la place gagnée va aux vues et aux tableaux. */
   private nav = inject(NavState);
+
+  /**
+   * Touche F (EV-09, maquette §4) : plein écran du navigateur et menu replié, pour projeter ; F ou Échap en sortent. Ignorée
+   * dans un champ de saisie, une liste ou une zone de texte (réserve de Colbert), et avec une touche de modification.
+   */
+  onKey(e: KeyboardEvent): void {
+    if ((e.key !== 'f' && e.key !== 'F') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  /** Plein écran : le menu replié en rail ; à la sortie, il revient au choix de l'utilisateur. */
+  onFullscreen(): void {
+    this.nav.force(!!document.fullscreenElement);
+  }
   closed = this.nav.closed;
 
   /** Date de l'impression, posée au moment où le navigateur imprime. */

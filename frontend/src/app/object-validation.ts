@@ -73,12 +73,12 @@ interface ValidationState {
     @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
   `,
   styles: `
-    .band { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; margin-bottom: 14px; background: #f6f8f8; border: 1px solid var(--line); border-left: 4px solid #9aa9b0; border-radius: 6px; }
+    .band { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; margin-bottom: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 6px; }
     .band.ok { border-left-color: var(--ok); }
-    .band.wait { border-left-color: var(--warn); background: #fffaf0; }
+    .band.wait { border-left-color: var(--warn); background: var(--warn-soft); }
     .text { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 260px; }
     .actions { display: flex; gap: 8px; }
-    .refusal { flex-basis: 100%; background: #f9dedb; color: var(--bad); padding: 6px 10px; border-radius: 6px; white-space: pre-wrap; }
+    .refusal { flex-basis: 100%; background: var(--bad-soft); color: var(--bad); padding: 6px 10px; border-radius: 6px; white-space: pre-wrap; }
     .reject { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
     .reject textarea { width: 100%; box-sizing: border-box; }
     .reject div { display: flex; gap: 8px; }

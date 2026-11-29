@@ -30,3 +30,10 @@ test('le responsable compte parmi les six', () => {
   const props = Array.from({ length: 7 }, (_, i) => P(`p${i}`, `v${i}`));
   assert.equal(cardProperties(props, false, 1).front.length, 5);
 });
+
+test('N9 : une propriété technique (exploitation, dessin) reste à l\'administrateur, même avec un libellé', () => {
+  const props = [{ key: 'run.perimeter', label: 'Périmètre d\'exploitation', labeled: true, technical: true, value: 'Salle A' },
+    { key: 'asset.subtype', label: 'Sous-type', labeled: true, value: 'Machine virtuelle' }];
+  assert.deepEqual(cardProperties(props, false).front.map((p) => p.label), ['Sous-type']);
+  assert.deepEqual(cardProperties(props, true).front.map((p) => p.label), ['Périmètre d\'exploitation', 'Sous-type']);
+});

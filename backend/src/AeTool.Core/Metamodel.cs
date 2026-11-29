@@ -152,9 +152,11 @@ public sealed class Metamodel
         var def = Property(key);
         if (def is null)
         {
-            def = new PropertyDefinition { Key = key, Label = label ?? key, Source = source };
+            def = new PropertyDefinition { Key = key, Label = label ?? PropertyLabels.LabelOf(key) ?? key, Source = source };
             PropertyDefinitions.Add(def);
         }
+        // Définition venue sans libellé (la clé en tient lieu) : le libellé connu la complète (N9).
+        else if (def.Label == key && PropertyLabels.LabelOf(key) is { } known) def.Label = known;
         return def;
     }
 
