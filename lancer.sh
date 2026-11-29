@@ -9,9 +9,10 @@ donnees="$root/donnees"
 fichier="$donnees/referentiel.json"
 mkdir -p "$donnees"
 
-# Reprise des données d'une version antérieure, qui les rangeait dans le dossier de compilation.
-if [ ! -f "$fichier" ]; then
-  ancien="$(find "$root/backend/src/AeTool.Api/bin" -name referentiel.json -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)"
+# Reprise des données d'une version antérieure, qui les rangeait dans le dossier de compilation. Sur une copie neuve, ce
+# dossier n'existe pas : sans ce test, « find » échouait sous pipefail et le script s'arrêtait sans un mot (depuis deab227).
+if [ ! -f "$fichier" ] && [ -d "$root/backend/src/AeTool.Api/bin" ]; then
+  ancien="$(find "$root/backend/src/AeTool.Api/bin" -name referentiel.json -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)"
   if [ -n "$ancien" ]; then cp "$ancien" "$fichier"; echo "Données reprises de $ancien"; fi
 fi
 
