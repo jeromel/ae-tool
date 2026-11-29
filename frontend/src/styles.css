@@ -40,7 +40,9 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
 app-root { display: flex; min-height: 100vh; }
-:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+/* Focus en double contour (R1, recette de rendu du 29/11, charte amendée) : le jaune seul fait 1,62:1 sur blanc, sous les
+   3:1 requis. Un trait d'encre au plus près, puis le halo jaune autour. */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--signal); }
 /* Symboles dessinés (T4, recette du 29/11) : ▸ ▾ ⚠ ✓ manquent à Nunito et aux polices de repli d'un poste sans Segoe UI
    Symbol, et s'affichaient en carré vide. Triangle de repli (.tri, tourné d'un quart quand il est ouvert), avertissement,
    coche : en CSS, à la couleur du texte, et gardés à l'impression. */
@@ -240,7 +242,7 @@ button.ghost.danger:hover { background: var(--bad-soft); }
 ul.findings { margin: 4px 0 8px 24px; padding: 0; }
 .toast { position: fixed; right: 20px; bottom: 20px; z-index: 20; padding: 9px 14px; border-radius: 8px; box-shadow: 0 4px 16px #0003; font-weight: 600; max-width: 460px; }
 .toast.ok { background: var(--ok); color: var(--sur-accent); } .toast.bad { background: var(--card); color: var(--bad); border: 1px solid var(--bad); }
-label.btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+label.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--signal); }
 /* Dans les tableaux du métamodèle, les champs remplissent leur cellule: le tableau tient à côté du panneau de détail. */
 .mm-main td input[type=text], .mm-main td select { width: 100%; min-width: 0; }
 .mm-main td { padding: 6px 8px; }
