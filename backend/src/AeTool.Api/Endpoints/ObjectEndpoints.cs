@@ -148,6 +148,7 @@ public static class ObjectEndpoints
             var r = new Relationship { Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = input.TypeKey, SourceId = s.Id, TargetId = t.Id, Name = input.Name };
             repo.Relationships[r.Id] = r;
             repo.Log(User(req), "Relation créée", JournalKinds.Relationship, r.Id, ChangeSet.Between(repo.Metamodel, null, ChangeSet.Capture(repo, r)), $"{s.Name} -[{r.TypeKey}]-> {t.Name}");
+            OnRelationChange(repo, r, Validation.RelationAdded, null, RelationPhrase(repo, r), req);
             return Results.Ok(r);
         }));
 
@@ -164,11 +165,16 @@ public static class ObjectEndpoints
             }
             if (PropertyProblems(repo.Metamodel, input.Properties, null) is { Count: > 0 } problems) return InvalidValues(problems);
             var before = ChangeSet.Capture(repo, r);
+            var phraseBefore = RelationPhrase(repo, r);
             if (input.Name is not null) r.Name = string.IsNullOrWhiteSpace(input.Name) ? null : input.Name.Trim();
             if (input.TypeKey is not null) r.TypeKey = input.TypeKey;
             if (input.Properties is not null) r.Properties = input.Properties;
             var changes = ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(repo, r));
-            if (changes.Count > 0) repo.Log(User(req), "Relation modifiée", JournalKinds.Relationship, id, changes);
+            if (changes.Count > 0)
+            {
+                repo.Log(User(req), "Relation modifiée", JournalKinds.Relationship, id, changes);
+                OnRelationChange(repo, r, Validation.RelationChanged, phraseBefore, RelationPhrase(repo, r), req);
+            }
             return Results.Ok(r);
         }));
 
@@ -179,8 +185,33 @@ public static class ObjectEndpoints
             var before = ChangeSet.Capture(repo, r);
             r.Archived = true;
             repo.Log(User(req), "Relation archivée", JournalKinds.Relationship, id, ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(repo, r)));
+            OnRelationChange(repo, r, Validation.RelationRemoved, RelationPhrase(repo, r), null, req);
             return Results.NoContent();
         }));
+    }
+
+    /// <summary>« DICT Express se compose de ATLAS SIG » : source, verbe du type, cible.</summary>
+    private static string RelationPhrase(Repository repo, Relationship r)
+    {
+        string Name(string id) => repo.Objects.TryGetValue(id, out var o) ? o.Name
+            : repo.Relationships.TryGetValue(id, out var x) ? x.Name ?? repo.Metamodel.RelType(x.TypeKey)?.Label ?? x.TypeKey : id;
+        var verb = RelationVerbs.Phrase(RelationVerbs.Verb(repo.Metamodel.RelType(r.TypeKey), r.TypeKey, r.AccessType, true));
+        return $"{Name(r.SourceId)} {verb} {Name(r.TargetId)}";
+    }
+
+    /// <summary>
+    /// Validation des relations (décision de Colbert, 29/11) : une entrée de journal sur l'objet source, pour tout auteur,
+    /// que « À valider » et « Mes saisies » lisent ; puis la règle du Core (un non-valideur fait repasser la source à
+    /// « proposé »).
+    /// </summary>
+    private static void OnRelationChange(Repository repo, Relationship r, string action, string? before, string? after, HttpRequest req)
+    {
+        if (Validation.SourceObject(repo, r) is not { } source) return;
+        var now = DateTime.UtcNow;
+        var proposed = Validation.AfterRelationChange(source, ValidationEndpoints.IsValidator(req), User(req), now);
+        repo.Log(User(req), action, JournalKinds.Object, source.Id, new[] { new FieldChange(Validation.RelationField, before, after) },
+            proposed ? $"{source.Name} : repassé à « {Validation.Proposed} »" : null);
+        if (proposed) { source.UpdatedAt = now; source.UpdatedBy = User(req); }
     }
 
     /// <summary>

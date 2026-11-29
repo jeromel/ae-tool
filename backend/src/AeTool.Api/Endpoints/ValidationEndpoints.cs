@@ -62,7 +62,8 @@ public static class ValidationEndpoints
     }
 
     /// <summary>Actions du journal qui font d'un objet une saisie de son auteur. Valider ou refuser l'objet d'un autre n'en fait pas une.</summary>
-    private static readonly HashSet<string> AuthorActions = new() { "Objet créé", "Objet modifié", "Objet proposé" };
+    private static readonly HashSet<string> AuthorActions = new() { "Objet créé", "Objet modifié", "Objet proposé",
+        Validation.RelationAdded, Validation.RelationRemoved, Validation.RelationChanged };
 
     public static object MyEntries(Repository repo, string user)
     {

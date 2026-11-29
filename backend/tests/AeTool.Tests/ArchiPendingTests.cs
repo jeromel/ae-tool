@@ -82,6 +82,35 @@ public static class ArchiPendingTests
             repo.Objects["id-x"] = new ArchObject { Id = "id-x", TypeKey = "composant", Name = "X", Source = "saisie", ValidationStatus = Validation.Validated };
             True(ArchiPending.Of(repo).NeverImported, "jamais importé");
         });
+        Test("validation des relations (Colbert, 29/11) : un contributeur fait repasser la source validée à « proposé », un valideur non, une source non validée ne bouge pas", () =>
+        {
+            var now = DateTime.UtcNow;
+            var validated = new ArchObject { Id = "a", ValidationStatus = Validation.Validated, ValidatedBy = "v" };
+            True(Validation.AfterRelationChange(validated, false, "paul", now), "contributeur");
+            Equal((Validation.Proposed, "paul", (string?)null), (validated.ValidationStatus, validated.ProposedBy, validated.ValidatedBy), "source proposée");
+            var byValidator = new ArchObject { Id = "b", ValidationStatus = Validation.Validated };
+            True(!Validation.AfterRelationChange(byValidator, true, "vera", now) && byValidator.ValidationStatus == Validation.Validated, "valideur : inchangé");
+            foreach (var status in new[] { Validation.Draft, Validation.Proposed })
+            {
+                var o = new ArchObject { Id = "c", ValidationStatus = status };
+                True(!Validation.AfterRelationChange(o, false, "paul", now) && o.ValidationStatus == status, $"source {status} : inchangée");
+            }
+            var repo = Worked();
+            Equal("id-new", Validation.SourceObject(repo, repo.Relationships["id-n4"])!.Id, "source d'une relation : son objet");
+        });
+        Test("validation des relations : une relation saisie entre deux objets d'Archi attend que sa source soit revalidée, puis elle part", () =>
+        {
+            var repo = Worked();
+            var association = repo.Relationships["id-r5"].TypeKey;
+            repo.Relationships["id-c1"] = new Relationship { Id = "id-c1", TypeKey = association, SourceId = "id-report", TargetId = "id-cap", Source = "saisie" };
+            var report = repo.Objects["id-report"];
+            Validation.AfterRelationChange(report, false, "paul", DateTime.UtcNow);
+            var p = ArchiPending.Of(repo);
+            True(p.Relations.All(r => r.Id != "id-c1"), "attend : sa source est proposée");
+            Equal(3, p.ExcludedRelations, "comptée parmi les relations qui attendent");
+            report.ValidationStatus = Validation.Validated;
+            True(ArchiPending.Of(repo).Relations.Any(r => r.Id == "id-c1"), "part après revalidation");
+        });
         Test("pas encore dans Archi : objets validés seulement, brouillons et proposés comptés, relations qui les touchent aussi", () =>
         {
             var p = ArchiPending.Of(Worked());

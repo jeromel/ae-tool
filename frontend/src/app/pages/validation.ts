@@ -63,7 +63,7 @@ interface PendingItem {
                 <td class="small">
                   @if (i.recent?.length) {
                     <button type="button" class="link" (click)="toggleDetail(i.brief.id)">
-                      {{ i.recent![0].action }} par {{ i.recent![0].user }} <span class="tri" [class.open]="detail() === i.brief.id" aria-hidden="true"></span>
+                      {{ recentText(i.recent![0]) }} <span class="tri" [class.open]="detail() === i.brief.id" aria-hidden="true"></span>
                     </button>
                   } @else { <span class="muted">aucune</span> }
                 </td>
@@ -215,6 +215,11 @@ export class ValidationPage {
   rejecting = signal<string | null>(null);
   comment = signal('');
 
+  /** Dernier changement : « Relation ajoutée : DICT Express se compose de ATLAS SIG » (forme de Camille), sinon « action par auteur ». */
+  recentText(e: { action: string; user: string; changes?: { field: string; before: string | null; after: string | null }[] | null }): string {
+    const c = e.changes?.[0];
+    return c?.field === 'Relation' ? `${e.action} : ${c.after ?? c.before}` : `${e.action} par ${e.user}`;
+  }
   types = computed(() => [...new Set(this.items().map((i) => i.brief.typeLabel))].sort((a, b) => a.localeCompare(b, 'fr')));
   authors = computed(() => [...new Set(this.items().map((i) => i.proposedBy).filter((a): a is string => !!a))].sort((a, b) => a.localeCompare(b, 'fr')));
   filtered = computed(() => this.items().filter((i) => (!this.type() || i.brief.typeLabel === this.type()) && (!this.author() || i.proposedBy === this.author())));

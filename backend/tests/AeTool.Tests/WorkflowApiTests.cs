@@ -178,6 +178,30 @@ public static class WorkflowApiTests
             Equal(1, rig.Admin.GetJson("/api/validation/pending").GetProperty("total").GetInt32(), "dans la file");
         });
 
+        Test("validation des relations (Colbert, 29/11) : la relation d'un contributeur renvoie sa source à « proposé » ; « À valider » dit « Relation ajoutée : source verbe cible »", () =>
+        {
+            using var rig = new Rig();
+            var a = rig.NewObject("Portail");
+            var b = rig.NewObject("Annuaire");
+            rig.Validator.Post($"/api/validation/objects/{a}/validate");
+            rig.Validator.Post($"/api/validation/objects/{b}/validate");
+            var created = rig.Contributor.Post("/api/relationships", new { typeKey = "association", sourceId = a, targetId = b });
+            Equal(HttpStatusCode.OK, created.StatusCode, "relation créée");
+            Equal("Proposé", rig.Status(a), "source renvoyée à la validation");
+            Equal("Validé", rig.Status(b), "cible inchangée");
+            var pending = rig.Admin.GetJson("/api/validation/pending");
+            var item = pending.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("brief").GetProperty("id").GetString() == a);
+            var first = item.GetProperty("recent")[0];
+            Equal("Relation ajoutée", first.GetProperty("action").GetString(), "action");
+            Equal("Portail est associé à Annuaire", first.GetProperty("changes")[0].GetProperty("after").GetString(), "phrase");
+            var id = Client.Json(created).GetProperty("id").GetString()!;
+            rig.Validator.Post($"/api/validation/objects/{a}/validate");
+            Equal(HttpStatusCode.NoContent, Code(rig.Validator.Send(HttpMethod.Delete, $"/api/relationships/{id}")), "retrait par un valideur");
+            Equal("Validé", rig.Status(a), "un valideur ne change pas l'état");
+            var history = rig.Admin.GetJson($"/api/objects/{a}/history");
+            Equal("Relation retirée", history[0].GetProperty("action").GetString(), "entrée de journal pour tout auteur");
+        });
+
         Test("le statut ne peut plus être forcé par PUT /api/objects/{id}", () =>
         {
             using var rig = new Rig();

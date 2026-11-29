@@ -197,7 +197,9 @@ seule. On peut toujours, dans l'outil, changer le type d'un tel objet, lui ajout
 | Brouillon → Proposé | contributeur | « Enregistrer et proposer à la validation » à l'enregistrement (geste par défaut), « Proposer » dans Mes saisies, ou « Proposer à la validation » sur la fiche |
 | Proposé → Validé | valideur | « Valider » sur la fiche, ou en nombre dans **Contribuer › À valider** |
 | Proposé → Brouillon | valideur | « Refuser », avec un commentaire obligatoire |
-| Validé → Proposé | automatique | dès qu'un contributeur modifie le fond d'un objet validé |
+| Validé → Proposé | automatique | dès qu'un contributeur modifie le fond d'un objet validé, ou ajoute, modifie ou retire une relation dont cet objet est la source |
+
+Une relation saisie par un contributeur se valide avec son objet source : elle apparaît dans **À valider** en une phrase (« Relation ajoutée : DICT Express se compose de ATLAS SIG »), et elle ne part pas vers Archi tant que sa source n'est pas revalidée. **Refuser ne défait pas la relation** : l'objet revient en brouillon avec le commentaire, et c'est au contributeur de corriger ou de retirer la relation.
 
 Les objets importés d'Archi entrent validés (réglable), ceux qui viennent du classeur ou d'une source externe entrent
 proposés. La fiche de chaque objet montre son **historique** : qui, quand, et pour chaque champ l'avant et l'après.

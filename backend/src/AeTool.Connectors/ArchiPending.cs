@@ -66,6 +66,9 @@ public sealed class ArchiPending
             repo.Objects.TryGetValue(id, out var o) ? !o.Archived && o.Source == archi
             : repo.Relationships.TryGetValue(id, out var r) && !r.Archived && r.Source == archi;
         var candidates = repo.ActiveRelationships.Where(r => r.Source != archi).ToList();
+        // Validation des relations (décision de Colbert, 29/11) : une relation dont l'objet source n'est pas « Validé »
+        // attend sa revalidation, même entre deux objets d'Archi. Elle est comptée dans ExcludedRelations.
+        bool SourceValidated(Relationship r) => Validation.SourceObject(repo, r)?.ValidationStatus == Validation.Validated;
         var accepted = new HashSet<string>();
         bool changed;
         do
@@ -74,7 +77,7 @@ public sealed class ArchiPending
             foreach (var r in candidates.Where(r => !accepted.Contains(r.Id)))
             {
                 bool Ok(string end) => sent.Contains(end) || accepted.Contains(end) || InArchi(end);
-                if (Ok(r.SourceId) && Ok(r.TargetId)) { accepted.Add(r.Id); changed = true; }
+                if (Ok(r.SourceId) && Ok(r.TargetId) && SourceValidated(r)) { accepted.Add(r.Id); changed = true; }
             }
         } while (changed);
         p.Relations.AddRange(candidates.Where(r => accepted.Contains(r.Id)));

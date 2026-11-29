@@ -72,6 +72,33 @@ public static class Validation
     /// Effet d'une modification sur l'état. Un objet validé modifié sur le fond par un non-valideur repasse à « proposé » :
     /// il doit être revalidé. Un valideur qui modifie reste maître de l'état. Renvoie vrai si l'état a changé.
     /// </summary>
+    /// <summary>
+    /// Une relation créée, modifiée ou archivée par un non-valideur est un changement de fond de son objet source (décision
+    /// de Colbert du 29/11, voie (a)) : validé, il repasse à « proposé ». Un valideur, ou une source qui n'est pas validée,
+    /// ne change rien. Les imports ne passent pas par ici. Renvoie vrai si l'état a changé.
+    /// </summary>
+    public static bool AfterRelationChange(ArchObject? source, bool byValidator, string user, DateTime now)
+    {
+        if (source is null || byValidator || source.ValidationStatus != Validated) return false;
+        source.ValidationStatus = Proposed;
+        (source.ProposedBy, source.ProposedAt) = (user, now);
+        (source.ValidatedBy, source.ValidatedAt) = (null, null);
+        return true;
+    }
+
+    /// <summary>Objet source d'une relation ; si la source est une relation, on remonte jusqu'à un objet.</summary>
+    public static ArchObject? SourceObject(Repository repo, Relationship r)
+    {
+        var seen = new HashSet<string>();
+        var id = r.SourceId;
+        while (repo.Relationships.TryGetValue(id, out var up) && seen.Add(id)) id = up.SourceId;
+        return repo.Objects.GetValueOrDefault(id);
+    }
+
+    /// <summary>Actions de journal écrites sur l'objet source quand l'une de ses relations change (clés fixes).</summary>
+    public const string RelationAdded = "Relation ajoutée", RelationRemoved = "Relation retirée", RelationChanged = "Relation modifiée";
+    public const string RelationField = "Relation";
+
     public static bool AfterChange(ArchObject o, ObjectState before, bool byValidator, string user, DateTime now)
     {
         if (byValidator || o.ValidationStatus != Validated || !ChangeSet.IsSubstantive(before, ChangeSet.Capture(o))) return false;
