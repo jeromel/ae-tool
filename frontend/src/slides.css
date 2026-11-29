@@ -112,13 +112,16 @@
 .sl-band .sl-end b { font-weight: 900; }
 .sl-band .sl-rule { flex: 1; min-width: 30px; border-top: 3px dashed var(--line-fort); }
 .sl-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: calc(26px * var(--e)); align-items: stretch; }
-.sl-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; border-radius: 26px; background: var(--card); box-shadow: var(--ombre); overflow: hidden; min-width: 0; }
+.sl-card { display: grid; grid-template-rows: subgrid; row-gap: 0; border-radius: 26px; background: var(--card); box-shadow: var(--ombre); overflow: hidden; min-width: 0; }
 .sl-card-head { display: flex; align-items: center; gap: 16px; min-height: calc(116px * var(--e)); padding: 16px calc(24px * var(--e)); background: var(--accent-soft);
   color: var(--ink); text-decoration: none; font-family: var(--display); font-size: calc(31px * var(--e)); font-weight: 900; line-height: 1.1; }
 a.sl-card-head:hover { background: var(--nav-survol); }
-.sl-card-body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: calc(18px * var(--e)) calc(24px * var(--e)) calc(24px * var(--e)); }
-.sl-k { margin: calc(12px * var(--e)) 0 2px; color: var(--muted); font-size: calc(16px * var(--e)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.sl-who { padding-bottom: calc(14px * var(--e)); border-bottom: 2px solid var(--line); }
+/* Une rubrique par rangée de la sous-grille : « Sort » est à la même hauteur sur toutes les cartes. */
+.sl-rub { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: calc(6px * var(--e)) calc(24px * var(--e)); }
+.sl-rub.sl-who { padding-top: calc(18px * var(--e)); }
+.sl-card > .sl-rub:last-child { padding-bottom: calc(24px * var(--e)); }
+.sl-k { margin: calc(8px * var(--e)) 0 2px; color: var(--muted); font-size: calc(16px * var(--e)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.sl-who-in { padding-bottom: calc(14px * var(--e)); border-bottom: 2px solid var(--line); }
 .sl-person { display: flex; align-items: center; gap: 12px; font-size: calc(22px * var(--e)); font-weight: 600; }
 .sl-who-list { display: flex; flex-direction: column; gap: 8px; }
 .sl-person a, .sl-data a, .sl-tool a { color: inherit; text-decoration: none; }
@@ -147,7 +150,7 @@ a.sl-card-head:hover { background: var(--nav-survol); }
   .sl-pills { max-width: none; justify-content: flex-start; }
   .sl-title { font-size: 34px; }
   .sl-grid, .sl-cards { grid-template-columns: 1fr !important; }
-  .sl-card { grid-row: auto; display: flex; flex-direction: column; }
+  .sl-card { grid-row: auto !important; display: flex; flex-direction: column; }
   .sl-step.chev { clip-path: none; border-radius: 24px; padding-right: 22px; }
   .sl-step, .sl-whole, .sl-capstep { min-height: 84px; }
   .sl-band { flex-wrap: wrap; } .sl-band .sl-end { flex: 1 1 100%; max-width: none; } .sl-band .sl-rule { display: none; }
@@ -168,4 +171,15 @@ a.sl-card-head:hover { background: var(--nav-survol); }
   .sl-stepslide, .sl-drawer { display: none !important; }
   .sl-col, .sl-card { break-inside: avoid; }
   .sl-more { display: none !important; }
+}
+
+/* Plein écran (touche F) et impression (E4, Camille 29/11) : une rubrique vide disparaît, titre compris, en gardant sa
+   rangée ; aucun lien d'action ; une ligne en pied dit que des rubriques manquent. Ailleurs, rien ne change. */
+.sl-hidden-note { display: none; margin: calc(18px * var(--e)) 0 0; color: var(--muted); font-size: calc(17px * var(--e)); }
+:root:fullscreen .sl-rub.empty { visibility: hidden; }
+:root:fullscreen .sl-act { display: none !important; }
+:root:fullscreen .sl-hidden-note { display: block; }
+@media print {
+  .sl-rub.empty { visibility: hidden; }
+  .sl-hidden-note { display: block; }
 }

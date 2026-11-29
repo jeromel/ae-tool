@@ -5,7 +5,7 @@ import { Api, Brief } from '../api';
 import { Session } from '../session';
 import { ObjectSearch } from '../object-search';
 import { ScopeNote } from '../scope-note';
-import { LAYER_LABELS, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
+import { LAYER_LABELS, mergedItems, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; capabilities: StepItem[]; layers: Record<string, StepItem[]>; }
 interface Chain { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; whole: Column | null; }
@@ -134,7 +134,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
           <div class="sl-stepslide" role="dialog" aria-modal="true" [attr.aria-label]="pc.col.name + ', ce que l\\'étape mobilise'">
             <header class="sl-head">
               <div class="sl-titles">
-                <p class="sl-kicker">Étape {{ pc.index + 1 }} sur {{ pc.count }} · {{ pc.chain.name }}</p>
+                <p class="sl-kicker">@if (pc.col.kind === 'toute') { Pour toute la chaîne } @else { Étape {{ pc.index + 1 }} sur {{ pc.count }} } · {{ pc.chain.name }}</p>
                 <h1 class="sl-title">{{ pc.col.kind === 'toute' ? 'Pour toute la chaîne' : pc.col.name }}</h1>
               </div>
               <div class="sl-pills"><button type="button" class="ghost" (click)="panel.set(null)">Revenir à la chaîne</button></div>
@@ -144,8 +144,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
                 <section class="sl-layer">
                   <h2>{{ label(l) }}</h2>
                   <ul class="sl-plist">
-                    @for (i of pc.col.layers[l]; track i.id + (i.via ?? '')) {
-                      <li><a [routerLink]="[l === 'processus' ? '/processus' : '/objets', i.id]">{{ i.name }}</a>@if (via(i); as v) { <span class="via">{{ v }}</span> }@if (l === 'applications' || l === 'serveurs') { <a class="act" routerLink="/impact" [queryParams]="{ objet: i.id }">Analyser l'impact</a> }</li>
+                    @for (m of merged(pc.col.layers[l]); track m.item.id; let i = $index) {
+                      <li><a [routerLink]="[l === 'processus' ? '/processus' : '/objets', m.item.id]">{{ m.item.name }}</a>@if (m.via) { <span class="via">{{ m.via }}</span> }@if (l === 'applications' || l === 'serveurs') { <a class="act" routerLink="/impact" [queryParams]="{ objet: m.item.id }">Analyser l'impact</a> }</li>
                     } @empty { <li class="sl-gap">{{ emptyOf(l) }}</li> }
                   </ul>
                 </section>
@@ -284,6 +284,8 @@ export class ChainsPage {
 
   label(l: string): string { return LAYER_LABELS[l] ?? l; }
   via = viaText;
+  /** Diapositive d'une étape : une ligne par objet, « via A, B » (E2). */
+  merged = mergedItems;
   names(items: StepItem[]): string { return items.map((i) => i.name).join(', '); }
   emptyOf(l: string): string { return emptyText(l).text; }
   offHit(processId: string): string {
@@ -387,8 +389,9 @@ export class ChainsPage {
   panelCol = computed(() => {
     const p = this.panel(), c = this.grid()?.chains.find((x) => x.id === p?.chainId);
     if (!p || !c) return null;
+    // E1 (recette du 29/11) : « Pour toute la chaîne » n'est pas une étape : pas de numéro, pas comptée ; ← → y mènent.
     const cols = this.columnsOf(c), index = cols.findIndex((x) => x.id === p.columnId);
-    return index < 0 ? null : { chain: c, col: cols[index], index, count: cols.length };
+    return index < 0 ? null : { chain: c, col: cols[index], index, count: c.columns.length };
   });
   /** Tiroir « + N » : la liste complète d'une couche sous une étape. */
   drawer = signal<{ title: string; items: StepItem[]; col: Column } | null>(null);

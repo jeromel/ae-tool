@@ -65,6 +65,28 @@ export function viaText(item: Pick<StepItem, 'via' | 'viaKind'>): string | null 
   }
 }
 
+/**
+ * Une ligne par objet (E2, recette du 29/11) : un serveur atteint par deux applications n'apparaît qu'une fois, avec
+ * « via A, B ». Ordre de la première apparition ; chemins de même nature regroupés, au pluriel s'il y en a plusieurs.
+ */
+export function mergedItems<T extends StepItem>(items: T[]): { item: T; via: string | null }[] {
+  const byId = new Map<string, T[]>();
+  for (const i of items) byId.set(i.id, [...(byId.get(i.id) ?? []), i]);
+  return [...byId.values()].map((group) => ({ item: group[0], via: mergedVia(group) }));
+}
+const PLURAL: Record<string, string> = { capacite: 'via les capacités', processus: 'via les processus', service: 'via les services' };
+export function mergedVia(group: Pick<StepItem, 'via' | 'viaKind'>[]): string | null {
+  const kinds = new Map<string, string[]>();
+  for (const g of group) {
+    if (!g.via) continue;
+    const k = g.viaKind ?? '', names = kinds.get(k) ?? [];
+    if (!names.includes(g.via)) kinds.set(k, [...names, g.via]);
+  }
+  const parts = [...kinds].map(([kind, names]) => names.length === 1 ? viaText({ via: names[0], viaKind: kind || null })!
+    : kind === 'acces' ? names.join(', ') : `${PLURAL[kind] ?? 'via'} ${names.join(', ')}`);
+  return parts.length ? parts.join(' ; ') : null;
+}
+
 /** Phrase d'une cellule vide (maquette §5). `link` : un « Renseigner » a un sens (ce n'est pas un trou pour les projets). */
 export function emptyText(layer: string): { text: string; link: boolean } {
   switch (layer) {

@@ -1,7 +1,7 @@
 // Tests de chains-reading.ts (écran « Chaînes et processus », EV-06), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText } from '../src/app/chains-reading.ts';
+import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText, mergedItems } from '../src/app/chains-reading.ts';
 
 const I = (id: string, capability: string | null, via: string | null = null, viaKind: string | null = null) =>
   ({ id, name: id.toUpperCase(), typeLabel: 'Application', via, viaKind, viaId: null, capability });
@@ -143,3 +143,12 @@ test('E11 : « Déclenché par » nomme l\'étape seulement si ce n\'est pas la 
 });
 
 
+
+test('E2 : une ligne par objet, chemins regroupés (« via A, B »)', () => {
+  const I = (id: string, via: string | null, viaKind: string | null = 'application') => ({ id, name: id, typeLabel: '', via, viaKind, viaId: null, capability: null });
+  const m = mergedItems([I('vm', 'ONDINE'), I('grappe', 'Ancienne facturation'), I('vm', 'Ancienne facturation'), I('grappe', 'ONDINE')]);
+  assert.deepEqual(m.map((x) => [x.item.id, x.via]), [['vm', 'via ONDINE, Ancienne facturation'], ['grappe', 'via Ancienne facturation, ONDINE']]);
+  assert.equal(mergedItems([I('p', 'A', 'capacite'), I('p', 'B', 'capacite')])[0].via, 'via les capacités A, B');
+  assert.equal(mergedItems([I('x', null)])[0].via, null);
+  assert.equal(mergedItems([I('x', 'A', 'capacite')])[0].via, 'via la capacité A');
+});

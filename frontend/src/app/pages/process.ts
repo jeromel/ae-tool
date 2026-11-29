@@ -49,15 +49,15 @@ interface Detail {
               Capacité :
               @for (c of d.capabilities; track c.id; let last = $last) {<a [routerLink]="['/objets', c.id]">{{ c.name }}</a>@if (!last) {, } }
               · hors de toute chaîne de valeur
-              @if (noPlace().attach && editor()) { <span class="no-print"> · <a [routerLink]="['/objets', d.id]">Rattacher</a></span> }
+              @if (noPlace().attach && editor()) { <span class="no-print sl-act"> · <a [routerLink]="['/objets', d.id]">Rattacher</a></span> }
             } @else {
-              {{ noPlace().text }}@if (noPlace().attach && editor()) { <span class="no-print"> · <a [routerLink]="['/objets', d.id]">Rattacher</a></span> }
+              {{ noPlace().text }}@if (noPlace().attach && editor()) { <span class="no-print sl-act"> · <a [routerLink]="['/objets', d.id]">Rattacher</a></span> }
             }
           </p>
           @if (!d.hasSteps) { <p class="sl-sub">Étapes non renseignées : ce processus est décrit d'un seul bloc.</p> }
           @else if (!d.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
         </div>
-        <div class="sl-pills no-print"><a class="sl-pill" [routerLink]="['/objets', d.id]"><b>Ouvrir la fiche</b></a></div>
+        <div class="sl-pills no-print sl-act"><a class="sl-pill" [routerLink]="['/objets', d.id]"><b>Ouvrir la fiche</b></a></div>
       </header>
       @if (!servers()) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
 
@@ -73,44 +73,54 @@ interface Detail {
         </div>
       }
 
+      <!-- Une carte par étape ; chaque rubrique est une rangée de la sous-grille, alignée d'une carte à l'autre. En plein
+           écran et à l'impression (E4, Camille 29/11), une rubrique vide disparaît mais garde sa rangée. -->
       <ol class="sl-cards" [style.--cols]="cols(d)">
         @for (s of d.columns; track s.id; let i = $index) {
-          <li class="sl-card">
+          <li class="sl-card" [style.grid-row]="'span ' + rowCount()">
             @if (d.hasSteps) {
               <a class="sl-card-head" [routerLink]="['/processus', s.id]"><span class="sl-num" aria-hidden="true">{{ i + 1 }}</span><span class="sr">Étape {{ i + 1 }} : </span>{{ s.name }}</a>
             } @else {
               <div class="sl-card-head">{{ d.name }}</div>
             }
-            <div class="sl-card-body">
-              <div class="sl-who">
-                @if (s.layers['qui']?.length) {
-                  <div class="sl-who-list">
-                    @for (w of s.layers['qui']; track w.id) { <span class="sl-person"><span class="sl-ini" aria-hidden="true">{{ initials(w.name) }}</span><a [routerLink]="['/objets', w.id]">{{ w.name }}</a></span> }
-                  </div>
-                } @else { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
-              </div>
+            <div class="sl-rub sl-who" [class.empty]="!s.layers['qui']?.length"><div class="sl-who-in">
+              @if (s.layers['qui']?.length) {
+                <div class="sl-who-list">
+                  @for (w of s.layers['qui']; track w.id) { <span class="sl-person"><span class="sl-ini" aria-hidden="true">{{ initials(w.name) }}</span><a [routerLink]="['/objets', w.id]">{{ w.name }}</a></span> }
+                </div>
+              } @else { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
+            </div></div>
+            <div class="sl-rub" [class.empty]="!cell(s, 'lit').length">
               <p class="sl-k">Entre</p>
               <div class="sl-data">
                 @for (i of cell(s, 'lit'); track i.id) { <span [title]="i.name + ' : ' + i.via"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a></span> }
                 @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
               </div>
+            </div>
+            <div class="sl-rub" [class.empty]="!cell(s, 'ecrit').length">
               <p class="sl-k">Sort</p>
               <div class="sl-data out">
                 @for (i of cell(s, 'ecrit'); track i.id) { <span [title]="i.name + ' : ' + i.via"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a></span> }
                 @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
               </div>
-              @if (unknownData()) {
+            </div>
+            @if (unknownData()) {
+              <div class="sl-rub" [class.empty]="!cell(s, 'utilise').length">
                 <p class="sl-k">Utilise</p>
                 <div class="sl-data">
                   @for (i of cell(s, 'utilise'); track i.id) { <span title="sens non précisé dans le modèle"><a [routerLink]="['/objets', i.id]">{{ i.name }}</a></span> }
                   @empty { <span class="sl-gap">Aucune</span> }
                 </div>
-              }
+              </div>
+            }
+            <div class="sl-rub" [class.empty]="!(s.layers['applications']?.length)">
               <p class="sl-k">Application</p>
               @for (a of s.layers['applications'] ?? []; track a.id + (a.via ?? '')) {
                 <div class="sl-tool"><span><a [routerLink]="['/objets', a.id]">{{ a.name }}</a>@if (via(a); as v) { <small>{{ v }}</small> }</span></div>
               } @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
-              @if (servers()) {
+            </div>
+            @if (servers()) {
+              <div class="sl-rub" [class.empty]="!knownHosts(s)">
                 <p class="sl-k">Tourne sur</p>
                 @for (h of s.layers['serveurs'] ?? []; track h.id + (h.viaId ?? '')) {
                   @if (h.viaKind === 'inconnu') {
@@ -126,11 +136,12 @@ interface Detail {
                     </div>
                   }
                 } @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
-              }
-            </div>
+              </div>
+            }
           </li>
         }
       </ol>
+      @if (hasEmpty(d)) { <p class="sl-hidden-note">Rubriques non renseignées non affichées</p> }
       <footer class="sl-foot no-print"><span>Qui · ce qui entre · ce qui sort · avec quoi@if (servers()) { · où ça tourne}</span><span class="sl-hint">clic sur une étape : son détail · <kbd>F</kbd> plein écran</span></footer>
     } @else if (error()) {
       <h1>Processus</h1>
@@ -140,7 +151,7 @@ interface Detail {
         @for (k of [1, 2, 3]; track k) { <div class="row-bars">@for (b of [1, 2, 3, 4]; track b) { <div class="bar"></div> }</div> }
       </div>
     }
-    <ng-template #gap let-id><span class="sl-gap">Non renseigné@if (editor()) {<span class="no-print"> · <a [routerLink]="['/objets', id]">Renseigner</a></span>}</span></ng-template>
+    <ng-template #gap let-id><span class="sl-gap">Non renseigné@if (editor()) {<span class="no-print sl-act"> · <a [routerLink]="['/objets', id]">Renseigner</a></span>}</span></ng-template>
   `,
   styles: `:host { display: block; }`,
 })
@@ -172,6 +183,15 @@ export class ProcessPage {
     this.api.get('/chaines').then((g) => this.grid.set(g)).catch(() => undefined);
   }
 
+  /** Rangées d'une carte : en-tête, qui, entre, sort, [utilise], application, [tourne sur]. */
+  rowCount = computed(() => 5 + (this.unknownData() ? 1 : 0) + (this.servers() ? 1 : 0));
+  /** Un serveur ou « chez l'éditeur » connu ; « inconnu » ne compte pas. */
+  knownHosts(s: Column): boolean { return (s.layers['serveurs'] ?? []).some((h) => h.viaKind !== 'inconnu'); }
+  /** Une rubrique au moins est vide : en plein écran et à l'impression, on le dit (E4). */
+  hasEmpty(d: Detail): boolean {
+    return d.columns.some((s) => !s.layers['qui']?.length || !this.cell(s, 'lit').length || !this.cell(s, 'ecrit').length
+      || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
+  }
   cols(d: Detail): number { return Math.max(1, Math.min(d.columns.length, 4)); }
   domainOf(d: Detail): { name: string; trait: string; sur: string } | null {
     const g = this.grid(), cap = d.capabilities[0];

@@ -6,7 +6,7 @@ import { Point, Rect, Side, bezier, bezierMiddle, contains, facingSides, polylin
 import { RouteRequest, routeAll } from './routing';
 import { LABEL_MIN_FONT, LabelFit, Measure, canvasMeasure, fitLabel } from './label-fit';
 import { grownHeight, roomBelow } from './card-grow';
-import { layerColors, layerOf } from './archi-layer';
+import { layerColors, layerLegend, layerOf } from './archi-layer';
 
 export interface DiagramNode {
   id: string; kind: string; elementId: string | null; name: string; typeLabel: string | null;
@@ -215,7 +215,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
             <span class="badge-key"><svg class="lock-key" width="16" height="14" viewBox="0 0 10 10" aria-hidden="true"><path class="lock" stroke="var(--ink)" d="M2 4.5h6v5H2zM3.5 4.5V3a1.5 1.5 0 0 1 3 0v1.5" /></svg>chiffré</span>
           }
           @if (l.title) { <b>{{ l.title }}</b> }
-          @for (e of l.entries; track e.label) { <span><i [style.background]="e.color"></i>{{ e.label }}</span> }
+          @for (e of l.entries; track e.label) { <span><i [style.background]="e.color" [style.border-color]="e.border"></i>{{ e.label }}</span> }
         </div>
       }
       <div class="dock" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()">
@@ -254,7 +254,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     :host(.dark) .node .shadow { fill: #000; opacity: .45; }
     .node.zone > .body { fill-opacity: .28; stroke-width: 1.2; }
     /* Mode Lisible (T5) : la zone est une surface pleine du thème, son titre à l'encre. */
-    .node.zone.themed > .body { fill-opacity: 1; }
+    .node.zone.themed > .body { fill-opacity: 1; stroke-width: 1.5; }
     :host(.dark) .node.zone.themed > .body { fill-opacity: .15; }
     :host(.dark) .node.zone > .body { fill-opacity: .15; }
     .node.zone:not(.link) > .body { stroke-dasharray: 5 4; }
@@ -397,14 +397,20 @@ export class DiagramView implements OnDestroy {
     const flows = wires.length ? 'Flux : code ou numéro, cliquez pour ses données' : null;
     // Le cadenas est dessiné comme sur les pastilles : un caractère emoji dépend des polices du poste.
     const lock = wires.some((w) => w.lock);
-    if (!layer || this.exact()) return flows ? { title: null, badge: null, flows, lock, entries: [] } : null;
+    if (this.exact()) return flows ? { title: null, badge: null, flows, lock, entries: [] } : null;
+    // Mode Lisible : les cartes portent la couleur de leur couche, qu'une légende nomme (charte §1, demande de Camille du
+    // 29/11), sauf quand un calque coloré remplace ces couleurs. « Comme dans Archi » : pas de légende des couches.
+    const themed = layer && this.colorize() ? [] : layerLegend(this.nodes().filter((n) => n.themed && (n.look !== 'zone' || layerOf(n.concept) !== 'autre')).map((n) => n.concept))
+      .map((e) => ({ label: e.label, color: e.fill, border: e.stroke }));
+    const themedTitle = themed.length ? 'Couches' : null;
+    if (!layer) return flows || themed.length ? { title: themedTitle, badge: null, flows, lock, entries: themed } : null;
     // Une pastille de calque porte toujours une légende visible, pour tous les profils (charte §3.4).
     const badges = this.nodes().some((n) => n.badge);
     const scale = layer.key === 'cm' ? ', de 1 (faible) à 4 (vitale)' : '';
     const badge = badges ? `Pastille : ${layer.label.toLowerCase()}${scale}` : null;
-    if (!this.colorize()) return badge || flows ? { title: null, badge, flows, lock, entries: [] } : null;
-    const entries = [...this.layerColors()].map(([label, color]) => ({ label, color }));
-    return { title: layer.label, badge, flows, lock, entries: [...entries, { label: 'Sans valeur', color: NEUTRAL }] };
+    if (!this.colorize()) return badge || flows || themed.length ? { title: themedTitle, badge, flows, lock, entries: themed } : null;
+    const entries = [...this.layerColors()].map(([label, color]) => ({ label, color, border: null as string | null }));
+    return { title: layer.label, badge, flows, lock, entries: [...entries, { label: 'Sans valeur', color: NEUTRAL, border: null }] };
   });
 
   nodes = computed<NodeView[]>(() => {
@@ -424,7 +430,9 @@ export class DiagramView implements OnDestroy {
       const value = layer && n.elementId ? (n.layers?.[layer.key] ?? null) : null;
       // Mode « Lisible » (T5, décision de Camille du 29/11) : la couleur de la couche du thème, la même que sur Chaînes et
       // processus ; la couleur propre posée dans Archi est ignorée. Zones : surface et filet. « Comme dans Archi » : inchangé.
-      const themed = exact ? null : isZone ? { fill: 'var(--surface)', stroke: 'var(--line-fort)' } : n.elementId ? layerColors(layerOf(n.concept)) : null;
+      // E3 (Haussman et Camille, 29/11) : une zone garde le fond --surface ; son bord prend le trait de sa couche (une chaîne
+      // de valeur en --poste-trait), son titre reste à l'encre (contraste) ; regroupement et sans concept : --line-fort.
+      const themed = exact ? null : isZone ? { fill: 'var(--surface)', stroke: layerColors(layerOf(n.concept)).stroke } : n.elementId ? layerColors(layerOf(n.concept)) : null;
       if (themed) n = { ...n, fill: themed.fill, stroke: themed.stroke, textColor: 'var(--ink)' };
       const view: NodeView = {
         ...n, look, hasChildren: isZone, themed: !!themed,
@@ -699,13 +707,14 @@ export class DiagramView implements OnDestroy {
   }
 
   /**
-   * Nom rangé pour le zoom courant. Quand on dézoome, il grossit pour rester lisible (10,5 px à l'écran), toujours
+   * Nom rangé pour le zoom courant. Quand on dézoome, il grossit pour rester lisible (11 px à l'écran), toujours
    * coupé entre deux mots ; s'il ne tient plus en entier, il est abrégé à la fin d'un mot, à condition qu'au moins un
    * mot de six caractères ou plus reste visible. Sinon, il garde sa taille et le zoom sémantique le masque.
    */
   fitOf(n: NodeView): LabelFit {
     if (n.look !== 'carte' && n.look !== 'rond') return n.fit;
-    const target = Math.round((10.5 / this.scale()) * 4) / 4;
+    // 11 px à l'écran, ce que le lecteur voit (charte §2.1, précisé par Camille le 29/11).
+    const target = Math.round((LABEL_MIN_FONT / this.scale()) * 4) / 4;
     if (n.font >= target && !n.fit.truncated) return n.fit;
     const cached = this.zoomFits.get(n);
     if (cached && cached.target === target) return cached.fit;
@@ -996,9 +1005,9 @@ function displayFamily(): string {
   const v = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--display').trim();
   return v || EXACT_FAMILY;
 }
-/** Graisse du nom (T5) : 800 zone, 600 carte (800 si Archi la met en gras), 400 note et rendu exact. */
+/** Graisse du nom (T5, Camille 29/11) : 800 zone, 700 carte (800 si Archi la met en gras), 400 note et rendu exact. */
 export function weightOf(n: { bold: boolean; look: string }): number {
-  return n.look === 'exact' ? (n.bold ? 650 : 400) : n.look === 'zone' ? 800 : n.look === 'note' ? 400 : n.bold ? 800 : 600;
+  return n.look === 'exact' ? (n.bold ? 650 : 400) : n.look === 'zone' ? 800 : n.look === 'note' ? 400 : n.bold ? 800 : 700;
 }
 const measures = new Map<string, Measure>();
 /** Mesure du nom avec la police et la graisse qu'il aura à l'écran. */

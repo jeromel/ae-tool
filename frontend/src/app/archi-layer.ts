@@ -28,3 +28,19 @@ export function layerColors(layer: ArchiLayer): { fill: string; stroke: string }
     ? { fill: 'var(--surface)', stroke: 'var(--line-fort)' }
     : { fill: `var(--${layer}-fond)`, stroke: `var(--${layer}-trait)` };
 }
+
+/** Libellés de la légende des couches (Haussman et Camille, 29/11) : la couche, puis ce qu'on y reconnaît. */
+export const LAYER_LEGEND: Record<ArchiLayer, string> = {
+  poste: 'Stratégie (capacité, chaîne de valeur)', etape: 'Métier (étape, processus)', app: 'Application',
+  donnee: 'Donnée', hote: 'Technologie (hôte, serveur)', autre: 'Autre',
+};
+const ORDER: ArchiLayer[] = ['poste', 'etape', 'app', 'donnee', 'hote', 'autre'];
+
+/**
+ * Légende d'une vue en mode « Lisible » (charte §1 : la couleur ne porte jamais seule le sens) : les seules couches
+ * présentes parmi les éléments dessinés, dans l'ordre stratégie → technologie. Rien si la vue n'a aucun élément.
+ */
+export function layerLegend(concepts: (string | null | undefined)[]): { label: string; fill: string; stroke: string }[] {
+  const present = new Set(concepts.map(layerOf));
+  return ORDER.filter((l) => present.has(l)).map((l) => ({ label: LAYER_LEGEND[l], ...layerColors(l) }));
+}
