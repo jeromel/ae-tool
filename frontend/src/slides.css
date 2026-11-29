@@ -45,15 +45,16 @@
 
 /* La chaîne : une colonne par étape, « Pour toute la chaîne » à droite. */
 .sl-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: calc(20px * var(--e)); align-items: start; }
-.sl-col { display: flex; flex-direction: column; gap: calc(14px * var(--e)); min-width: 0; transition: opacity .15s; }
+/* La colonne est un conteneur : le nom d'étape suit sa largeur (cqi), jamais coupé dans un mot ni par un trait d'union. */
+.sl-col { display: flex; flex-direction: column; gap: calc(14px * var(--e)); min-width: 0; transition: opacity .15s; container-type: inline-size; }
 .sl-col.dim { opacity: .32; }
 .sl-step, .sl-whole, .sl-capstep { width: 100%; min-height: calc(150px * var(--e)); border: 0; font-family: var(--display); text-align: left; white-space: normal; cursor: pointer; }
 .sl-step { display: flex; align-items: center; gap: calc(14px * var(--e)); padding: 14px calc(22px * var(--e)); border-radius: 24px; background: var(--accent-soft);
-  color: var(--ink); font-size: calc(36px * var(--e)); font-weight: 900; line-height: 1.08; }
+  color: var(--ink); font-size: min(calc(36px * var(--e)), 10cqi); font-weight: 900; line-height: 1.08; }
 .sl-step.chev { border-radius: 24px 0 0 24px; padding-right: calc(52px * var(--e)); clip-path: polygon(0 0, calc(100% - 48px * var(--e)) 0, 100% 50%, calc(100% - 48px * var(--e)) 100%, 0 100%); }
 .sl-step:hover { background: var(--nav-survol); }
-.sl-step-name { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-.sl-num { flex: none; display: grid; place-items: center; width: calc(50px * var(--e)); height: calc(50px * var(--e)); border-radius: 999px; background: var(--accent);
+.sl-step-name { min-width: 0; overflow-wrap: break-word; }
+.sl-num { flex: none; display: grid; place-items: center; width: min(calc(50px * var(--e)), 14cqi); height: min(calc(50px * var(--e)), 14cqi); border-radius: 999px; background: var(--accent);
   color: var(--sur-accent); font-size: calc(27px * var(--e)); font-weight: 900; }
 .sl-col.hit .sl-step { background: var(--accent); color: var(--sur-accent); }
 .sl-col.hit .sl-num { background: var(--sur-accent); color: var(--accent); }
