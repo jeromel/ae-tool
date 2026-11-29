@@ -31,7 +31,7 @@ type Side = 'aval' | 'amont';
       </div>
     </div>
 
-    @if (missing()) { <div class="error" role="alert">Cet objet n'existe pas, ou n'est pas visible pour votre accès.</div> }
+    @if (missing()) { <div class="note" role="status">Cet objet n'existe pas, ou n'est pas visible pour votre accès.</div> }
     @if (subject(); as s) {
       @if (loading()) {
         <div class="card muted">Recherche des relations…</div>

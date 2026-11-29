@@ -67,7 +67,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
         </header>
         @if (!g.serversAvailable) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
         @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
-        @if (missing()) { <div class="error" role="alert">L'objet désigné n'existe pas, ou n'est pas visible pour votre accès.</div> }
+        @if (missing()) { <div class="note" role="status">L'objet désigné n'existe pas, ou n'est pas visible pour votre accès.</div> }
 
         <!-- Impact : une seule phrase, dans une tuile flottante (maquette §3, 6) ; la fiche et l'analyse à côté. -->
         @if (impact(); as im) {

@@ -67,6 +67,17 @@ nav.side a.on { background: var(--accent); color: var(--sur-accent); }
 nav.side .find { padding: 8px 14px 2px; }
 nav.side .find input { background: var(--card); border-color: var(--nav-filet); color: var(--ink); }
 nav.side .find input::placeholder { color: var(--muted); }
+/* Écran bas (R6, recette du 29/11) : sous 960 px de haut, entrées resserrées, pour qu'à 1440 × 900 « Se déconnecter » et la
+   version restent visibles sans faire défiler le menu. */
+@media (max-height: 960px) {
+  nav.side { padding-top: 10px; }
+  nav.side .brand { padding-bottom: 10px; margin-bottom: 4px; }
+  nav.side a { margin: 1px 12px; padding: 5px 14px; }
+  nav.side .group { padding: 8px 18px 2px; }
+  nav.side .find { padding: 4px 14px 0; }
+  nav.side .me { padding-top: 8px; }
+  nav.side .me button.link { margin: 1px 12px; padding: 5px 14px; }
+}
 nav.side .me { margin-top: auto; padding: 12px 0 0; border-top: 1px solid var(--nav-filet); }
 nav.side .me .who { padding: 0 18px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 nav.side .me .role { padding: 0 18px 6px; font-size: 12px; color: var(--muted); }
