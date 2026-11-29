@@ -405,14 +405,8 @@ public sealed class StepGrid
     }
 
     /// <summary>Processus hors chaîne touchés par l'objet : une application qui le sert, ou un serveur d'une telle application.</summary>
-    public List<string> TouchedOffChain(string objectId)
-    {
-        var layer = ImpactLayer(objectId);
-        if (layer is not (Applications or Servers)) return new List<string>();
-        var apps = layer == Applications ? new HashSet<string> { objectId }
-            : _hostsOfApp.Where(kv => kv.Value.Contains(objectId)).Select(kv => kv.Key).ToHashSet();
-        return TouchedOffChainSteps(objectId).Select(t => t.ProcessId).Distinct().ToList();
-    }
+    public List<string> TouchedOffChain(string objectId) =>
+        TouchedOffChainSteps(objectId).Select(t => t.ProcessId).Distinct().ToList();
 
     /// <summary>
     /// Détail de <see cref="TouchedOffChain"/> (E9) : pour chaque processus touché, les étapes où l'objet arrive, sinon le

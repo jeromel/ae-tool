@@ -5,6 +5,7 @@ import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
 import { Kind, Lit, Selection, flowPill, flowTag, key, lit, stillThere } from '../lineage-selection';
 import { Measure, canvasMeasure, fitLabel } from '../label-fit';
+import { serverWord } from '../chains-reading';
 
 interface Role { appId: string; appName: string; role: string; catalogue: boolean; }
 interface Attribute { name: string; nature: string | null; sourceApplication: string | null; sourceTable: string | null; sourceField: string | null;
@@ -106,7 +107,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
     @if (error()) { <div class="error">{{ error() }}</div> }
     @if (lineage(); as l) {
       <h1>{{ l.focus.kind === 'donnee' ? 'Parcours de la donnée' : 'Parcours' }} : {{ l.focus.name }}</h1>
-      <p class="lead">{{ l.focus.typeLabel }}.
+      <p class="lead">{{ word(l.focus.typeLabel) }}.
         @switch (l.focus.kind) {
           <!-- Lecteur « métier » : le chapeau ne cite que ce que l'écran montre ; le bandeau dit ce qui manque (Camille, 27/11, §1). -->
           @case ('donnee') { @if (session.business()) { Où elle vit et par quels flux elle passe d'une application à l'autre. } @else { Où elle vit, par quels flux elle circule, par quelles étapes techniques chacun passe, et qui y accède. } }
@@ -321,6 +322,8 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
   `,
 })
 export class LineagePage {
+  /** « Nœud » se dit « Serveur » (revue du 28/11). */
+  word = serverWord;
   readonly api = inject(Api);
   readonly session = inject(Session);
   private route = inject(ActivatedRoute);
@@ -427,7 +430,7 @@ export class LineagePage {
       }
       case 'hote': {
         const h = l.hosts.find((x) => x.id === s.id); if (!h) return null;
-        return { id: h.id, title: h.name, kind: h.typeLabel, object: true,
+        return { id: h.id, title: h.name, kind: serverWord(h.typeLabel), object: true,
           props: [['Usage dans ce parcours', USAGE[h.usage] ?? h.usage], ['Lieu', v(h.location)], ['Logiciels', h.details.join(', ') || '–']],
           linksTitle: 'Applications', links: h.appIds.filter((a) => l.applications.some((x) => x.id === a)).map((a): PanelLink => ({ label: 'Héberge ' + name(a), kind: 'application', id: a })),
           list: h.files.map((f) => 'Fichiers : ' + f) };
@@ -733,7 +736,7 @@ export class LineagePage {
       const hostBox = new Map<string, Box>();
       hosts.forEach((hst, i) => {
         const sub = [USAGE[hst.usage] ?? hst.usage, hst.kind === 'partage' ? 'partage' : null, hst.details[0] ?? null].filter(Boolean).join(' · ');
-        hostBox.set(hst.id, box({ id: hst.id, kind: 'hote', x: pos[i].x, y: pos[i].y, w, h, title: fit(hst.name, w - 18), sub: fit(sub, w - 18, 11), full: `${hst.name} (${hst.typeLabel})`,
+        hostBox.set(hst.id, box({ id: hst.id, kind: 'hote', x: pos[i].x, y: pos[i].y, w, h, title: fit(hst.name, w - 18), sub: fit(sub, w - 18, 11), full: `${hst.name} (${serverWord(hst.typeLabel)})`,
           // Bordure épaisse : l'objet regardé seulement (règle 4) ; les serveurs de la chaîne sont allumés par la sélection.
           dashed: hst.usage === 'transit', strong: hst.id === l.focus.id }));
       });

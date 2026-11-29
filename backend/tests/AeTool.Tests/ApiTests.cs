@@ -88,6 +88,39 @@ public static class ApiTests
             Equal("ITSM-SUITE", server.GetJson("/api/objects/id-itsm").GetProperty("brief").GetProperty("name").GetString(), "nom de l'objet importé");
         });
 
+        // Revue de navigation du 28/11 (porte F3) : chaque écran à adresse ouvert avec un objet de chaque type d'Hydréane, par
+        // les appels que fait l'interface. Une route qui casse pour un type se voit au build.
+        Test("revue de navigation : chaque écran s'ouvre avec un objet de chaque type, sans erreur (F3)", () =>
+        {
+            var dir = ExampleDatasetTests.Locate();
+            if (dir is null) return;
+            using var server = new Server();
+            var xml = new StringContent(File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml")));
+            Equal(HttpStatusCode.OK, server.Client.PostAsync("/api/import/archimate", xml).GetAwaiter().GetResult().StatusCode, "import");
+            var failures = new List<string>();
+            void Open(string path)
+            {
+                var r = server.Client.GetAsync(path).GetAwaiter().GetResult();
+                if (r.StatusCode != HttpStatusCode.OK) failures.Add($"{(int)r.StatusCode} {path}");
+            }
+            foreach (var path in new[] { "/api/summary", "/api/metamodel", "/api/chaines", "/api/projects", "/api/portfolio", "/api/objects?limit=50" }) Open(path);
+            var objects = server.GetJson("/api/objects?limit=5000").GetProperty("items").EnumerateArray()
+                .GroupBy(o => o.GetProperty("typeKey").GetString()).Select(g => g.First()).ToList();
+            True(objects.Count > 30, $"un objet par type : {objects.Count} types");
+            foreach (var o in objects)
+            {
+                var id = o.GetProperty("id").GetString()!;
+                var card = server.GetJson($"/api/objects/{id}");
+                if (card.GetProperty("lineage").GetBoolean()) Open($"/api/parcours/{id}");
+                Open($"/api/analysis/impact/{id}?depth=3&direction=tous");
+                Open($"/api/chaines/impact/{id}");
+                var type = o.GetProperty("typeKey").GetString();
+                if (o.GetProperty("layer").GetString() == "transformation" && type == "projet") Open($"/api/projects/{id}");
+            }
+            foreach (var p in server.GetJson("/api/chaines").GetProperty("processes").EnumerateArray()) Open($"/api/processus/{p.GetProperty("id").GetString()}");
+            Equal("", string.Join(" ; ", failures), "aucun écran ne casse");
+        });
+
         // Anomalie du 28/11 (B1 à B3) : « Voir le parcours » depuis la fiche. La fiche dit si le parcours a un sens, et le
         // parcours d'un objet métier suit les objets de données qui le réalisent.
         Test("fiche → « Voir le parcours » : proposé seulement s'il a un sens, et le parcours d'un objet métier n'est pas vide (B1 à B3)", () =>

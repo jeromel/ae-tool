@@ -87,6 +87,11 @@ export function touchedSummary(name: string, typeLabel: string, steps: number, c
   return `${name} · ${typeLabel} — touche ${steps} ${steps > 1 ? 'étapes' : 'étape'} dans ${chains} ${chains > 1 ? 'chaînes' : 'chaîne'}${off ? ` et ${off}` : ''}.`;
 }
 
+/** « Nœud » (concept ArchiMate) se dit « Serveur » à l'écran, comme la couche et la recherche le disent (E8, revue du 28/11). */
+export function serverWord(typeLabel: string): string {
+  return typeLabel === 'Nœud' ? 'Serveur' : typeLabel;
+}
+
 /** Nom du type dans le résumé d'impact (E8) : un objet lu en couche Serveurs est un « Serveur », comme la couche et la recherche le disent. */
 export function impactTypeLabel(layer: string | null, typeLabel: string): string {
   return layer === 'serveurs' ? 'Serveur' : typeLabel;
