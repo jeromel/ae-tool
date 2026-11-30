@@ -22,7 +22,8 @@ les faits, trois choses gardent pourtant Archi maître (code lu sur `main`, `504
 - **Une seule transcodification existe, et elle est vers Archi.** `Metamodel.Transcoding` est unique, et le nom Archi
   d'une propriété est un champ de la propriété (`ArchiPropertyName`). Une seconde correspondance demanderait du code.
 
-La mécanique de correspondance, elle, existe déjà et couvre la moitié du tableau de la fiche (`Transcoding.cs`) :
+La mécanique de correspondance, elle, existe déjà et couvre la moitié du tableau de la fiche (`Transcoding.cs` ; faits
+d'Emmett, `shared/notes/note-faits-ev12-emmett.md`) :
 
 | Cas de la fiche | Déjà dans le code |
 |---|---|
@@ -30,6 +31,7 @@ La mécanique de correspondance, elle, existe déjà et couvre la moitié du tab
 | Type + propriété → type | `ElementRule.WhenProperty` / `WhenValue` ✓ |
 | Type → type + propriété (export) | `ExportElement` rend le discriminant (`ExportChoice.Extra`) ✓ |
 | Relation à relation selon les types reliés | `RelationRule.SourceTypeKey` / `TargetTypeKey`, la plus contrainte gagne ✓ |
+| Verbe selon les types reliés | le verbe appartient au type de relation de l'outil : un verbe de plus, c'est un type de relation de plus et une règle contrainte ✓ |
 | Plusieurs concepts vers un type, aller-retour sans perte | `ArchObject.ArchimateType` garde le concept d'origine ✓ |
 | Type sans équivalent | concept de repli et marqueur `ae:type` ✓ |
 | Changer les règles sans retyper en silence | `Reclassify` avec simulation ✓ |
@@ -81,7 +83,8 @@ verrouillé ici parce qu'il vient d'Archi. Seules restent maîtrisées ailleurs 
 
 Une transposition se décrit, s'exporte et s'importe avec le métamodèle, sans code (M5). Une seconde transposition au
 format `archimate` ne demande aucune ligne de code. Un nouveau format en demande, sous la forme d'un adaptateur comme
-dans la 005.
+dans la 005. Un verbe qui change selon les types reliés est un type de relation de plus, avec sa règle contrainte :
+aucun mécanisme nouveau.
 
 ### 4. Ce qu'une transposition ne fait pas
 
@@ -107,8 +110,10 @@ Comme le rapprochement de la 005 :
    entre les deux types qu'elle relie. Une propriété peut n'avoir aucune règle, et une valeur peut manquer dans la table.
    À l'export, un type sans équivalent part en concept de repli.
 2. **Appliquer** est explicite, et passe par la validation (M6) :
-   - au **premier import** d'un modèle, les objets entrent à l'état « Proposé ». La validation en lot d'EV-11 les fait
-     passer ;
+   - au **premier import** d'un modèle, les objets entrent à l'état que fixe le réglage existant
+     `Settings.ArchiImportStatus`. Sa valeur par défaut passe de « Validé » à « Proposé », et la validation en lot
+     d'EV-11 les fait passer. Un administrateur qui le règle sur « Validé » le décide explicitement, et le journal le
+     dit ;
    - au **réimport**, un changement sur un objet validé le renvoie à « Proposé » (`Validation.AfterChange`, l'auteur
      étant l'import). Un changement de relation suit la décision du 29/11 (voie a) ;
    - un objet absent du fichier **n'est plus archivé d'office** : il figure dans la liste « disparaît », et
@@ -157,6 +162,9 @@ Comme le rapprochement de la 005 :
 - **Les écrans et analyses ne changent pas** : ils lisent des rôles (002), jamais des clés de types ni des concepts.
   EV-06, EV-10 et la carte des capacités ne sont pas à reprendre, pourvu que les types de la méthode portent les mêmes
   rôles que les types qu'ils remplacent.
+- **Couples permis** : `AllowedPairs` est vide sur tous les types de relations. Le temps A le remplit pour les types de
+  la méthode (quartier dans zone, bloc dans quartier, application affectée au bloc, application réalisant une
+  capacité). C'est ce qui permet à la création en deux gestes de proposer la bonne relation.
 - **Contrôles nouveaux** (`Check`) : bloc hors quartier, quartier hors zone, niveau de capacité en désaccord avec l'arbre.
 - **Coût** ≈ 110 à 170 k tokens, en trois temps :
 
@@ -174,10 +182,10 @@ Comme le rapprochement de la 005 :
 - ◐ [blind_spot] **Tant que C n'est pas livré, Archi reste maître en pratique** (014 et 015 dans le code). Pendant ce
   temps, un objet créé par le guide puis exporté devient un objet d'Archi au réimport, et se verrouille. C'est le
   comportement actuel, il est connu. Il faut seulement ne pas annoncer « l'outil est maître » avant C.
-- ◐ [blind_spot] **L'état de validation des objets déjà importés d'Archi** est à constater par Emmett. L'import ne
-  pose aucun état, donc ces objets gardent l'état par défaut. Si ce sont des brouillons, C les fait passer à « Validé »
-  à la reprise (ils étaient validés de fait, puisque Archi faisait foi), et la reprise le journalise.
-- ~ [contestable] **Le premier import en « Proposé »** charge le valideur de 426 objets. C'est le prix de M6, et la
+- Les objets déjà importés d'Archi sont « Validé » (valeur par défaut de `ArchiImportStatus`). Ils n'ont donc pas à
+  être repris : la règle 5 ne s'applique qu'aux imports suivants.
+- ~ [contestable] **Le premier import en « Proposé »** charge le valideur de quelque 440 objets (443 éléments sur
+  Hydréane). C'est le prix de M6, et la
   validation en lot d'EV-11 le rend supportable. Si le PO préfère qu'un administrateur importe directement à l'état
   « Validé », c'est un réglage de l'import, pas une autre architecture.
 
@@ -187,8 +195,10 @@ Comme le rapprochement de la 005 :
   l'a écartée le 30/11.
 - **Des types déduits de leurs voisins** : voir le point 4. Cela rend l'import dépendant de l'ordre, et le retypage non
   local.
-- **Faire de chaque sous-type un type** (machine virtuelle, poste, partage…) : cela défait la 009, double les types de
-  l'infrastructure, et casse le comptage de la CMDB. Ce que l'utilisateur voit (M1) s'obtient par la création.
+- ~ **Faire de chaque sous-type un type** (machine virtuelle, grappe, poste…) : le mécanisme le permet sans code
+  (règle `Node` + `asset.subtype`), mais cela défait la 009 et multiplie les types de l'infrastructure pour aucune
+  règle propre. Ce que l'utilisateur voit (M1) s'obtient par la création. Un sous-type qui gagne des règles propres
+  devient un type par simple réglage.
 - **Une table d'identifiants par transposition dès maintenant** : Archi partage nos identifiants, et aucun autre
   format ne sert en aller-retour. On paierait une migration pour un besoin qui n'existe pas encore.
 - **Une transposition écrite en code** (une classe par métamodèle) : M5 exige qu'elle se décrive sans code, et la
