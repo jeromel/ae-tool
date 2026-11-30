@@ -20,8 +20,9 @@ public static class ExampleDatasetTests
             archi = ArchimateExchange.Import(s, repo);
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
-            Equal(443, repo.ActiveObjects.Count(), "objets"); // + « Emprise des réseaux concernés » (répétition DICT, 29/11)
-            Equal(972, repo.ActiveRelationships.Count(), "relations"); // +8 réalisations (H1, H2), +2 accès à l'emprise (29/11)
+            // EV-13 : DICT approfondi selon IMG_1814 (+35 éléments : 5 phases, 9 étapes, 8 services, 10 données, 3 acteurs).
+            Equal(478, repo.ActiveObjects.Count(), "objets");
+            Equal(1035, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -74,31 +75,75 @@ public static class ExampleDatasetTests
             Equal(0, g.Touched(vm).Count, "aucune étape de chaîne");
             string Read(TouchedProcess t) => g.OffChain.Single(p => p.Id == t.ProcessId).Name + (t.StepName is null ? "" : " › " + t.StepName)
                 + " via " + string.Join(",", t.Via.Select(v => v.Name));
-            Equal("Programmer le renouvellement des réseaux via ATLAS SIG ; Répondre à une déclaration de travaux › Localiser les réseaux concernés via ATLAS SIG",
-                string.Join(" ; ", g.TouchedOffChainSteps(vm).Select(Read)), "DICT : l'étape Localiser s'arrête, via ATLAS SIG");
+            // EV-13 : une phase n'est pas une étape, l'impact descend à l'étape (Localiser est devenue « Pré-analyse automatique »).
+            Equal("Programmer le renouvellement des réseaux via ATLAS SIG ; Répondre à une déclaration de travaux › Pré-analyse automatique via ATLAS SIG",
+                string.Join(" ; ", g.TouchedOffChainSteps(vm).Select(Read)), "DICT : l'étape de pré-analyse s'arrête, via ATLAS SIG");
             Equal(2, g.TouchedOffChain(vm).Count, "2 processus hors chaîne touchés");
             var dictExpress = repo.ActiveObjects.Single(o => o.Name == "DICT Express").Id;
-            Equal("Recevoir la déclaration,Rédiger la réponse,Envoyer la réponse",
+            Equal("Contrôle administratif,Affectation au secteur,Enrichissement technique,Validation finale",
                 string.Join(",", g.TouchedOffChainSteps(dictExpress).Where(t => t.StepName is not null).Select(t => t.StepName)), "une application : ses étapes, sans chemin");
         });
-        Test("jeu Hydréane, EV-06 : processus DICT en quatre étapes, qui, données avec le sens, applications (C7)", () =>
+        Test("jeu Hydréane, EV-13 : DICT en 5 phases et 13 étapes, ordre des phases tiré des étapes, qui, données avec le sens, outils (C7)", () =>
         {
-            var dict = new StepGrid(repo).ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux");
-            True(dict.Ordered, "ordre par déclenchement");
-            Equal("Recevoir la déclaration,Localiser les réseaux concernés,Rédiger la réponse,Envoyer la réponse", string.Join(",", dict.Columns.Select(c => c.Name)), "4 étapes");
-            var rediger = dict.Columns.Single(c => c.Name == "Rédiger la réponse");
-            Equal("Chef de projet travaux", string.Join(",", rediger.Layers[StepGrid.Who].Select(w => w.Name)), "qui");
-            Equal("Emprise des réseaux concernés (lu),Réponse à la déclaration de travaux (écrit),Tronçon de canalisation (lu)", string.Join(",", rediger.Layers[StepGrid.Data].Select(d => $"{d.Name} ({d.Via})").Order(StringComparer.Ordinal)), "C7 : réponse écrite à l'étape Rédiger, emprise lue (répétition DICT)");
-            var localiserData = dict.Columns.Single(c => c.Name == "Localiser les réseaux concernés").Layers[StepGrid.Data];
-            True(localiserData.Any(d => d.Name == "Emprise des réseaux concernés" && d.Via == "écrit"), "répétition DICT : l'étape 2 écrit l'emprise");
-            Equal("DICT Express", string.Join(",", rediger.Layers[StepGrid.Applications].Select(a => a.Name)), "application");
-            var localiser = dict.Columns.Single(c => c.Name == "Localiser les réseaux concernés").Layers[StepGrid.Applications];
-            Equal("ATLAS SIG", string.Join(",", localiser.Select(a => a.Name)), "ATLAS SIG, directement (le service mène à la même application)");
+            var g = new StepGrid(repo);
+            var dict = g.ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux");
+            True(dict.Ordered && dict.HasPhases && dict.Top, "ordre complet, phases, processus de tête");
+            Equal("Réception et intégration,Traitement et planification,Validation et envoi,Intervention terrain,Clôture et archivage",
+                string.Join(",", dict.Columns.Select(c => c.Name)), "5 phases, dans l'ordre de leur première étape (risque 3)");
+            Equal("4,4,2,2,1", string.Join(",", dict.Columns.Select(c => c.Steps.Count)), "13 étapes");
+            True(dict.Columns.All(c => c.Kind == "phase"), "une colonne de phase");
+            var steps = dict.Columns.SelectMany(c => c.Steps).ToList();
+            Equal("Réception de la déclaration,Collecte des documents,Intégration du dossier,Pré-analyse automatique", string.Join(",", dict.Columns[0].Steps.Select(s => s.Name)), "phase 1");
+            var valider = steps.Single(c => c.Name == "Validation finale");
+            Equal("Coordinateur réseau", string.Join(",", valider.Layers[StepGrid.Who].Select(w => w.Name)), "qui");
+            Equal("Dossier enrichi (lu),Dossier validé (écrit)", string.Join(",", valider.Layers[StepGrid.Data].Select(d => $"{d.Name} ({d.Via})").Order(StringComparer.Ordinal)), "C7 : la donnée lue de l'étape d'avant, la donnée produite");
+            Equal("DICT Express via Gestion des dossiers", string.Join(",", valider.Layers[StepGrid.Applications].Select(a => $"{a.Name} via {a.Via}")), "l'outil par sa fonction (service applicatif)");
+            Equal("Agent réseau,Entreprise de travaux", string.Join(",", steps.Last().Layers[StepGrid.Who].Select(w => w.Name)), "« Agent + Tiers »");
+            Equal("", string.Join(",", steps[1].Layers[StepGrid.Who].Select(w => w.Name)), "traitement automatique : aucun acteur, vide (P4)");
+            var pre = steps.Single(c => c.Name == "Pré-analyse automatique");
+            Equal("ATLAS SIG via Consultation de la cartographie", string.Join(",", pre.Layers[StepGrid.Applications].Select(a => $"{a.Name} via {a.Via}")), "ATLAS SIG par le service");
+            True(pre.Layers[StepGrid.Data].Any(d => d.Name == "Emprise des réseaux concernés" && d.Via == "écrit"), "répétition DICT : la pré-analyse écrit l'emprise");
             // Note de Haussman du 28/11, §4 bis : DICT Express a un hébergement, chez son éditeur (logiciel en service).
             var hosting = new HostedApplications(repo);
             var editeur = repo.ActiveObjects.Single(o => o.Name == "Hébergement éditeur DICT Express").Id;
             True(hosting.IsHost(editeur), "l'hébergement de l'éditeur est un serveur");
             Equal("DICT Express", string.Join(",", hosting.Of(editeur).Select(id => repo.Objects[id].Name)), "il héberge DICT Express");
+        });
+        Test("jeu Hydréane, EV-13 : une phase agrège ses étapes, entre et sort sans l'interne (risques 1 et 2 de Colbert)", () =>
+        {
+            var dict = new StepGrid(repo).ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux");
+            string Data(StepColumn c) => string.Join(",", c.Layers[StepGrid.Data].Select(d => $"{d.Name} ({d.Via})"));
+            Equal("Emprise des réseaux concernés (écrit),Tronçon de canalisation (lu)", Data(dict.Columns[0]), "phase 1 : l'emprise sort, le tronçon entre ; déclaration, pièces et dossier intégré restent internes");
+            Equal("Dossier enrichi (écrit),Emprise des réseaux concernés (lu)", Data(dict.Columns[1]), "phase 2 : l'emprise entre, le dossier enrichi sort");
+            Equal("Guichet unique", string.Join(",", dict.Columns[0].Layers[StepGrid.Who].Select(w => w.Name)), "qui de la phase 1 : la réunion");
+            Equal("Agent réseau,Gestionnaire des déclarations", string.Join(",", dict.Columns[1].Layers[StepGrid.Who].Select(w => w.Name)), "qui de la phase 2, sans doublon");
+            Equal("ATLAS SIG,Bus d'intégration,Messagerie collaborative,Plateforme d'échanges de fichiers",
+                string.Join(",", dict.Columns[0].Layers[StepGrid.Applications].Select(a => a.Name)), "outils de la phase 1");
+        });
+        Test("jeu Hydréane, EV-13 : tâches des étapes, 5 ruptures déclarées sur les enchaînements, numérotées dans l'ordre", () =>
+        {
+            var g = new StepGrid(repo);
+            var steps = g.ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux").Columns.SelectMany(c => c.Steps).ToList();
+            Equal(13, steps.Count, "13 étapes");
+            Equal(39, steps.Sum(s => s.Tasks.Count), "3 tâches par étape");
+            Equal("Localisation de l'emprise|Calcul de proximité réseau|Détection des zones sensibles", string.Join("|", steps[3].Tasks), "tâches de la pré-analyse, une par ligne");
+            Equal(12, steps.Count(s => s.Next is not null), "12 passages");
+            True(steps.Last().Next is null, "la dernière étape n'a pas de suite");
+            Equal("1 Collecte → intégration (2>3) ; 2 Intégration → dossier (4>5) ; 3 Dossier → agenda (8>9) ; 4 Dossier → terrain (10>11) ; 5 Terrain → clôture (12>13)",
+                string.Join(" ; ", steps.Select((s, i) => (s, i)).Where(x => x.s.Next?.Rupture is not null)
+                    .Select(x => $"{x.s.Next!.Number} {x.s.Next.Rupture} ({x.i + 1}>{x.i + 2})")), "P1 : les 5 ruptures de l'image");
+            True(steps.All(s => s.Next?.Rupture is null || !string.IsNullOrEmpty(s.Next.Reason)), "P3 : chaque rupture dit sa raison");
+            Equal(steps[1].Id, steps[0].Next!.To, "le passage mène à l'étape suivante");
+        });
+        Test("jeu Hydréane, EV-13 : seuls les processus de tête sont listés ; une phase s'ouvre depuis son processus (risque 5)", () =>
+        {
+            var g = new StepGrid(repo);
+            Equal(5, g.ProcessViews.Count(v => !v.Top), "les 5 phases du DICT ont leur vue, hors liste");
+            Equal(1, g.ProcessViews.Count(v => v.Top && v.Name == "Répondre à une déclaration de travaux"), "le DICT est de tête");
+            True(g.ProcessViews.Where(v => !v.Top).All(v => v.Columns.All(c => c.Steps.Count == 0)), "une phase montre ses étapes");
+            var phase = g.Process(repo.ActiveObjects.Single(o => o.Name == "Validation et envoi").Id)!;
+            Equal("Validation finale,Envoi de la réponse", string.Join(",", phase.Columns.Select(c => c.Name)), "la phase : ses étapes");
+            Equal("Répondre à une déclaration de travaux › Validation et envoi", string.Join(" ; ", phase.Places.Select(x => $"{x.ParentName} › {x.ColumnName}")), "la phase dit son processus");
         });
         Test("jeu Hydréane, EV-06 : un processus sur son écran, ses étapes ou une colonne, et où il se place (revue §4.5)", () =>
         {
@@ -106,11 +151,11 @@ public static class ExampleDatasetTests
             string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name).Id;
             string Places(ProcessDetail p) => string.Join(" ; ", p.Places.Select(x => $"{x.ParentName} › {x.ColumnName}" + (x.Via is null ? "" : $" via {x.Via}")));
             var dict = g.Process(Id("Répondre à une déclaration de travaux"))!;
-            True(dict.HasSteps && dict.Columns.Count == 4, "DICT : ses 4 étapes");
+            True(dict.HasSteps && dict.Columns.Count == 5, "DICT : ses 5 phases");
             Equal("", Places(dict), "DICT ne fait partie d'aucune chaîne");
             True(dict.OffChain is not null, "DICT : hors chaîne");
-            var step = g.Process(Id("Rédiger la réponse"))!;
-            Equal("Répondre à une déclaration de travaux › Rédiger la réponse", Places(step), "une étape de processus dit son processus");
+            var step = g.Process(Id("Validation finale"))!;
+            Equal("Validation et envoi › Validation finale", Places(step), "une étape de processus dit sa phase");
             var fuite = g.Process(Id("Intervenir sur une fuite"))!;
             True(!fuite.HasSteps && fuite.Columns.Count == 1 && fuite.Columns[0].Id == fuite.Id, "sans étapes : une seule colonne, le processus");
             // CH10, voie (a) : « Intervenir sur une fuite » réalise « Réparer les fuites », qui ne sert que l'étape Intervenir.
@@ -125,7 +170,7 @@ public static class ExampleDatasetTests
             var dict = g.Process(Id("Répondre à une déclaration de travaux"))!;
             Equal("Réponse aux déclarations de travaux", Read(dict.Services), "rend le service (réalisation)");
             Equal("Répondre aux déclarations de travaux (Gérer le patrimoine et les travaux)", Read(dict.Capabilities), "C15 : la capacité et son domaine");
-            Equal("Réception d'une déclaration de travaux (Recevoir la déclaration)", Read(dict.Triggers), "E11 : l'événement déclenche la première étape");
+            Equal("Réception d'une déclaration de travaux (Réception de la déclaration)", Read(dict.Triggers), "E11 : l'événement déclenche la première étape");
             var fuite = g.Process(Id("Intervenir sur une fuite"))!;
             Equal("Réparer les fuites (Distribuer l'eau)", Read(fuite.Capabilities), "CH10 : réalise Réparer les fuites");
         });
@@ -133,10 +178,12 @@ public static class ExampleDatasetTests
         {
             var dict = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
             string Read(StepColumn c) => string.Join(", ", c.Layers[StepGrid.Servers].Select(i => i.ViaKind == StepGrid.HostingUnknown ? $"inconnu ({i.Via})" : $"{i.Name} ({i.Via})"));
-            Equal("Recevoir la déclaration : hébergé chez l'éditeur (DICT Express) | Localiser les réseaux concernés : VM-SIG-01 (ATLAS SIG) | Rédiger la réponse : hébergé chez l'éditeur (DICT Express) | Envoyer la réponse : hébergé chez l'éditeur (DICT Express)",
-                string.Join(" | ", dict.Columns.Select(c => c.Name + " : " + Read(c))), "C16");
-            var editeur = dict.Columns[0].Layers[StepGrid.Servers].Single();
+            // EV-13 : les cartes sont les phases ; la ligne Serveurs d'une phase réunit celle de ses étapes.
+            Equal("Validation et envoi : VM-GED-01 (Courrier & parapheur), hébergé chez l'éditeur (DICT Express)",
+                "Validation et envoi : " + Read(dict.Columns[2]), "C16 : la phase 3");
+            var editeur = dict.Columns[2].Layers[StepGrid.Servers].Single(i => i.ViaKind == StepGrid.HostedByVendor);
             Equal("Hébergement éditeur DICT Express", repo.Objects[editeur.Id].Name, "le lien mène au nœud d'hébergement modélisé");
+            Equal("VM-SIG-01 (ATLAS SIG)", string.Join(",", dict.Columns[0].Layers[StepGrid.Servers].Where(i => i.Via == "ATLAS SIG").Select(i => $"{i.Name} ({i.Via})")), "C16 : ATLAS SIG sur VM-SIG-01, phase 1");
             var renouv = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Programmer le renouvellement des réseaux").Id)!;
             Equal("VM-SIG-01 (ATLAS SIG), hébergé chez l'éditeur (PATRIMO), inconnu (MODHYD)", Read(renouv.Columns.Single()), "serveur, SaaS sans nœud, hébergement inconnu");
             Equal("", renouv.Columns.Single().Layers[StepGrid.Servers][1].Id, "SaaS sans nœud modélisé : rien à ouvrir");
@@ -148,7 +195,8 @@ public static class ExampleDatasetTests
             foreach (var p in g.OffChain)
             {
                 var detail = g.Process(p.Id)!;
-                foreach (var col in detail.Columns)
+                // EV-13 : l'impact descend aux étapes d'une phase, comme l'écran de la phase les montre.
+                foreach (var col in detail.Columns.SelectMany(c => c.Steps.Count > 0 ? c.Steps : new List<StepColumn> { c }))
                 {
                     var step = detail.HasSteps ? col.Id : null;
                     bool Seen(string objectId) => g.TouchedOffChainSteps(objectId).Any(t => t.ProcessId == p.Id && t.StepId == step);
@@ -160,18 +208,13 @@ public static class ExampleDatasetTests
         });
         Test("jeu Hydréane, EV-06 : une étape servie seulement par un service applicatif est touchée par le serveur de l'application (I2)", () =>
         {
-            // Dans Hydréane, Localiser est servi par ATLAS SIG directement et par « Consultation de la cartographie » : le
-            // service redouble le lien direct. On retire le lien direct, dans une copie : il ne reste que le service.
-            var xml = File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"));
-            var direct = xml.Split('\n').Single(l => l.Contains("identifier=\"id-hyd-r-dict-sert-localiser-a2c81e\""));
-            var copy = new Repository();
-            using (var s2 = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml.Replace(direct + "\n", "")))) ArchimateExchange.Import(s2, copy);
-            var g = new StepGrid(copy);
-            var localiser = g.ProcessViews.Single(v => v.Name == "Répondre à une déclaration de travaux").Columns.Single(c => c.Name == "Localiser les réseaux concernés");
-            Equal("ATLAS SIG via le service", string.Join(", ", localiser.Layers[StepGrid.Applications].Select(a => $"{a.Name} via le {a.ViaKind}")), "l'écran : ATLAS SIG par le service seulement");
-            var vm = copy.ActiveObjects.Single(o => o.Name == "VM-SIG-01").Id;
-            True(g.TouchedOffChainSteps(vm).Any(t => t.StepName == "Localiser les réseaux concernés"), "I2 : l'impact de VM-SIG-01 touche Localiser");
-            True(g.TouchedOffChainSteps(copy.ActiveObjects.Single(o => o.Name == "ATLAS SIG").Id).Any(t => t.StepName == "Localiser les réseaux concernés"), "I2 : l'impact d'ATLAS SIG aussi");
+            // EV-13 : la pré-analyse (ancienne Localiser) n'est plus servie que par « Consultation de la cartographie ».
+            var g = new StepGrid(repo);
+            var pre = g.ProcessViews.Single(v => v.Name == "Répondre à une déclaration de travaux").Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Pré-analyse automatique");
+            Equal("ATLAS SIG via le service", string.Join(", ", pre.Layers[StepGrid.Applications].Select(a => $"{a.Name} via le {a.ViaKind}")), "l'écran : ATLAS SIG par le service seulement");
+            var vm = repo.ActiveObjects.Single(o => o.Name == "VM-SIG-01").Id;
+            True(g.TouchedOffChainSteps(vm).Any(t => t.StepName == "Pré-analyse automatique"), "I2 : l'impact de VM-SIG-01 touche la pré-analyse");
+            True(g.TouchedOffChainSteps(repo.ActiveObjects.Single(o => o.Name == "ATLAS SIG").Id).Any(t => t.StepName == "Pré-analyse automatique"), "I2 : l'impact d'ATLAS SIG aussi");
         });
         Test("jeu Hydréane, EV-06 : une chaîne sans étapes range ses colonnes dans l'ordre alphabétique français (E6)", () =>
         {

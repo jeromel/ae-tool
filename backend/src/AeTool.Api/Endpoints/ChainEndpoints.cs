@@ -22,7 +22,8 @@ public static class ChainEndpoints
             {
                 g.ServersAvailable, g.NatureKnown, Layers = StepGrid.LayerKeys.Where(k => k != StepGrid.Servers || g.ServersAvailable),
                 Domains = domains, DomainOf = caps.ToDictionary(c => c, g.Top),
-                g.Chains, Processes = g.ProcessViews, g.OffChain,
+                // Seuls les processus de tête sont listés ; une phase s'ouvre depuis son processus (EV-13, risque 5 de Colbert).
+                g.Chains, Processes = g.ProcessViews.Where(p => p.Top), g.OffChain,
             };
         }));
 

@@ -8,13 +8,33 @@ public sealed record StepItem(string Id, string Name, string TypeLabel, string? 
 }
 
 /// <summary>Une colonne : une étape (chaîne ou processus), ou une capacité quand la chaîne n'a pas d'étapes.</summary>
-public sealed record StepColumn(string Id, string Name, string Kind, List<StepItem> Capabilities, Dictionary<string, List<StepItem>> Layers);
+public sealed record StepColumn(string Id, string Name, string Kind, List<StepItem> Capabilities, Dictionary<string, List<StepItem>> Layers)
+{
+    /// <summary>Tâches d'une étape de processus (`processus.taches`, une par ligne) ; vide sinon (EV-13).</summary>
+    public List<string> Tasks { get; init; } = new();
+    /// <summary>Passage vers l'étape suivante (enchaînement), avec sa rupture si l'architecte l'a déclarée ; null en fin ou hors ordre.</summary>
+    public StepPassage? Next { get; init; }
+    /// <summary>Phase (EV-13) : ses étapes, dans l'ordre ; la colonne elle-même agrège ce qu'elles portent. Vide pour une étape.</summary>
+    public List<StepColumn> Steps { get; init; } = new();
+}
+
+/// <summary>
+/// Passage d'une étape à la suivante (EV-13, structure de Colbert) : la relation d'enchaînement, et la rupture déclarée sur
+/// elle (`rupture` : le nom court, `rupture.raison`). <c>Number</c> : rang de la rupture dans le processus, à partir de 1.
+/// </summary>
+public sealed record StepPassage(string RelationId, string To, string? Rupture, string? Reason, int? Number);
 
 /// <summary>Une chaîne de valeur : ses colonnes dans l'ordre du modèle, et la colonne « Toute la chaîne » s'il y en a une.</summary>
 public sealed record ChainView(string Id, string Name, bool HasSteps, bool Ordered, List<StepColumn> Columns, StepColumn? Whole);
 
 /// <summary>Un processus découpé en étapes (niveau 2) : ses étapes en colonnes, lignes Qui, Données (avec le sens) et Applications.</summary>
-public sealed record ProcessView(string Id, string Name, bool Ordered, List<StepColumn> Columns);
+public sealed record ProcessView(string Id, string Name, bool Ordered, List<StepColumn> Columns)
+{
+    /// <summary>Processus de tête : ni phase ni étape d'un autre processus. Seuls ceux-là sont listés (risque 5 de Colbert).</summary>
+    public bool Top { get; init; } = true;
+    /// <summary>Vrai si au moins une colonne est une phase (EV-13) : la vue en couloirs a alors une bande de phases.</summary>
+    public bool HasPhases => Columns.Any(c => c.Steps.Count > 0);
+}
 
 /// <summary>
 /// Où se place un processus : une étape de chaîne (<c>Via</c> : la sous-capacité par laquelle il y descend, null s'il y est
@@ -63,6 +83,8 @@ public sealed class StepGrid
     public const string Capacities = "capacites", Processes = "processus", Applications = "applications", Servers = "serveurs", Projects = "projets";
     public const string Who = "qui", Data = "donnees";
     public const string NatureProperty = "capacite.nature";
+    /// <summary>EV-13 : tâches d'une étape (une par ligne), rupture déclarée sur un enchaînement et sa raison.</summary>
+    public const string TasksProperty = "processus.taches", RuptureProperty = "rupture", RuptureReasonProperty = "rupture.raison";
     /// <summary>Origine d'une application (`asset.origin`) ; « SaaS » : elle tourne chez son éditeur.</summary>
     public const string OriginProperty = "asset.origin";
     /// <summary>Ligne Serveurs d'un processus : <c>ViaKind</c> d'une application hébergée chez son éditeur, ou sans hébergement connu.</summary>
@@ -175,12 +197,29 @@ public sealed class StepGrid
         Chains.Sort((a, b) => a.HasSteps != b.HasSteps ? (a.HasSteps ? -1 : 1) : Text.Order.Compare(a.Name, b.Name));
 
         // Niveau 2 : les processus découpés en étapes (sous-processus composés, ordre par déclenchement).
+        // EV-13 (structure de Colbert) : un enfant qui a lui-même des étapes est une phase. L'ordre est celui des étapes de
+        // toutes les phases ; une phase vient à la place de sa première étape (les enchaînements relient les étapes, jamais
+        // les phases). L'ordre n'est complet que si les étapes s'enchaînent et que chaque phase en couvre une suite continue.
         foreach (var p in _repo.ActiveObjects.Where(o => Is(o.Id, _processes)).OrderBy(o => o.Name, Text.Order))
         {
-            var steps = Children(p.Id, _processes).ToList();
-            if (steps.Count == 0) continue;
-            var (ordered, isOrdered) = Order(steps);
-            ProcessViews.Add(new ProcessView(p.Id, p.Name, isOrdered, ordered.Select(ProcessColumn).ToList()));
+            var children = Children(p.Id, _processes).ToList();
+            if (children.Count == 0) continue;
+            var top = !_to[p.Id].Any(r => _decomposition.Contains(r.TypeKey) && Is(r.SourceId, _processes));
+            var stepsOf = children.ToDictionary(c => c, c => Children(c, _processes).ToList());
+            if (stepsOf.Values.All(s => s.Count == 0))
+            {
+                var (ordered, isOrdered) = Order(children);
+                ProcessViews.Add(new ProcessView(p.Id, p.Name, isOrdered, Passages(ordered).ToList()) { Top = top });
+                continue;
+            }
+            List<string> LeavesOf(string c) => stepsOf[c].Count > 0 ? stepsOf[c] : new List<string> { c };
+            var (order, leavesOrdered) = Order(children.SelectMany(LeavesOf).Distinct().ToList());
+            var rank = order.Select((s, i) => (s, i)).ToDictionary(x => x.s, x => x.i);
+            var phases = children.OrderBy(c => LeavesOf(c).Min(s => rank[s])).ThenBy(c => Obj(c).Name, Text.Order).ToList();
+            var contiguous = phases.SelectMany(c => LeavesOf(c).OrderBy(s => rank[s])).SequenceEqual(order);
+            var steps = Passages(order).ToDictionary(c => c.Id);
+            var columns = phases.Select(c => stepsOf[c].Count == 0 ? steps[c] : PhaseColumn(c, stepsOf[c].OrderBy(s => rank[s]).Select(s => steps[s]).ToList())).ToList();
+            ProcessViews.Add(new ProcessView(p.Id, p.Name, leavesOrdered && contiguous, columns) { Top = top });
         }
 
         // Processus hors de toute chaîne : ni atteint par une chaîne, ni étape d'un autre processus.
@@ -275,6 +314,55 @@ public sealed class StepGrid
     private StepColumn ProcessColumn(string step) =>
         _processColumns.TryGetValue(step, out var c) ? c : _processColumns[step] = BuildProcessColumn(step);
 
+    /// <summary>
+    /// Colonnes d'étapes dans l'ordre donné, chacune avec son passage vers la suivante quand un enchaînement les relie, et
+    /// la rupture qu'il porte (`rupture` renseignée), numérotée dans l'ordre à partir de 1 (EV-13).
+    /// </summary>
+    private IEnumerable<StepColumn> Passages(List<string> ordered)
+    {
+        var number = 0;
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var column = ProcessColumn(ordered[i]);
+            var link = i + 1 < ordered.Count ? _from[ordered[i]].FirstOrDefault(r => _sequence.Contains(r.TypeKey) && r.TargetId == ordered[i + 1]) : null;
+            if (link is null) { yield return column; continue; }
+            var rupture = Value(link, RuptureProperty);
+            yield return column with { Next = new StepPassage(link.Id, link.TargetId, rupture, Value(link, RuptureReasonProperty), rupture is null ? null : ++number) };
+        }
+    }
+
+    private static string? Value(Relationship r, string key) =>
+        r.Properties.FirstOrDefault(p => p.Key == key)?.Value is { } v && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
+
+    /// <summary>
+    /// Colonne d'une phase (EV-13, risques 1 et 2 de Colbert) : ce que portent ses étapes. Qui, applications et serveurs : leur
+    /// réunion. Données : « entre » ce qui est lu sans être produit dans la phase, « sort » ce qui y est produit sans y être
+    /// lu ; ce qui passe d'une étape à l'autre de la phase reste interne et n'est pas redit.
+    /// </summary>
+    private StepColumn PhaseColumn(string phase, List<StepColumn> steps)
+    {
+        static bool Reads(StepItem d) => d.Via is "lu" or "lu et écrit";
+        static bool Writes(StepItem d) => d.Via is "écrit" or "lu et écrit";
+        var data = steps.SelectMany(s => s.Layers[Data]).ToList();
+        var produced = data.Where(Writes).Select(d => d.Id).ToHashSet();
+        var consumed = data.Where(Reads).Select(d => d.Id).ToHashSet();
+        var entering = data.Where(d => Reads(d) && !produced.Contains(d.Id)).Select(d => d.Id).ToHashSet();
+        var leaving = data.Where(d => Writes(d) && !consumed.Contains(d.Id)).Select(d => d.Id).ToHashSet();
+        var phaseData = entering.Union(leaving)
+            .Select(id => Item(id, AccessWord(entering.Contains(id) && leaving.Contains(id) ? "ReadWrite" : entering.Contains(id) ? "Read" : "Write"), "acces"))
+            .Concat(data.Where(d => !Reads(d) && !Writes(d)).DistinctBy(d => d.Id))
+            .OrderBy(d => d.Name, Text.Order).ToList();
+        var apps = steps.SelectMany(s => s.Layers[Applications]).DistinctBy(a => a.Id + "|" + a.ViaId).ToList();
+        var layers = new Dictionary<string, List<StepItem>>
+        {
+            [Who] = steps.SelectMany(s => s.Layers[Who]).DistinctBy(w => w.Id).OrderBy(w => w.Name, Text.Order).ToList(),
+            [Data] = phaseData,
+            [Applications] = Sorted(apps).ToList(),
+        };
+        if (ServersAvailable) layers[Servers] = ProcessServers(apps.Select(a => a.Id).Distinct());
+        return new StepColumn(phase, Obj(phase).Name, "phase", new List<StepItem>(), layers) { Steps = steps };
+    }
+
     /// <summary>Applications d'une colonne de processus, telles que l'écran les montre : directes et par un service applicatif.</summary>
     private IEnumerable<string> AppsAt(string step) => ProcessColumn(step).Layers[Applications].Select(i => i.Id);
 
@@ -301,7 +389,8 @@ public sealed class StepGrid
             [Applications] = Sorted(apps.Values).ToList(),
         };
         if (ServersAvailable) layers[Servers] = ProcessServers(apps.Keys);
-        return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers);
+        var tasks = (Obj(step).Get(TasksProperty) ?? "").Split('\n').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+        return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers) { Tasks = tasks };
     }
 
     /// <summary>
@@ -349,13 +438,16 @@ public sealed class StepGrid
         var capabilities = Linked(id).Where(c => Is(c, _capabilities))
             .Select(c => Top(c) is var top && top != c ? Item(c, Obj(top).Name, "domaine", top) : Item(c)).OrderBy(i => i.Name, Text.Order).ToList();
         // L'événement déclenche le processus ou l'une de ses étapes (la première, le plus souvent) : on le dit en tête.
-        var triggers = new[] { id }.Concat(view?.Columns.Select(c => c.Id) ?? Enumerable.Empty<string>())
+        var triggers = new[] { id }.Concat(view?.Columns.SelectMany(Leaves).Select(c => c.Id) ?? Enumerable.Empty<string>())
             .SelectMany(x => _to[x].Where(r => RelConcept(r) == "Triggering" && _m.ConceptOf(Obj(r.SourceId).TypeKey) == "BusinessEvent")
                 .Select(r => x == id ? Item(r.SourceId) : Item(r.SourceId, Obj(x).Name, "etape", x)))
             .DistinctBy(i => i.Id).ToList();
         return new ProcessDetail(id, Obj(id).Name, view is not null, view?.Ordered ?? true, columns, places, OffChain.SingleOrDefault(p => p.Id == id),
             services, capabilities, triggers);
     }
+
+    /// <summary>Une colonne d'étape, ou les étapes d'une phase.</summary>
+    private static IEnumerable<StepColumn> Leaves(StepColumn c) => c.Steps.Count > 0 ? c.Steps : new[] { c };
 
     private string? RelConcept(Relationship r) => _m.Transcoding.Relations.FirstOrDefault(t => t.TypeKey == r.TypeKey)?.ArchimateType;
 
@@ -427,7 +519,8 @@ public sealed class StepGrid
             : new List<StepItem>();
         foreach (var p in OffChain)
         {
-            var steps = ProcessViews.SingleOrDefault(v => v.Id == p.Id)?.Columns.Where(c => AppsAt(c.Id).Any(apps.Contains)).ToList() ?? new();
+            // Une phase n'est pas une étape : on descend à ses étapes (« quelle étape s'arrête ? », EV-13).
+            var steps = ProcessViews.SingleOrDefault(v => v.Id == p.Id)?.Columns.SelectMany(Leaves).Where(c => AppsAt(c.Id).Any(apps.Contains)).ToList() ?? new();
             foreach (var c in steps) result.Add(new TouchedProcess(p.Id, c.Id, c.Name, Via(c.Id)));
             if (steps.Count == 0 && AppsAt(p.Id).Any(apps.Contains)) result.Add(new TouchedProcess(p.Id, null, null, Via(p.Id)));
         }
