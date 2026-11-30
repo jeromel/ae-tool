@@ -222,10 +222,11 @@ export function chainDomains(
 
 /**
  * Phrase de la tuile d'impact (Haussman, 30/11) : elle dit ce qu'elle compte. Un serveur touche les étapes par les
- * applications qu'il héberge, une donnée par les applications qui en dépendent ; une application ou un projet, sans
- * précision. « Ce qui en dépend par les flux » se lit dans l'analyse d'impact, que la tuile propose en dessous.
+ * applications qu'il héberge, une donnée par les applications qui en dépendent, un projet par les capacités qu'il
+ * concerne (le calcul passe par elles, pas par ses trajectoires) ; une application, sans précision. « Ce qui en dépend par les flux » se lit dans l'analyse d'impact, que la tuile propose en dessous.
  */
 export function impactTileText(name: string, touched: number, total: number, layer: string | null): string {
-  const by = layer === 'serveurs' ? ", par les applications qu'il héberge" : layer === 'donnees' ? ', par les applications qui en dépendent' : '';
+  const by = layer === 'serveurs' ? ", par les applications qu'il héberge" : layer === 'donnees' ? ', par les applications qui en dépendent'
+    : layer === 'projets' ? ", par les capacités qu'il concerne" : '';
   return `${name} touche ${touched} ${touched > 1 ? 'étapes' : 'étape'} sur ${total}${by}`;
 }

@@ -158,4 +158,5 @@ test('tuile d\'impact : la phrase dit ce qu\'elle compte (Haussman, 30/11)', () 
   assert.equal(impactTileText('Tronçon de canalisation', 2, 4, 'donnees'), 'Tronçon de canalisation touche 2 étapes sur 4, par les applications qui en dépendent');
   assert.equal(impactTileText('ONDINE', 2, 4, 'applications'), 'ONDINE touche 2 étapes sur 4');
   assert.equal(impactTileText('ONDINE', 1, 4, 'applications'), 'ONDINE touche 1 étape sur 4');
+  assert.equal(impactTileText('2027-Facturation en SaaS', 2, 4, 'projets'), "2027-Facturation en SaaS touche 2 étapes sur 4, par les capacités qu'il concerne");
 });
