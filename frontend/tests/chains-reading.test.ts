@@ -1,7 +1,7 @@
 // Tests de chains-reading.ts (écran « Chaînes et processus », EV-06), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText, mergedItems, impactTileText, phaseApps, phaseHosts } from '../src/app/chains-reading.ts';
+import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText, mergedItems, impactTileText, phaseApps, phaseHosts, firstHosts } from '../src/app/chains-reading.ts';
 
 const I = (id: string, capability: string | null, via: string | null = null, viaKind: string | null = null) =>
   ({ id, name: id.toUpperCase(), typeLabel: 'Application', via, viaKind, viaId: null, capability });
@@ -172,4 +172,10 @@ test('carte de phase : chaque serveur une fois avec ses applications, éditeur p
     h('vm-ech', 'Plateforme', 'application'), h('vm-sig', 'ATLAS SIG', 'application'), h('', 'Autre', 'inconnu')]);
   assert.deepEqual(hosts.map((g) => [g.host.id, g.host.viaKind, g.apps.join('+')]),
     [['vm-ech', 'application', 'Bus+Plateforme'], ['vm-sig', 'application', 'ATLAS SIG'], ['ed', 'editeur', 'DICT Express'], ['', 'inconnu', 'MODHYD+Autre']]);
+});
+
+test('« Tourne sur » : deux hébergements, puis le nombre des autres ; trois restent montrés (P7)', () => {
+  assert.deepEqual(firstHosts([1, 2, 3]), { shown: [1, 2, 3], more: 0 }, 'trois : pas de « et 1 autre »');
+  assert.deepEqual(firstHosts([1, 2, 3, 4, 5]), { shown: [1, 2], more: 3 });
+  assert.deepEqual(firstHosts([]), { shown: [], more: 0 });
 });

@@ -21,9 +21,9 @@ public static class ExampleDatasetTests
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
             // EV-13 : DICT approfondi selon IMG_1814 (+35 éléments : 5 phases, 9 étapes, 8 services, 10 données, 3 acteurs).
-            // P7, lots 1 (facture) et 2 (incident) : +41 étapes, +14 services, +3 objets métier.
-            Equal(536, repo.ActiveObjects.Count(), "objets");
-            Equal(1254, repo.ActiveRelationships.Count(), "relations");
+            // P7, lots 1 à 3 (facture, incident, eau) : +65 étapes, +20 services, +5 objets métier.
+            Equal(568, repo.ActiveObjects.Count(), "objets");
+            Equal(1375, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -181,7 +181,7 @@ public static class ExampleDatasetTests
             Equal(14, dict.Relabels.Count, "contrôle : 14 cases (9 acteurs, 1 outil, 4 données) disent un autre mot que le nom de l'objet");
             True(dict.Relabels.Contains("Affectation au secteur : « Agent de ligne » pour Agent réseau"), "le contrôle dit l'étape, le mot et l'objet");
         });
-        Test("jeu Hydréane, P7 lots 1 et 2 : facture et incident ont leur vue pleine, ruptures avec leurs outils et leur nature", () =>
+        Test("jeu Hydréane, P7 lots 1 à 3 : facture, incident et eau ont leur vue pleine, ruptures avec leurs outils et leur nature", () =>
         {
             var g = new StepGrid(repo);
             string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name && repo.Metamodel.IsA(o.TypeKey, Roles.Process)).Id;
@@ -196,6 +196,12 @@ public static class ExampleDatasetTests
                 ["Organiser l'astreinte"] = (4, "1>2 Planning → astreinte ; 3>4 Appel → heures"),
                 ["Planifier la maintenance préventive"] = (5, "4>5 Terrain → historique"),
                 ["Programmer le renouvellement des réseaux"] = (5, "1>2 Cartographie → modèle ; 4>5 Comité → opérations"),
+                // Lot 3 (eau).
+                ["Produire et traiter l'eau"] = (6, "4>5 Prévision → pompage"),
+                ["Surveiller la qualité de l'eau"] = (5, "2>3 Terrain → laboratoire"),
+                ["Gérer une non-conformité sanitaire"] = (5, "1>2 Laboratoire → astreinte ; 3>4 Qualité → clientèle"),
+                ["Déclarer l'autosurveillance"] = (4, "1>2 Mesures → bilans"),
+                ["Traiter les eaux usées"] = (4, "3>4 Boues → registre"),
             };
             foreach (var (name, (count, ruptures)) in expected)
             {
@@ -222,6 +228,9 @@ public static class ExampleDatasetTests
             Equal("Gestion des contrats → Suivi des encaissements", $"{P("rupture.de")} → {P("rupture.vers")}",
                 "rupture 2 → 3 : le flux manquant va d'ONDINE vers RECOUVR (correction de Haussman)");
             Equal("contournement", g.Process(Id("Facturer les consommations"))!.Columns[0].Next!.Nature, "Facturer 1 → 2 : contournement par un tableur (Haussman)");
+            Equal("ressaisie", g.Process(Id("Intervenir sur une fuite"))!.Columns[0].Next!.Nature, "Intervenir 1 → 2 : l'information passe, à la main (règle de Haussman)");
+            Equal("changement de main", g.Process(Id("Gérer une non-conformité sanitaire"))!.Columns[2].Next!.Nature, "non-conformité 3 → 4 : entre personnes, hors outil");
+            True(repo.ActiveObjects.Single(o => o.Name == "HYDROVISION").Documentation!.Contains("station d'épuration"), "eaux usées : l'hypothèse HYDROVISION est écrite (condition de Haussman)");
             var dictSteps = g.Process(Id("Répondre à une déclaration de travaux"))!.Columns.SelectMany(c => c.Steps).ToList();
             Equal("changement d'outil,ressaisie,changement d'outil,changement d'outil,ressaisie",
                 string.Join(",", dictSteps.Where(c => c.Next?.Rupture is not null).Select(c => c.Next!.Nature)), "les 5 ruptures du DICT ont leur nature");

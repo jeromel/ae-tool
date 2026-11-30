@@ -255,3 +255,13 @@ export function phaseHosts(items: StepItem[]): { host: StepItem; apps: string[] 
   const order = (g: { host: StepItem }) => (g.host.viaKind === 'inconnu' ? 2 : g.host.viaKind === 'editeur' ? 1 : 0);
   return [...groups.values()].sort((a, b) => order(a) - order(b));
 }
+
+/**
+ * « Tourne sur » d'une carte (P7) : les deux premiers hébergements, puis le nombre des autres. Une application portée
+ * par beaucoup de serveurs (HYDROVISION : automates de plusieurs usines) ne fait plus déborder la diapositive ; la fiche
+ * de l'application les donne tous. Un hébergement inconnu compte comme les autres.
+ */
+export function firstHosts<T>(groups: T[], max = 2): { shown: T[]; more: number } {
+  return groups.length <= max + 1 ? { shown: groups, more: 0 } : { shown: groups.slice(0, max), more: groups.length - max };
+}
+

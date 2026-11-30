@@ -5,7 +5,7 @@ import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
 import { AUTOMATIC_LABEL } from '../lanes-reading';
-import { DATA_ROWS, type StepItem, dataRow, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
+import { DATA_ROWS, type StepItem, dataRow, firstHosts, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; automatic?: boolean; }
 interface Place { kind: string; parentId: string; parentName: string; columnId: string; columnName: string; via: string | null; }
@@ -131,7 +131,8 @@ interface Detail {
             @if (servers()) {
               <div class="sl-rub" [class.empty]="!knownHosts(s)">
                 <p class="sl-k">Tourne sur</p>
-                @for (g of hosts(s); track g.host.viaKind + g.host.id + (g.host.viaId ?? '')) {
+                @let hs = firstHosts(hosts(s));
+                @for (g of hs.shown; track g.host.viaKind + g.host.id + (g.host.viaId ?? '')) {
                   @let h = g.host;
                   @if (h.viaKind === 'inconnu') {
                     <ng-container *ngTemplateOutlet="gap; context: { $implicit: h.viaId }" />
@@ -146,6 +147,7 @@ interface Detail {
                     </div>
                   }
                 } @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
+                @if (hs.more) { <p class="sl-more-hosts">et {{ hs.more }} autre{{ hs.more > 1 ? 's' : '' }} : voir la fiche de l'application</p> }
               </div>
             }
           </li>
@@ -178,8 +180,8 @@ export class ProcessPage {
   servers = computed(() => (this.detail()?.columns ?? []).some((c) => 'serveurs' in c.layers));
   /** « Utilise » seulement si le modèle tait le sens d'un accès (E12). */
   unknownData = computed(() => (this.detail()?.columns ?? []).some((c) => dataRow(c.layers['donnees'] ?? [], 'utilise').length > 0));
-  /** Cinq ou six cartes (DICT en phases, EV-13 R2 ; P7) : la diapositive se resserre pour tenir à 1920 et sur une page A4. */
-  five = computed(() => { const n = this.detail()?.columns.length ?? 0; return n >= 5 && n <= 6; });
+  /** Quatre à six cartes (DICT en phases, EV-13 R2 ; P7, où les étapes portent plus) : la diapositive se resserre pour tenir à 1920 et sur une page A4. */
+  five = computed(() => { const n = this.detail()?.columns.length ?? 0; return n >= 4 && n <= 6; });
   /** Domaine de la capacité, pour la pastille de l'en-tête : couleur et nom du domaine de tête (carte des capacités). */
   private grid = signal<{ domains: { id: string; name: string }[]; domainOf: Record<string, string> } | null>(null);
 
@@ -209,6 +211,7 @@ export class ProcessPage {
       || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
   }
   autoLabel = AUTOMATIC_LABEL;
+  firstHosts = firstHosts;
   /** Une seule rangée jusqu'à six cartes (EV-13, risque 4 de Colbert ; P7 : Facturer a six étapes) ; au-delà, quatre par rangée. */
   cols(d: Detail): number { const n = d.columns.length; return Math.max(1, n <= 6 ? n : 4); }
   domainOf(d: Detail): { name: string; trait: string; sur: string } | null {

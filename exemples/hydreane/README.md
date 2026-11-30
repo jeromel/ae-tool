@@ -8,7 +8,7 @@ rien anonymiser.
 
 | Fichier | Contenu |
 |---|---|
-| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 536 éléments, 1254 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Répondre à une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
+| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 568 éléments, 1375 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Répondre à une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
 | `hydreane-catalogue-donnees-flux.xlsx` | catalogue des données et des flux : 23 applications, 18 objets de données, 87 attributs, 30 flux applicatifs, 11 flux techniques, 57 liens de traçabilité, listes de référence |
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
@@ -83,3 +83,22 @@ classeur et catalogue chargés, **sans** `hydreane-facturation-saas.drawio`, sin
 Ce que la version 0.15 fait aujourd'hui de ces dessins (avant EV-05) : seuls les noms identiques à la casse près sont
 rattachés (Capta, Ondine, VM-FACT-01) ; toutes les autres formes restent du dessin, sans proposition. Le résultat attendu
 de chaque forme, critère par critère, est dans la note de Haussman.
+
+### Les vues en couloirs (EV-13, P7)
+
+Chaque processus de tête découpé en étapes donne sa vue en couloirs : étapes et tâches, acteurs (ou « Traitement
+automatique »), outils désignés par leur fonction, données produites, ruptures potentielles. Le mot d'une case est le nom
+de la relation entre l'étape et l'objet (« Agent de ligne », « Facture envoyée ») ; l'objet garde son nom.
+
+**Nature d'une rupture** (`rupture.nature`), selon que l'information passe d'une étape à l'autre, et comment :
+
+| Nature | L'information… |
+|---|---|
+| ressaisie | passe, mais à la main |
+| changement d'outil | ne passe pas |
+| changement de main | passe entre personnes, hors outil |
+| contournement | sort dans un tableur ou sur papier, faute de fonction |
+
+**Hypothèse du jeu** : HYDROVISION supervise aussi la station d'épuration (sa description le dit). C'est ce qui donne ses
+outils au processus « Traiter les eaux usées », qui n'en avait aucun.
+

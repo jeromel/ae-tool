@@ -146,6 +146,7 @@ a.sl-card-head:hover { background: var(--nav-survol); }
 .sl-tool small { display: block; color: var(--muted); font-size: .62em; font-weight: 600; }
 .sl-host { border-left: 0; background: var(--hote-fond); font-size: calc(23px * var(--e)); font-weight: 800; padding-left: 16px; }
 .sl-card .sl-gap { font-size: calc(19px * var(--e)); }
+.sl-more-hosts { margin: 2px 0 0; color: var(--muted); font-size: calc(16px * var(--e)); }
 /* Carte de phase (EV-13, R2), et toute carte d'une diapositive à cinq ou six cartes (P7) : elle réunit les outils de plusieurs étapes ; outils et serveurs passent en lignes courtes
    pour que cinq phases tiennent à 1920 sans défilement et sur une page A4. */
 .sl-phase .sl-card-head { min-height: calc(84px * var(--e)); font-size: calc(27px * var(--e)); }

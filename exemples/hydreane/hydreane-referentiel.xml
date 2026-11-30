@@ -1247,7 +1247,7 @@
     </element>
     <element identifier="id-477097e44fed5cccb5a4a8f655e2338b" xsi:type="ApplicationComponent">
       <name xml:lang="fr">HYDROVISION</name>
-      <documentation xml:lang="fr">Supervision et contrôle-commande des usines, réservoirs et stations de pompage.</documentation>
+      <documentation xml:lang="fr">Supervision et contrôle-commande des usines, réservoirs, stations de pompage et de la station d'épuration.</documentation>
       <properties>
         <property propertyDefinitionRef="propid-7">
           <value xml:lang="fr">Active</value>
@@ -3621,6 +3621,30 @@ Clôture et conservation</value>
       <name xml:lang="fr">Gestion du patrimoine</name>
       <documentation xml:lang="fr">Inventaire des réseaux et programmes de renouvellement.</documentation>
     </element>
+    <element identifier="id-hyd-svc-supervision-des-installations" xsi:type="ApplicationService">
+      <name xml:lang="fr">Supervision des installations</name>
+      <documentation xml:lang="fr">Conduite à distance des usines, des réservoirs, des stations de pompage et de la station d'épuration.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-prevision-de-la-demande" xsi:type="ApplicationService">
+      <name xml:lang="fr">Prévision de la demande</name>
+      <documentation xml:lang="fr">Volumes à produire selon l'historique, la météo et la saison.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-historisation-des-mesures" xsi:type="ApplicationService">
+      <name xml:lang="fr">Historisation des mesures</name>
+      <documentation xml:lang="fr">Archivage des mesures des installations et bilans journaliers.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-gestion-du-laboratoire" xsi:type="ApplicationService">
+      <name xml:lang="fr">Gestion du laboratoire</name>
+      <documentation xml:lang="fr">Plans de prélèvement, analyses et conformité.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-envoi-de-sms" xsi:type="ApplicationService">
+      <name xml:lang="fr">Envoi de SMS</name>
+      <documentation xml:lang="fr">Messages aux abonnés et aux agents.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-transmission-reglementaire" xsi:type="ApplicationService">
+      <name xml:lang="fr">Transmission réglementaire</name>
+      <documentation xml:lang="fr">Envoi des bilans d'autosurveillance à l'Agence de bassin.</documentation>
+    </element>
     <element identifier="id-hyd-donnee-tournee-de-releve" xsi:type="BusinessObject">
       <name xml:lang="fr">Tournée de relève</name>
       <documentation xml:lang="fr">Secteur, ordre de passage et compteurs à relever lors d'une tournée.</documentation>
@@ -3632,6 +3656,14 @@ Clôture et conservation</value>
     <element identifier="id-hyd-donnee-programme-de-renouvellement" xsi:type="BusinessObject">
       <name xml:lang="fr">Programme de renouvellement</name>
       <documentation xml:lang="fr">Tronçons à renouveler dans l'année, priorisés et chiffrés.</documentation>
+    </element>
+    <element identifier="id-hyd-donnee-prevision-de-consommation" xsi:type="BusinessObject">
+      <name xml:lang="fr">Prévision de consommation</name>
+      <documentation xml:lang="fr">Volumes d'eau à produire, prévus par jour et par secteur.</documentation>
+    </element>
+    <element identifier="id-hyd-donnee-boues-d-epuration" xsi:type="BusinessObject">
+      <name xml:lang="fr">Boues d'épuration</name>
+      <documentation xml:lang="fr">Boues issues du traitement des eaux usées, déshydratées puis évacuées.</documentation>
     </element>
     <element identifier="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="BusinessProcess">
       <name xml:lang="fr">Recevoir la demande</name>
@@ -4200,6 +4232,351 @@ Information des services</value>
         </property>
         <property propertyDefinitionRef="propid-29">
           <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-produire-et-traiter-l-eau-prelever-la-ressource" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Prélever la ressource</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Pompage en forage ou en rivière
+Débits autorisés
+Niveau des nappes</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-produire-et-traiter-l-eau-traiter-l-eau" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Traiter l'eau</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Coagulation et filtration
+Désinfection
+Réglage des doses</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">outils</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-produire-et-traiter-l-eau-controler-en-continu" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Contrôler en continu</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Chlore, turbidité, pH
+Alarmes de seuil
+Arrêt de la production si besoin</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Prévoir la demande</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Historique des consommations
+Météo et saison
+Volumes à produire</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Programmer le pompage</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Remplissage des réservoirs
+Heures creuses
+Consignes de pompage</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-produire-et-traiter-l-eau-historiser-les-mesures" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Historiser les mesures</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Archivage des mesures
+Bilans journaliers
+Registre d'exploitation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Planifier les prélèvements</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Plan réglementaire
+Points de prélèvement
+Calendrier</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Prélever sur le terrain</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Prélèvement au robinet ou en usine
+Mesures sur place
+Étiquetage des flacons</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">mobile</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Analyser les échantillons</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Analyses physico-chimiques
+Analyses bactériologiques
+Validation des résultats</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-surveiller-la-qualite-de-l-eau-verifier-la-conformite" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Vérifier la conformité</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Comparaison aux limites
+Repérage des dépassements
+Alerte si non conforme</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-surveiller-la-qualite-de-l-eau-publier-les-resultats" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Publier les résultats</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Transmission à l'autorité sanitaire
+Affichage en mairie
+Mise en ligne</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Recevoir l'alerte</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Résultat non conforme
+Alerte au responsable
+Qualification du risque</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Mobiliser l'astreinte</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Appel de l'agent d'astreinte
+Contre-prélèvement
+Inspection du réseau</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">telephone</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Informer l'autorité sanitaire</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Déclaration à l'autorité
+Mesures correctives proposées
+Suivi des échanges</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Prévenir les abonnés</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Restriction d'usage
+SMS aux abonnés concernés
+Information en mairie</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">telephone</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-gerer-une-non-conformite-sanitaire-lever-la-restriction" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Lever la restriction</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Résultats conformes
+Accord de l'autorité
+Information de fin</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Collecter les mesures de la station</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Débits d'entrée et de sortie
+Prélèvements automatiques
+Mesures en continu</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-declarer-l-autosurveillance-calculer-les-bilans" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Calculer les bilans</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Bilans journaliers
+Rendements épuratoires
+Dépassements</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-declarer-l-autosurveillance-valider-les-bilans" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Valider les bilans</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Valeurs aberrantes
+Commentaires d'exploitation
+Signature</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Transmettre à l'Agence de bassin</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Format réglementaire
+Envoi mensuel
+Accusé de réception</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Recevoir les effluents</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Postes de relèvement
+Débits d'entrée
+Délestage par temps de pluie</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Épurer</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Prétraitement
+Traitement biologique
+Clarification</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">outils</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Traiter les boues</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Épaississement
+Déshydratation
+Évacuation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Contrôler le rejet</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Mesure du rejet
+Échantillonnage
+Registre d'exploitation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
         </property>
       </properties>
     </element>
@@ -6466,6 +6843,12 @@ Information des services</value>
     <relationship identifier="id-hyd-r-realise-planification-des-temps" source="id-1c151cb459f251fe91a444ce60875bb0" target="id-hyd-svc-planification-des-temps" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-modelisation-hydraulique" source="id-93180118cd4f533bbee8f47688bac3cf" target="id-hyd-svc-modelisation-hydraulique" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-gestion-du-patrimoine" source="id-c6c525321bd951dab5e24f99764a714c" target="id-hyd-svc-gestion-du-patrimoine" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-supervision-des-installations" source="id-477097e44fed5cccb5a4a8f655e2338b" target="id-hyd-svc-supervision-des-installations" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-prevision-de-la-demande" source="id-ac9948b5b88b5ea89aab16dbffe4320e" target="id-hyd-svc-prevision-de-la-demande" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-historisation-des-mesures" source="id-cc1bae32d64656278a77dd131f332560" target="id-hyd-svc-historisation-des-mesures" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-gestion-du-laboratoire" source="id-b471a9ba62ed51a6a5e1af63a308f1c4" target="id-hyd-svc-gestion-du-laboratoire" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-envoi-de-sms" source="id-677c964953e85353a9ec6c7b448d857d" target="id-hyd-svc-envoi-de-sms" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-transmission-reglementaire" source="id-9183172936575c85a1cc4c2f3d729865" target="id-hyd-svc-transmission-reglementaire" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-recevoir-la-demande" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-p7-qui-souscrire-un-abonnement-recevoir-la-demande" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Assignment">
       <name xml:lang="fr">Conseiller</name>
@@ -6744,7 +7127,7 @@ Information des services</value>
           <value xml:lang="fr">Analyse de sectorisation</value>
         </property>
         <property propertyDefinitionRef="propid-33">
-          <value xml:lang="fr">changement d'outil</value>
+          <value xml:lang="fr">ressaisie</value>
         </property>
       </properties>
     </relationship>
@@ -7004,6 +7387,287 @@ Information des services</value>
     <relationship identifier="id-hyd-r-p7-sert-programmer-le-renouvellement-des-reseaux-lancer-les-operations" source="id-hyd-svc-gestion-du-patrimoine" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-p7-ecrit-programmer-le-renouvellement-des-reseaux-lancer-les-operations" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" target="id-hyd-donnee-programme-de-renouvellement" xsi:type="Access" accessType="ReadWrite">
       <name xml:lang="fr">Programme transmis</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-produire-et-traiter-l-eau-prelever-la-ressource" source="id-fee91c22edc559e9a5f125039a24eb7d" target="id-hyd-p7-produire-et-traiter-l-eau-prelever-la-ressource" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-produire-et-traiter-l-eau-prelever-la-ressource" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-produire-et-traiter-l-eau-prelever-la-ressource" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-produire-et-traiter-l-eau-prelever-la-ressource" source="id-hyd-p7-produire-et-traiter-l-eau-prelever-la-ressource" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Débits prélevés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-produire-et-traiter-l-eau-prelever-la-ressource" source="id-hyd-p7-produire-et-traiter-l-eau-prelever-la-ressource" target="id-hyd-p7-produire-et-traiter-l-eau-traiter-l-eau" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-produire-et-traiter-l-eau-traiter-l-eau" source="id-fee91c22edc559e9a5f125039a24eb7d" target="id-hyd-p7-produire-et-traiter-l-eau-traiter-l-eau" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-produire-et-traiter-l-eau-traiter-l-eau" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-produire-et-traiter-l-eau-traiter-l-eau" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-produire-et-traiter-l-eau-traiter-l-eau" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-produire-et-traiter-l-eau-traiter-l-eau" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-produire-et-traiter-l-eau-traiter-l-eau" source="id-hyd-p7-produire-et-traiter-l-eau-traiter-l-eau" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Paramètres de traitement</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-produire-et-traiter-l-eau-traiter-l-eau" source="id-hyd-p7-produire-et-traiter-l-eau-traiter-l-eau" target="id-hyd-p7-produire-et-traiter-l-eau-controler-en-continu" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-produire-et-traiter-l-eau-controler-en-continu" source="id-fee91c22edc559e9a5f125039a24eb7d" target="id-hyd-p7-produire-et-traiter-l-eau-controler-en-continu" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-produire-et-traiter-l-eau-controler-en-continu" source="id-db5928b8c6ec58ba9c78b4024187cdaa" target="id-hyd-p7-produire-et-traiter-l-eau-controler-en-continu" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-produire-et-traiter-l-eau-controler-en-continu" source="id-hyd-p7-produire-et-traiter-l-eau-controler-en-continu" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Mesures contrôlées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-produire-et-traiter-l-eau-controler-en-continu" source="id-hyd-p7-produire-et-traiter-l-eau-controler-en-continu" target="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-produire-et-traiter-l-eau-prevoir-la-demande" source="id-fee91c22edc559e9a5f125039a24eb7d" target="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-produire-et-traiter-l-eau-prevoir-la-demande" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-produire-et-traiter-l-eau-prevoir-la-demande" source="id-hyd-svc-prevision-de-la-demande" target="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-produire-et-traiter-l-eau-prevoir-la-demande" source="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-produire-et-traiter-l-eau-prevoir-la-demande" source="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" target="id-hyd-donnee-prevision-de-consommation" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Volumes prévus</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-produire-et-traiter-l-eau-prevoir-la-demande" source="id-hyd-p7-produire-et-traiter-l-eau-prevoir-la-demande" target="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Prévision → pompage</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">La prévision de PRÉVICONSO est lue à l'écran, puis les consignes sont saisies à la main dans HYDROVISION : un jour férié mal prévu vide un réservoir.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Prévision de la demande</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Supervision des installations</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-produire-et-traiter-l-eau-programmer-le-pompage" source="id-fee91c22edc559e9a5f125039a24eb7d" target="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-produire-et-traiter-l-eau-programmer-le-pompage" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-produire-et-traiter-l-eau-programmer-le-pompage" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-produire-et-traiter-l-eau-programmer-le-pompage" source="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" target="id-hyd-donnee-prevision-de-consommation" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-produire-et-traiter-l-eau-programmer-le-pompage" source="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" target="id-709de51e7f9455d5a06b6b3f2793e15b" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Consignes de pompage</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-produire-et-traiter-l-eau-programmer-le-pompage" source="id-hyd-p7-produire-et-traiter-l-eau-programmer-le-pompage" target="id-hyd-p7-produire-et-traiter-l-eau-historiser-les-mesures" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-produire-et-traiter-l-eau-historiser-les-mesures" source="id-fee91c22edc559e9a5f125039a24eb7d" target="id-hyd-p7-produire-et-traiter-l-eau-historiser-les-mesures" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-produire-et-traiter-l-eau-historiser-les-mesures" source="id-hyd-svc-historisation-des-mesures" target="id-hyd-p7-produire-et-traiter-l-eau-historiser-les-mesures" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-produire-et-traiter-l-eau-historiser-les-mesures" source="id-hyd-p7-produire-et-traiter-l-eau-historiser-les-mesures" target="id-709de51e7f9455d5a06b6b3f2793e15b" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-produire-et-traiter-l-eau-historiser-les-mesures" source="id-hyd-p7-produire-et-traiter-l-eau-historiser-les-mesures" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Mesures historisées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" source="id-c765b2c2d7095164b3209d01045825ec" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" source="id-403a35b1b67758998fd66c929cc13c2f" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" source="id-hyd-svc-gestion-du-laboratoire" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" target="id-4a0113190b46564aadca09b8f655701d" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Plan de prélèvement</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-planifier-les-prelevements" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" source="id-c765b2c2d7095164b3209d01045825ec" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" source="id-403a35b1b67758998fd66c929cc13c2f" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" xsi:type="Assignment">
+      <name xml:lang="fr">Préleveur</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" source="id-hyd-svc-gestion-du-laboratoire" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" target="id-4a0113190b46564aadca09b8f655701d" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Échantillons prélevés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-prelever-sur-le-terrain" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Terrain → laboratoire</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les mesures faites sur place (chlore, température) sont notées sur une fiche papier, puis ressaisies au laboratoire : une fiche perdue fait refaire le prélèvement.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Gestion du laboratoire</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion du laboratoire</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">contournement</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" source="id-c765b2c2d7095164b3209d01045825ec" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" source="id-403a35b1b67758998fd66c929cc13c2f" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" source="id-hyd-svc-gestion-du-laboratoire" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" target="id-4a0113190b46564aadca09b8f655701d" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" target="id-7f51c12d030250d99ecd773b13a344c7" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Résultats validés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-analyser-les-echantillons" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-verifier-la-conformite" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-surveiller-la-qualite-de-l-eau-verifier-la-conformite" source="id-c765b2c2d7095164b3209d01045825ec" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-verifier-la-conformite" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-surveiller-la-qualite-de-l-eau-verifier-la-conformite" source="id-hyd-svc-gestion-du-laboratoire" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-verifier-la-conformite" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-surveiller-la-qualite-de-l-eau-verifier-la-conformite" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-verifier-la-conformite" target="id-7f51c12d030250d99ecd773b13a344c7" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Conformité établie</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-surveiller-la-qualite-de-l-eau-verifier-la-conformite" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-verifier-la-conformite" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-publier-les-resultats" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-surveiller-la-qualite-de-l-eau-publier-les-resultats" source="id-c765b2c2d7095164b3209d01045825ec" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-publier-les-resultats" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-surveiller-la-qualite-de-l-eau-publier-les-resultats" source="id-b5911345b9d6518481d4e3944025089d" target="id-hyd-p7-surveiller-la-qualite-de-l-eau-publier-les-resultats" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-surveiller-la-qualite-de-l-eau-publier-les-resultats" source="id-hyd-p7-surveiller-la-qualite-de-l-eau-publier-les-resultats" target="id-7f51c12d030250d99ecd773b13a344c7" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Résultats publiés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" source="id-0ea49e296b3654e49631cc640e953f76" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" source="id-hyd-svc-gestion-du-laboratoire" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" target="id-8e4db9a5c45b55beabb480107ca42dbe" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Alerte sanitaire</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-recevoir-l-alerte" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Laboratoire → astreinte</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">LABOQUAL ne déclenche pas ASTREINTES : l'analyste appelle lui-même l'astreinte, et une alerte du soir attend le lendemain.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Gestion du laboratoire</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Appel de l'agent d'astreinte</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" source="id-0ea49e296b3654e49631cc640e953f76" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" source="id-39f5219ff8c05e9aab8c34fb3499d4bd" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" source="id-1acfd9de8922549cae46939c0149d280" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" target="id-8e4db9a5c45b55beabb480107ca42dbe" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Contre-prélèvement demandé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-mobiliser-l-astreinte" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" source="id-0ea49e296b3654e49631cc640e953f76" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" source="id-403a35b1b67758998fd66c929cc13c2f" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" xsi:type="Assignment">
+      <name xml:lang="fr">Responsable qualité</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" source="id-hyd-svc-dict-messagerie" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" xsi:type="Serving">
+      <name xml:lang="fr">Messagerie</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-lit-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" target="id-7f51c12d030250d99ecd773b13a344c7" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Non-conformité déclarée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-informer-l-autorite-sanitaire" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Qualité → clientèle</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Le message aux abonnés passe du laboratoire au service clientèle par téléphone : il est réécrit, et son contenu diffère parfois de celui validé avec l'autorité.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Messagerie et portail</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Envoi de SMS</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement de main</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" source="id-0ea49e296b3654e49631cc640e953f76" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" source="id-hyd-svc-envoi-de-sms" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" target="id-7f51c12d030250d99ecd773b13a344c7" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" target="id-a39afc8726635c22a3ab5376ee00612f" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Abonnés prévenus</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-prevenir-les-abonnes" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-lever-la-restriction" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-gerer-une-non-conformite-sanitaire-lever-la-restriction" source="id-0ea49e296b3654e49631cc640e953f76" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-lever-la-restriction" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-gerer-une-non-conformite-sanitaire-lever-la-restriction" source="id-403a35b1b67758998fd66c929cc13c2f" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-lever-la-restriction" xsi:type="Assignment">
+      <name xml:lang="fr">Responsable qualité</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-gerer-une-non-conformite-sanitaire-lever-la-restriction" source="id-hyd-svc-gestion-du-laboratoire" target="id-hyd-p7-gerer-une-non-conformite-sanitaire-lever-la-restriction" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-gerer-une-non-conformite-sanitaire-lever-la-restriction" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-lever-la-restriction" target="id-a39afc8726635c22a3ab5376ee00612f" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-gerer-une-non-conformite-sanitaire-lever-la-restriction" source="id-hyd-p7-gerer-une-non-conformite-sanitaire-lever-la-restriction" target="id-7f51c12d030250d99ecd773b13a344c7" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Retour à la conformité</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" source="id-cda03711753b5f4b98274f8889639642" target="id-hyd-p7-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" source="id-hyd-svc-historisation-des-mesures" target="id-hyd-p7-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" source="id-hyd-p7-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Mesures collectées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" source="id-hyd-p7-declarer-l-autosurveillance-collecter-les-mesures-de-la-station" target="id-hyd-p7-declarer-l-autosurveillance-calculer-les-bilans" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Mesures → bilans</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les résultats du laboratoire sur les eaux usées (DBO, matières en suspension) ne sont pas dans Historique process : ils sont ajoutés à la main dans AUTOSURV STEP avant le calcul.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Historisation des mesures</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Calcul des bilans réglementaires</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-declarer-l-autosurveillance-calculer-les-bilans" source="id-cda03711753b5f4b98274f8889639642" target="id-hyd-p7-declarer-l-autosurveillance-calculer-les-bilans" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-declarer-l-autosurveillance-calculer-les-bilans" source="id-2ba9d1b397e25b81bf40de9463ca73cc" target="id-hyd-p7-declarer-l-autosurveillance-calculer-les-bilans" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-declarer-l-autosurveillance-calculer-les-bilans" source="id-hyd-p7-declarer-l-autosurveillance-calculer-les-bilans" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-declarer-l-autosurveillance-calculer-les-bilans" source="id-hyd-p7-declarer-l-autosurveillance-calculer-les-bilans" target="id-adf7da54b17353c3984ff96437fc4116" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Bilans calculés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-declarer-l-autosurveillance-calculer-les-bilans" source="id-hyd-p7-declarer-l-autosurveillance-calculer-les-bilans" target="id-hyd-p7-declarer-l-autosurveillance-valider-les-bilans" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-declarer-l-autosurveillance-valider-les-bilans" source="id-cda03711753b5f4b98274f8889639642" target="id-hyd-p7-declarer-l-autosurveillance-valider-les-bilans" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-declarer-l-autosurveillance-valider-les-bilans" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-declarer-l-autosurveillance-valider-les-bilans" xsi:type="Assignment">
+      <name xml:lang="fr">Exploitant</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-declarer-l-autosurveillance-valider-les-bilans" source="id-2ba9d1b397e25b81bf40de9463ca73cc" target="id-hyd-p7-declarer-l-autosurveillance-valider-les-bilans" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-declarer-l-autosurveillance-valider-les-bilans" source="id-hyd-p7-declarer-l-autosurveillance-valider-les-bilans" target="id-adf7da54b17353c3984ff96437fc4116" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Bilans validés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-declarer-l-autosurveillance-valider-les-bilans" source="id-hyd-p7-declarer-l-autosurveillance-valider-les-bilans" target="id-hyd-p7-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" source="id-cda03711753b5f4b98274f8889639642" target="id-hyd-p7-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" source="id-hyd-svc-transmission-reglementaire" target="id-hyd-p7-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" source="id-hyd-p7-declarer-l-autosurveillance-transmettre-a-l-agence-de-bassin" target="id-adf7da54b17353c3984ff96437fc4116" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Bilans transmis</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-traiter-les-eaux-usees-recevoir-les-effluents" source="id-95cc91cf8f1759c19c163c398c579fc9" target="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-recevoir-les-effluents" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-recevoir-les-effluents" source="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Débits entrants</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-traiter-les-eaux-usees-recevoir-les-effluents" source="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-traiter-les-eaux-usees-epurer" source="id-95cc91cf8f1759c19c163c398c579fc9" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-traiter-les-eaux-usees-epurer" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-epurer" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-epurer" source="id-hyd-p7-traiter-les-eaux-usees-epurer" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Paramètres d'épuration</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-traiter-les-eaux-usees-epurer" source="id-hyd-p7-traiter-les-eaux-usees-epurer" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-traiter-les-eaux-usees-traiter-les-boues" source="id-95cc91cf8f1759c19c163c398c579fc9" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-traiter-les-eaux-usees-traiter-les-boues" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" target="id-hyd-donnee-boues-d-epuration" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Boues évacuées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" target="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Boues → registre</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les tonnages de boues évacuées sont tenus dans un tableur à part, et le bilan annuel les recompte à la main.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Supervision des installations</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Historisation des mesures</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">contournement</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-traiter-les-eaux-usees-controler-le-rejet" source="id-95cc91cf8f1759c19c163c398c579fc9" target="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-controler-le-rejet" source="id-hyd-svc-historisation-des-mesures" target="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-traiter-les-eaux-usees-controler-le-rejet" source="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" target="id-hyd-donnee-boues-d-epuration" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-controler-le-rejet" source="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Rejet mesuré</name>
     </relationship>
   </relationships>
   <organizations>
