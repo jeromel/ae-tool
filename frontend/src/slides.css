@@ -41,7 +41,7 @@
   background: var(--card); box-shadow: var(--ombre); font-family: var(--display); font-size: calc(28px * var(--e)); }
 .sl-tile b { font-weight: 900; }
 .sl-tile-dot { width: 28px; height: 28px; border-radius: 999px; background: var(--signal-doux); box-shadow: 0 0 0 5px #ffd95a55; flex: none; }
-.sl-tile-links { font-size: 15px; font-weight: 600; }
+.sl-tile-links { flex-basis: 100%; margin-left: 42px; color: var(--muted); font-size: 15px; font-weight: 600; }
 
 /* La chaîne : une colonne par étape, « Pour toute la chaîne » à droite. */
 .sl-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: calc(20px * var(--e)); align-items: start; }

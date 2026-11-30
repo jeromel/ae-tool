@@ -1,7 +1,7 @@
 // Tests de chains-reading.ts (écran « Chaînes et processus », EV-06), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText, mergedItems } from '../src/app/chains-reading.ts';
+import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText, mergedItems, impactTileText } from '../src/app/chains-reading.ts';
 
 const I = (id: string, capability: string | null, via: string | null = null, viaKind: string | null = null) =>
   ({ id, name: id.toUpperCase(), typeLabel: 'Application', via, viaKind, viaId: null, capability });
@@ -151,4 +151,11 @@ test('E2 : une ligne par objet, chemins regroupés (« via A, B »)', () => {
   assert.equal(mergedItems([I('p', 'A', 'capacite'), I('p', 'B', 'capacite')])[0].via, 'via les capacités A, B');
   assert.equal(mergedItems([I('x', null)])[0].via, null);
   assert.equal(mergedItems([I('x', 'A', 'capacite')])[0].via, 'via la capacité A');
+});
+
+test('tuile d\'impact : la phrase dit ce qu\'elle compte (Haussman, 30/11)', () => {
+  assert.equal(impactTileText('VM-FACT-01', 3, 4, 'serveurs'), "VM-FACT-01 touche 3 étapes sur 4, par les applications qu'il héberge");
+  assert.equal(impactTileText('Tronçon de canalisation', 2, 4, 'donnees'), 'Tronçon de canalisation touche 2 étapes sur 4, par les applications qui en dépendent');
+  assert.equal(impactTileText('ONDINE', 2, 4, 'applications'), 'ONDINE touche 2 étapes sur 4');
+  assert.equal(impactTileText('ONDINE', 1, 4, 'applications'), 'ONDINE touche 1 étape sur 4');
 });

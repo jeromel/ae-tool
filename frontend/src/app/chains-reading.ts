@@ -219,3 +219,13 @@ export function chainDomains(
   }
   return domains.filter((d) => present.has(d.id));
 }
+
+/**
+ * Phrase de la tuile d'impact (Haussman, 30/11) : elle dit ce qu'elle compte. Un serveur touche les étapes par les
+ * applications qu'il héberge, une donnée par les applications qui en dépendent ; une application ou un projet, sans
+ * précision. « Ce qui en dépend par les flux » se lit dans l'analyse d'impact, que la tuile propose en dessous.
+ */
+export function impactTileText(name: string, touched: number, total: number, layer: string | null): string {
+  const by = layer === 'serveurs' ? ", par les applications qu'il héberge" : layer === 'donnees' ? ', par les applications qui en dépendent' : '';
+  return `${name} touche ${touched} ${touched > 1 ? 'étapes' : 'étape'} sur ${total}${by}`;
+}

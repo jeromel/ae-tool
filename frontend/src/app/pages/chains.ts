@@ -5,7 +5,7 @@ import { Api, Brief } from '../api';
 import { Session } from '../session';
 import { ObjectSearch } from '../object-search';
 import { ScopeNote } from '../scope-note';
-import { LAYER_LABELS, mergedItems, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
+import { LAYER_LABELS, impactTileText, mergedItems, NO_LAYER, OFF_CHAIN, type StepItem, type CellLine, carriesImpact, cellLine, chainDomains, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, SHOWN_DIRECT, stepsByChain, tabMark, touchedSummary, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; capabilities: StepItem[]; layers: Record<string, StepItem[]>; }
 interface Chain { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; whole: Column | null; }
@@ -75,7 +75,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
           <div class="sl-tile" role="status">
             <span class="sl-tile-dot" aria-hidden="true"></span>
             <b>@if (im.layer) { {{ tileText() }} } @else { Les étapes touchées se lisent à partir d'un serveur, d'une application ou d'un projet. }</b>
-            <span class="sl-tile-links no-print"><a [routerLink]="['/objets', im.object.id]">Ouvrir la fiche</a> · <a routerLink="/impact" [queryParams]="{ objet: im.object.id }">Analyser l'impact</a></span>
+            <!-- Ce que la tuile ne compte pas : ce qui dépend de l'objet par les flux (Haussman, 30/11). -->
+            <span class="sl-tile-links no-print">Ce qui en dépend par les flux : <a routerLink="/impact" [queryParams]="{ objet: im.object.id }">Analyser l'impact</a> · <a [routerLink]="['/objets', im.object.id]">Ouvrir la fiche</a></span>
           </div>
         }
 
@@ -384,7 +385,7 @@ export class ChainsPage {
     const im = this.impact(), c = this.openedChain();
     if (!im || !c || !im.layer) return this.summary();
     const steps = c.columns.filter((s) => this.isTouched(c.id, s.id)).length;
-    return steps ? `${im.object.name} touche ${steps} ${steps > 1 ? 'étapes' : 'étape'} sur ${c.columns.length}` : this.summary();
+    return steps ? impactTileText(im.object.name, steps, c.columns.length, im.layer) : this.summary();
   });
   /** Étape ouverte en diapositive, avec son rang, pour « Étape 2 sur 4 » et ← →. */
   panelCol = computed(() => {
