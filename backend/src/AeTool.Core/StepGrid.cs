@@ -37,7 +37,11 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
 /// Passage d'une étape à la suivante (EV-13, structure de Colbert) : la relation d'enchaînement, et la rupture déclarée sur
 /// elle (`rupture` : le nom court, `rupture.raison`). <c>Number</c> : rang de la rupture dans le processus, à partir de 1.
 /// </summary>
-public sealed record StepPassage(string RelationId, string To, string? Rupture, string? Reason, int? Number);
+public sealed record StepPassage(string RelationId, string To, string? Rupture, string? Reason, int? Number)
+{
+    /// <summary>Nature de la rupture (`rupture.nature`, Colbert) : ressaisie, changement d'outil, changement de main, contournement.</summary>
+    public string? Nature { get; init; }
+}
 
 /// <summary>Une chaîne de valeur : ses colonnes dans l'ordre du modèle, et la colonne « Toute la chaîne » s'il y en a une.</summary>
 public sealed record ChainView(string Id, string Name, bool HasSteps, bool Ordered, List<StepColumn> Columns, StepColumn? Whole);
@@ -108,7 +112,7 @@ public sealed class StepGrid
     public const string Who = "qui", Data = "donnees";
     public const string NatureProperty = "capacite.nature";
     /// <summary>EV-13 : tâches d'une étape (une par ligne), rupture déclarée sur un enchaînement et sa raison.</summary>
-    public const string TasksProperty = "processus.taches", RuptureProperty = "rupture", RuptureReasonProperty = "rupture.raison";
+    public const string TasksProperty = "processus.taches", RuptureProperty = "rupture", RuptureReasonProperty = "rupture.raison", RuptureNatureProperty = "rupture.nature";
     /// <summary>EV-13, fidélité : pictogramme d'une étape (clé d'un jeu fermé, dessiné par l'interface) ; famille d'un outil.</summary>
     public const string IconProperty = "processus.icone", ToolFamilyProperty = "outil.famille";
     public const string FamilyOffice = "bureau", FamilyMobile = "mobile";
@@ -356,7 +360,8 @@ public sealed class StepGrid
             var link = i + 1 < ordered.Count ? _from[ordered[i]].FirstOrDefault(r => _sequence.Contains(r.TypeKey) && r.TargetId == ordered[i + 1]) : null;
             if (link is null) { yield return column; continue; }
             var rupture = Value(link, RuptureProperty);
-            yield return column with { Next = new StepPassage(link.Id, link.TargetId, rupture, Value(link, RuptureReasonProperty), rupture is null ? null : ++number) };
+            yield return column with { Next = new StepPassage(link.Id, link.TargetId, rupture, Value(link, RuptureReasonProperty), rupture is null ? null : ++number)
+                { Nature = rupture is null ? null : Value(link, RuptureNatureProperty) } };
         }
     }
 

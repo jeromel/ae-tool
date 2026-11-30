@@ -21,9 +21,9 @@ public static class ExampleDatasetTests
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
             // EV-13 : DICT approfondi selon IMG_1814 (+35 éléments : 5 phases, 9 étapes, 8 services, 10 données, 3 acteurs).
-            // P7, lot 1 (facture) : +21 étapes, +10 services, +1 objet métier.
-            Equal(510, repo.ActiveObjects.Count(), "objets");
-            Equal(1147, repo.ActiveRelationships.Count(), "relations");
+            // P7, lots 1 (facture) et 2 (incident) : +41 étapes, +14 services, +3 objets métier.
+            Equal(536, repo.ActiveObjects.Count(), "objets");
+            Equal(1254, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -77,7 +77,8 @@ public static class ExampleDatasetTests
             string Read(TouchedProcess t) => g.OffChain.Single(p => p.Id == t.ProcessId).Name + (t.StepName is null ? "" : " › " + t.StepName)
                 + " via " + string.Join(",", t.Via.Select(v => v.Name));
             // EV-13 : une phase n'est pas une étape, l'impact descend à l'étape (Localiser est devenue « Pré-analyse automatique »).
-            Equal("Programmer le renouvellement des réseaux via ATLAS SIG ; Répondre à une déclaration de travaux › Pré-analyse automatique via ATLAS SIG",
+            // P7 lot 2 : le renouvellement a ses étapes ; l'impact descend à celle qui s'arrête (Recenser les tronçons à risque).
+            Equal("Programmer le renouvellement des réseaux › Recenser les tronçons à risque via ATLAS SIG ; Répondre à une déclaration de travaux › Pré-analyse automatique via ATLAS SIG",
                 string.Join(" ; ", g.TouchedOffChainSteps(vm).Select(Read)), "DICT : l'étape de pré-analyse s'arrête, via ATLAS SIG");
             Equal(2, g.TouchedOffChain(vm).Count, "2 processus hors chaîne touchés");
             var dictExpress = repo.ActiveObjects.Single(o => o.Name == "DICT Express").Id;
@@ -180,7 +181,7 @@ public static class ExampleDatasetTests
             Equal(14, dict.Relabels.Count, "contrôle : 14 cases (9 acteurs, 1 outil, 4 données) disent un autre mot que le nom de l'objet");
             True(dict.Relabels.Contains("Affectation au secteur : « Agent de ligne » pour Agent réseau"), "le contrôle dit l'étape, le mot et l'objet");
         });
-        Test("jeu Hydréane, P7 lot 1 : Souscrire, Relever, Facturer, Recouvrer ont leur vue pleine, ruptures avec leurs outils", () =>
+        Test("jeu Hydréane, P7 lots 1 et 2 : facture et incident ont leur vue pleine, ruptures avec leurs outils et leur nature", () =>
         {
             var g = new StepGrid(repo);
             string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name && repo.Metamodel.IsA(o.TypeKey, Roles.Process)).Id;
@@ -190,6 +191,11 @@ public static class ExampleDatasetTests
                 ["Relever les compteurs"] = (5, "3>4 Terrain → contrôle"),
                 ["Facturer les consommations"] = (6, "1>2 Calcul → contrôle"),
                 ["Recouvrer les impayés"] = (5, "2>3 Relances → échéancier ; 4>5 Encaissement → contentieux"),
+                // Lot 2 (incident et exploitation).
+                ["Intervenir sur une fuite"] = (6, "1>2 Alarme → sectorisation ; 3>4 Astreinte → ordre de travail"),
+                ["Organiser l'astreinte"] = (4, "1>2 Planning → astreinte ; 3>4 Appel → heures"),
+                ["Planifier la maintenance préventive"] = (5, "4>5 Terrain → historique"),
+                ["Programmer le renouvellement des réseaux"] = (5, "1>2 Cartographie → modèle ; 4>5 Comité → opérations"),
             };
             foreach (var (name, (count, ruptures)) in expected)
             {
@@ -207,12 +213,18 @@ public static class ExampleDatasetTests
                     True(c.Tasks.Count >= 3 && c.Icon is not null, $"{name} › {c.Name} : tâches et pictogramme");
                 }
                 Equal("", string.Join(" | ", d.Warnings), $"{name} : aucun contrôle");
+                True(d.Columns.Where(c => c.Next?.Rupture is not null).All(c => c.Next!.Nature is "ressaisie" or "changement d'outil" or "changement de main" or "contournement"),
+                    $"{name} : chaque rupture a une nature de la liste");
             }
             var recouvrer = g.Process(Id("Recouvrer les impayés"))!;
             var rel = repo.Relationships[recouvrer.Columns[1].Next!.RelationId];
             string? P(string k) => rel.Properties.FirstOrDefault(p => p.Key == k)?.Value;
             Equal("Gestion des contrats → Suivi des encaissements", $"{P("rupture.de")} → {P("rupture.vers")}",
                 "rupture 2 → 3 : le flux manquant va d'ONDINE vers RECOUVR (correction de Haussman)");
+            Equal("contournement", g.Process(Id("Facturer les consommations"))!.Columns[0].Next!.Nature, "Facturer 1 → 2 : contournement par un tableur (Haussman)");
+            var dictSteps = g.Process(Id("Répondre à une déclaration de travaux"))!.Columns.SelectMany(c => c.Steps).ToList();
+            Equal("changement d'outil,ressaisie,changement d'outil,changement d'outil,ressaisie",
+                string.Join(",", dictSteps.Where(c => c.Next?.Rupture is not null).Select(c => c.Next!.Nature)), "les 5 ruptures du DICT ont leur nature");
             Equal("Paiement en ligne", recouvrer.Columns[3].Layers[StepGrid.Applications].Single().Label, "Recouvrer, étape 4 : le mot de la case");
             True(g.Process(Id("Relever les compteurs"))!.Columns[2].Tasks[0] == "Compteurs non communicants seulement", "Relever : les étapes 2 et 3 s'excluent");
             Equal("Terminal de relève", string.Join(",", g.Process(Id("Relever les compteurs"))!.Columns.SelectMany(c => c.Layers[StepGrid.Applications])
@@ -239,8 +251,11 @@ public static class ExampleDatasetTests
             True(dict.OffChain is not null, "DICT : hors chaîne");
             var step = g.Process(Id("Validation finale"))!;
             Equal("Validation et envoi › Validation finale", Places(step), "une étape de processus dit sa phase");
+            // P7 : « Intervenir sur une fuite » a ses étapes depuis le lot 2 ; « Établir la paie » reste sans étapes jusqu'au lot 4.
+            var paie = g.Process(Id("Établir la paie"))!;
+            True(!paie.HasSteps && paie.Columns.Count == 1 && paie.Columns[0].Id == paie.Id, "sans étapes : une seule colonne, le processus");
             var fuite = g.Process(Id("Intervenir sur une fuite"))!;
-            True(!fuite.HasSteps && fuite.Columns.Count == 1 && fuite.Columns[0].Id == fuite.Id, "sans étapes : une seule colonne, le processus");
+            True(fuite.HasSteps && fuite.Columns.Count == 6, "Intervenir sur une fuite : ses 6 étapes (P7 lot 2)");
             // CH10, voie (a) : « Intervenir sur une fuite » réalise « Réparer les fuites », qui ne sert que l'étape Intervenir.
             Equal("De l'incident à la remise en service › Intervenir", Places(fuite), "CH10 : une seule place");
             True(g.Process(Id("ONDINE")) is null, "une application n'est pas un processus");
@@ -268,8 +283,9 @@ public static class ExampleDatasetTests
             Equal("Hébergement éditeur DICT Express", repo.Objects[editeur.Id].Name, "le lien mène au nœud d'hébergement modélisé");
             Equal("VM-SIG-01 (ATLAS SIG)", string.Join(",", dict.Columns[0].Layers[StepGrid.Servers].Where(i => i.Via == "ATLAS SIG").Select(i => $"{i.Name} ({i.Via})")), "C16 : ATLAS SIG sur VM-SIG-01, phase 1");
             var renouv = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Programmer le renouvellement des réseaux").Id)!;
-            Equal("VM-SIG-01 (ATLAS SIG), hébergé chez l'éditeur (PATRIMO), inconnu (MODHYD)", Read(renouv.Columns.Single()), "serveur, SaaS sans nœud, hébergement inconnu");
-            Equal("", renouv.Columns.Single().Layers[StepGrid.Servers][1].Id, "SaaS sans nœud modélisé : rien à ouvrir");
+            // P7 lot 2 : le renouvellement a ses étapes ; les trois cas se lisent sur ses étapes 1 à 3.
+            Equal("VM-SIG-01 (ATLAS SIG) | inconnu (MODHYD) | hébergé chez l'éditeur (PATRIMO)", string.Join(" | ", renouv.Columns.Take(3).Select(Read)), "serveur, hébergement inconnu, SaaS sans nœud");
+            Equal("", renouv.Columns[2].Layers[StepGrid.Servers].Single().Id, "SaaS sans nœud modélisé : rien à ouvrir");
         });
         Test("jeu Hydréane, EV-06 : l'impact hors chaîne voit ce que montre l'écran du processus, service applicatif compris (I1, I2)", () =>
         {

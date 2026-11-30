@@ -3605,9 +3605,33 @@ Clôture et conservation</value>
       <name xml:lang="fr">Suivi des contentieux</name>
       <documentation xml:lang="fr">Mises en demeure et dossiers contentieux.</documentation>
     </element>
+    <element identifier="id-hyd-svc-analyse-de-sectorisation" xsi:type="ApplicationService">
+      <name xml:lang="fr">Analyse de sectorisation</name>
+      <documentation xml:lang="fr">Bilans de débit par secteur et repérage des fuites probables.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-planification-des-temps" xsi:type="ApplicationService">
+      <name xml:lang="fr">Planification des temps</name>
+      <documentation xml:lang="fr">Plannings, roulements d'astreinte et temps déclarés.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-modelisation-hydraulique" xsi:type="ApplicationService">
+      <name xml:lang="fr">Modélisation hydraulique</name>
+      <documentation xml:lang="fr">Simulation des pressions et des effets d'une coupure.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-gestion-du-patrimoine" xsi:type="ApplicationService">
+      <name xml:lang="fr">Gestion du patrimoine</name>
+      <documentation xml:lang="fr">Inventaire des réseaux et programmes de renouvellement.</documentation>
+    </element>
     <element identifier="id-hyd-donnee-tournee-de-releve" xsi:type="BusinessObject">
       <name xml:lang="fr">Tournée de relève</name>
       <documentation xml:lang="fr">Secteur, ordre de passage et compteurs à relever lors d'une tournée.</documentation>
+    </element>
+    <element identifier="id-hyd-donnee-plan-de-maintenance" xsi:type="BusinessObject">
+      <name xml:lang="fr">Plan de maintenance</name>
+      <documentation xml:lang="fr">Gammes, fréquences et priorités de maintenance préventive par équipement.</documentation>
+    </element>
+    <element identifier="id-hyd-donnee-programme-de-renouvellement" xsi:type="BusinessObject">
+      <name xml:lang="fr">Programme de renouvellement</name>
+      <documentation xml:lang="fr">Tronçons à renouveler dans l'année, priorisés et chiffrés.</documentation>
     </element>
     <element identifier="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="BusinessProcess">
       <name xml:lang="fr">Recevoir la demande</name>
@@ -3901,6 +3925,278 @@ Lettrage</value>
           <value xml:lang="fr">Sélection des créances
 Mise en demeure
 Transmission au service contentieux</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-intervenir-sur-une-fuite-detecter-l-anomalie" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Détecter l'anomalie</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Alarme de débit nocturne
+Comparaison avec le secteur
+Qualification de la fuite probable</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Localiser la fuite</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Analyse du secteur
+Repérage sur la carte
+Choix des vannes à fermer</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">carte</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-intervenir-sur-une-fuite-mobiliser-l-equipe" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Mobiliser l'équipe</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Appel de l'agent d'astreinte
+Confirmation de prise en charge
+Escalade sans réponse</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">telephone</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Créer l'ordre de travail</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Création de l'ordre
+Matériel et pièces
+Abonnés à prévenir de la coupure</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-intervenir-sur-une-fuite-reparer" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Réparer</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Fermeture et terrassement
+Réparation de la canalisation
+Remise en eau</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">outils</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-intervenir-sur-une-fuite-cloturer-l-intervention" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Clôturer l'intervention</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Compte rendu et photos
+Temps et matériel
+Clôture de l'ordre</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-organiser-l-astreinte-etablir-le-planning-d-astreinte" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Établir le planning d'astreinte</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Recueil des disponibilités
+Roulement des équipes
+Validation du planning</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-organiser-l-astreinte-charger-le-planning" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Charger le planning</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Report du roulement
+Numéros à appeler
+Contrôle des trous de garde</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-organiser-l-astreinte-appeler-l-agent-de-garde" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Appeler l'agent de garde</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Réception de l'alarme
+Appel par ordre de priorité
+Escalade</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">telephone</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-organiser-l-astreinte-declarer-les-heures-d-astreinte" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Déclarer les heures d'astreinte</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Interventions de nuit
+Validation par le responsable
+Transmission à la paie</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Établir le plan de maintenance</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Gammes par équipement
+Fréquences
+Priorités</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Générer les ordres de travail</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Échéances atteintes
+Création des ordres
+Regroupement par site</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-planifier-la-maintenance-preventive-planifier-les-interventions" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Planifier les interventions</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Charge des équipes
+Créneaux
+Pièces de rechange</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Réaliser l'intervention</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Consignation
+Opérations de la gamme
+Relevés de mesure</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">outils</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Clôturer et tenir l'historique</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Compte rendu
+Temps passé
+Historique de l'équipement</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Recenser les tronçons à risque</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Âge et matériau
+Historique des fuites
+Abonnés sensibles</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">carte</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Modéliser les conséquences</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Simulation des pressions
+Effet d'une coupure
+Secteurs touchés</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Prioriser le programme</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Note de risque
+Coordination avec la voirie
+Enveloppe annuelle</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Faire valider le programme</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Comité de programmation
+Arbitrages
+Validation du budget</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Lancer les opérations</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Création des opérations
+Calendrier des chantiers
+Information des services</value>
         </property>
         <property propertyDefinitionRef="propid-29">
           <value xml:lang="fr">envoi</value>
@@ -6007,6 +6303,9 @@ Transmission au service contentieux</value>
         <property propertyDefinitionRef="propid-27">
           <value xml:lang="fr">Les pièces déposées sur la plateforme d'échanges sont reprises par le bus : un format non reconnu bloque le dossier sans alerte.</value>
         </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-dict-phase-compose-integration-du-dossier" source="id-hyd-dict-phase-reception" target="id-hyd-dict-integrer" xsi:type="Composition" />
@@ -6030,6 +6329,9 @@ Transmission au service contentieux</value>
         </property>
         <property propertyDefinitionRef="propid-27">
           <value xml:lang="fr">Le résultat de la pré-analyse cartographique est ressaisi dans la gestion des dossiers.</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
         </property>
       </properties>
     </relationship>
@@ -6078,6 +6380,9 @@ Transmission au service contentieux</value>
         <property propertyDefinitionRef="propid-32">
           <value xml:lang="fr">Gestion des dossiers</value>
         </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-dict-phase-compose-validation-finale" source="id-hyd-dict-phase-validation" target="id-hyd-dict-rediger" xsi:type="Composition" />
@@ -6101,6 +6406,9 @@ Transmission au service contentieux</value>
         </property>
         <property propertyDefinitionRef="propid-27">
           <value xml:lang="fr">La réponse envoyée ne part pas vers l'outil mobile : l'agent repart du papier pour intervenir.</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
         </property>
       </properties>
     </relationship>
@@ -6129,6 +6437,9 @@ Transmission au service contentieux</value>
         <property propertyDefinitionRef="propid-27">
           <value xml:lang="fr">Le compte rendu de terrain est réintégré à la main dans le dossier avant signature.</value>
         </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-dict-phase-compose-signature-et-archivage" source="id-hyd-dict-phase-cloture" target="id-hyd-dict-archiver" xsi:type="Composition" />
@@ -6151,6 +6462,10 @@ Transmission au service contentieux</value>
     <relationship identifier="id-hyd-r-realise-suivi-des-encaissements" source="id-e11510bd2e205a7085dea02d9f62a691" target="id-hyd-svc-suivi-des-encaissements" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-paiement-par-carte" source="id-476549cad1d45d65a21c0f75274d4683" target="id-hyd-svc-paiement-par-carte" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-suivi-des-contentieux" source="id-3ff91b38f890524ea6eb560d92996bb8" target="id-hyd-svc-suivi-des-contentieux" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-analyse-de-sectorisation" source="id-53cf3ba8bca6529b87ab6dfab425b8a3" target="id-hyd-svc-analyse-de-sectorisation" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-planification-des-temps" source="id-1c151cb459f251fe91a444ce60875bb0" target="id-hyd-svc-planification-des-temps" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-modelisation-hydraulique" source="id-93180118cd4f533bbee8f47688bac3cf" target="id-hyd-svc-modelisation-hydraulique" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-gestion-du-patrimoine" source="id-c6c525321bd951dab5e24f99764a714c" target="id-hyd-svc-gestion-du-patrimoine" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-recevoir-la-demande" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-p7-qui-souscrire-un-abonnement-recevoir-la-demande" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Assignment">
       <name xml:lang="fr">Conseiller</name>
@@ -6184,6 +6499,9 @@ Transmission au service contentieux</value>
         </property>
         <property propertyDefinitionRef="propid-32">
           <value xml:lang="fr">Gestion des contrats</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
         </property>
       </properties>
     </relationship>
@@ -6244,6 +6562,9 @@ Transmission au service contentieux</value>
         <property propertyDefinitionRef="propid-32">
           <value xml:lang="fr">Détection des anomalies de consommation</value>
         </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-p7-compose-relever-les-compteurs-controler-les-index" source="id-95650070418c5c3b96d9c190481363fa" target="id-hyd-p7-relever-les-compteurs-controler-les-index" xsi:type="Composition" />
@@ -6280,6 +6601,9 @@ Transmission au service contentieux</value>
         </property>
         <property propertyDefinitionRef="propid-32">
           <value xml:lang="fr">Calcul et édition des factures</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">contournement</value>
         </property>
       </properties>
     </relationship>
@@ -6350,6 +6674,9 @@ Transmission au service contentieux</value>
         <property propertyDefinitionRef="propid-32">
           <value xml:lang="fr">Suivi des encaissements</value>
         </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-p7-compose-recouvrer-les-impayes-accorder-un-echeancier" source="id-b8bd2b649ec856259e9e6126a9fc89fb" target="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" xsi:type="Composition" />
@@ -6385,6 +6712,9 @@ Transmission au service contentieux</value>
         <property propertyDefinitionRef="propid-32">
           <value xml:lang="fr">Suivi des contentieux</value>
         </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-p7-compose-recouvrer-les-impayes-transmettre-au-contentieux" source="id-b8bd2b649ec856259e9e6126a9fc89fb" target="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" xsi:type="Composition" />
@@ -6393,6 +6723,287 @@ Transmission au service contentieux</value>
     <relationship identifier="id-hyd-r-p7-lit-recouvrer-les-impayes-transmettre-au-contentieux" source="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" target="id-b3e79b7dc2ae567aa20434cfbd32f100" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-p7-ecrit-recouvrer-les-impayes-transmettre-au-contentieux" source="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="Write">
       <name xml:lang="fr">Créance transmise</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-intervenir-sur-une-fuite-detecter-l-anomalie" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-hyd-p7-intervenir-sur-une-fuite-detecter-l-anomalie" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-intervenir-sur-une-fuite-detecter-l-anomalie" source="id-db5928b8c6ec58ba9c78b4024187cdaa" target="id-hyd-p7-intervenir-sur-une-fuite-detecter-l-anomalie" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-intervenir-sur-une-fuite-detecter-l-anomalie" source="id-hyd-p7-intervenir-sur-une-fuite-detecter-l-anomalie" target="id-8e4db9a5c45b55beabb480107ca42dbe" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Alarme émise</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-intervenir-sur-une-fuite-detecter-l-anomalie" source="id-hyd-p7-intervenir-sur-une-fuite-detecter-l-anomalie" target="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Alarme → sectorisation</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">L'alarme de HYDROVISION n'arrive pas dans SECTO : l'agent rapproche à la main l'heure de l'alarme et le secteur, et la nuit, cela prend le temps de la fuite.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Diffusion des alarmes</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Analyse de sectorisation</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-intervenir-sur-une-fuite-localiser-la-fuite" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-intervenir-sur-une-fuite-localiser-la-fuite" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-intervenir-sur-une-fuite-localiser-la-fuite" source="id-hyd-svc-analyse-de-sectorisation" target="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-intervenir-sur-une-fuite-localiser-la-fuite" source="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" target="id-8e4db9a5c45b55beabb480107ca42dbe" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-intervenir-sur-une-fuite-localiser-la-fuite" source="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" target="id-fdfc28b8a2a25b5ca68dd40c1908f2ac" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Tronçon suspecté</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-intervenir-sur-une-fuite-localiser-la-fuite" source="id-hyd-p7-intervenir-sur-une-fuite-localiser-la-fuite" target="id-hyd-p7-intervenir-sur-une-fuite-mobiliser-l-equipe" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-intervenir-sur-une-fuite-mobiliser-l-equipe" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-hyd-p7-intervenir-sur-une-fuite-mobiliser-l-equipe" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-intervenir-sur-une-fuite-mobiliser-l-equipe" source="id-1acfd9de8922549cae46939c0149d280" target="id-hyd-p7-intervenir-sur-une-fuite-mobiliser-l-equipe" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-intervenir-sur-une-fuite-mobiliser-l-equipe" source="id-hyd-p7-intervenir-sur-une-fuite-mobiliser-l-equipe" target="id-fdfc28b8a2a25b5ca68dd40c1908f2ac" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-intervenir-sur-une-fuite-mobiliser-l-equipe" source="id-hyd-p7-intervenir-sur-une-fuite-mobiliser-l-equipe" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Intervention déclenchée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-intervenir-sur-une-fuite-mobiliser-l-equipe" source="id-hyd-p7-intervenir-sur-une-fuite-mobiliser-l-equipe" target="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Astreinte → ordre de travail</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">L'appel d'astreinte ne crée pas l'ordre de travail : l'agent le saisit dans MAINTEO à son retour, et une intervention de nuit n'a pas d'ordre pendant qu'elle a lieu.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Appel de l'agent d'astreinte</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion des ordres de travail</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-intervenir-sur-une-fuite-creer-l-ordre-de-travail" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-intervenir-sur-une-fuite-creer-l-ordre-de-travail" source="id-39f5219ff8c05e9aab8c34fb3499d4bd" target="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-intervenir-sur-une-fuite-creer-l-ordre-de-travail" source="id-27812394c51d59dfb7b04cadece42320" target="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-intervenir-sur-une-fuite-creer-l-ordre-de-travail" source="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-intervenir-sur-une-fuite-creer-l-ordre-de-travail" source="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" target="id-c15ea7828146500fb522dde36e721cd9" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Ordre de travail créé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-intervenir-sur-une-fuite-creer-l-ordre-de-travail" source="id-hyd-p7-intervenir-sur-une-fuite-creer-l-ordre-de-travail" target="id-hyd-p7-intervenir-sur-une-fuite-reparer" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-intervenir-sur-une-fuite-reparer" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-hyd-p7-intervenir-sur-une-fuite-reparer" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-intervenir-sur-une-fuite-reparer" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-p7-intervenir-sur-une-fuite-reparer" xsi:type="Assignment">
+      <name xml:lang="fr">Équipe d'intervention</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-intervenir-sur-une-fuite-reparer" source="id-hyd-svc-dict-mobile" target="id-hyd-p7-intervenir-sur-une-fuite-reparer" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-intervenir-sur-une-fuite-reparer" source="id-hyd-p7-intervenir-sur-une-fuite-reparer" target="id-c15ea7828146500fb522dde36e721cd9" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-intervenir-sur-une-fuite-reparer" source="id-hyd-p7-intervenir-sur-une-fuite-reparer" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Réparation faite</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-intervenir-sur-une-fuite-reparer" source="id-hyd-p7-intervenir-sur-une-fuite-reparer" target="id-hyd-p7-intervenir-sur-une-fuite-cloturer-l-intervention" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-intervenir-sur-une-fuite-cloturer-l-intervention" source="id-e22e791fcd18535187e27a19e8e74c9c" target="id-hyd-p7-intervenir-sur-une-fuite-cloturer-l-intervention" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-intervenir-sur-une-fuite-cloturer-l-intervention" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-p7-intervenir-sur-une-fuite-cloturer-l-intervention" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-intervenir-sur-une-fuite-cloturer-l-intervention" source="id-27812394c51d59dfb7b04cadece42320" target="id-hyd-p7-intervenir-sur-une-fuite-cloturer-l-intervention" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-intervenir-sur-une-fuite-cloturer-l-intervention" source="id-hyd-p7-intervenir-sur-une-fuite-cloturer-l-intervention" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-intervenir-sur-une-fuite-cloturer-l-intervention" source="id-hyd-p7-intervenir-sur-une-fuite-cloturer-l-intervention" target="id-c15ea7828146500fb522dde36e721cd9" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Ordre de travail clôturé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-organiser-l-astreinte-etablir-le-planning-d-astreinte" source="id-a097555c4fd85c289ceff75d54e8e871" target="id-hyd-p7-organiser-l-astreinte-etablir-le-planning-d-astreinte" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-organiser-l-astreinte-etablir-le-planning-d-astreinte" source="id-39f5219ff8c05e9aab8c34fb3499d4bd" target="id-hyd-p7-organiser-l-astreinte-etablir-le-planning-d-astreinte" xsi:type="Assignment">
+      <name xml:lang="fr">Responsable d'astreinte</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-organiser-l-astreinte-etablir-le-planning-d-astreinte" source="id-hyd-svc-planification-des-temps" target="id-hyd-p7-organiser-l-astreinte-etablir-le-planning-d-astreinte" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-organiser-l-astreinte-etablir-le-planning-d-astreinte" source="id-hyd-p7-organiser-l-astreinte-etablir-le-planning-d-astreinte" target="id-84cac6d18e1253e4803efb6b79c233fe" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Planning d'astreinte</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-organiser-l-astreinte-etablir-le-planning-d-astreinte" source="id-hyd-p7-organiser-l-astreinte-etablir-le-planning-d-astreinte" target="id-hyd-p7-organiser-l-astreinte-charger-le-planning" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Planning → astreinte</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Le planning validé dans TEMPO est ressaisi dans ASTREINTES chaque semaine : un échange de garde de dernière minute n'y est pas reporté, et l'appel part vers le mauvais agent.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Planification des temps</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Appel de l'agent d'astreinte</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-organiser-l-astreinte-charger-le-planning" source="id-a097555c4fd85c289ceff75d54e8e871" target="id-hyd-p7-organiser-l-astreinte-charger-le-planning" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-organiser-l-astreinte-charger-le-planning" source="id-39f5219ff8c05e9aab8c34fb3499d4bd" target="id-hyd-p7-organiser-l-astreinte-charger-le-planning" xsi:type="Assignment">
+      <name xml:lang="fr">Responsable d'astreinte</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-organiser-l-astreinte-charger-le-planning" source="id-1acfd9de8922549cae46939c0149d280" target="id-hyd-p7-organiser-l-astreinte-charger-le-planning" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-organiser-l-astreinte-charger-le-planning" source="id-hyd-p7-organiser-l-astreinte-charger-le-planning" target="id-84cac6d18e1253e4803efb6b79c233fe" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Planning chargé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-organiser-l-astreinte-charger-le-planning" source="id-hyd-p7-organiser-l-astreinte-charger-le-planning" target="id-hyd-p7-organiser-l-astreinte-appeler-l-agent-de-garde" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-organiser-l-astreinte-appeler-l-agent-de-garde" source="id-a097555c4fd85c289ceff75d54e8e871" target="id-hyd-p7-organiser-l-astreinte-appeler-l-agent-de-garde" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-organiser-l-astreinte-appeler-l-agent-de-garde" source="id-1acfd9de8922549cae46939c0149d280" target="id-hyd-p7-organiser-l-astreinte-appeler-l-agent-de-garde" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-organiser-l-astreinte-appeler-l-agent-de-garde" source="id-hyd-p7-organiser-l-astreinte-appeler-l-agent-de-garde" target="id-84cac6d18e1253e4803efb6b79c233fe" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-organiser-l-astreinte-appeler-l-agent-de-garde" source="id-hyd-p7-organiser-l-astreinte-appeler-l-agent-de-garde" target="id-8e4db9a5c45b55beabb480107ca42dbe" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Alarme acquittée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-organiser-l-astreinte-appeler-l-agent-de-garde" source="id-hyd-p7-organiser-l-astreinte-appeler-l-agent-de-garde" target="id-hyd-p7-organiser-l-astreinte-declarer-les-heures-d-astreinte" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Appel → heures</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les appels et leurs durées enregistrés par ASTREINTES ne remontent pas dans TEMPO : l'agent redéclare ses heures de mémoire.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Appel de l'agent d'astreinte</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Planification des temps</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-organiser-l-astreinte-declarer-les-heures-d-astreinte" source="id-a097555c4fd85c289ceff75d54e8e871" target="id-hyd-p7-organiser-l-astreinte-declarer-les-heures-d-astreinte" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-organiser-l-astreinte-declarer-les-heures-d-astreinte" source="id-39f5219ff8c05e9aab8c34fb3499d4bd" target="id-hyd-p7-organiser-l-astreinte-declarer-les-heures-d-astreinte" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-organiser-l-astreinte-declarer-les-heures-d-astreinte" source="id-hyd-svc-planification-des-temps" target="id-hyd-p7-organiser-l-astreinte-declarer-les-heures-d-astreinte" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-organiser-l-astreinte-declarer-les-heures-d-astreinte" source="id-hyd-p7-organiser-l-astreinte-declarer-les-heures-d-astreinte" target="id-8e4db9a5c45b55beabb480107ca42dbe" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-organiser-l-astreinte-declarer-les-heures-d-astreinte" source="id-hyd-p7-organiser-l-astreinte-declarer-les-heures-d-astreinte" target="id-84cac6d18e1253e4803efb6b79c233fe" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Heures déclarées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" source="id-51cba1b417675664be1ce89f54782e66" target="id-hyd-p7-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" source="id-ae7172f1f4d050b4a8d4f5582a316dde" target="id-hyd-p7-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" source="id-27812394c51d59dfb7b04cadece42320" target="id-hyd-p7-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" source="id-hyd-p7-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" target="id-hyd-donnee-plan-de-maintenance" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Plan établi</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" source="id-hyd-p7-planifier-la-maintenance-preventive-etablir-le-plan-de-maintenance" target="id-hyd-p7-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" source="id-51cba1b417675664be1ce89f54782e66" target="id-hyd-p7-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" source="id-27812394c51d59dfb7b04cadece42320" target="id-hyd-p7-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" source="id-hyd-p7-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" target="id-hyd-donnee-plan-de-maintenance" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" source="id-hyd-p7-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" target="id-c15ea7828146500fb522dde36e721cd9" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Ordres générés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" source="id-hyd-p7-planifier-la-maintenance-preventive-generer-les-ordres-de-travail" target="id-hyd-p7-planifier-la-maintenance-preventive-planifier-les-interventions" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-planifier-la-maintenance-preventive-planifier-les-interventions" source="id-51cba1b417675664be1ce89f54782e66" target="id-hyd-p7-planifier-la-maintenance-preventive-planifier-les-interventions" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-planifier-la-maintenance-preventive-planifier-les-interventions" source="id-ae7172f1f4d050b4a8d4f5582a316dde" target="id-hyd-p7-planifier-la-maintenance-preventive-planifier-les-interventions" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-planifier-la-maintenance-preventive-planifier-les-interventions" source="id-27812394c51d59dfb7b04cadece42320" target="id-hyd-p7-planifier-la-maintenance-preventive-planifier-les-interventions" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-planifier-la-maintenance-preventive-planifier-les-interventions" source="id-hyd-p7-planifier-la-maintenance-preventive-planifier-les-interventions" target="id-c15ea7828146500fb522dde36e721cd9" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Ordres planifiés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-planifier-la-maintenance-preventive-planifier-les-interventions" source="id-hyd-p7-planifier-la-maintenance-preventive-planifier-les-interventions" target="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-planifier-la-maintenance-preventive-realiser-l-intervention" source="id-51cba1b417675664be1ce89f54782e66" target="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-planifier-la-maintenance-preventive-realiser-l-intervention" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" xsi:type="Assignment">
+      <name xml:lang="fr">Technicien</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-planifier-la-maintenance-preventive-realiser-l-intervention" source="id-hyd-svc-dict-mobile" target="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-planifier-la-maintenance-preventive-realiser-l-intervention" source="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" target="id-c15ea7828146500fb522dde36e721cd9" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-planifier-la-maintenance-preventive-realiser-l-intervention" source="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Intervention réalisée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-planifier-la-maintenance-preventive-realiser-l-intervention" source="id-hyd-p7-planifier-la-maintenance-preventive-realiser-l-intervention" target="id-hyd-p7-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Terrain → historique</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les relevés de mesure saisis sur le terminal restent en pièce jointe dans MAINTEO, sans entrer dans l'historique de l'équipement : la dérive d'une pompe ne se voit pas avant la panne.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Outil mobile terrain</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion des ordres de travail</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" source="id-51cba1b417675664be1ce89f54782e66" target="id-hyd-p7-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" xsi:type="Assignment">
+      <name xml:lang="fr">Technicien</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" source="id-27812394c51d59dfb7b04cadece42320" target="id-hyd-p7-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" source="id-hyd-p7-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" target="id-233226a4640d579fbf6f0e80bf4875fa" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" source="id-hyd-p7-planifier-la-maintenance-preventive-cloturer-et-tenir-l-historique" target="id-471272ef5da052fbb052ac344ac3cdf6" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Historique mis à jour</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" source="id-b962b6a3139b5a8d9e0cfab2c026a9f4" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" source="id-0f9d2e6c5f495bd8984688fd9fde4887" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" source="id-b8383f23cae95f348ab53904498459bd" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" xsi:type="Serving">
+      <name xml:lang="fr">Service cartographique</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-ecrit-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" target="id-fdfc28b8a2a25b5ca68dd40c1908f2ac" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Tronçons recensés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-recenser-les-troncons-a-risque" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Cartographie → modèle</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les tronçons choisis dans ATLAS SIG partent en fichier vers MODHYD, qui n'a pas les mêmes identifiants : chaque campagne demande un rapprochement à la main.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Consultation de la cartographie</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Modélisation hydraulique</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" source="id-b962b6a3139b5a8d9e0cfab2c026a9f4" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" source="id-0f9d2e6c5f495bd8984688fd9fde4887" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" source="id-hyd-svc-modelisation-hydraulique" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" target="id-fdfc28b8a2a25b5ca68dd40c1908f2ac" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Risque évalué</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-modeliser-les-consequences" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" source="id-b962b6a3139b5a8d9e0cfab2c026a9f4" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" source="id-0f9d2e6c5f495bd8984688fd9fde4887" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" source="id-hyd-svc-gestion-du-patrimoine" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" target="id-fdfc28b8a2a25b5ca68dd40c1908f2ac" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" target="id-hyd-donnee-programme-de-renouvellement" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Programme proposé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-prioriser-le-programme" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" source="id-b962b6a3139b5a8d9e0cfab2c026a9f4" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" source="id-0f9d2e6c5f495bd8984688fd9fde4887" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" source="id-cee1db92de065a05908d4298d067d4c5" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" target="id-hyd-donnee-programme-de-renouvellement" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Programme validé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-faire-valider-le-programme" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Comité → opérations</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les arbitrages du comité sont ressaisis ligne à ligne dans PATRIMO : un arbitrage oublié lance un chantier refusé.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Tableaux de bord</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion du patrimoine</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-programmer-le-renouvellement-des-reseaux-lancer-les-operations" source="id-b962b6a3139b5a8d9e0cfab2c026a9f4" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-programmer-le-renouvellement-des-reseaux-lancer-les-operations" source="id-0f9d2e6c5f495bd8984688fd9fde4887" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-programmer-le-renouvellement-des-reseaux-lancer-les-operations" source="id-hyd-svc-gestion-du-patrimoine" target="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-programmer-le-renouvellement-des-reseaux-lancer-les-operations" source="id-hyd-p7-programmer-le-renouvellement-des-reseaux-lancer-les-operations" target="id-hyd-donnee-programme-de-renouvellement" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Programme transmis</name>
     </relationship>
   </relationships>
   <organizations>
@@ -8104,6 +8715,9 @@ Transmission au service contentieux</value>
     </propertyDefinition>
     <propertyDefinition identifier="propid-32" type="string">
       <name xml:lang="fr">rupture.vers</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-33" type="string">
+      <name xml:lang="fr">rupture.nature</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>
