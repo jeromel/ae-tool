@@ -1,6 +1,6 @@
 # 014 — Le maître se juge objet par objet ; un objet revenu d'Archi devient un objet d'Archi
 
-**État : Acceptée** (27/11/2026).
+**État : Remplacée par la [017](017-outil-maitre-transpositions.md)** (30/11/2026) ; acceptée le 27/11/2026.
 
 ## Contexte
 

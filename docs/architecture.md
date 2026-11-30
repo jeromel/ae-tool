@@ -26,7 +26,7 @@ Processus de gouvernance outillés :
 | Bloc | Fonctions |
 |---|---|
 | Référentiel | objets, relations, propriétés ; recherche ; archivage sans suppression |
-| Métamodèle | types, relations, propriétés typées, couches, rôles fonctionnels ; matrice de transcodification ArchiMate |
+| Métamodèle | types, relations, propriétés typées, couches, rôles fonctionnels ; transpositions nommées (Archi d'abord), décision 017 |
 | Espaces de lecture | vues générées par question (« quelles applications portent cette capacité ? ») ; vues Archi importées |
 | Analyses | impact amont et aval, matrices, adhérences entre projets, conformité au métamodèle, qualité |
 | Portefeuille | notation, synthèse, décisions |
@@ -41,8 +41,11 @@ Deux principes tiennent l'ensemble :
 
 - **Les cas d'usage se branchent sur des rôles, pas sur des types.** L'espace « Applications » lit les types qui portent
   le rôle `application`, quel que soit leur nom. Renommer ou ajouter un type ne casse aucun écran (décision 002).
-- **Une donnée a un seul maître.** Ce qui vient d'Archi se modifie dans Archi, ce qui vient d'une source externe se
-  modifie dans cette source ; l'outil le dit sur chaque champ en lecture seule, et le serveur refuse la modification.
+- **Une donnée a un seul maître.** Le référentiel de l'outil fait foi : Archi est un métamodèle vers lequel et depuis
+  lequel on transpose, et ce qui en revient passe par la validation (décision 017, livrée en trois temps ; tant que le
+  troisième ne l'est pas, ce qui vient d'Archi se modifie encore dans Archi). Ce qu'une source externe déclarée « fait
+  foi » alimente se modifie dans cette source ; l'outil le dit sur chaque champ en lecture seule, et le serveur refuse
+  la modification.
 
 ## 3. Couche applicative : les composants
 

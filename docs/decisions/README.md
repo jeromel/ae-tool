@@ -5,7 +5,7 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 
 | N° | Décision | État |
 |---|---|---|
-| [001](001-metamodele-propre.md) | Un métamodèle propre à l'outil ; ArchiMate devient un format d'échange | Acceptée |
+| [001](001-metamodele-propre.md) | Un métamodèle propre à l'outil ; ArchiMate devient un format d'échange | Remplacée par la 017 |
 | [002](002-roles-fonctionnels.md) | Les cas d'usage se branchent sur des rôles fonctionnels, pas sur des types | Acceptée |
 | [003](003-authentification-et-roles.md) | Comptes locaux ou Entra ID ; les habilitations sont gérées dans l'outil | Acceptée |
 | [004](004-stockage-fichier.md) | Stockage par fichier pour le pilote ; base SQL différée | Remplacée par la 011 |
@@ -18,6 +18,7 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [011](011-stockage-fichier-generalisation.md) | Le stockage par fichier est conservé pour la généralisation ; remplace la 004 | Acceptée |
 | [012](012-acces-reserve-a-des-personnes-nommees.md) | Données sensibles : des personnes nommées, un périmètre de lecture selon le besoin d'en connaître | Acceptée |
 | [013](013-description-openapi-generee-sans-paquet.md) | La description OpenAPI est produite par l'outil à partir de ses routes, sans paquet ; cible : API publique de lecture | Acceptée |
-| [014](014-maitre-juge-objet-par-objet.md) | Le maître se juge objet par objet ; un objet revenu d'Archi devient un objet d'Archi | Acceptée |
-| [015](015-relation-revenue-d-archi.md) | Une relation revenue d'Archi devient une relation d'Archi ; nom et description au compte rendu du premier retour | Acceptée |
+| [014](014-maitre-juge-objet-par-objet.md) | Le maître se juge objet par objet ; un objet revenu d'Archi devient un objet d'Archi | Remplacée par la 017 |
+| [015](015-relation-revenue-d-archi.md) | Une relation revenue d'Archi devient une relation d'Archi ; nom et description au compte rendu du premier retour | Point 1 remplacé par la 017 |
 | [016](016-derogation-police-nunito.md) | Dérogation à la 006 : la police Nunito, un fichier OFL servi par l'outil, aucun appel externe | Acceptée |
+| [017](017-outil-maitre-transpositions.md) | L'outil est maître de son référentiel ; Archi devient une transposition parmi d'autres ; remplace la 001 et la 014 | Acceptée sur le principe |

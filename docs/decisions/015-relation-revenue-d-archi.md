@@ -1,6 +1,6 @@
 # 015 — Une relation revenue d'Archi devient une relation d'Archi ; nom et description au compte rendu du premier retour
 
-**État : Acceptée** (27/11/2026).
+**État : Acceptée** (27/11/2026). **Point 1 remplacé par la [017](017-outil-maitre-transpositions.md)** (30/11/2026) : la provenance « archi » ne rend plus Archi maître.
 
 Complète la [014](014-maitre-juge-objet-par-objet.md), qui ne traite que des objets. Elle ne la remplace pas.
 

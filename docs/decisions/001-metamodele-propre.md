@@ -1,5 +1,7 @@
 # 001 — Un métamodèle propre à l'outil ; ArchiMate devient un format d'échange
 
+**État : Remplacée par la [017](017-outil-maitre-transpositions.md)** (30/11/2026).
+
 ## Contexte
 
 Dans le prototype, les types d'objets de l'outil étaient les concepts ArchiMate eux-mêmes : la clé d'un type était son nom
