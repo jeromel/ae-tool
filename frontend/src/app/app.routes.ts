@@ -69,6 +69,7 @@ const protectedRoutes: Routes = [
   { path: 'capacites', component: CapabilitiesPage },
   { path: 'chaines', loadComponent: () => import('./pages/chains').then((m) => m.ChainsPage) },
   { path: 'processus/:id', loadComponent: () => import('./pages/process').then((m) => m.ProcessPage) },
+  { path: 'processus/:id/couloirs', loadComponent: () => import('./pages/process-lanes').then((m) => m.ProcessLanesPage) },
   { path: 'applications', component: ListSpacePage, data: { config: APPLICATIONS } },
   { path: 'flux', component: ListSpacePage, data: { config: FLOWS } },
   { path: 'donnees', component: ListSpacePage, data: { config: DATA } },

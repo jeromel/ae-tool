@@ -1,0 +1,177 @@
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Api } from '../api';
+import { Session } from '../session';
+import { type LaneColumn, type LaneStep, actorsText, laneLayout, phaseHue, producedData, ruptureLabel, toolNames } from '../lanes-reading';
+
+interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; }
+
+/**
+ * Un processus en couloirs (EV-13, image de référence du PO `IMG_1814`, structure de Colbert). En tête, les phases en
+ * chevrons ; puis une colonne par étape (numéro, nom, tâches) et trois bandes : Acteurs, Outils (par fonction ou par nom),
+ * Données (ce que l'étape produit, sur une flèche continue). Une rupture déclarée par l'architecte sur le passage d'une
+ * étape à la suivante se marque d'un trait rouge et de son nom « de → vers » ; sa raison s'affiche au survol et en pied.
+ * Une cellule vide se voit vide (P4). La vue s'ajoute aux cartes du processus, elle ne les remplace pas.
+ * Rien n'est fermé à la création depuis la vue (EV-14) : chaque cellule mène à l'objet qu'elle montre.
+ */
+@Component({
+  imports: [RouterLink],
+  host: { class: 'print-landscape sl-page' },
+  template: `
+    @if (detail(); as d) {
+      <header class="sl-head">
+        <div class="sl-titles">
+          <p class="sl-kicker">Processus · vue en couloirs</p>
+          <h1 class="sl-title ln-title">{{ d.name }}</h1>
+          @if (!d.hasSteps) { <p class="sl-sub">Étapes non renseignées : ce processus est décrit d'un seul bloc.</p> }
+          @else if (!d.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
+        </div>
+        <div class="sl-pills no-print sl-act">
+          <label class="sl-pill">Outils <select [value]="toolsBy()" (change)="toolsBy.set($any($event.target).value)" aria-label="Désigner les outils">
+            <option value="fonction">par leur fonction</option><option value="nom">par leur nom</option></select></label>
+          <a class="sl-pill" [routerLink]="['/processus', d.id]"><b>Vue en cartes</b></a>
+          <a class="sl-pill" [routerLink]="['/objets', d.id]"><b>Ouvrir la fiche</b></a>
+        </div>
+      </header>
+
+      @if (layout(); as l) {
+        <div class="ln-grid" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'">
+          @if (l.phases.length) {
+            <div class="ln-lab ln-lab-ph" style="grid-row: 1" aria-hidden="true"></div>
+            @for (p of l.phases; track p.id) {
+              <a class="ln-phase" [routerLink]="['/processus', p.id]" [style.grid-column]="(p.start + 1) + ' / span ' + p.span" style="grid-row: 1"
+                [style.--trait]="trait(p.index)" [style.--sur]="sur(p.index)"><span class="ln-pin"><span class="ln-pnum">{{ p.index + 1 }}</span><span class="ln-pname">{{ p.name }}</span></span></a>
+            }
+          }
+          <div class="ln-lab" style="grid-row: 2">Étapes</div>
+          <div class="ln-lab" style="grid-row: 3">Acteurs</div>
+          <div class="ln-lab" style="grid-row: 4">Outils</div>
+          <div class="ln-lab" style="grid-row: 5">Données</div>
+          @for (s of l.steps; track s.column.id) {
+            <div class="ln-step" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 2" [style.--trait]="trait(s.phase)" [style.--fond]="fond(s.phase)">
+              <span class="ln-num">{{ s.number }}</span>
+              <a class="ln-name" [routerLink]="['/objets', s.column.id]">{{ s.column.name }}</a>
+              @if (s.column.tasks?.length) { <ul class="ln-tasks">@for (t of s.column.tasks; track $index) { <li>{{ t }}</li> }</ul> }
+            </div>
+            <div class="ln-cell" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 3" [class.empty]="!actors(s)">
+              @if (actors(s); as a) { @for (w of s.column.layers['qui']; track w.id) { <a [routerLink]="['/objets', w.id]">{{ w.name }}</a> } } @else { <span class="ln-gap">—</span> }
+            </div>
+            <div class="ln-cell ln-tool" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 4" [class.empty]="!tools(s).length">
+              @for (t of tools(s); track t) { <b>{{ t }}</b> } @empty { <span class="ln-gap">—</span> }
+            </div>
+            <div class="ln-cell ln-flow" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 5" [class.empty]="!produced(s).length">
+              @for (x of produced(s); track x.id) { <a [routerLink]="['/objets', x.id]">{{ x.name }}</a> } @empty { <span class="ln-gap">—</span> }
+            </div>
+            @if (s.rupture; as r) {
+              <div class="ln-cut" aria-hidden="true" [style.grid-column]="s.number + 2" style="grid-row: 2 / 6"></div>
+              <div class="ln-cut-label" [style.grid-column]="(s.number + 1) + ' / span 2'" style="grid-row: 6" [title]="r.reason ?? ''">
+                <span class="ln-bolt" aria-hidden="true"></span><b>{{ label(r).title }}</b><span>{{ label(r).name }}</span>
+              </div>
+            }
+          }
+        </div>
+        @if (ruptures().length) {
+          <ol class="ln-reasons">
+            @for (s of ruptures(); track s.column.id) { <li><b>{{ label(s.rupture!).title }} · {{ s.rupture!.rupture }}</b> : {{ s.rupture!.reason ?? 'raison non renseignée' }}</li> }
+          </ol>
+        }
+      }
+      <footer class="sl-foot sl-help no-print"><span>Étapes · qui · avec quel outil · ce qui passe · où ça casse</span><span class="sl-hint">clic sur une phase : ses étapes · <kbd>F</kbd> plein écran</span></footer>
+    } @else if (error()) {
+      <h1>Processus</h1>
+      <div class="error" role="alert">{{ error() }}</div>
+    } @else {
+      <div class="card skeleton" aria-busy="true" aria-label="Chargement du processus"></div>
+    }
+  `,
+  styles: `
+    :host { display: block; --lab: calc(118px * var(--e)); }
+    .ln-title { font-size: calc(46px * var(--e)); }
+    .ln-grid { display: grid; grid-template-columns: var(--lab) repeat(var(--n), minmax(0, 1fr)); column-gap: calc(8px * var(--e)); row-gap: calc(10px * var(--e));
+      position: relative; }
+    .ln-lab { display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 10px; background: var(--ink); color: var(--card);
+      font-family: var(--display); font-weight: 900; font-size: calc(17px * var(--e)); text-align: center; grid-column: 1; }
+    .ln-lab-ph { background: none; }
+    .ln-phase { display: flex; align-items: center; min-width: 0; min-height: calc(64px * var(--e)); container-type: inline-size;
+      padding: 6px calc(24px * var(--e)) 6px calc(22px * var(--e));
+      background: var(--trait, var(--accent)); color: var(--sur, #fff); text-decoration: none; font-family: var(--display); font-weight: 900;
+      line-height: 1.1; clip-path: polygon(0 0, calc(100% - 26px * var(--e)) 0, 100% 50%, calc(100% - 26px * var(--e)) 100%, 0 100%, calc(20px * var(--e)) 50%);
+      print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .ln-pin { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .ln-pname { min-width: 0; font-size: min(calc(21px * var(--e)), 7cqi); hyphens: auto; }
+    /* Phase d'une seule étape (13 colonnes à 1920) : le numéro au-dessus du nom, qui garde la place. */
+    @container (max-width: 220px) {
+      .ln-pin { flex-direction: column; gap: 3px; text-align: center; }
+      .ln-pname { font-size: min(calc(19px * var(--e)), 21cqi); }
+    }
+    .ln-pnum { display: grid; place-items: center; flex: none; width: calc(32px * var(--e)); height: calc(32px * var(--e)); border-radius: 999px; background: var(--card);
+      color: var(--trait, var(--accent)); font-size: calc(18px * var(--e)); }
+    .ln-step { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: calc(12px * var(--e)) calc(10px * var(--e)); border-radius: 12px;
+      background: var(--fond, var(--accent-soft)); border-top: 5px solid var(--trait, var(--accent)); container-type: inline-size;
+      print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .ln-num { display: grid; place-items: center; align-self: center; width: calc(28px * var(--e)); height: calc(28px * var(--e)); border-radius: 999px;
+      background: var(--trait, var(--accent)); color: var(--card); font-weight: 900; font-size: calc(15px * var(--e)); }
+    .ln-name { color: var(--ink); text-decoration: none; text-align: center; font-family: var(--display); font-weight: 900; line-height: 1.12;
+      font-size: min(calc(18px * var(--e)), 13cqi); hyphens: manual; overflow-wrap: break-word; }
+    .ln-tasks { margin: 4px 0 0; padding-left: 1.05em; color: var(--ink); font-size: min(calc(15px * var(--e)), 11.5cqi); line-height: 1.25; }
+    .ln-tasks li { margin: 2px 0; }
+    .ln-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: calc(60px * var(--e));
+      padding: 6px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-align: center; font-size: calc(14px * var(--e)); line-height: 1.2; }
+    .ln-cell a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+    .ln-cell a:hover, .ln-name:hover { text-decoration: underline; }
+    .ln-tool { background: var(--app-fond); border-color: transparent; font-family: var(--display); }
+    .ln-tool b { font-weight: 800; overflow-wrap: anywhere; }
+    .ln-flow { position: relative; background: none; border: 0; border-bottom: 3px solid var(--accent); border-radius: 0; color: var(--ink); justify-content: flex-end;
+      padding-bottom: 8px; }
+    .ln-flow::after { content: ''; position: absolute; right: -6px; bottom: -8px; border: 6.5px solid transparent; border-left: 9px solid var(--accent); }
+    .ln-gap { color: var(--muted); }
+    .ln-cut { justify-self: start; width: 0; margin-left: calc(-4px * var(--e) - 1px); border-left: 3px solid var(--bad); z-index: 1; pointer-events: none; }
+    .ln-cut-label { display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--bad); font-size: calc(14px * var(--e));
+      line-height: 1.2; cursor: help; }
+    .ln-cut-label b { font-weight: 900; }
+    .ln-bolt { width: calc(16px * var(--e)); height: calc(24px * var(--e)); background: var(--bad);
+      clip-path: polygon(55% 0, 10% 55%, 45% 55%, 30% 100%, 90% 40%, 55% 40%, 75% 0); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .ln-reasons { margin: calc(14px * var(--e)) 0 0; padding-left: 1.2em; color: var(--ink); font-size: calc(15px * var(--e)); columns: 2; column-gap: 32px; }
+    .ln-reasons li { margin: 3px 0; break-inside: avoid; }
+    @media print {
+      :host { --e: .6; }
+      .ln-grid { column-gap: 4px; row-gap: 5px; }
+      .ln-cell, .ln-step { padding: 4px; }
+      .ln-reasons { margin-top: 6px; }
+    }
+    @media screen and (max-width: 760px) {
+      .ln-grid { overflow-x: auto; grid-template-columns: var(--lab) repeat(var(--n), minmax(120px, 1fr)); }
+    }
+  `,
+})
+export class ProcessLanesPage {
+  private api = inject(Api);
+  private session = inject(Session);
+  id = input<string>();
+  detail = signal<Detail | null>(null);
+  error = signal('');
+  /** Point 5 de la fiche : l'outil par sa fonction (comme l'image, pour un public extérieur) ou par son nom. */
+  toolsBy = signal<'fonction' | 'nom'>('fonction');
+  editor = computed(() => this.session.can('contributeur'));
+  layout = computed(() => { const d = this.detail(); return d ? laneLayout(d.columns) : null; });
+  ruptures = computed(() => (this.layout()?.steps ?? []).filter((s) => s.rupture));
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      this.detail.set(null);
+      this.error.set('');
+      if (!id) return;
+      this.api.get(`/processus/${encodeURIComponent(id)}`).then((d) => this.detail.set(d)).catch((e) => this.error.set((e as Error).message));
+    });
+  }
+
+  actors(s: LaneStep): string { return actorsText(s.column.layers['qui'] ?? []); }
+  tools(s: LaneStep): string[] { return toolNames(s.column.layers['applications'] ?? [], this.toolsBy()); }
+  produced(s: LaneStep) { return producedData(s.column.layers['donnees'] ?? []); }
+  label = ruptureLabel;
+  /** Teinte d'une phase (`phaseHue`) : jetons des domaines, clair et sombre. */
+  trait(phase: number | null): string | null { const h = phaseHue(phase); return h ? `var(--dom-${h}-trait)` : null; }
+  sur(phase: number | null): string | null { const h = phaseHue(phase); return h ? `var(--dom-${h}-sur)` : null; }
+  fond(phase: number | null): string | null { const h = phaseHue(phase); return h ? `var(--dom-${h}-fond)` : null; }
+}

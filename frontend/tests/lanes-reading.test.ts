@@ -1,0 +1,51 @@
+// Tests de lanes-reading.ts (vue d'un processus en couloirs, EV-13), hors navigateur.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { actorsText, laneLayout, phaseHue, producedData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
+
+const item = (name: string, via: string | null = null, viaKind: string | null = null) =>
+  ({ id: name, name, typeLabel: '', via, viaKind, viaId: null, capability: null });
+const step = (id: string, rupture: string | null = null, number: number | null = null): LaneColumn => ({
+  id, name: id, kind: 'etape', layers: {}, tasks: [],
+  next: { relationId: 'r-' + id, to: '', rupture, reason: rupture ? 'ressaisie' : null, number },
+});
+
+test('couloirs : les étapes des phases à la suite, numérotées ; une phase couvre ses étapes', () => {
+  const phase = (id: string, steps: LaneColumn[]): LaneColumn => ({ id, name: id, kind: 'phase', layers: {}, steps });
+  const { phases, steps } = laneLayout([phase('P1', [step('a'), step('b', 'B → C', 1)]), phase('P2', [step('c')]), phase('P3', [step('d'), step('e')])]);
+  assert.deepEqual(phases.map((p) => [p.name, p.start, p.span]), [['P1', 1, 2], ['P2', 3, 1], ['P3', 4, 2]]);
+  assert.deepEqual(steps.map((s) => `${s.number}${s.column.id}:${s.phase}`), ['1a:0', '2b:0', '3c:1', '4d:2', '5e:2']);
+  assert.equal(steps[1].rupture?.rupture, 'B → C', 'la rupture part de l\'étape b');
+  assert.equal(steps[0].rupture, null, 'un passage sans rupture n\'en est pas une');
+  assert.deepEqual(phases.map((p) => p.index), [0, 1, 2], 'le rang donne la teinte');
+});
+
+test('couloirs : un processus sans phases donne ses étapes seules, sans bande de phases (P2)', () => {
+  const { phases, steps } = laneLayout([step('a'), step('b')]);
+  assert.equal(phases.length, 0);
+  assert.deepEqual(steps.map((s) => [s.number, s.phase]), [[1, null], [2, null]]);
+});
+
+test('couloirs : l\'outil par sa fonction (service applicatif) ou par son nom, sans doublon', () => {
+  const apps = [item('DICT Express', 'Gestion des dossiers', 'service'), item('ATLAS SIG'), item('DICT Express', 'Gestion des dossiers', 'service')];
+  assert.deepEqual(toolNames(apps, 'fonction'), ['Gestion des dossiers', 'ATLAS SIG']);
+  assert.deepEqual(toolNames(apps, 'nom'), ['DICT Express', 'ATLAS SIG']);
+});
+
+test('couloirs : la donnée qui passe est ce que l\'étape écrit ; les acteurs se lisent « A + B »', () => {
+  const data = [item('Dossier enrichi', 'lu'), item('Dossier validé', 'écrit'), item('Pièce', 'lu et écrit'), item('Tronçon', 'utilisé')];
+  assert.deepEqual(producedData(data).map((d) => d.name), ['Dossier validé', 'Pièce']);
+  assert.equal(actorsText([item('Agent réseau'), item('Entreprise de travaux')]), 'Agent réseau + Entreprise de travaux');
+  assert.equal(actorsText([]), '');
+});
+
+test('couloirs : une rupture se lit « Rupture n°k » puis « de → vers »', () => {
+  assert.deepEqual(ruptureLabel({ relationId: 'r', to: 'x', rupture: 'Collecte → intégration', reason: 'r', number: 1 }),
+    { title: 'Rupture n°1', name: 'Collecte → intégration' });
+});
+
+test('couloirs : cinq teintes de phase sans le rouge des ruptures, qui reviennent au-delà', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(phaseHue), ['9', '1', '6', '7', '2', '9']);
+  assert.ok(![0, 1, 2, 3, 4].map(phaseHue).includes('3'), 'jamais le rouge (domaine 3)');
+  assert.equal(phaseHue(null), null);
+});

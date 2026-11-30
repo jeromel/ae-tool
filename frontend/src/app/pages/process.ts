@@ -6,7 +6,7 @@ import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
 import { DATA_ROWS, type StepItem, dataRow, hueOf, noPlaceText, triggerText, viaText } from '../chains-reading';
 
-interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; }
+interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; }
 interface Place { kind: string; parentId: string; parentName: string; columnId: string; columnName: string; via: string | null; }
 interface Detail {
   id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; places: Place[];
@@ -57,7 +57,10 @@ interface Detail {
           @if (!d.hasSteps) { <p class="sl-sub">Étapes non renseignées : ce processus est décrit d'un seul bloc.</p> }
           @else if (!d.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
         </div>
-        <div class="sl-pills no-print sl-act"><a class="sl-pill" [routerLink]="['/objets', d.id]"><b>Ouvrir la fiche</b></a></div>
+        <div class="sl-pills no-print sl-act">
+          @if (d.hasSteps) { <a class="sl-pill" [routerLink]="['/processus', d.id, 'couloirs']"><b>Vue en couloirs</b></a> }
+          <a class="sl-pill" [routerLink]="['/objets', d.id]"><b>Ouvrir la fiche</b></a>
+        </div>
       </header>
       @if (!servers()) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
 
@@ -79,7 +82,7 @@ interface Detail {
         @for (s of d.columns; track s.id; let i = $index) {
           <li class="sl-card" [style.grid-row]="'span ' + rowCount()">
             @if (d.hasSteps) {
-              <a class="sl-card-head" [routerLink]="['/processus', s.id]"><span class="sl-num" aria-hidden="true">{{ i + 1 }}</span><span class="sr">Étape {{ i + 1 }} : </span>{{ s.name }}</a>
+              <a class="sl-card-head" [routerLink]="['/processus', s.id]"><span class="sl-num" aria-hidden="true">{{ i + 1 }}</span><span class="sr">{{ s.kind === 'phase' ? 'Phase' : 'Étape' }} {{ i + 1 }} : </span>{{ s.name }}</a>
             } @else {
               <div class="sl-card-head">{{ d.name }}</div>
             }
@@ -199,7 +202,8 @@ export class ProcessPage {
       || (!this.cell(s, 'ecrit').length && !this.endOf(d, i).length)
       || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
   }
-  cols(d: Detail): number { return Math.max(1, Math.min(d.columns.length, 4)); }
+  /** Quatre cartes par rangée, cinq quand le processus a cinq phases (EV-13, risque 4 de Colbert) : jamais une carte seule à la ligne. */
+  cols(d: Detail): number { return Math.max(1, Math.min(d.columns.length, d.columns.length === 5 ? 5 : 4)); }
   domainOf(d: Detail): { name: string; trait: string; sur: string } | null {
     const g = this.grid(), cap = d.capabilities[0];
     if (!g || !cap) return null;
@@ -222,6 +226,7 @@ export class ProcessPage {
   cell(s: Column, l: string): StepItem[] {
     return l in DATA_ROWS ? dataRow(s.layers['donnees'] ?? [], l) as StepItem[] : s.layers[l] ?? [];
   }
-  trigger(t: StepItem): string { return triggerText(t, this.detail()?.columns[0]?.name ?? null); }
+  /** L'événement nomme l'étape qu'il déclenche ; avec des phases, la première étape de la première phase (EV-13). */
+  trigger(t: StepItem): string { const c = this.detail()?.columns[0]; return triggerText(t, c?.steps?.[0]?.name ?? c?.name ?? null); }
   via(i: StepItem): string | null { return viaText(i); }
 }

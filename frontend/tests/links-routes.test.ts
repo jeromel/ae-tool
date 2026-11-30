@@ -20,8 +20,9 @@ function links(file: string): { file: string; shape: string }[] {
   const src = readFileSync(file, 'utf8'), out: { file: string; shape: string }[] = [];
   for (const m of src.matchAll(/\brouterLink="(\/[^"]*)"/g)) out.push({ file, shape: m[1].slice(1).split('?')[0] });
   for (const m of src.matchAll(/(?:\[routerLink\]="|navigate\()\[\s*'(\/[^']*)'((?:\s*,\s*[^\]]+?)?)\s*\]/g)) {
-    const extra = m[2].trim() ? m[2].split(',').filter((x) => x.trim()).length : 0;
-    out.push({ file, shape: [m[1].slice(1), ...Array(extra).fill(':param')].filter(Boolean).join('/') });
+    // Un segment écrit en dur ('couloirs') reste fixe ; une expression est un paramètre.
+    const extra = m[2].trim() ? m[2].split(',').map((x) => x.trim()).filter(Boolean).map((x) => /^'[^']*'$/.test(x) ? x.slice(1, -1) : ':param') : [];
+    out.push({ file, shape: [m[1].slice(1), ...extra].filter(Boolean).join('/') });
   }
   return out;
 }
