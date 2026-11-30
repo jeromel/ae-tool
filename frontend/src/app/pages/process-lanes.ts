@@ -2,9 +2,9 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
-import { type LaneColumn, type LaneStep, actorsText, laneLayout, phaseHue, producedData, ruptureLabel, toolNames } from '../lanes-reading';
+import { type LaneColumn, type LaneStep, AUTOMATIC_LABEL, laneLayout, phaseHue, producedData, ruptureLabel, toolNames, whoCell } from '../lanes-reading';
 
-interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; }
+interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; }
 
 /**
  * Un processus en couloirs (EV-13, image de référence du PO `IMG_1814`, structure de Colbert). En tête, les phases en
@@ -53,8 +53,11 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
               <a class="ln-name" [routerLink]="['/objets', s.column.id]">{{ s.column.name }}</a>
               @if (s.column.tasks?.length) { <ul class="ln-tasks">@for (t of s.column.tasks; track $index) { <li>{{ t }}</li> }</ul> }
             </div>
-            <div class="ln-cell" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 3" [class.empty]="!actors(s)">
-              @if (actors(s); as a) { @for (w of s.column.layers['qui']; track w.id) { <a [routerLink]="['/objets', w.id]">{{ w.name }}</a> } } @else { <span class="ln-gap">—</span> }
+            @let who = whoOf(s);
+            <div class="ln-cell" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 3" [class.empty]="who.empty">
+              @for (w of who.actors; track w.id) { <a [routerLink]="['/objets', w.id]">{{ w.name }}</a> }
+              @if (who.automatic) { <span class="ln-auto">{{ autoLabel }}</span> }
+              @if (who.empty) { <span class="ln-gap" title="Acteur non renseigné">—</span> }
             </div>
             <div class="ln-cell ln-tool" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 4" [class.empty]="!tools(s).length">
               @for (t of tools(s); track t) { <b>{{ t }}</b> } @empty { <span class="ln-gap">—</span> }
@@ -76,6 +79,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           </ol>
         }
       }
+      <!-- Contrôles (EV-13, Colbert) : pour l'architecte, jamais imprimés. -->
+      @for (w of d.warnings ?? []; track $index) { <p class="ln-warn no-print sl-act" role="note">{{ w }}</p> }
       <footer class="sl-foot sl-help no-print"><span>Étapes · qui · avec quel outil · ce qui passe · où ça casse</span><span class="sl-hint">clic sur une phase : ses étapes · <kbd>F</kbd> plein écran</span></footer>
     } @else if (error()) {
       <h1>Processus</h1>
@@ -125,6 +130,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       padding-bottom: 8px; }
     .ln-flow::after { content: ''; position: absolute; right: -6px; bottom: -8px; border: 6.5px solid transparent; border-left: 9px solid var(--accent); }
     .ln-gap { color: var(--muted); }
+    .ln-auto { color: var(--muted); font-style: italic; }
+    .ln-warn { margin: calc(10px * var(--e)) 0 0; padding: 8px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: calc(15px * var(--e)); }
     .ln-cut { justify-self: start; width: 0; margin-left: calc(-4px * var(--e) - 1px); border-left: 3px solid var(--bad); z-index: 1; pointer-events: none; }
     .ln-cut-label { display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--bad); font-size: calc(14px * var(--e));
       line-height: 1.2; cursor: help; }
@@ -166,7 +173,9 @@ export class ProcessLanesPage {
     });
   }
 
-  actors(s: LaneStep): string { return actorsText(s.column.layers['qui'] ?? []); }
+  autoLabel = AUTOMATIC_LABEL;
+  /** R1 : acteurs, « Traitement automatique », ou « — » quand rien n'est renseigné. */
+  whoOf(s: LaneStep) { return whoCell(s.column.layers['qui'] ?? [], s.column.automatic); }
   tools(s: LaneStep): string[] { return toolNames(s.column.layers['applications'] ?? [], this.toolsBy()); }
   produced(s: LaneStep) { return producedData(s.column.layers['donnees'] ?? []); }
   label = ruptureLabel;

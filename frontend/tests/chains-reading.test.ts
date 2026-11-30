@@ -1,7 +1,7 @@
 // Tests de chains-reading.ts (écran « Chaînes et processus », EV-06), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText, mergedItems, impactTileText } from '../src/app/chains-reading.ts';
+import { OFF_CHAIN, carriesImpact, chainDomains, dataRow, noPlaceText, triggerText, cellLine, chainQuery, choosableLayers, domainQuery, emptyText, hueOf, layerQuery, moreDirectText, objectQuery, offMark, offTouchText, openChain, stepsByChain, tabMark, touchedSummary, viaText, mergedItems, impactTileText, phaseApps, phaseHosts } from '../src/app/chains-reading.ts';
 
 const I = (id: string, capability: string | null, via: string | null = null, viaKind: string | null = null) =>
   ({ id, name: id.toUpperCase(), typeLabel: 'Application', via, viaKind, viaId: null, capability });
@@ -159,4 +159,17 @@ test('tuile d\'impact : la phrase dit ce qu\'elle compte (Haussman, 30/11)', () 
   assert.equal(impactTileText('ONDINE', 2, 4, 'applications'), 'ONDINE touche 2 étapes sur 4');
   assert.equal(impactTileText('ONDINE', 1, 4, 'applications'), 'ONDINE touche 1 étape sur 4');
   assert.equal(impactTileText('2027-Facturation en SaaS', 2, 4, 'projets'), "2027-Facturation en SaaS touche 2 étapes sur 4, par les capacités qu'il concerne");
+});
+
+test('carte de phase : chaque application une fois, sans « via le service » (EV-13, R2)', () => {
+  const apps = [I('dict', null, 'Gestion des dossiers', 'service'), I('atlas', null), I('dict', null, 'Envoi', 'service')];
+  assert.deepEqual(phaseApps(apps).map((a) => [a.id, a.via]), [['dict', null], ['atlas', null]]);
+});
+
+test('carte de phase : chaque serveur une fois avec ses applications, éditeur puis inconnu en dernier (R2)', () => {
+  const h = (id: string, via: string, viaKind: string) => ({ id, name: id, typeLabel: '', via, viaKind, viaId: via, capability: null });
+  const hosts = phaseHosts([h('', 'MODHYD', 'inconnu'), h('ed', 'DICT Express', 'editeur'), h('vm-ech', 'Bus', 'application'),
+    h('vm-ech', 'Plateforme', 'application'), h('vm-sig', 'ATLAS SIG', 'application'), h('', 'Autre', 'inconnu')]);
+  assert.deepEqual(hosts.map((g) => [g.host.id, g.host.viaKind, g.apps.join('+')]),
+    [['vm-ech', 'application', 'Bus+Plateforme'], ['vm-sig', 'application', 'ATLAS SIG'], ['ed', 'editeur', 'DICT Express'], ['', 'inconnu', 'MODHYD+Autre']]);
 });

@@ -4,9 +4,10 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
-import { DATA_ROWS, type StepItem, dataRow, hueOf, noPlaceText, triggerText, viaText } from '../chains-reading';
+import { AUTOMATIC_LABEL } from '../lanes-reading';
+import { DATA_ROWS, type StepItem, dataRow, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
 
-interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; }
+interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; automatic?: boolean; }
 interface Place { kind: string; parentId: string; parentName: string; columnId: string; columnName: string; via: string | null; }
 interface Detail {
   id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; places: Place[];
@@ -25,7 +26,7 @@ interface Detail {
 @Component({
   imports: [RouterLink, NgTemplateOutlet, ScopeNote],
   // Impression en paysage (C13, recette de la 0.15.39).
-  host: { class: 'print-landscape sl-page' },
+  host: { class: 'print-landscape sl-page', '[class.sl-five]': 'five()' },
   template: `
     @if (detail(); as d) {
       <header class="sl-head">
@@ -80,16 +81,18 @@ interface Detail {
            écran et à l'impression (E4, Camille 29/11), une rubrique vide disparaît mais garde sa rangée. -->
       <ol class="sl-cards" [style.--cols]="cols(d)">
         @for (s of d.columns; track s.id; let i = $index) {
-          <li class="sl-card" [style.grid-row]="'span ' + rowCount()">
+          <li class="sl-card" [class.sl-phase]="s.kind === 'phase'" [style.grid-row]="'span ' + rowCount()">
             @if (d.hasSteps) {
               <a class="sl-card-head" [routerLink]="['/processus', s.id]"><span class="sl-num" aria-hidden="true">{{ i + 1 }}</span><span class="sr">{{ s.kind === 'phase' ? 'Phase' : 'Étape' }} {{ i + 1 }} : </span>{{ s.name }}</a>
             } @else {
               <div class="sl-card-head">{{ d.name }}</div>
             }
-            <div class="sl-rub sl-who" [class.empty]="!s.layers['qui']?.length"><div class="sl-who-in">
-              @if (s.layers['qui']?.length) {
+            <div class="sl-rub sl-who" [class.empty]="!s.layers['qui']?.length && !s.automatic"><div class="sl-who-in">
+              @if (s.layers['qui']?.length || s.automatic) {
                 <div class="sl-who-list">
                   @for (w of s.layers['qui']; track w.id) { <span class="sl-person"><span class="sl-ini" aria-hidden="true">{{ initials(w.name) }}</span><a [routerLink]="['/objets', w.id]">{{ w.name }}</a></span> }
+                  <!-- R1 (EV-13) : une étape automatique n'a pas d'acteur, ce n'est pas un oubli ; jamais compté comme un acteur. -->
+                  @if (s.automatic) { <span class="sl-person sl-auto"><span class="sl-ini" aria-hidden="true"></span>{{ autoLabel }}</span> }
                 </div>
               } @else { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
             </div></div>
@@ -121,14 +124,15 @@ interface Detail {
             }
             <div class="sl-rub" [class.empty]="!(s.layers['applications']?.length)">
               <p class="sl-k">Application</p>
-              @for (a of s.layers['applications'] ?? []; track a.id + (a.via ?? '')) {
+              @for (a of apps(s); track a.id + (a.via ?? '')) {
                 <div class="sl-tool"><span><a [routerLink]="['/objets', a.id]">{{ a.name }}</a>@if (via(a); as v) { <small>{{ v }}</small> }</span></div>
               } @empty { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
             </div>
             @if (servers()) {
               <div class="sl-rub" [class.empty]="!knownHosts(s)">
                 <p class="sl-k">Tourne sur</p>
-                @for (h of s.layers['serveurs'] ?? []; track h.id + (h.viaId ?? '')) {
+                @for (g of hosts(s); track g.host.viaKind + g.host.id + (g.host.viaId ?? '')) {
+                  @let h = g.host;
                   @if (h.viaKind === 'inconnu') {
                     <ng-container *ngTemplateOutlet="gap; context: { $implicit: h.viaId }" />
                   } @else {
@@ -137,7 +141,7 @@ interface Detail {
                       <span>
                         @if (h.viaKind === 'editeur') { @if (h.id) { <a [routerLink]="['/objets', h.id]">chez l'éditeur</a> } @else { chez l'éditeur } }
                         @else { <b>chez nous</b><a class="sl-host-name" [routerLink]="['/objets', h.id]">{{ h.name }}</a> }
-                        @if (hostVia(h, s); as v) { <small>{{ v }}</small> }
+                        @if (hostVia(g.apps, s); as v) { <small>{{ v }}</small> }
                       </span>
                     </div>
                   }
@@ -174,6 +178,8 @@ export class ProcessPage {
   servers = computed(() => (this.detail()?.columns ?? []).some((c) => 'serveurs' in c.layers));
   /** « Utilise » seulement si le modèle tait le sens d'un accès (E12). */
   unknownData = computed(() => (this.detail()?.columns ?? []).some((c) => dataRow(c.layers['donnees'] ?? [], 'utilise').length > 0));
+  /** Cinq cartes (DICT en phases, EV-13 R2) : la diapositive se resserre pour tenir à 1920 et sur une page A4. */
+  five = computed(() => (this.detail()?.columns.length ?? 0) === 5);
   /** Domaine de la capacité, pour la pastille de l'en-tête : couleur et nom du domaine de tête (carte des capacités). */
   private grid = signal<{ domains: { id: string; name: string }[]; domainOf: Record<string, string> } | null>(null);
 
@@ -198,11 +204,12 @@ export class ProcessPage {
   startOf(d: Detail, i: number): StepItem[] { return i === 0 ? d.triggers : []; }
   endOf(d: Detail, i: number): StepItem[] { return i === d.columns.length - 1 ? d.services : []; }
   hasEmpty(d: Detail): boolean {
-    return d.columns.some((s, i) => !s.layers['qui']?.length || (!this.cell(s, 'lit').length && !this.startOf(d, i).length)
+    return d.columns.some((s, i) => (!s.layers['qui']?.length && !s.automatic) || (!this.cell(s, 'lit').length && !this.startOf(d, i).length)
       || (!this.cell(s, 'ecrit').length && !this.endOf(d, i).length)
       || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
   }
   /** Quatre cartes par rangée, cinq quand le processus a cinq phases (EV-13, risque 4 de Colbert) : jamais une carte seule à la ligne. */
+  autoLabel = AUTOMATIC_LABEL;
   cols(d: Detail): number { return Math.max(1, Math.min(d.columns.length, d.columns.length === 5 ? 5 : 4)); }
   domainOf(d: Detail): { name: string; trait: string; sur: string } | null {
     const g = this.grid(), cap = d.capabilities[0];
@@ -218,9 +225,16 @@ export class ProcessPage {
     const words = name.split(/[\s'’-]+/).filter((w) => w.length > 2 || /^[A-Z]/.test(w));
     return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
   }
-  /** Tourne sur : « via {application} » seulement si l'étape en a plusieurs (forme de Camille). */
-  hostVia(h: StepItem, s: Column): string | null {
-    return (s.layers['applications']?.length ?? 0) > 1 && h.via ? `via ${h.via}` : null;
+  /** Tourne sur : « via {applications} » seulement si la carte en a plusieurs (forme de Camille). */
+  hostVia(apps: string[], s: Column): string | null {
+    return this.apps(s).length > 1 && apps.length ? `via ${apps.join(', ')}` : null;
+  }
+  /** Carte de phase (EV-13, R2) : chaque application une fois, par son nom ; une étape garde « via le service ». */
+  apps(s: Column): StepItem[] { return s.kind === 'phase' ? phaseApps(s.layers['applications'] ?? []) : s.layers['applications'] ?? []; }
+  /** Carte de phase (R2) : chaque serveur une fois, avec ses applications ; une étape garde une ligne par application. */
+  hosts(s: Column): { host: StepItem; apps: string[] }[] {
+    const all = s.layers['serveurs'] ?? [];
+    return s.kind === 'phase' ? phaseHosts(all) : all.map((h) => ({ host: h, apps: h.via ? [h.via] : [] }));
   }
 
   cell(s: Column, l: string): StepItem[] {

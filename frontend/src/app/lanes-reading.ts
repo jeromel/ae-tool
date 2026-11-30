@@ -7,7 +7,7 @@ export interface StepItem { id: string; name: string; typeLabel: string; via: st
 export interface Passage { relationId: string; to: string; rupture: string | null; reason: string | null; number: number | null; }
 export interface LaneColumn {
   id: string; name: string; kind: string; layers: Record<string, StepItem[]>;
-  tasks?: string[]; next?: Passage | null; steps?: LaneColumn[];
+  tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean;
 }
 
 /** Une phase : son rang (à partir de 0, il donne sa teinte), la première colonne d'étape qu'elle couvre (à partir de 1) et combien. */
@@ -59,4 +59,15 @@ export function ruptureLabel(p: Passage): { title: string; name: string } {
 export const PHASE_HUES = ['9', '1', '6', '7', '2'];
 export function phaseHue(index: number | null): string | null {
   return index === null || index < 0 ? null : PHASE_HUES[index % PHASE_HUES.length];
+}
+
+/** Reprise R1 : une étape sans acteur parce qu'elle est automatique ; jamais compté comme un acteur. */
+export const AUTOMATIC_LABEL = 'Traitement automatique';
+
+/**
+ * Case Acteurs (R1, décision de Colbert) : les acteurs, puis « Traitement automatique » quand la colonne l'est (une phase
+ * mixte a les deux) ; vide (« — ») seulement si rien n'est renseigné.
+ */
+export function whoCell(items: StepItem[], automatic: boolean | undefined): { actors: StepItem[]; automatic: boolean; empty: boolean } {
+  return { actors: items, automatic: !!automatic, empty: items.length === 0 && !automatic };
 }

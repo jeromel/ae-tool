@@ -22,6 +22,7 @@ public static class PropertyLabels
         [StepGrid.TasksProperty] = ("Tâches de l'étape", false),
         [StepGrid.RuptureProperty] = ("Rupture", false),
         [StepGrid.RuptureReasonProperty] = ("Raison de la rupture", false),
+        [StepGrid.AutomaticProperty] = ("Traitement automatique", false),
         ["data.master"] = ("Source maîtresse", false),
         ["project.id"] = ("Identifiant de projet", false),
         ["project.status"] = ("Statut du projet", false),

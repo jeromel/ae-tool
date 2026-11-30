@@ -3293,6 +3293,9 @@ Horodatage de la demande</value>
 Calcul de proximité réseau
 Détection des zones sensibles</value>
         </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
       </properties>
     </element>
         <element identifier="id-hyd-dict-rediger" xsi:type="BusinessProcess">
@@ -3312,6 +3315,9 @@ Autorisation de réponse</value>
           <value xml:lang="fr">Production de la réponse
 Envoi au demandeur
 Conservation de la preuve</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
         </property>
       </properties>
     </element>
@@ -3382,6 +3388,9 @@ Conservation de la preuve</value>
 Contrôle des formats
 Classement initial</value>
         </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-pieces-normalisees" xsi:type="BusinessObject">
@@ -3395,6 +3404,9 @@ Classement initial</value>
           <value xml:lang="fr">Création du dossier
 Attribution d'un identifiant
 Journalisation</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
         </property>
       </properties>
     </element>
@@ -7399,6 +7411,9 @@ Clôture et conservation</value>
     </propertyDefinition>
     <propertyDefinition identifier="propid-27" type="string">
       <name xml:lang="fr">rupture.raison</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-28" type="boolean">
+      <name xml:lang="fr">processus.automatique</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

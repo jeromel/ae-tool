@@ -1,7 +1,7 @@
 // Tests de lanes-reading.ts (vue d'un processus en couloirs, EV-13), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actorsText, laneLayout, phaseHue, producedData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
+import { AUTOMATIC_LABEL, actorsText, laneLayout, phaseHue, whoCell, producedData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
 
 const item = (name: string, via: string | null = null, viaKind: string | null = null) =>
   ({ id: name, name, typeLabel: '', via, viaKind, viaId: null, capability: null });
@@ -48,4 +48,13 @@ test('couloirs : cinq teintes de phase sans le rouge des ruptures, qui reviennen
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(phaseHue), ['9', '1', '6', '7', '2', '9']);
   assert.ok(![0, 1, 2, 3, 4].map(phaseHue).includes('3'), 'jamais le rouge (domaine 3)');
   assert.equal(phaseHue(null), null);
+});
+
+test('R1 : « Traitement automatique » se distingue d\'un acteur non renseigné ; une phase mixte a les deux', () => {
+  assert.equal(AUTOMATIC_LABEL, 'Traitement automatique');
+  assert.deepEqual(whoCell([], true), { actors: [], automatic: true, empty: false });
+  assert.deepEqual(whoCell([], false), { actors: [], automatic: false, empty: true });
+  const mixte = whoCell([item('Guichet unique')], true);
+  assert.equal(mixte.actors.length, 1, 'l\'acteur reste seul compté');
+  assert.ok(mixte.automatic && !mixte.empty);
 });

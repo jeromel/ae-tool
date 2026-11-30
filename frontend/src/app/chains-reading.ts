@@ -230,3 +230,28 @@ export function impactTileText(name: string, touched: number, total: number, lay
     : layer === 'projets' ? ", par les capacités qu'il concerne" : '';
   return `${name} touche ${touched} ${touched > 1 ? 'étapes' : 'étape'} sur ${total}${by}`;
 }
+
+/**
+ * Carte d'une phase (EV-13, reprise R2 de Haussman) : chaque application une fois, par son nom (la vue en couloirs donne
+ * la fonction) ; l'ordre reçu est gardé.
+ */
+export function phaseApps(items: StepItem[]): StepItem[] {
+  const seen = new Set<string>();
+  return items.filter((a) => !seen.has(a.id) && !!seen.add(a.id)).map((a) => ({ ...a, via: null, viaKind: null, viaId: null }));
+}
+
+/**
+ * « Tourne sur » d'une carte de phase (R2) : chaque serveur une seule fois, avec les applications qu'il porte dans la phase ;
+ * « chez l'éditeur » regroupé de même par nœud d'hébergement ; un hébergement inconnu, une seule fois, en dernier.
+ */
+export function phaseHosts(items: StepItem[]): { host: StepItem; apps: string[] }[] {
+  const groups = new Map<string, { host: StepItem; apps: string[] }>();
+  for (const h of items) {
+    const key = h.viaKind === 'inconnu' ? 'inconnu' : `${h.viaKind ?? ''}:${h.id}`;
+    const g = groups.get(key) ?? { host: h, apps: [] };
+    if (h.via && !g.apps.includes(h.via)) g.apps.push(h.via);
+    groups.set(key, g);
+  }
+  const order = (g: { host: StepItem }) => (g.host.viaKind === 'inconnu' ? 2 : g.host.viaKind === 'editeur' ? 1 : 0);
+  return [...groups.values()].sort((a, b) => order(a) - order(b));
+}

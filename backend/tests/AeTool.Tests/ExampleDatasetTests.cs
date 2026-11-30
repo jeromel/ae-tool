@@ -135,6 +135,33 @@ public static class ExampleDatasetTests
             True(steps.All(s => s.Next?.Rupture is null || !string.IsNullOrEmpty(s.Next.Reason)), "P3 : chaque rupture dit sa raison");
             Equal(steps[1].Id, steps[0].Next!.To, "le passage mène à l'étape suivante");
         });
+        Test("jeu Hydréane, EV-13 R1 : étape automatique distincte d'un acteur non renseigné ; phase mixte ; contrôles (décision de Colbert)", () =>
+        {
+            var g = new StepGrid(repo);
+            var dictId = repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id;
+            var dict = g.Process(dictId)!;
+            var steps = dict.Columns.SelectMany(c => c.Steps).ToList();
+            Equal("2,3,4,10", string.Join(",", steps.Select((c, i) => (c, i)).Where(x => x.c.Automatic).Select(x => x.i + 1)), "étapes automatiques de l'image");
+            True(steps.Where(c => c.Automatic).All(c => c.Layers[StepGrid.Who].Count == 0), "« Traitement automatique » n'est jamais compté comme un acteur");
+            Equal("True,False,True,False,False", string.Join(",", dict.Columns.Select(c => c.Automatic)), "phase : automatique si une de ses étapes l'est (1 et 3 mixtes)");
+            Equal("", string.Join(" | ", dict.Warnings), "Hydréane : aucun contrôle");
+            var phase1 = g.Process(repo.ActiveObjects.Single(o => o.Name == "Réception et intégration").Id)!;
+            Equal("", string.Join(" | ", phase1.Warnings), "une phase ouverte seule : la rupture vers la phase suivante n'est pas un défaut");
+
+            // Copie : une étape automatique reçoit un acteur ; une rupture est posée sur un enchaînement qui saute une étape.
+            var xml = File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"));
+            var extra = "    <relationship identifier=\"id-test-qui-auto\" source=\"id-7f3047f189ba5da691771fb8130b37c4\" target=\"id-hyd-dict-collecter\" xsi:type=\"Assignment\" />\n"
+                + "    <relationship identifier=\"id-test-saut\" source=\"id-hyd-dict-controler\" target=\"id-hyd-dict-contacter\" xsi:type=\"Triggering\">\n"
+                + "      <properties>\n        <property propertyDefinitionRef=\"propid-26\">\n          <value xml:lang=\"fr\">Contrôle → contact</value>\n        </property>\n      </properties>\n    </relationship>\n";
+            var copy = new Repository();
+            using (var s2 = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml.Replace("  </relationships>", extra + "  </relationships>")))) ArchimateExchange.Import(s2, copy);
+            var cd = new StepGrid(copy).Process(dictId)!;
+            var collecte = cd.Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Collecte des documents");
+            True(!collecte.Automatic && collecte.Layers[StepGrid.Who].Single().Name == "Agent réseau", "marquée et affectée : l'acteur est affiché");
+            Equal(2, cd.Warnings.Count, "deux contrôles");
+            True(cd.Warnings[0].Contains("Collecte des documents") && cd.Warnings[0].Contains("automatique"), "contrôle : automatique avec un acteur");
+            True(cd.Warnings[1].Contains("Contrôle → contact") && cd.Warnings[1].Contains("ne se suivent pas"), "contrôle : rupture entre deux étapes non consécutives");
+        });
         Test("jeu Hydréane, EV-13 : seuls les processus de tête sont listés ; une phase s'ouvre depuis son processus (risque 5)", () =>
         {
             var g = new StepGrid(repo);

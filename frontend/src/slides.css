@@ -125,6 +125,9 @@ a.sl-card-head:hover { background: var(--nav-survol); }
 .sl-who-in { padding-bottom: calc(14px * var(--e)); border-bottom: 2px solid var(--line); }
 .sl-person { display: flex; align-items: center; gap: 12px; font-size: calc(22px * var(--e)); font-weight: 600; }
 .sl-who-list { display: flex; flex-direction: column; gap: 8px; }
+/* R1 (EV-13) : « Traitement automatique », un engrenage simple dessiné en CSS à la place des initiales, en italique. */
+.sl-auto { font-style: italic; color: var(--muted); }
+.sl-auto .sl-ini { background: repeating-conic-gradient(var(--etape-trait) 0 15deg, transparent 15deg 45deg); -webkit-mask: radial-gradient(circle, transparent 28%, #000 30% 62%, transparent 64%); mask: radial-gradient(circle, transparent 28%, #000 30% 62%, transparent 64%); }
 .sl-person a, .sl-data a, .sl-tool a { color: inherit; text-decoration: none; }
 .sl-person a:hover, .sl-data a:hover, .sl-tool a:hover { text-decoration: underline; }
 .sl-ini { display: grid; place-items: center; flex: none; width: calc(46px * var(--e)); height: calc(46px * var(--e)); border-radius: 999px; background: var(--etape-fond);
@@ -143,6 +146,30 @@ a.sl-card-head:hover { background: var(--nav-survol); }
 .sl-tool small { display: block; color: var(--muted); font-size: .62em; font-weight: 600; }
 .sl-host { border-left: 0; background: var(--hote-fond); font-size: calc(23px * var(--e)); font-weight: 800; padding-left: 16px; }
 .sl-card .sl-gap { font-size: calc(19px * var(--e)); }
+/* Carte de phase (EV-13, R2) : elle réunit les outils de plusieurs étapes ; outils et serveurs passent en lignes courtes
+   pour que cinq phases tiennent à 1920 sans défilement et sur une page A4. */
+.sl-phase .sl-card-head { min-height: calc(84px * var(--e)); font-size: calc(27px * var(--e)); }
+.sl-phase .sl-rub { gap: 4px; }
+.sl-phase .sl-rub.sl-who { padding-top: calc(12px * var(--e)); }
+.sl-phase .sl-who-in { padding-bottom: calc(8px * var(--e)); }
+.sl-phase .sl-person { font-size: calc(19px * var(--e)); gap: 8px; }
+.sl-phase .sl-ini { width: calc(34px * var(--e)); height: calc(34px * var(--e)); font-size: calc(15px * var(--e)); }
+.sl-phase .sl-who-list { gap: 4px; }
+.sl-phase .sl-k { margin-top: calc(4px * var(--e)); }
+.sl-phase .sl-data { gap: 5px; }
+.sl-phase .sl-data > span:not(.sl-gap) { padding: 4px 11px; border-radius: 11px; font-size: calc(17px * var(--e)); }
+.sl-phase .sl-tool { gap: 8px; padding: calc(5px * var(--e)) 12px; border-left-width: 5px; border-radius: 10px; font-size: calc(19px * var(--e)); font-weight: 800; line-height: 1.15; }
+/* Cinq cartes : environ 12 % plus petit que la diapositive à quatre cartes. */
+.sl-page.sl-five { --e: calc(var(--echelle, 1) * .88); }
+/* Les applications d'une phase vont à la ligne côte à côte, au lieu d'une par rangée. */
+.sl-phase .sl-rub:has(> .sl-tool:not(.sl-host)) { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+.sl-phase .sl-rub:has(> .sl-tool:not(.sl-host)) > .sl-k { width: 100%; }
+/* Un serveur par ligne : « chez nous VM-ECH-01 », puis ses applications en petit. */
+.sl-phase .sl-host { font-size: calc(17px * var(--e)); padding-left: 10px; }
+.sl-phase .sl-host > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.sl-phase .sl-host .sl-host-name { display: inline; }
+.sl-phase .sl-tool small { width: 100%; font-size: .78em; }
+.sl-phase .sl-cloud, .sl-phase .sl-rack { transform: scale(.7); margin-top: 0; }
 /* Nuage (chez l'éditeur) et serveur (empilement) : formes CSS, pas d'icône. */
 .sl-cloud { position: relative; flex: none; width: 34px; height: 22px; margin-top: 6px; }
 .sl-cloud::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; border-radius: 999px; background: var(--hote-trait); }
@@ -174,6 +201,7 @@ a.sl-card-head:hover { background: var(--nav-survol); }
   /* R2 (Camille, 29/11) : environ 1,3 fois l'échelle d'avant, pour remplir l'A4 paysage ; les espacements fixes se
      resserrent pour que chaîne et DICT tiennent sur une page (vérifié en PDF sur les quatre chaînes et le DICT). */
   .sl-page { --e: .65; }
+  .sl-page.sl-five { --e: .47; }
   .sl-head { margin-bottom: 8px; gap: 12px; }
   .sl-tile { margin-bottom: 10px; padding: 8px 16px; }
   .sl-band { margin-bottom: 10px; }

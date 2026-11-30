@@ -16,6 +16,12 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
     public StepPassage? Next { get; init; }
     /// <summary>Phase (EV-13) : ses étapes, dans l'ordre ; la colonne elle-même agrège ce qu'elles portent. Vide pour une étape.</summary>
     public List<StepColumn> Steps { get; init; } = new();
+    /// <summary>
+    /// Reprise R1 (décision de Colbert) : étape déclarée automatique (`processus.automatique` = oui) et sans acteur ; elle se
+    /// lit « Traitement automatique », distincte d'un acteur non renseigné. Phase : au moins une de ses étapes l'est. Ce
+    /// libellé n'est jamais compté comme un acteur. Une étape marquée qui a un acteur montre l'acteur (et un contrôle le dit).
+    /// </summary>
+    public bool Automatic { get; init; }
 }
 
 /// <summary>
@@ -50,7 +56,14 @@ public sealed record ProcessPlace(string Kind, string ParentId, string ParentNam
 /// (<c>Via</c> : l'étape déclenchée, null si c'est le processus lui-même).
 /// </summary>
 public sealed record ProcessDetail(string Id, string Name, bool HasSteps, bool Ordered, List<StepColumn> Columns, List<ProcessPlace> Places, OffChainProcess? OffChain,
-    List<StepItem> Services, List<StepItem> Capabilities, List<StepItem> Triggers);
+    List<StepItem> Services, List<StepItem> Capabilities, List<StepItem> Triggers)
+{
+    /// <summary>
+    /// Contrôles de la vue (EV-13, Colbert) : étape déclarée automatique qui a pourtant un acteur ; rupture posée sur un
+    /// enchaînement qui ne relie pas deux étapes consécutives (rien ne peut l'afficher).
+    /// </summary>
+    public List<string> Warnings { get; init; } = new();
+}
 
 /// <summary>Processus hors de toute chaîne ; <c>Nature</c> : celle de sa capacité de premier niveau (`capacite.nature`).</summary>
 public sealed record OffChainProcess(string Id, string Name, string? Nature, string? TopCapability);
@@ -85,6 +98,8 @@ public sealed class StepGrid
     public const string NatureProperty = "capacite.nature";
     /// <summary>EV-13 : tâches d'une étape (une par ligne), rupture déclarée sur un enchaînement et sa raison.</summary>
     public const string TasksProperty = "processus.taches", RuptureProperty = "rupture", RuptureReasonProperty = "rupture.raison";
+    /// <summary>Reprise R1 : étape automatique, propriété oui/non (une valeur absente vaut non).</summary>
+    public const string AutomaticProperty = "processus.automatique";
     /// <summary>Origine d'une application (`asset.origin`) ; « SaaS » : elle tourne chez son éditeur.</summary>
     public const string OriginProperty = "asset.origin";
     /// <summary>Ligne Serveurs d'un processus : <c>ViaKind</c> d'une application hébergée chez son éditeur, ou sans hébergement connu.</summary>
@@ -360,7 +375,7 @@ public sealed class StepGrid
             [Applications] = Sorted(apps).ToList(),
         };
         if (ServersAvailable) layers[Servers] = ProcessServers(apps.Select(a => a.Id).Distinct());
-        return new StepColumn(phase, Obj(phase).Name, "phase", new List<StepItem>(), layers) { Steps = steps };
+        return new StepColumn(phase, Obj(phase).Name, "phase", new List<StepItem>(), layers) { Steps = steps, Automatic = steps.Any(s => s.Automatic) };
     }
 
     /// <summary>Applications d'une colonne de processus, telles que l'écran les montre : directes et par un service applicatif.</summary>
@@ -390,7 +405,8 @@ public sealed class StepGrid
         };
         if (ServersAvailable) layers[Servers] = ProcessServers(apps.Keys);
         var tasks = (Obj(step).Get(TasksProperty) ?? "").Split('\n').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
-        return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers) { Tasks = tasks };
+        var automatic = string.Equals(Obj(step).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase);
+        return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers) { Tasks = tasks, Automatic = automatic && layers[Who].Count == 0 };
     }
 
     /// <summary>
@@ -442,8 +458,18 @@ public sealed class StepGrid
             .SelectMany(x => _to[x].Where(r => RelConcept(r) == "Triggering" && _m.ConceptOf(Obj(r.SourceId).TypeKey) == "BusinessEvent")
                 .Select(r => x == id ? Item(r.SourceId) : Item(r.SourceId, Obj(x).Name, "etape", x)))
             .DistinctBy(i => i.Id).ToList();
+        var leaves = columns.SelectMany(Leaves).ToList();
+        var warnings = new List<string>();
+        foreach (var c in leaves.Where(c => c.Layers[Who].Count > 0 && string.Equals(Obj(c.Id).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase)))
+            warnings.Add($"« {c.Name} » est déclarée automatique mais a un acteur ({string.Join(", ", c.Layers[Who].Select(w => w.Name))}) : l'acteur est affiché.");
+        var shown = leaves.Where(c => c.Next is not null).Select(c => c.Next!.RelationId).ToHashSet();
+        var leafIds = leaves.Select(c => c.Id).ToHashSet();
+        // Vers une étape hors de la vue (la phase suivante, quand une phase s'ouvre seule) : ce n'est pas un défaut.
+        foreach (var r in leaves.SelectMany(c => _from[c.Id]).Where(r => _sequence.Contains(r.TypeKey) && leafIds.Contains(r.TargetId)
+                     && Value(r, RuptureProperty) is not null && !shown.Contains(r.Id)))
+            warnings.Add($"Rupture « {Value(r, RuptureProperty)} » entre « {Obj(r.SourceId).Name} » et « {Obj(r.TargetId).Name} » : ces étapes ne se suivent pas dans l'ordre affiché, elle n'est pas affichée.");
         return new ProcessDetail(id, Obj(id).Name, view is not null, view?.Ordered ?? true, columns, places, OffChain.SingleOrDefault(p => p.Id == id),
-            services, capabilities, triggers);
+            services, capabilities, triggers) { Warnings = warnings };
     }
 
     /// <summary>Une colonne d'étape, ou les étapes d'une phase.</summary>
