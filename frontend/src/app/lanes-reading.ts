@@ -2,12 +2,18 @@
 // phases en chevrons, étapes en colonnes avec leurs tâches, bandes Acteurs, Outils et Données, ruptures entre deux étapes.
 // Fonctions pures, testées hors navigateur ; le composant `process-lanes.ts` ne fait que les afficher.
 /** Un objet sous une étape (même forme que dans chains-reading.ts). */
-export interface StepItem { id: string; name: string; typeLabel: string; via: string | null; viaKind: string | null; viaId: string | null; capability: string | null; }
+export interface StepItem {
+  id: string; name: string; typeLabel: string; via: string | null; viaKind: string | null; viaId: string | null; capability: string | null;
+  /** Nom de la relation entre l'étape et l'objet (fidélité, décision de Colbert) ; à défaut, le nom de l'objet. */
+  label?: string | null;
+  /** Famille d'un outil : bureau ou mobile. */
+  family?: string | null;
+}
 
 export interface Passage { relationId: string; to: string; rupture: string | null; reason: string | null; number: number | null; }
 export interface LaneColumn {
   id: string; name: string; kind: string; layers: Record<string, StepItem[]>;
-  tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean;
+  tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean; icon?: string | null;
 }
 
 /** Une phase : son rang (à partir de 0, il donne sa teinte), la première colonne d'étape qu'elle couvre (à partir de 1) et combien. */
@@ -31,25 +37,39 @@ export function laneLayout(columns: LaneColumn[]): { phases: LanePhase[]; steps:
   return { phases, steps };
 }
 
-/** Outil d'une étape (point 5 de la fiche) : par sa fonction, le service applicatif s'il y en a un, sinon par son nom. */
-export function toolNames(items: StepItem[], by: 'fonction' | 'nom'): string[] {
-  const names = items.map((a) => (by === 'fonction' && a.viaKind === 'service' && a.via ? a.via : a.name));
-  return [...new Set(names)];
+/** Libellé d'une case : le nom de la relation s'il y en a un, sinon le nom de l'objet. */
+export function cellLabel(i: StepItem): string { return i.label?.trim() || i.name; }
+
+/**
+ * Outils d'une étape (point 5 de la fiche) : par leur fonction, le libellé de la relation, sinon le service applicatif,
+ * sinon l'application ; par leur nom, l'application. Sans doublon, avec leur famille (bureau par défaut).
+ */
+export function tools(items: StepItem[], by: 'fonction' | 'nom'): { name: string; family: string }[] {
+  const out: { name: string; family: string }[] = [];
+  for (const a of items) {
+    const name = by === 'nom' ? a.name : a.label?.trim() || (a.viaKind === 'service' && a.via ? a.via : a.name);
+    if (!out.some((t) => t.name === name)) out.push({ name, family: a.family === 'mobile' ? 'mobile' : 'bureau' });
+  }
+  return out;
 }
+
+/** Noms des outils, sans la famille (point 5). */
+export function toolNames(items: StepItem[], by: 'fonction' | 'nom'): string[] { return tools(items, by).map((t) => t.name); }
 
 /** Donnée qui passe à l'étape suivante : ce que l'étape écrit (structure de Colbert). */
 export function producedData(items: StepItem[]): StepItem[] {
   return items.filter((d) => d.via === 'écrit' || d.via === 'lu et écrit');
 }
 
-/** Acteurs d'une étape, comme l'image les écrit : « Agent réseau + Entreprise de travaux ». */
+/** Acteurs d'une étape, comme l'image les écrit : « Agent + Tiers » (libellés des relations, sinon les noms). */
 export function actorsText(items: StepItem[]): string {
-  return items.map((w) => w.name).join(' + ');
+  return items.map(cellLabel).join(' + ');
 }
 
 /** Étiquette d'une rupture : « Rupture n°1 », puis son nom « de → vers ». */
 export function ruptureLabel(p: Passage): { title: string; name: string } {
-  return { title: p.number ? `Rupture n°${p.number}` : 'Rupture', name: p.rupture ?? '' };
+  // Fidélité à l'image : « potentielle » compte devant un métier, il ne l'accuse pas.
+  return { title: p.number ? `Rupture potentielle n°${p.number}` : 'Rupture potentielle', name: p.rupture ?? '' };
 }
 
 /**
@@ -70,4 +90,13 @@ export const AUTOMATIC_LABEL = 'Traitement automatique';
  */
 export function whoCell(items: StepItem[], automatic: boolean | undefined): { actors: StepItem[]; automatic: boolean; empty: boolean } {
   return { actors: items, automatic: !!automatic, empty: items.length === 0 && !automatic };
+}
+
+/** Libellés des bandes, ceux de l'image du PO. */
+export const LANE_BANDS = { steps: 'Étapes du processus', who: 'Acteurs', tools: 'Outils / systèmes', data: 'Flux de données' };
+
+/** Sous-titre : il dit au lecteur extérieur comment lire les outils. */
+export function lanesSubtitle(by: 'fonction' | 'nom'): string {
+  return by === 'fonction' ? 'Vue fonctionnelle · les outils sont volontairement désignés par leur fonction'
+    : 'Vue fonctionnelle · les outils sont désignés par le nom de l\'application';
 }

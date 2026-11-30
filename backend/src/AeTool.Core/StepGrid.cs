@@ -5,6 +5,13 @@ public sealed record StepItem(string Id, string Name, string TypeLabel, string? 
 {
     /// <summary>Capacité de l'étape par laquelle l'objet y arrive : l'écran groupe une cellule par capacité, sur la couleur de son domaine.</summary>
     public string? Capability { get; init; }
+    /// <summary>
+    /// EV-13, fidélité (décision de Colbert, note-structure-ev15 §1) : le libellé de la case dans la vue en couloirs, le nom
+    /// de la relation entre l'étape et l'objet (« Agent de ligne », « Dossier qualifié ») ; null : le nom de l'objet.
+    /// </summary>
+    public string? Label { get; init; }
+    /// <summary>Famille d'un outil (`outil.famille` du service, sinon de l'application) : bureau ou mobile ; null hors outil.</summary>
+    public string? Family { get; init; }
 }
 
 /// <summary>Une colonne : une étape (chaîne ou processus), ou une capacité quand la chaîne n'a pas d'étapes.</summary>
@@ -22,6 +29,8 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
     /// libellé n'est jamais compté comme un acteur. Une étape marquée qui a un acteur montre l'acteur (et un contrôle le dit).
     /// </summary>
     public bool Automatic { get; init; }
+    /// <summary>Pictogramme de l'étape (`processus.icone`), clé d'un jeu fermé ; null : aucun.</summary>
+    public string? Icon { get; init; }
 }
 
 /// <summary>
@@ -63,6 +72,8 @@ public sealed record ProcessDetail(string Id, string Name, bool HasSteps, bool O
     /// enchaînement qui ne relie pas deux étapes consécutives (rien ne peut l'afficher).
     /// </summary>
     public List<string> Warnings { get; init; } = new();
+    /// <summary>Cases dont le libellé, nom de la relation, diffère du nom de l'objet (contrôle de Colbert, EV-13 fidélité).</summary>
+    public List<string> Relabels { get; init; } = new();
 }
 
 /// <summary>Processus hors de toute chaîne ; <c>Nature</c> : celle de sa capacité de premier niveau (`capacite.nature`).</summary>
@@ -98,6 +109,9 @@ public sealed class StepGrid
     public const string NatureProperty = "capacite.nature";
     /// <summary>EV-13 : tâches d'une étape (une par ligne), rupture déclarée sur un enchaînement et sa raison.</summary>
     public const string TasksProperty = "processus.taches", RuptureProperty = "rupture", RuptureReasonProperty = "rupture.raison";
+    /// <summary>EV-13, fidélité : pictogramme d'une étape (clé d'un jeu fermé, dessiné par l'interface) ; famille d'un outil.</summary>
+    public const string IconProperty = "processus.icone", ToolFamilyProperty = "outil.famille";
+    public const string FamilyOffice = "bureau", FamilyMobile = "mobile";
     /// <summary>Reprise R1 : étape automatique, propriété oui/non (une valeur absente vaut non).</summary>
     public const string AutomaticProperty = "processus.automatique";
     /// <summary>Origine d'une application (`asset.origin`) ; « SaaS » : elle tourne chez son éditeur.</summary>
@@ -381,21 +395,35 @@ public sealed class StepGrid
     /// <summary>Applications d'une colonne de processus, telles que l'écran les montre : directes et par un service applicatif.</summary>
     private IEnumerable<string> AppsAt(string step) => ProcessColumn(step).Layers[Applications].Select(i => i.Id);
 
+    /// <summary>Nom de la relation (hors décomposition et enchaînement) qui relie l'étape à l'objet, s'il en a un.</summary>
+    private string? RelLabel(string step, string other) =>
+        _from[step].Where(r => r.TargetId == other).Concat(_to[step].Where(r => r.SourceId == other))
+            .Where(r => !_decomposition.Contains(r.TypeKey) && !_sequence.Contains(r.TypeKey))
+            .Select(r => r.Name?.Trim()).FirstOrDefault(n => !string.IsNullOrEmpty(n));
+
+    /// <summary>Famille d'outil : celle du service s'il la dit, sinon celle de l'application ; bureau par défaut.</summary>
+    private string FamilyOf(string app, string? service)
+    {
+        var v = (service is null ? null : Obj(service).Get(ToolFamilyProperty)) ?? Obj(app).Get(ToolFamilyProperty);
+        return string.Equals(v?.Trim(), FamilyMobile, StringComparison.OrdinalIgnoreCase) ? FamilyMobile : FamilyOffice;
+    }
+
     private StepColumn BuildProcessColumn(string step)
     {
-        var who = Linked(step).Where(x => Is(x, _who)).Select(x => Item(x));
+        var who = Linked(step).Where(x => Is(x, _who)).Select(x => Item(x) with { Label = RelLabel(step, x) });
         var data = new List<StepItem>();
         foreach (var r in _from[step].Concat(_to[step]).Where(r => r.AccessType is not null || IsAccess(r)))
         {
             var other = r.SourceId == step ? r.TargetId : r.SourceId;
-            if (Is(other, _data)) data.Add(Item(other, AccessWord(r.AccessType), "acces"));
+            if (Is(other, _data)) data.Add(Item(other, AccessWord(r.AccessType), "acces") with { Label = string.IsNullOrWhiteSpace(r.Name) ? null : r.Name.Trim() });
         }
         var apps = new Dictionary<string, StepItem>();
         foreach (var n in Linked(step))
         {
-            if (Is(n, _apps)) apps.TryAdd(n, Item(n));
+            if (Is(n, _apps)) apps.TryAdd(n, Item(n) with { Label = RelLabel(step, n), Family = FamilyOf(n, null) });
             else if (_repo.Objects.TryGetValue(n, out var svc) && _m.ConceptOf(svc.TypeKey) == "ApplicationService")
-                foreach (var a in Linked(n).Where(x => Is(x, _apps))) apps.TryAdd(a, Item(a, svc.Name, "service", n));
+                foreach (var a in Linked(n).Where(x => Is(x, _apps)))
+                    apps.TryAdd(a, Item(a, svc.Name, "service", n) with { Label = RelLabel(step, n), Family = FamilyOf(a, n) });
         }
         var layers = new Dictionary<string, List<StepItem>>
         {
@@ -406,7 +434,9 @@ public sealed class StepGrid
         if (ServersAvailable) layers[Servers] = ProcessServers(apps.Keys);
         var tasks = (Obj(step).Get(TasksProperty) ?? "").Split('\n').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
         var automatic = string.Equals(Obj(step).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase);
-        return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers) { Tasks = tasks, Automatic = automatic && layers[Who].Count == 0 };
+        var icon = Obj(step).Get(IconProperty)?.Trim();
+        return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers)
+            { Tasks = tasks, Automatic = automatic && layers[Who].Count == 0, Icon = string.IsNullOrEmpty(icon) ? null : icon };
     }
 
     /// <summary>
@@ -468,8 +498,13 @@ public sealed class StepGrid
         foreach (var r in leaves.SelectMany(c => _from[c.Id]).Where(r => _sequence.Contains(r.TypeKey) && leafIds.Contains(r.TargetId)
                      && Value(r, RuptureProperty) is not null && !shown.Contains(r.Id)))
             warnings.Add($"Rupture « {Value(r, RuptureProperty)} » entre « {Obj(r.SourceId).Name} » et « {Obj(r.TargetId).Name} » : ces étapes ne se suivent pas dans l'ordre affiché, elle n'est pas affichée.");
+        // Contrôle de Colbert : les cases dont le libellé (nom de la relation) diffère du nom de l'objet, pour que l'architecte le sache.
+        var relabels = leaves.SelectMany(c => c.Layers.Where(l => l.Key is Who or Data or Applications).SelectMany(l => l.Value)
+                .Where(i => i.Label is not null && i.Label != (i.ViaKind == "service" ? i.Via : i.Name))
+                .Select(i => $"{c.Name} : « {i.Label} » pour {(i.ViaKind == "service" ? i.Via : i.Name)}"))
+            .Distinct().ToList();
         return new ProcessDetail(id, Obj(id).Name, view is not null, view?.Ordered ?? true, columns, places, OffChain.SingleOrDefault(p => p.Id == id),
-            services, capabilities, triggers) { Warnings = warnings };
+            services, capabilities, triggers) { Warnings = warnings, Relabels = relabels };
     }
 
     /// <summary>Une colonne d'étape, ou les étapes d'une phase.</summary>

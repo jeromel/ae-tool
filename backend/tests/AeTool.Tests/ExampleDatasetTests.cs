@@ -162,6 +162,23 @@ public static class ExampleDatasetTests
             True(cd.Warnings[0].Contains("Collecte des documents") && cd.Warnings[0].Contains("automatique"), "contrôle : automatique avec un acteur");
             True(cd.Warnings[1].Contains("Contrôle → contact") && cd.Warnings[1].Contains("ne se suivent pas"), "contrôle : rupture entre deux étapes non consécutives");
         });
+        Test("jeu Hydréane, EV-13 fidélité : les mots de l'image sont les noms des relations ; pictogrammes ; outil mobile ; contrôle", () =>
+        {
+            var g = new StepGrid(repo);
+            var dict = g.Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            var steps = dict.Columns.SelectMany(c => c.Steps).ToList();
+            string Who(int i) => string.Join(" + ", steps[i].Layers[StepGrid.Who].Select(w => w.Label ?? w.Name));
+            Equal("Gestionnaire|Agent de ligne|Coordinateur ligne|Agent + Tiers", $"{Who(4)}|{Who(5)}|{Who(8)}|{Who(12)}", "acteurs : les mots de l'image");
+            Equal("Agent réseau", steps[5].Layers[StepGrid.Who].Single().Name, "l'objet garde son nom");
+            Equal("Service cartographique", steps[3].Layers[StepGrid.Applications].Single().Label, "outil : le mot de l'image");
+            string Wrote(int i) => string.Join(",", steps[i].Layers[StepGrid.Data].Where(d => d.Via == "écrit").Select(d => d.Label ?? d.Name));
+            Equal("Déclaration reçue|Emprise et contexte|Réponse envoyée|Compte rendu|Dossier qualifié", $"{Wrote(0)}|{Wrote(3)}|{Wrote(9)}|{Wrote(11)}|{Wrote(4)}", "données : les mots de l'image");
+            Equal("courrier,document,engrenage,carte,controle,personne,telephone,liste,coche,envoi,outils,mobile,signature", string.Join(",", steps.Select(c => c.Icon)), "un pictogramme par étape");
+            Equal("outils,mobile", string.Join(",", steps.Where(c => c.Layers[StepGrid.Applications].Any(a => a.Family == StepGrid.FamilyMobile)).Select(c => c.Icon)), "l'outil mobile, aux étapes 11 et 12");
+            True(steps.SelectMany(c => c.Layers[StepGrid.Applications]).All(a => a.Family is StepGrid.FamilyOffice or StepGrid.FamilyMobile), "bureau par défaut");
+            Equal(14, dict.Relabels.Count, "contrôle : 14 cases (9 acteurs, 1 outil, 4 données) disent un autre mot que le nom de l'objet");
+            True(dict.Relabels.Contains("Affectation au secteur : « Agent de ligne » pour Agent réseau"), "le contrôle dit l'étape, le mot et l'objet");
+        });
         Test("jeu Hydréane, EV-13 : seuls les processus de tête sont listés ; une phase s'ouvre depuis son processus (risque 5)", () =>
         {
             var g = new StepGrid(repo);

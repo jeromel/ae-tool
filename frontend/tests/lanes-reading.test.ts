@@ -1,7 +1,7 @@
 // Tests de lanes-reading.ts (vue d'un processus en couloirs, EV-13), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTOMATIC_LABEL, actorsText, laneLayout, phaseHue, whoCell, producedData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
+import { AUTOMATIC_LABEL, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
 
 const item = (name: string, via: string | null = null, viaKind: string | null = null) =>
   ({ id: name, name, typeLabel: '', via, viaKind, viaId: null, capability: null });
@@ -41,7 +41,7 @@ test('couloirs : la donnée qui passe est ce que l\'étape écrit ; les acteurs 
 
 test('couloirs : une rupture se lit « Rupture n°k » puis « de → vers »', () => {
   assert.deepEqual(ruptureLabel({ relationId: 'r', to: 'x', rupture: 'Collecte → intégration', reason: 'r', number: 1 }),
-    { title: 'Rupture n°1', name: 'Collecte → intégration' });
+    { title: 'Rupture potentielle n°1', name: 'Collecte → intégration' });
 });
 
 test('couloirs : cinq teintes de phase sans le rouge des ruptures, qui reviennent au-delà', () => {
@@ -57,4 +57,17 @@ test('R1 : « Traitement automatique » se distingue d\'un acteur non renseigné
   const mixte = whoCell([item('Guichet unique')], true);
   assert.equal(mixte.actors.length, 1, 'l\'acteur reste seul compté');
   assert.ok(mixte.automatic && !mixte.empty);
+});
+
+test('fidélité : la case dit le nom de la relation, sinon celui de l\'objet ; outils avec leur famille', () => {
+  const agent = { ...item('Agent réseau'), label: 'Agent de ligne' };
+  assert.equal(cellLabel(agent), 'Agent de ligne');
+  assert.equal(cellLabel(item('Guichet unique')), 'Guichet unique');
+  assert.equal(actorsText([{ ...item('Agent réseau'), label: 'Agent' }, { ...item('Entreprise de travaux'), label: 'Tiers' }]), 'Agent + Tiers');
+  const carto = { ...item('ATLAS SIG', 'Consultation de la cartographie', 'service'), label: 'Service cartographique' };
+  const mobile = { ...item('TERRAIN+', 'Outil mobile terrain', 'service'), family: 'mobile' };
+  assert.deepEqual(tools([carto, mobile], 'fonction'), [{ name: 'Service cartographique', family: 'bureau' }, { name: 'Outil mobile terrain', family: 'mobile' }]);
+  assert.deepEqual(tools([carto, mobile], 'nom').map((t) => t.name), ['ATLAS SIG', 'TERRAIN+'], 'par le nom : l\'application, jamais le libellé');
+  assert.equal(LANE_BANDS.tools, 'Outils / systèmes');
+  assert.match(lanesSubtitle('fonction'), /volontairement désignés par leur fonction/);
 });

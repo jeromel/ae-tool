@@ -3283,6 +3283,9 @@
 Contrôle de présence des pièces
 Horodatage de la demande</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">courrier</value>
+        </property>
       </properties>
     </element>
         <element identifier="id-hyd-dict-localiser" xsi:type="BusinessProcess">
@@ -3296,6 +3299,9 @@ Détection des zones sensibles</value>
         <property propertyDefinitionRef="propid-28">
           <value xml:lang="fr">oui</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">carte</value>
+        </property>
       </properties>
     </element>
         <element identifier="id-hyd-dict-rediger" xsi:type="BusinessProcess">
@@ -3305,6 +3311,9 @@ Détection des zones sensibles</value>
           <value xml:lang="fr">Contrôle par le coordinateur
 Validation des recommandations
 Autorisation de réponse</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
         </property>
       </properties>
     </element>
@@ -3318,6 +3327,9 @@ Conservation de la preuve</value>
         </property>
         <property propertyDefinitionRef="propid-28">
           <value xml:lang="fr">oui</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
         </property>
       </properties>
     </element>
@@ -3360,6 +3372,11 @@ Conservation de la preuve</value>
     <element identifier="id-hyd-svc-dict-mobile" xsi:type="ApplicationService">
       <name xml:lang="fr">Outil mobile terrain</name>
       <documentation xml:lang="fr">Constats, photos et compte rendu sur le terrain.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-30">
+          <value xml:lang="fr">mobile</value>
+        </property>
+      </properties>
     </element>
     <element identifier="id-hyd-svc-dict-archivage" xsi:type="ApplicationService">
       <name xml:lang="fr">Dossier et archivage</name>
@@ -3391,6 +3408,9 @@ Classement initial</value>
         <property propertyDefinitionRef="propid-28">
           <value xml:lang="fr">oui</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-pieces-normalisees" xsi:type="BusinessObject">
@@ -3408,6 +3428,9 @@ Journalisation</value>
         <property propertyDefinitionRef="propid-28">
           <value xml:lang="fr">oui</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-dossier-integre" xsi:type="BusinessObject">
@@ -3421,6 +3444,9 @@ Journalisation</value>
           <value xml:lang="fr">Vérification des informations
 Qualification de la demande
 Contrôle des échéances</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
         </property>
       </properties>
     </element>
@@ -3436,6 +3462,9 @@ Contrôle des échéances</value>
 Affectation au référent
 Gestion des remplacements</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">personne</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-dossier-affecte" xsi:type="BusinessObject">
@@ -3450,6 +3479,9 @@ Gestion des remplacements</value>
 Traçabilité des échanges
 Proposition de rendez-vous</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">telephone</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-echange-trace" xsi:type="BusinessObject">
@@ -3463,6 +3495,9 @@ Proposition de rendez-vous</value>
           <value xml:lang="fr">Compléments après échange
 Analyse des contraintes
 Recommandations techniques</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
         </property>
       </properties>
     </element>
@@ -3482,6 +3517,9 @@ Recommandations techniques</value>
 Constats et échanges sur site
 Photos géolocalisées</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">outils</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-donnees-terrain" xsi:type="BusinessObject">
@@ -3496,6 +3534,9 @@ Photos géolocalisées</value>
 Photos et croquis
 Observations et anomalies</value>
         </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">mobile</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-compte-rendu-d-intervention" xsi:type="BusinessObject">
@@ -3509,6 +3550,9 @@ Observations et anomalies</value>
           <value xml:lang="fr">Signature des parties
 Intégration du compte rendu
 Clôture et conservation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">signature</value>
         </property>
       </properties>
     </element>
@@ -5600,7 +5644,9 @@ Clôture et conservation</value>
     <relationship identifier="id-hyd-r-dict-phase-compose-reception-de-la-declaration" source="id-hyd-dict-phase-reception" target="id-hyd-dict-recevoir" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-dict-qui-reception-de-la-declaration-unique" source="id-hyd-guichet-unique" target="id-hyd-dict-recevoir" xsi:type="Assignment" />
     <relationship identifier="id-hyd-r-dict-sert-reception-de-la-declaration" source="id-hyd-svc-dict-messagerie" target="id-hyd-dict-recevoir" xsi:type="Serving" />
-    <relationship identifier="id-hyd-r-dict-ecrit-reception-de-la-declaration" source="id-hyd-dict-recevoir" target="id-b64821afae5b580f843fd8ee84f13438" xsi:type="Access" accessType="Write" />
+    <relationship identifier="id-hyd-r-dict-ecrit-reception-de-la-declaration" source="id-hyd-dict-recevoir" target="id-b64821afae5b580f843fd8ee84f13438" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Déclaration reçue</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-declenche-reception-de-la-declaration" source="id-hyd-dict-recevoir" target="id-hyd-dict-collecter" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-dict-phase-compose-collecte-des-documents" source="id-hyd-dict-phase-reception" target="id-hyd-dict-collecter" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-dict-sert-collecte-des-documents" source="id-hyd-svc-dict-collecte" target="id-hyd-dict-collecter" xsi:type="Serving" />
@@ -5622,10 +5668,14 @@ Clôture et conservation</value>
     <relationship identifier="id-hyd-r-dict-ecrit-integration-du-dossier" source="id-hyd-dict-integrer" target="id-hyd-dict-donnee-dossier-integre" xsi:type="Access" accessType="Write" />
     <relationship identifier="id-hyd-r-dict-declenche-integration-du-dossier" source="id-hyd-dict-integrer" target="id-hyd-dict-localiser" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-dict-phase-compose-pre-analyse-automatique" source="id-hyd-dict-phase-reception" target="id-hyd-dict-localiser" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-sert-pre-analyse-automatique" source="id-b8383f23cae95f348ab53904498459bd" target="id-hyd-dict-localiser" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-dict-sert-pre-analyse-automatique" source="id-b8383f23cae95f348ab53904498459bd" target="id-hyd-dict-localiser" xsi:type="Serving">
+      <name xml:lang="fr">Service cartographique</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-lit-pre-analyse-automatique" source="id-hyd-dict-localiser" target="id-hyd-dict-donnee-dossier-integre" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-lit-pre-analyse-automatique-troncon" source="id-hyd-dict-localiser" target="id-fdfc28b8a2a25b5ca68dd40c1908f2ac" xsi:type="Access" accessType="Read" />
-    <relationship identifier="id-hyd-r-dict-ecrit-pre-analyse-automatique" source="id-hyd-dict-localiser" target="id-hyd-emprise-dict" xsi:type="Access" accessType="Write" />
+    <relationship identifier="id-hyd-r-dict-ecrit-pre-analyse-automatique" source="id-hyd-dict-localiser" target="id-hyd-emprise-dict" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Emprise et contexte</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-declenche-pre-analyse-automatique" source="id-hyd-dict-localiser" target="id-hyd-dict-controler" xsi:type="Triggering">
       <properties>
         <property propertyDefinitionRef="propid-26">
@@ -5637,25 +5687,33 @@ Clôture et conservation</value>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-dict-phase-compose-controle-administratif" source="id-hyd-dict-phase-traitement" target="id-hyd-dict-controler" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-controle-administratif-e-dict" source="id-hyd-role-gestionnaire-dict" target="id-hyd-dict-controler" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-controle-administratif-e-dict" source="id-hyd-role-gestionnaire-dict" target="id-hyd-dict-controler" xsi:type="Assignment">
+      <name xml:lang="fr">Gestionnaire</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-controle-administratif" source="id-hyd-svc-dict-dossiers" target="id-hyd-dict-controler" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-controle-administratif" source="id-hyd-dict-controler" target="id-hyd-emprise-dict" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-controle-administratif" source="id-hyd-dict-controler" target="id-hyd-dict-donnee-dossier-qualifie" xsi:type="Access" accessType="Write" />
     <relationship identifier="id-hyd-r-dict-declenche-controle-administratif" source="id-hyd-dict-controler" target="id-hyd-dict-affecter" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-dict-phase-compose-affectation-au-secteur" source="id-hyd-dict-phase-traitement" target="id-hyd-dict-affecter" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-affectation-au-secteur-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-affecter" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-affectation-au-secteur-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-affecter" xsi:type="Assignment">
+      <name xml:lang="fr">Agent de ligne</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-affectation-au-secteur" source="id-hyd-svc-dict-dossiers" target="id-hyd-dict-affecter" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-affectation-au-secteur" source="id-hyd-dict-affecter" target="id-hyd-dict-donnee-dossier-qualifie" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-affectation-au-secteur" source="id-hyd-dict-affecter" target="id-hyd-dict-donnee-dossier-affecte" xsi:type="Access" accessType="Write" />
     <relationship identifier="id-hyd-r-dict-declenche-affectation-au-secteur" source="id-hyd-dict-affecter" target="id-hyd-dict-contacter" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-dict-phase-compose-prise-de-contact" source="id-hyd-dict-phase-traitement" target="id-hyd-dict-contacter" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-prise-de-contact-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-contacter" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-prise-de-contact-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-contacter" xsi:type="Assignment">
+      <name xml:lang="fr">Agent de ligne</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-prise-de-contact" source="id-hyd-svc-dict-agenda" target="id-hyd-dict-contacter" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-prise-de-contact" source="id-hyd-dict-contacter" target="id-hyd-dict-donnee-dossier-affecte" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-prise-de-contact" source="id-hyd-dict-contacter" target="id-hyd-dict-donnee-echange-trace" xsi:type="Access" accessType="Write" />
     <relationship identifier="id-hyd-r-dict-declenche-prise-de-contact" source="id-hyd-dict-contacter" target="id-hyd-dict-enrichir" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-dict-phase-compose-enrichissement-technique" source="id-hyd-dict-phase-traitement" target="id-hyd-dict-enrichir" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-enrichissement-technique-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-enrichir" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-enrichissement-technique-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-enrichir" xsi:type="Assignment">
+      <name xml:lang="fr">Agent de ligne</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-enrichissement-technique" source="id-hyd-svc-dict-dossiers" target="id-hyd-dict-enrichir" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-enrichissement-technique" source="id-hyd-dict-enrichir" target="id-hyd-dict-donnee-echange-trace" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-enrichissement-technique" source="id-hyd-dict-enrichir" target="id-hyd-dict-donnee-dossier-enrichi" xsi:type="Access" accessType="Write" />
@@ -5667,10 +5725,18 @@ Clôture et conservation</value>
         <property propertyDefinitionRef="propid-27">
           <value xml:lang="fr">Le rendez-vous pris au téléphone n'est pas reporté dans le dossier : la validation se fait sans l'échange.</value>
         </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Téléphonie / agenda</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion des dossiers</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-dict-phase-compose-validation-finale" source="id-hyd-dict-phase-validation" target="id-hyd-dict-rediger" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-validation-finale-reseau" source="id-hyd-role-coordinateur-reseau" target="id-hyd-dict-rediger" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-validation-finale-reseau" source="id-hyd-role-coordinateur-reseau" target="id-hyd-dict-rediger" xsi:type="Assignment">
+      <name xml:lang="fr">Coordinateur ligne</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-validation-finale" source="id-hyd-svc-dict-dossiers" target="id-hyd-dict-rediger" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-validation-finale" source="id-hyd-dict-rediger" target="id-hyd-dict-donnee-dossier-enrichi" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-validation-finale" source="id-hyd-dict-rediger" target="id-hyd-dict-donnee-dossier-valide" xsi:type="Access" accessType="Write" />
@@ -5678,7 +5744,9 @@ Clôture et conservation</value>
     <relationship identifier="id-hyd-r-dict-phase-compose-envoi-de-la-reponse" source="id-hyd-dict-phase-validation" target="id-hyd-dict-envoyer" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-dict-sert-envoi-de-la-reponse" source="id-hyd-svc-dict-envoi" target="id-hyd-dict-envoyer" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-envoi-de-la-reponse" source="id-hyd-dict-envoyer" target="id-hyd-dict-donnee-dossier-valide" xsi:type="Access" accessType="Read" />
-    <relationship identifier="id-hyd-r-dict-ecrit-envoi-de-la-reponse" source="id-hyd-dict-envoyer" target="id-hyd-reponse-dict" xsi:type="Access" accessType="Write" />
+    <relationship identifier="id-hyd-r-dict-ecrit-envoi-de-la-reponse" source="id-hyd-dict-envoyer" target="id-hyd-reponse-dict" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Réponse envoyée</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-declenche-envoi-de-la-reponse" source="id-hyd-dict-envoyer" target="id-hyd-dict-intervenir" xsi:type="Triggering">
       <properties>
         <property propertyDefinitionRef="propid-26">
@@ -5690,16 +5758,22 @@ Clôture et conservation</value>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-dict-phase-compose-intervention-terrain" source="id-hyd-dict-phase-intervention" target="id-hyd-dict-intervenir" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-intervention-terrain-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-intervenir" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-intervention-terrain-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-intervenir" xsi:type="Assignment">
+      <name xml:lang="fr">Agent de ligne</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-intervention-terrain" source="id-hyd-svc-dict-mobile" target="id-hyd-dict-intervenir" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-intervention-terrain" source="id-hyd-dict-intervenir" target="id-hyd-reponse-dict" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-intervention-terrain" source="id-hyd-dict-intervenir" target="id-hyd-dict-donnee-donnees-terrain" xsi:type="Access" accessType="Write" />
     <relationship identifier="id-hyd-r-dict-declenche-intervention-terrain" source="id-hyd-dict-intervenir" target="id-hyd-dict-compte-rendu" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-dict-phase-compose-compte-rendu-dematerialise" source="id-hyd-dict-phase-intervention" target="id-hyd-dict-compte-rendu" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-compte-rendu-dematerialise-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-compte-rendu" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-compte-rendu-dematerialise-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-compte-rendu" xsi:type="Assignment">
+      <name xml:lang="fr">Agent de ligne</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-compte-rendu-dematerialise" source="id-hyd-svc-dict-mobile" target="id-hyd-dict-compte-rendu" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-compte-rendu-dematerialise" source="id-hyd-dict-compte-rendu" target="id-hyd-dict-donnee-donnees-terrain" xsi:type="Access" accessType="Read" />
-    <relationship identifier="id-hyd-r-dict-ecrit-compte-rendu-dematerialise" source="id-hyd-dict-compte-rendu" target="id-hyd-dict-donnee-compte-rendu-d-intervention" xsi:type="Access" accessType="Write" />
+    <relationship identifier="id-hyd-r-dict-ecrit-compte-rendu-dematerialise" source="id-hyd-dict-compte-rendu" target="id-hyd-dict-donnee-compte-rendu-d-intervention" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Compte rendu</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-declenche-compte-rendu-dematerialise" source="id-hyd-dict-compte-rendu" target="id-hyd-dict-archiver" xsi:type="Triggering">
       <properties>
         <property propertyDefinitionRef="propid-26">
@@ -5711,8 +5785,12 @@ Clôture et conservation</value>
       </properties>
     </relationship>
     <relationship identifier="id-hyd-r-dict-phase-compose-signature-et-archivage" source="id-hyd-dict-phase-cloture" target="id-hyd-dict-archiver" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-dict-qui-signature-et-archivage-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-archiver" xsi:type="Assignment" />
-    <relationship identifier="id-hyd-r-dict-qui-signature-et-archivage-dbcddf" source="id-b0465116453e5424b7d25dde58dbcddf" target="id-hyd-dict-archiver" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-dict-qui-signature-et-archivage-0b37c4" source="id-7f3047f189ba5da691771fb8130b37c4" target="id-hyd-dict-archiver" xsi:type="Assignment">
+      <name xml:lang="fr">Agent</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-dict-qui-signature-et-archivage-dbcddf" source="id-b0465116453e5424b7d25dde58dbcddf" target="id-hyd-dict-archiver" xsi:type="Assignment">
+      <name xml:lang="fr">Tiers</name>
+    </relationship>
     <relationship identifier="id-hyd-r-dict-sert-signature-et-archivage" source="id-hyd-svc-dict-archivage" target="id-hyd-dict-archiver" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-signature-et-archivage" source="id-hyd-dict-archiver" target="id-hyd-dict-donnee-compte-rendu-d-intervention" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-signature-et-archivage" source="id-hyd-dict-archiver" target="id-hyd-dict-donnee-dossier-cloture" xsi:type="Access" accessType="Write" />
@@ -7414,6 +7492,18 @@ Clôture et conservation</value>
     </propertyDefinition>
     <propertyDefinition identifier="propid-28" type="boolean">
       <name xml:lang="fr">processus.automatique</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-29" type="string">
+      <name xml:lang="fr">processus.icone</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-30" type="string">
+      <name xml:lang="fr">outil.famille</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-31" type="string">
+      <name xml:lang="fr">rupture.de</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-32" type="string">
+      <name xml:lang="fr">rupture.vers</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>
