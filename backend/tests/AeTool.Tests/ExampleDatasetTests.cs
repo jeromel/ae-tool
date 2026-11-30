@@ -21,8 +21,9 @@ public static class ExampleDatasetTests
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
             // EV-13 : DICT approfondi selon IMG_1814 (+35 éléments : 5 phases, 9 étapes, 8 services, 10 données, 3 acteurs).
-            Equal(478, repo.ActiveObjects.Count(), "objets");
-            Equal(1035, repo.ActiveRelationships.Count(), "relations");
+            // P7, lot 1 (facture) : +21 étapes, +10 services, +1 objet métier.
+            Equal(510, repo.ActiveObjects.Count(), "objets");
+            Equal(1147, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -178,6 +179,44 @@ public static class ExampleDatasetTests
             True(steps.SelectMany(c => c.Layers[StepGrid.Applications]).All(a => a.Family is StepGrid.FamilyOffice or StepGrid.FamilyMobile), "bureau par défaut");
             Equal(14, dict.Relabels.Count, "contrôle : 14 cases (9 acteurs, 1 outil, 4 données) disent un autre mot que le nom de l'objet");
             True(dict.Relabels.Contains("Affectation au secteur : « Agent de ligne » pour Agent réseau"), "le contrôle dit l'étape, le mot et l'objet");
+        });
+        Test("jeu Hydréane, P7 lot 1 : Souscrire, Relever, Facturer, Recouvrer ont leur vue pleine, ruptures avec leurs outils", () =>
+        {
+            var g = new StepGrid(repo);
+            string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name && repo.Metamodel.IsA(o.TypeKey, Roles.Process)).Id;
+            var expected = new Dictionary<string, (int Steps, string Ruptures)>
+            {
+                ["Souscrire un abonnement"] = (5, "2>3 Cartographie → contrat"),
+                ["Relever les compteurs"] = (5, "3>4 Terrain → contrôle"),
+                ["Facturer les consommations"] = (6, "1>2 Calcul → contrôle"),
+                ["Recouvrer les impayés"] = (5, "2>3 Relances → échéancier ; 4>5 Encaissement → contentieux"),
+            };
+            foreach (var (name, (count, ruptures)) in expected)
+            {
+                var d = g.Process(Id(name))!;
+                True(d.HasSteps && d.Ordered, $"{name} : étapes ordonnées");
+                Equal(count, d.Columns.Count, $"{name} : étapes");
+                Equal(ruptures, string.Join(" ; ", d.Columns.Select((c, i) => (c, i)).Where(x => x.c.Next?.Rupture is not null)
+                    .Select(x => $"{x.i + 1}>{x.i + 2} {x.c.Next!.Rupture}")), $"{name} : ruptures");
+                // P7 : aucune case « — » : un acteur ou « automatique », un outil, une donnée produite, des tâches, un pictogramme.
+                foreach (var c in d.Columns)
+                {
+                    True(c.Layers[StepGrid.Who].Count > 0 || c.Automatic, $"{name} › {c.Name} : acteur ou automatique");
+                    True(c.Layers[StepGrid.Applications].Count > 0, $"{name} › {c.Name} : outil");
+                    True(c.Layers[StepGrid.Data].Any(x => x.Via is "écrit" or "lu et écrit"), $"{name} › {c.Name} : donnée produite");
+                    True(c.Tasks.Count >= 3 && c.Icon is not null, $"{name} › {c.Name} : tâches et pictogramme");
+                }
+                Equal("", string.Join(" | ", d.Warnings), $"{name} : aucun contrôle");
+            }
+            var recouvrer = g.Process(Id("Recouvrer les impayés"))!;
+            var rel = repo.Relationships[recouvrer.Columns[1].Next!.RelationId];
+            string? P(string k) => rel.Properties.FirstOrDefault(p => p.Key == k)?.Value;
+            Equal("Gestion des contrats → Suivi des encaissements", $"{P("rupture.de")} → {P("rupture.vers")}",
+                "rupture 2 → 3 : le flux manquant va d'ONDINE vers RECOUVR (correction de Haussman)");
+            Equal("Paiement en ligne", recouvrer.Columns[3].Layers[StepGrid.Applications].Single().Label, "Recouvrer, étape 4 : le mot de la case");
+            True(g.Process(Id("Relever les compteurs"))!.Columns[2].Tasks[0] == "Compteurs non communicants seulement", "Relever : les étapes 2 et 3 s'excluent");
+            Equal("Terminal de relève", string.Join(",", g.Process(Id("Relever les compteurs"))!.Columns.SelectMany(c => c.Layers[StepGrid.Applications])
+                .Where(a => a.Family == StepGrid.FamilyMobile).Select(a => a.Via)), "l'outil mobile de la relève");
         });
         Test("jeu Hydréane, EV-13 : seuls les processus de tête sont listés ; une phase s'ouvre depuis son processus (risque 5)", () =>
         {

@@ -146,7 +146,7 @@ a.sl-card-head:hover { background: var(--nav-survol); }
 .sl-tool small { display: block; color: var(--muted); font-size: .62em; font-weight: 600; }
 .sl-host { border-left: 0; background: var(--hote-fond); font-size: calc(23px * var(--e)); font-weight: 800; padding-left: 16px; }
 .sl-card .sl-gap { font-size: calc(19px * var(--e)); }
-/* Carte de phase (EV-13, R2) : elle réunit les outils de plusieurs étapes ; outils et serveurs passent en lignes courtes
+/* Carte de phase (EV-13, R2), et toute carte d'une diapositive à cinq ou six cartes (P7) : elle réunit les outils de plusieurs étapes ; outils et serveurs passent en lignes courtes
    pour que cinq phases tiennent à 1920 sans défilement et sur une page A4. */
 .sl-phase .sl-card-head { min-height: calc(84px * var(--e)); font-size: calc(27px * var(--e)); }
 .sl-phase .sl-rub { gap: 4px; }
@@ -161,6 +161,7 @@ a.sl-card-head:hover { background: var(--nav-survol); }
 .sl-phase .sl-tool { gap: 8px; padding: calc(5px * var(--e)) 12px; border-left-width: 5px; border-radius: 10px; font-size: calc(19px * var(--e)); font-weight: 800; line-height: 1.15; }
 /* Cinq cartes : environ 12 % plus petit que la diapositive à quatre cartes. */
 .sl-page.sl-five { --e: calc(var(--echelle, 1) * .88); }
+.sl-page.sl-five:has(.sl-cards[style*="--cols: 6"]) { --e: calc(var(--echelle, 1) * .8); }
 /* Les applications d'une phase vont à la ligne côte à côte, au lieu d'une par rangée. */
 .sl-phase .sl-rub:has(> .sl-tool:not(.sl-host)) { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
 .sl-phase .sl-rub:has(> .sl-tool:not(.sl-host)) > .sl-k { width: 100%; }
@@ -202,6 +203,7 @@ a.sl-card-head:hover { background: var(--nav-survol); }
      resserrent pour que chaîne et DICT tiennent sur une page (vérifié en PDF sur les quatre chaînes et le DICT). */
   .sl-page { --e: .65; }
   .sl-page.sl-five { --e: .47; }
+  .sl-page.sl-five:has(.sl-cards[style*="--cols: 6"]) { --e: .42; }
   .sl-head { margin-bottom: 8px; gap: 12px; }
   .sl-tile { margin-bottom: 10px; padding: 8px 16px; }
   .sl-band { margin-bottom: 10px; }

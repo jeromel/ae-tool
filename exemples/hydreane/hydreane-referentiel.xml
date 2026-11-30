@@ -3560,6 +3560,353 @@ Clôture et conservation</value>
       <name xml:lang="fr">Dossier clôturé</name>
       <documentation xml:lang="fr">État du dossier de déclaration de travaux produit par l'étape « Signature et archivage ».</documentation>
     </element>
+    <element identifier="id-hyd-svc-portail-abonne" xsi:type="ApplicationService">
+      <name xml:lang="fr">Portail abonné</name>
+      <documentation xml:lang="fr">Demandes, factures et compte de l'abonné en ligne.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-gestion-des-contrats" xsi:type="ApplicationService">
+      <name xml:lang="fr">Gestion des contrats</name>
+      <documentation xml:lang="fr">Contrats d'abonnement, tarifs et échéanciers.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-signature-en-ligne" xsi:type="ApplicationService">
+      <name xml:lang="fr">Signature en ligne</name>
+      <documentation xml:lang="fr">Signature électronique des contrats par l'abonné.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-gestion-des-tournees" xsi:type="ApplicationService">
+      <name xml:lang="fr">Gestion des tournées</name>
+      <documentation xml:lang="fr">Préparation et suivi des tournées de relève.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-releve-a-distance" xsi:type="ApplicationService">
+      <name xml:lang="fr">Relève à distance</name>
+      <documentation xml:lang="fr">Collecte des index des compteurs communicants.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-terminal-de-releve" xsi:type="ApplicationService">
+      <name xml:lang="fr">Terminal de relève</name>
+      <documentation xml:lang="fr">Saisie des index et des anomalies sur le terrain.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-30">
+          <value xml:lang="fr">mobile</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-svc-detection-des-anomalies-de-consommation" xsi:type="ApplicationService">
+      <name xml:lang="fr">Détection des anomalies de consommation</name>
+      <documentation xml:lang="fr">Repérage des consommations hors des seuils attendus.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-suivi-des-encaissements" xsi:type="ApplicationService">
+      <name xml:lang="fr">Suivi des encaissements</name>
+      <documentation xml:lang="fr">Échéances, impayés et relances.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-paiement-par-carte" xsi:type="ApplicationService">
+      <name xml:lang="fr">Paiement par carte</name>
+      <documentation xml:lang="fr">Paiement des factures en ligne et prélèvements.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-suivi-des-contentieux" xsi:type="ApplicationService">
+      <name xml:lang="fr">Suivi des contentieux</name>
+      <documentation xml:lang="fr">Mises en demeure et dossiers contentieux.</documentation>
+    </element>
+    <element identifier="id-hyd-donnee-tournee-de-releve" xsi:type="BusinessObject">
+      <name xml:lang="fr">Tournée de relève</name>
+      <documentation xml:lang="fr">Secteur, ordre de passage et compteurs à relever lors d'une tournée.</documentation>
+    </element>
+    <element identifier="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Recevoir la demande</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Demande en ligne ou au guichet
+Vérification de l'identité
+Choix du tarif</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">courrier</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Vérifier le branchement</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Recherche du point de livraison
+Contrôle du compteur posé
+Demande de visite si besoin</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">carte</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Établir le contrat</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Création du contrat
+Calcul de l'échéancier
+Édition des conditions particulières</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-souscrire-un-abonnement-faire-signer-le-contrat" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Faire signer le contrat</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Envoi pour signature
+Signature électronique
+Relance si non signé</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">signature</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-souscrire-un-abonnement-activer-l-abonnement" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Activer l'abonnement</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Activation du compte
+Index d'entrée
+Envoi des accès au portail</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-relever-les-compteurs-planifier-la-tournee" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Planifier la tournée</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Découpage par secteur
+Ordre de passage
+Avis de passage aux abonnés</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-relever-les-compteurs-collecter-les-index-a-distance" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Collecter les index à distance</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Interrogation des compteurs communicants
+Réception des index
+Rejet des messages incomplets</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-relever-les-compteurs-relever-sur-le-terrain" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Relever sur le terrain</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Compteurs non communicants seulement
+Lecture du compteur
+Photo en cas de doute
+Signalement d'anomalie</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">mobile</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-relever-les-compteurs-controler-les-index" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Contrôler les index</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Détection des écarts
+Estimation si index absent
+Demande de relève de contrôle</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-relever-les-compteurs-transmettre-a-la-facturation" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Transmettre à la facturation</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Clôture de la période
+Envoi des index
+Accusé de réception</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-facturer-les-consommations-calculer-les-factures" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Calculer les factures</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Application du tarif
+Prise en compte des index
+Calcul des taxes et redevances</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-facturer-les-consommations-controler-les-factures-atypiques" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Contrôler les factures atypiques</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Seuils de consommation
+Repérage des fuites probables
+Blocage ou validation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-facturer-les-consommations-editer-et-envoyer" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Éditer et envoyer</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Mise en page
+Envoi papier ou électronique
+Accusé d'envoi</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-facturer-les-consommations-mettre-la-facture-en-ligne" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Mettre la facture en ligne</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Dépôt dans l'espace abonné
+Avis de mise à disposition
+Téléchargement</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">courrier</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-facturer-les-consommations-comptabiliser" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Comptabiliser</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Écritures clients
+Rapprochement des totaux
+Clôture de la période</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-facturer-les-consommations-archiver" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Archiver</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Versement à l'archivage
+Horodatage
+Durée de conservation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">signature</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-recouvrer-les-impayes-constater-l-impaye" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Constater l'impayé</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Échéance dépassée
+Rapprochement des paiements reçus
+Liste des impayés</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-recouvrer-les-impayes-relancer-l-abonne" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Relancer l'abonné</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Relance par courrier
+Relance par SMS
+Rappel téléphonique</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">courrier</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Accorder un échéancier</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Étude de la situation
+Proposition d'échéancier
+Suspension des relances</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Encaisser le paiement</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Paiement en ligne ou prélèvement
+Rapprochement bancaire
+Lettrage</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Transmettre au contentieux</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Sélection des créances
+Mise en demeure
+Transmission au service contentieux</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
   </elements>
   <relationships>
     <relationship identifier="id-b74d501000425cf8bda97d30f3c59981" source="id-15cc4ada43ec5940a7eca80c975c5b24" target="id-a9541d2cadca58b1b36fd3596f18ac59" xsi:type="Composition" />
@@ -5794,6 +6141,259 @@ Clôture et conservation</value>
     <relationship identifier="id-hyd-r-dict-sert-signature-et-archivage" source="id-hyd-svc-dict-archivage" target="id-hyd-dict-archiver" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-dict-lit-signature-et-archivage" source="id-hyd-dict-archiver" target="id-hyd-dict-donnee-compte-rendu-d-intervention" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-dict-ecrit-signature-et-archivage" source="id-hyd-dict-archiver" target="id-hyd-dict-donnee-dossier-cloture" xsi:type="Access" accessType="Write" />
+    <relationship identifier="id-hyd-r-realise-portail-abonne" source="id-80542ec5c74e561980ad830c06c98eae" target="id-hyd-svc-portail-abonne" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-gestion-des-contrats" source="id-8983484e950e5ea78dd63130ffb138ea" target="id-hyd-svc-gestion-des-contrats" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-signature-en-ligne" source="id-8ccca89d10e651eeb093c07db0da9e5b" target="id-hyd-svc-signature-en-ligne" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-gestion-des-tournees" source="id-f042378b2e1f58fba872135a761baa79" target="id-hyd-svc-gestion-des-tournees" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-releve-a-distance" source="id-d470c6f6abbe5adfaa2b41ede1f603c2" target="id-hyd-svc-releve-a-distance" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-terminal-de-releve" source="id-f042378b2e1f58fba872135a761baa79" target="id-hyd-svc-terminal-de-releve" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-detection-des-anomalies-de-consommation" source="id-ac9948b5b88b5ea89aab16dbffe4320e" target="id-hyd-svc-detection-des-anomalies-de-consommation" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-suivi-des-encaissements" source="id-e11510bd2e205a7085dea02d9f62a691" target="id-hyd-svc-suivi-des-encaissements" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-paiement-par-carte" source="id-476549cad1d45d65a21c0f75274d4683" target="id-hyd-svc-paiement-par-carte" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-suivi-des-contentieux" source="id-3ff91b38f890524ea6eb560d92996bb8" target="id-hyd-svc-suivi-des-contentieux" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-recevoir-la-demande" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-souscrire-un-abonnement-recevoir-la-demande" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-souscrire-un-abonnement-recevoir-la-demande" source="id-hyd-svc-portail-abonne" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-souscrire-un-abonnement-recevoir-la-demande" source="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" target="id-a39afc8726635c22a3ab5376ee00612f" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Demande reçue</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-souscrire-un-abonnement-recevoir-la-demande" source="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" target="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-verifier-le-branchement" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-souscrire-un-abonnement-verifier-le-branchement" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-souscrire-un-abonnement-verifier-le-branchement" source="id-b8383f23cae95f348ab53904498459bd" target="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" xsi:type="Serving">
+      <name xml:lang="fr">Service cartographique</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-lit-souscrire-un-abonnement-verifier-le-branchement" source="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" target="id-a39afc8726635c22a3ab5376ee00612f" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-souscrire-un-abonnement-verifier-le-branchement" source="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" target="id-964a2a280fe55d4ebfed70e7fe8023ed" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Branchement vérifié</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-souscrire-un-abonnement-verifier-le-branchement" source="id-hyd-p7-souscrire-un-abonnement-verifier-le-branchement" target="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Cartographie → contrat</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Le numéro de branchement trouvé dans la cartographie est recopié à la main dans le contrat : une erreur rattache l'abonné au mauvais compteur, découverte à la première facture.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Consultation de la cartographie</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion des contrats</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-etablir-le-contrat" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-souscrire-un-abonnement-etablir-le-contrat" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-souscrire-un-abonnement-etablir-le-contrat" source="id-hyd-svc-gestion-des-contrats" target="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-souscrire-un-abonnement-etablir-le-contrat" source="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" target="id-964a2a280fe55d4ebfed70e7fe8023ed" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-souscrire-un-abonnement-etablir-le-contrat" source="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" target="id-8aecbf836c6a573bac9020ddb9438a6d" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Contrat établi</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-souscrire-un-abonnement-etablir-le-contrat" source="id-hyd-p7-souscrire-un-abonnement-etablir-le-contrat" target="id-hyd-p7-souscrire-un-abonnement-faire-signer-le-contrat" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-faire-signer-le-contrat" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-faire-signer-le-contrat" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-souscrire-un-abonnement-faire-signer-le-contrat" source="id-21aa76dadee1509a91ab0fc3e30c39ee" target="id-hyd-p7-souscrire-un-abonnement-faire-signer-le-contrat" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-souscrire-un-abonnement-faire-signer-le-contrat" source="id-hyd-svc-signature-en-ligne" target="id-hyd-p7-souscrire-un-abonnement-faire-signer-le-contrat" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-souscrire-un-abonnement-faire-signer-le-contrat" source="id-hyd-p7-souscrire-un-abonnement-faire-signer-le-contrat" target="id-8aecbf836c6a573bac9020ddb9438a6d" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Contrat signé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-souscrire-un-abonnement-faire-signer-le-contrat" source="id-hyd-p7-souscrire-un-abonnement-faire-signer-le-contrat" target="id-hyd-p7-souscrire-un-abonnement-activer-l-abonnement" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-activer-l-abonnement" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-activer-l-abonnement" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-souscrire-un-abonnement-activer-l-abonnement" source="id-hyd-svc-gestion-des-contrats" target="id-hyd-p7-souscrire-un-abonnement-activer-l-abonnement" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-souscrire-un-abonnement-activer-l-abonnement" source="id-hyd-p7-souscrire-un-abonnement-activer-l-abonnement" target="id-8aecbf836c6a573bac9020ddb9438a6d" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-souscrire-un-abonnement-activer-l-abonnement" source="id-hyd-p7-souscrire-un-abonnement-activer-l-abonnement" target="id-a39afc8726635c22a3ab5376ee00612f" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Compte activé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-relever-les-compteurs-planifier-la-tournee" source="id-95650070418c5c3b96d9c190481363fa" target="id-hyd-p7-relever-les-compteurs-planifier-la-tournee" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-relever-les-compteurs-planifier-la-tournee" source="id-de280d7cd344565c9ce06aa22fe00216" target="id-hyd-p7-relever-les-compteurs-planifier-la-tournee" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-relever-les-compteurs-planifier-la-tournee" source="id-hyd-svc-gestion-des-tournees" target="id-hyd-p7-relever-les-compteurs-planifier-la-tournee" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-relever-les-compteurs-planifier-la-tournee" source="id-hyd-p7-relever-les-compteurs-planifier-la-tournee" target="id-hyd-donnee-tournee-de-releve" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Tournée planifiée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-relever-les-compteurs-planifier-la-tournee" source="id-hyd-p7-relever-les-compteurs-planifier-la-tournee" target="id-hyd-p7-relever-les-compteurs-collecter-les-index-a-distance" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-relever-les-compteurs-collecter-les-index-a-distance" source="id-95650070418c5c3b96d9c190481363fa" target="id-hyd-p7-relever-les-compteurs-collecter-les-index-a-distance" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-relever-les-compteurs-collecter-les-index-a-distance" source="id-hyd-svc-releve-a-distance" target="id-hyd-p7-relever-les-compteurs-collecter-les-index-a-distance" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-relever-les-compteurs-collecter-les-index-a-distance" source="id-hyd-p7-relever-les-compteurs-collecter-les-index-a-distance" target="id-hyd-donnee-tournee-de-releve" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-relever-les-compteurs-collecter-les-index-a-distance" source="id-hyd-p7-relever-les-compteurs-collecter-les-index-a-distance" target="id-f03668d9a053576baee6c1107f6cce33" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Index télérelevés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-relever-les-compteurs-collecter-les-index-a-distance" source="id-hyd-p7-relever-les-compteurs-collecter-les-index-a-distance" target="id-hyd-p7-relever-les-compteurs-relever-sur-le-terrain" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-relever-les-compteurs-relever-sur-le-terrain" source="id-95650070418c5c3b96d9c190481363fa" target="id-hyd-p7-relever-les-compteurs-relever-sur-le-terrain" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-relever-les-compteurs-relever-sur-le-terrain" source="id-de280d7cd344565c9ce06aa22fe00216" target="id-hyd-p7-relever-les-compteurs-relever-sur-le-terrain" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-relever-les-compteurs-relever-sur-le-terrain" source="id-hyd-svc-terminal-de-releve" target="id-hyd-p7-relever-les-compteurs-relever-sur-le-terrain" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-relever-les-compteurs-relever-sur-le-terrain" source="id-hyd-p7-relever-les-compteurs-relever-sur-le-terrain" target="id-f03668d9a053576baee6c1107f6cce33" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Index relevés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-relever-les-compteurs-relever-sur-le-terrain" source="id-hyd-p7-relever-les-compteurs-relever-sur-le-terrain" target="id-hyd-p7-relever-les-compteurs-controler-les-index" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Terrain → contrôle</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les anomalies signalées sur le terminal (compteur bloqué, accès impossible) arrivent en texte libre : le contrôleur les relit une à une et les retape pour demander une relève de contrôle.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Terminal de relève</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Détection des anomalies de consommation</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-relever-les-compteurs-controler-les-index" source="id-95650070418c5c3b96d9c190481363fa" target="id-hyd-p7-relever-les-compteurs-controler-les-index" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-relever-les-compteurs-controler-les-index" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-relever-les-compteurs-controler-les-index" xsi:type="Assignment">
+      <name xml:lang="fr">Contrôleur de relève</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-relever-les-compteurs-controler-les-index" source="id-hyd-svc-detection-des-anomalies-de-consommation" target="id-hyd-p7-relever-les-compteurs-controler-les-index" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-relever-les-compteurs-controler-les-index" source="id-hyd-p7-relever-les-compteurs-controler-les-index" target="id-f03668d9a053576baee6c1107f6cce33" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Index validés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-relever-les-compteurs-controler-les-index" source="id-hyd-p7-relever-les-compteurs-controler-les-index" target="id-hyd-p7-relever-les-compteurs-transmettre-a-la-facturation" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-relever-les-compteurs-transmettre-a-la-facturation" source="id-95650070418c5c3b96d9c190481363fa" target="id-hyd-p7-relever-les-compteurs-transmettre-a-la-facturation" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-relever-les-compteurs-transmettre-a-la-facturation" source="id-1468181a54f4505ea3dacb7c787f2459" target="id-hyd-p7-relever-les-compteurs-transmettre-a-la-facturation" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-relever-les-compteurs-transmettre-a-la-facturation" source="id-hyd-p7-relever-les-compteurs-transmettre-a-la-facturation" target="id-f03668d9a053576baee6c1107f6cce33" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Index transmis</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-facturer-les-consommations-calculer-les-factures" source="id-db77c8fcbd4952c4832fcec288c0a88b" target="id-hyd-p7-facturer-les-consommations-calculer-les-factures" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-facturer-les-consommations-calculer-les-factures" source="id-c390bb3274b752e89871a90ead62aa81" target="id-hyd-p7-facturer-les-consommations-calculer-les-factures" xsi:type="Serving">
+      <name xml:lang="fr">Service de facturation</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-ecrit-facturer-les-consommations-calculer-les-factures" source="id-hyd-p7-facturer-les-consommations-calculer-les-factures" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Factures calculées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-facturer-les-consommations-calculer-les-factures" source="id-hyd-p7-facturer-les-consommations-calculer-les-factures" target="id-hyd-p7-facturer-les-consommations-controler-les-factures-atypiques" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Calcul → contrôle</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les factures atypiques sont extraites dans un tableur pour être contrôlées, puis débloquées à la main dans ONDINE : une facture oubliée dans le tableur part en retard, ou ne part pas.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Calcul et édition des factures</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Calcul et édition des factures</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-facturer-les-consommations-controler-les-factures-atypiques" source="id-db77c8fcbd4952c4832fcec288c0a88b" target="id-hyd-p7-facturer-les-consommations-controler-les-factures-atypiques" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-facturer-les-consommations-controler-les-factures-atypiques" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-facturer-les-consommations-controler-les-factures-atypiques" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-facturer-les-consommations-controler-les-factures-atypiques" source="id-c390bb3274b752e89871a90ead62aa81" target="id-hyd-p7-facturer-les-consommations-controler-les-factures-atypiques" xsi:type="Serving">
+      <name xml:lang="fr">Service de facturation</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-ecrit-facturer-les-consommations-controler-les-factures-atypiques" source="id-hyd-p7-facturer-les-consommations-controler-les-factures-atypiques" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Factures validées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-facturer-les-consommations-controler-les-factures-atypiques" source="id-hyd-p7-facturer-les-consommations-controler-les-factures-atypiques" target="id-hyd-p7-facturer-les-consommations-editer-et-envoyer" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-facturer-les-consommations-editer-et-envoyer" source="id-db77c8fcbd4952c4832fcec288c0a88b" target="id-hyd-p7-facturer-les-consommations-editer-et-envoyer" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-facturer-les-consommations-editer-et-envoyer" source="id-hyd-svc-dict-envoi" target="id-hyd-p7-facturer-les-consommations-editer-et-envoyer" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-facturer-les-consommations-editer-et-envoyer" source="id-hyd-p7-facturer-les-consommations-editer-et-envoyer" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Facture envoyée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-facturer-les-consommations-editer-et-envoyer" source="id-hyd-p7-facturer-les-consommations-editer-et-envoyer" target="id-hyd-p7-facturer-les-consommations-mettre-la-facture-en-ligne" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-facturer-les-consommations-mettre-la-facture-en-ligne" source="id-db77c8fcbd4952c4832fcec288c0a88b" target="id-hyd-p7-facturer-les-consommations-mettre-la-facture-en-ligne" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-facturer-les-consommations-mettre-la-facture-en-ligne" source="id-hyd-svc-portail-abonne" target="id-hyd-p7-facturer-les-consommations-mettre-la-facture-en-ligne" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-facturer-les-consommations-mettre-la-facture-en-ligne" source="id-hyd-p7-facturer-les-consommations-mettre-la-facture-en-ligne" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Facture en ligne</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-facturer-les-consommations-mettre-la-facture-en-ligne" source="id-hyd-p7-facturer-les-consommations-mettre-la-facture-en-ligne" target="id-hyd-p7-facturer-les-consommations-comptabiliser" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-facturer-les-consommations-comptabiliser" source="id-db77c8fcbd4952c4832fcec288c0a88b" target="id-hyd-p7-facturer-les-consommations-comptabiliser" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-facturer-les-consommations-comptabiliser" source="id-a43477dbea285b3eb7cc68b945580ffe" target="id-hyd-p7-facturer-les-consommations-comptabiliser" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-facturer-les-consommations-comptabiliser" source="id-0059f8ee32ab5551b1ea78c907de5deb" target="id-hyd-p7-facturer-les-consommations-comptabiliser" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-facturer-les-consommations-comptabiliser" source="id-hyd-p7-facturer-les-consommations-comptabiliser" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-facturer-les-consommations-comptabiliser" source="id-hyd-p7-facturer-les-consommations-comptabiliser" target="id-42fde71dc3775639a21cf626d63c355b" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Écritures passées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-facturer-les-consommations-comptabiliser" source="id-hyd-p7-facturer-les-consommations-comptabiliser" target="id-hyd-p7-facturer-les-consommations-archiver" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-facturer-les-consommations-archiver" source="id-db77c8fcbd4952c4832fcec288c0a88b" target="id-hyd-p7-facturer-les-consommations-archiver" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-facturer-les-consommations-archiver" source="id-hyd-svc-dict-archivage" target="id-hyd-p7-facturer-les-consommations-archiver" xsi:type="Serving">
+      <name xml:lang="fr">Archivage</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-lit-facturer-les-consommations-archiver" source="id-hyd-p7-facturer-les-consommations-archiver" target="id-42fde71dc3775639a21cf626d63c355b" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-facturer-les-consommations-archiver" source="id-hyd-p7-facturer-les-consommations-archiver" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Facture archivée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-recouvrer-les-impayes-constater-l-impaye" source="id-b8bd2b649ec856259e9e6126a9fc89fb" target="id-hyd-p7-recouvrer-les-impayes-constater-l-impaye" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-recouvrer-les-impayes-constater-l-impaye" source="id-hyd-svc-suivi-des-encaissements" target="id-hyd-p7-recouvrer-les-impayes-constater-l-impaye" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-recouvrer-les-impayes-constater-l-impaye" source="id-hyd-p7-recouvrer-les-impayes-constater-l-impaye" target="id-b3e79b7dc2ae567aa20434cfbd32f100" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Impayé constaté</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-recouvrer-les-impayes-constater-l-impaye" source="id-hyd-p7-recouvrer-les-impayes-constater-l-impaye" target="id-hyd-p7-recouvrer-les-impayes-relancer-l-abonne" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-recouvrer-les-impayes-relancer-l-abonne" source="id-b8bd2b649ec856259e9e6126a9fc89fb" target="id-hyd-p7-recouvrer-les-impayes-relancer-l-abonne" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-recouvrer-les-impayes-relancer-l-abonne" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-recouvrer-les-impayes-relancer-l-abonne" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-recouvrer-les-impayes-relancer-l-abonne" source="id-hyd-svc-suivi-des-encaissements" target="id-hyd-p7-recouvrer-les-impayes-relancer-l-abonne" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-recouvrer-les-impayes-relancer-l-abonne" source="id-hyd-p7-recouvrer-les-impayes-relancer-l-abonne" target="id-b3e79b7dc2ae567aa20434cfbd32f100" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Relance envoyée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-recouvrer-les-impayes-relancer-l-abonne" source="id-hyd-p7-recouvrer-les-impayes-relancer-l-abonne" target="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Relances → échéancier</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">L'échéancier est tenu dans ONDINE, les relances dans RECOUVR : rien ne dit à RECOUVR qu'un échéancier a été accordé, et l'abonné qui paie en trois fois reçoit quand même la relance suivante.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Gestion des contrats</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Suivi des encaissements</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-recouvrer-les-impayes-accorder-un-echeancier" source="id-b8bd2b649ec856259e9e6126a9fc89fb" target="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-recouvrer-les-impayes-accorder-un-echeancier" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-recouvrer-les-impayes-accorder-un-echeancier" source="id-hyd-svc-gestion-des-contrats" target="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-recouvrer-les-impayes-accorder-un-echeancier" source="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" target="id-b3e79b7dc2ae567aa20434cfbd32f100" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-recouvrer-les-impayes-accorder-un-echeancier" source="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" target="id-27b1bdbd947353e8951fd011ec3c1c19" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Échéancier accordé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-recouvrer-les-impayes-accorder-un-echeancier" source="id-hyd-p7-recouvrer-les-impayes-accorder-un-echeancier" target="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-recouvrer-les-impayes-encaisser-le-paiement" source="id-b8bd2b649ec856259e9e6126a9fc89fb" target="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-recouvrer-les-impayes-encaisser-le-paiement" source="id-a43477dbea285b3eb7cc68b945580ffe" target="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-recouvrer-les-impayes-encaisser-le-paiement" source="id-hyd-svc-paiement-par-carte" target="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" xsi:type="Serving">
+      <name xml:lang="fr">Paiement en ligne</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-lit-recouvrer-les-impayes-encaisser-le-paiement" source="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" target="id-27b1bdbd947353e8951fd011ec3c1c19" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-recouvrer-les-impayes-encaisser-le-paiement" source="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" target="id-b3e79b7dc2ae567aa20434cfbd32f100" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Paiement reçu</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-recouvrer-les-impayes-encaisser-le-paiement" source="id-hyd-p7-recouvrer-les-impayes-encaisser-le-paiement" target="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Encaissement → contentieux</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">La liste des créances à transmettre est exportée de RECOUVR et ressaisie dans l'outil de contentieux : un paiement arrivé entre les deux n'arrête pas la mise en demeure.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Suivi des encaissements</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Suivi des contentieux</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-recouvrer-les-impayes-transmettre-au-contentieux" source="id-b8bd2b649ec856259e9e6126a9fc89fb" target="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-recouvrer-les-impayes-transmettre-au-contentieux" source="id-a43477dbea285b3eb7cc68b945580ffe" target="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-recouvrer-les-impayes-transmettre-au-contentieux" source="id-hyd-svc-suivi-des-contentieux" target="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-recouvrer-les-impayes-transmettre-au-contentieux" source="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" target="id-b3e79b7dc2ae567aa20434cfbd32f100" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-recouvrer-les-impayes-transmettre-au-contentieux" source="id-hyd-p7-recouvrer-les-impayes-transmettre-au-contentieux" target="id-9d810ac023d455d2977ca71ab26146d7" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Créance transmise</name>
+    </relationship>
   </relationships>
   <organizations>
     <item>

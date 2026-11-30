@@ -81,7 +81,7 @@ interface Detail {
            écran et à l'impression (E4, Camille 29/11), une rubrique vide disparaît mais garde sa rangée. -->
       <ol class="sl-cards" [style.--cols]="cols(d)">
         @for (s of d.columns; track s.id; let i = $index) {
-          <li class="sl-card" [class.sl-phase]="s.kind === 'phase'" [style.grid-row]="'span ' + rowCount()">
+          <li class="sl-card" [class.sl-phase]="s.kind === 'phase' || five()" [style.grid-row]="'span ' + rowCount()">
             @if (d.hasSteps) {
               <a class="sl-card-head" [routerLink]="['/processus', s.id]"><span class="sl-num" aria-hidden="true">{{ i + 1 }}</span><span class="sr">{{ s.kind === 'phase' ? 'Phase' : 'Étape' }} {{ i + 1 }} : </span>{{ s.name }}</a>
             } @else {
@@ -178,8 +178,8 @@ export class ProcessPage {
   servers = computed(() => (this.detail()?.columns ?? []).some((c) => 'serveurs' in c.layers));
   /** « Utilise » seulement si le modèle tait le sens d'un accès (E12). */
   unknownData = computed(() => (this.detail()?.columns ?? []).some((c) => dataRow(c.layers['donnees'] ?? [], 'utilise').length > 0));
-  /** Cinq cartes (DICT en phases, EV-13 R2) : la diapositive se resserre pour tenir à 1920 et sur une page A4. */
-  five = computed(() => (this.detail()?.columns.length ?? 0) === 5);
+  /** Cinq ou six cartes (DICT en phases, EV-13 R2 ; P7) : la diapositive se resserre pour tenir à 1920 et sur une page A4. */
+  five = computed(() => { const n = this.detail()?.columns.length ?? 0; return n >= 5 && n <= 6; });
   /** Domaine de la capacité, pour la pastille de l'en-tête : couleur et nom du domaine de tête (carte des capacités). */
   private grid = signal<{ domains: { id: string; name: string }[]; domainOf: Record<string, string> } | null>(null);
 
@@ -208,9 +208,9 @@ export class ProcessPage {
       || (!this.cell(s, 'ecrit').length && !this.endOf(d, i).length)
       || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
   }
-  /** Quatre cartes par rangée, cinq quand le processus a cinq phases (EV-13, risque 4 de Colbert) : jamais une carte seule à la ligne. */
   autoLabel = AUTOMATIC_LABEL;
-  cols(d: Detail): number { return Math.max(1, Math.min(d.columns.length, d.columns.length === 5 ? 5 : 4)); }
+  /** Une seule rangée jusqu'à six cartes (EV-13, risque 4 de Colbert ; P7 : Facturer a six étapes) ; au-delà, quatre par rangée. */
+  cols(d: Detail): number { const n = d.columns.length; return Math.max(1, n <= 6 ? n : 4); }
   domainOf(d: Detail): { name: string; trait: string; sur: string } | null {
     const g = this.grid(), cap = d.capabilities[0];
     if (!g || !cap) return null;
