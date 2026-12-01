@@ -125,6 +125,8 @@ public sealed class StepGrid
     public const string AutomaticProperty = "processus.automatique";
     /// <summary>Mot propre d'une étape automatique (« Traitements automatiques ») ; sans lui, le libellé par défaut.</summary>
     public const string AutomaticLabelProperty = "processus.automatique.libelle";
+    /// <summary>Mot par défaut d'une étape automatique (les mots de l'image du PO) ; l'interface affiche le même.</summary>
+    public const string DefaultAutomaticLabel = "Système (exécution automatique)";
     /// <summary>Origine d'une application (`asset.origin`) ; « SaaS » : elle tourne chez son éditeur.</summary>
     public const string OriginProperty = "asset.origin";
     /// <summary>Ligne Serveurs d'un processus : <c>ViaKind</c> d'une application hébergée chez son éditeur, ou sans hébergement connu.</summary>

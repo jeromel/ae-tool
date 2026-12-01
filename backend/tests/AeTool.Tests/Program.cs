@@ -7,6 +7,7 @@ using AeTool.Tests;
 
 MetamodelTests.Run();
 TranscodingTests.Run();
+CreationPlanTests.Run();
 UpgradeTests.Run(args);
 HistoryTests.Run();
 ValidationTests.Run(args);
