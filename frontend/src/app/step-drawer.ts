@@ -44,15 +44,18 @@ import {
               @let l = line(f.field, v);
               @let m = markOf(l);
               <li class="sd-value">
+                <!-- N1 (Camille, 02/12) : la croix reste collée à sa valeur ; une marque longue passe à la ligne, dessous. -->
                 <b>{{ v }}</b>
-                @if (m.word) { <i class="chip" [class]="tone(m.tone)">{{ m.word }}</i> }
                 <button type="button" class="sd-x" (click)="remove(f.key, v)" [attr.aria-label]="'Retirer ' + v">×</button>
+                @if (m.word) { <i class="chip" [class]="tone(m.tone)">{{ m.word }}</i> }
                 @if (l && l.state === 'a-choisir') {
-                  <select class="sd-choose" (change)="choose(l.key, $any($event.target).value)" [attr.aria-label]="'Lequel : ' + v">
-                    <option value="">Lequel ?</option>
-                    @for (c of l.candidates; track c.id) { <option [value]="c.id">{{ candidateLabel(c) }}</option> }
-                    <option value="nouveau">Un nouveau « {{ v }} »</option>
-                  </select>
+                  <!-- R5 : les homonymes en boutons radio, libellés entiers (une liste fermée les tronquait à la largeur de la colonne). -->
+                  <fieldset class="sd-choose"><legend>Lequel ?</legend>
+                    @for (c of l.candidates; track c.id) {
+                      <label><input type="radio" [name]="'sd-' + l.key" [value]="c.id" (change)="choose(l.key, c.id)" /> {{ candidateLabel(c) }}</label>
+                    }
+                    <label><input type="radio" [name]="'sd-' + l.key" value="nouveau" (change)="choose(l.key, 'nouveau')" /> Un nouveau « {{ v }} »</label>
+                  </fieldset>
                 }
               </li>
             }
@@ -105,7 +108,9 @@ import {
     .sd-value b { font-weight: 600; overflow-wrap: anywhere; }
     .sd-x { padding: 0 6px; min-height: 0; line-height: 1.4; background: none; color: var(--muted); border: 1px solid var(--line); }
     /* Une liste d'homonymes longue (R5) ou une marque longue (R1) se plie dans sa colonne, sans élargir la page. */
-    .sd-choose { flex-basis: 100%; width: 100%; max-width: 100%; min-width: 0; }
+    .sd-choose { flex-basis: 100%; min-width: 0; margin: 2px 0 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; }
+    .sd-choose legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
+    .sd-choose label { display: flex; gap: 6px; align-items: baseline; font-weight: 400; font-size: 13px; margin: 3px 0; }
     .chip { font-style: normal; font-size: 12px; white-space: normal; max-width: 100%; }
     .sd-check { display: flex; align-items: center; gap: 6px; font-weight: 700; }
     .sd-rupture { grid-column: 1 / -1; }
