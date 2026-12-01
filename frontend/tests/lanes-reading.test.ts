@@ -1,7 +1,7 @@
 // Tests de lanes-reading.ts (vue d'un processus en couloirs, EV-13), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
+import { AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, readData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
 
 const item = (name: string, via: string | null = null, viaKind: string | null = null) =>
   ({ id: name, name, typeLabel: '', via, viaKind, viaId: null, capability: null });
@@ -73,4 +73,12 @@ test('fidélité : la case dit le nom de la relation, sinon celui de l\'objet ; 
   assert.deepEqual(tools([carto, mobile], 'nom').map((t) => t.name), ['ATLAS SIG', 'TERRAIN+'], 'par le nom : l\'application, jamais le libellé');
   assert.equal(LANE_BANDS.tools, 'Outils / systèmes');
   assert.match(lanesSubtitle('fonction'), /volontairement désignés par leur fonction/);
+});
+
+test('couloirs, donnée lue (lot 3) : « lu : » seulement si elle n\'arrive pas déjà par la flèche entrante', () => {
+  const prev = [item('Demande', 'écrit'), item('Plan', 'lu')];
+  const cur = [item('Demande', 'lu'), item('Référentiel', 'lu'), item('Avis', 'écrit'), item('Dossier', 'lu et écrit'), item('Référentiel', 'lu')];
+  assert.deepEqual(readData(cur, prev).map((d) => d.name), ['Référentiel'], 'la demande arrive par la flèche ; le dossier passe sur la sienne ; sans doublon');
+  assert.deepEqual(readData([item('Demande', 'lu')], null).map((d) => d.name), ['Demande'], 'première étape : rien n\'entre');
+  assert.deepEqual(readData([item('Demande', 'lu')], [item('Demande', 'lu et écrit')]).map((d) => d.name), [], 'lu et écrit avant : elle arrive');
 });

@@ -61,6 +61,17 @@ export function producedData(items: StepItem[]): StepItem[] {
   return items.filter((d) => d.via === 'écrit' || d.via === 'lu et écrit');
 }
 
+/**
+ * Données lues d'une étape (lot 3, structure de Colbert) : ce qu'elle lit sans que cela lui arrive déjà par la flèche
+ * entrante, c'est-à-dire sans que l'étape d'avant l'écrive. Affichées dans la colonne, précédées de « lu : ». Une donnée
+ * lue et écrite par l'étape passe déjà sur sa flèche : elle n'est pas redite.
+ */
+export function readData(items: StepItem[], previous: StepItem[] | null): StepItem[] {
+  const incoming = new Set(producedData(previous ?? []).map((d) => d.id));
+  const out = new Set(producedData(items).map((d) => d.id));
+  return items.filter((d, i) => d.via === 'lu' && !incoming.has(d.id) && !out.has(d.id) && items.findIndex((x) => x.id === d.id && x.via === 'lu') === i);
+}
+
 /** Acteurs d'une étape, comme l'image les écrit : « Agent + Tiers » (libellés des relations, sinon les noms). */
 export function actorsText(items: StepItem[]): string {
   return items.map(cellLabel).join(' + ');

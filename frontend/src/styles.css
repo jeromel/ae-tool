@@ -301,6 +301,6 @@ button.ln-num { border: 0; padding: 0; min-height: 0; cursor: pointer; }
 border-radius: 999px; border: 1px solid var(--accent); background: var(--card); color: var(--accent); font-weight: 900; line-height: 1;
 opacity: .35; transform: translateY(-50%); }
 .ln-plus.before { left: calc(-4px * var(--e) - 12px); }
-.ln-plus.after { right: -16px; }
+.ln-plus.after { right: -8px; } /* dans la marge de 8 px de la grille : pas de défilement à 1920 */
 .ln-plus:hover, .ln-plus:focus-visible { opacity: 1; background: var(--accent); color: var(--sur-accent); }
 .ln-blank { margin: 24px 0; color: var(--muted); font-size: 16px; }

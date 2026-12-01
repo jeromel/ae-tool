@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
-import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, ruptureLabel, tools, whoCell } from '../lanes-reading';
+import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, readData, ruptureLabel, tools, whoCell } from '../lanes-reading';
 import { Picto } from '../picto';
 import { StepDrawer } from '../step-drawer';
 import { type Known, type StepForm, afterValue, emptyForm, phaseFor, prefill } from '../step-form';
@@ -84,8 +84,11 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
             <div class="ln-cell ln-tool" role="cell" [class.mobile]="ts.length && ts[0].family === 'mobile'" [style.grid-column]="s.number + 1" style="grid-row: 4" [class.empty]="!ts.length">
               @for (t of ts; track t.name) { <app-picto class="ln-tool-icon" [name]="t.family === 'mobile' ? 'mobile' : 'ecran'" /><b>{{ t.name }}</b> } @empty { <span class="ln-gap">—</span> }
             </div>
-            <div class="ln-cell ln-flow" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 5" [class.empty]="!produced(s).length">
-              @for (x of produced(s); track x.id) { <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a> } @empty { <span class="ln-gap">—</span> }
+            @let rd = readOf(s, i);
+            <div class="ln-cell ln-flow" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 5" [class.empty]="!produced(s).length && !rd.length">
+              <!-- Lot 3 (Colbert) : une donnée lue qui n'arrive pas par la flèche entrante, « lu : » ; la flèche garde l'écrit. -->
+              @for (x of rd; track x.id) { <span class="ln-read">lu : <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a></span> }
+              @for (x of produced(s); track x.id) { <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a> } @empty { @if (!rd.length) { <span class="ln-gap">—</span> } }
             </div>
             @if (s.rupture; as r) {
               <!-- Le trait traverse toutes les bandes, jusqu'à l'éclair (fidélité à l'image). -->
@@ -181,6 +184,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       padding-bottom: 8px; }
     .ln-flow::after { content: ''; position: absolute; right: -6px; bottom: -8px; border: 6.5px solid transparent; border-left: 9px solid var(--accent); }
     .ln-gap { color: var(--muted); }
+    .ln-read { color: var(--muted); font-size: max(var(--fmin-t), calc(13px * var(--e))); }
     .ln-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .ln-subtitle { margin-top: 4px; }
     .ln-icon { --picto: calc(30px * var(--e)); align-self: center; color: var(--trait, var(--accent)); }
@@ -276,6 +280,8 @@ export class ProcessLanesPage {
   whoOf(s: LaneStep) { return whoCell(s.column.layers['qui'] ?? [], s.column.automatic); }
   toolsOf(s: LaneStep) { return tools(s.column.layers['applications'] ?? [], this.toolsBy()); }
   produced(s: LaneStep) { return producedData(s.column.layers['donnees'] ?? []); }
+  /** Données lues hors flèche entrante (l'étape d'avant, dans l'ordre affiché, phases comprises). */
+  readOf(s: LaneStep, i: number) { const prev = this.layout()?.steps[i - 1]; return readData(s.column.layers['donnees'] ?? [], prev ? prev.column.layers['donnees'] ?? [] : null); }
   rupture = ruptureLabel;
   label = cellLabel;
   bands = LANE_BANDS;
