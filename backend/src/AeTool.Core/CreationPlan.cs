@@ -21,6 +21,8 @@ public sealed class PlanStepInput
     public string? AfterStepId { get; set; }
     public List<string> Roles { get; set; } = new();
     public string? Tool { get; set; }
+    /// <summary>Plusieurs outils (une étape existante peut en porter plusieurs : les modifier ne doit pas en perdre un) ; s'ajoute à <see cref="Tool"/>.</summary>
+    public List<string> Tools { get; set; } = new();
     public List<string> Reads { get; set; } = new();
     public List<string> Writes { get; set; } = new();
     public List<string> Tasks { get; set; } = new();
@@ -152,6 +154,8 @@ public sealed class CreationPlan
     private (List<string> Leaves, List<string> Phases) Shape(string processId)
     {
         var detail = new StepGrid(_repo).Process(processId);
+        // Un processus sans étapes se montre comme sa propre colonne : ce n'est pas une étape (on enchaînerait le processus à sa première étape).
+        if (detail is not { HasSteps: true }) detail = null;
         var leaves = detail?.Columns.SelectMany(c => c.Kind == "phase" ? c.Steps.Select(s => s.Id) : new[] { c.Id }).ToList() ?? new List<string>();
         var phases = detail?.Columns.Where(c => c.Kind == "phase").Select(c => c.Id).ToList() ?? new List<string>();
         // Une phase encore vide n'est pas une colonne : on la prend aussi parmi les enfants directs.
@@ -216,7 +220,8 @@ public sealed class CreationPlan
                 if (IsAutomaticWord(r)) { automatic = true; automaticLabel ??= r; lines.Add(new PlanLine($"role:{Text.Key(r)}", "role", r, PlanStates.Automatic, null, null, new())); }
                 else lines.Add(Recognize("role", r, input));
             }
-            if (!string.IsNullOrWhiteSpace(step.Tool)) lines.Add(Recognize("outil", step.Tool.Trim(), input));
+            foreach (var t in step.Tools.Prepend(step.Tool ?? "").Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
+                lines.Add(Recognize("outil", t, input));
             foreach (var d in step.Reads.Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)) lines.Add(Recognize("lu", d, input));
             foreach (var d in step.Writes.Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)) lines.Add(Recognize("ecrit", d, input));
             if (existingStep is null && process is not null)
@@ -228,7 +233,7 @@ public sealed class CreationPlan
             }
         }
         // Une même donnée lue et écrite : un seul accès, sans double ligne de création.
-        foreach (var field in new[] { "processus", "capacite", "phase", "outil" })
+        foreach (var field in new[] { "processus", "capacite", "phase" })
             if (lines.Count(l => l.Field == field) > 1) problems.Add($"Un seul {field} à la fois.");
         foreach (var t in lines.Where(l => l.State == PlanStates.New && l.TypeKey is null).Select(l => l.Field).Distinct())
             problems.Add($"Le métamodèle n'a pas de type pour un « {t} » nouveau.");
@@ -341,9 +346,9 @@ public sealed class CreationPlan
         foreach (var r in mine.Where(r => O(Other(r)) is { } o && Fits(o, "role") && !roles.Contains(o.Id))) r.Archived = true;
         foreach (var id in roles.Where(id => !mine.Any(r => !r.Archived && Other(r) == id))) Link("Assignment", id, s.Id);
 
-        var tool = lines.FirstOrDefault(l => l.Field == "outil") is { } toolLine ? Resolve(toolLine) : null;
-        foreach (var r in mine.Where(r => O(Other(r)) is { } o && Fits(o, "outil") && o.Id != tool)) r.Archived = true;
-        if (tool is not null && !mine.Any(r => !r.Archived && Other(r) == tool)) Link("Serving", tool, s.Id);
+        var tools = lines.Where(l => l.Field == "outil").Select(Resolve).ToHashSet();
+        foreach (var r in mine.Where(r => O(Other(r)) is { } o && Fits(o, "outil") && !tools.Contains(o.Id))) r.Archived = true;
+        foreach (var id in tools.Where(id => !mine.Any(r => !r.Archived && Other(r) == id))) Link("Serving", id, s.Id);
 
         var reads = lines.Where(l => l.Field == "lu").Select(Resolve).ToHashSet();
         var writes = lines.Where(l => l.Field == "ecrit").Select(l => l.State == PlanStates.New && lines.FirstOrDefault(x => x.Field == "lu" && Text.Key(x.Typed) == Text.Key(l.Typed)) is { } same

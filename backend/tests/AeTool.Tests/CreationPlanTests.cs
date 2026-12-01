@@ -10,6 +10,28 @@ public static class CreationPlanTests
     private static List<StepColumn> Leaves(Repository repo, string processId) =>
         new StepGrid(repo).Process(processId)!.Columns.SelectMany(c => c.Kind == "phase" ? c.Steps : new List<StepColumn> { c }).ToList();
 
+    /// <summary>Le formulaire prérempli d'une étape, comme l'interface le construit (step-form.ts, `prefill`).</summary>
+    internal static PlanStepInput Prefill(StepColumn c)
+    {
+        var data = c.Layers[StepGrid.Data];
+        return new PlanStepInput
+        {
+            StepId = c.Id, Name = c.Name, Tasks = c.Tasks.ToList(),
+            Roles = c.Layers[StepGrid.Who].Select(i => i.Name).Distinct().ToList(),
+            Tools = c.Layers[StepGrid.Applications].Select(i => i.ViaKind == "service" ? i.Via! : i.Name).Distinct().ToList(),
+            Reads = data.Where(d => d.Via is "lu" or "lu et écrit").Select(d => d.Name).Distinct().ToList(),
+            Writes = data.Where(d => d.Via is "écrit" or "lu et écrit").Select(d => d.Name).Distinct().ToList(),
+            Automatic = c.Automatic, AutomaticLabel = c.AutomaticLabel,
+        };
+    }
+
+    private static HashSet<string> Known(StepColumn c, string field) => (field switch
+    {
+        "role" => c.Layers[StepGrid.Who].Select(i => i.Id),
+        "outil" => c.Layers[StepGrid.Applications].Select(i => i.ViaKind == "service" ? i.ViaId! : i.Id),
+        _ => c.Layers[StepGrid.Data].Select(i => i.Id),
+    }).ToHashSet();
+
     public static void Run()
     {
         Test("plan : sur un référentiel vide, créer un processus puis deux étapes ; reconnaissance à la seconde", () =>
@@ -45,6 +67,23 @@ public static class CreationPlanTests
             True(created.All(o => o.TypeOrigin == TypeOrigins.Manual && o.ValidationStatus == Validation.Proposed), "créés fixés et proposés");
             True(new StepGrid(repo).Process(r1.ProcessId!)!.Places.Count >= 0, "la vue se calcule");
             True(repo.Journal.Count(j => j.Action == "Objet créé (création rapide)") == created.Count, "une entrée au journal par objet");
+        });
+
+        Test("plan : « Nouveau processus » sans étape, puis la première étape : elle n'est pas enchaînée au processus lui-même", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo);
+            var p = plan.Apply(new PlanInput { NewProcessName = "Traiter une réclamation", Capability = "Relation usager" });
+            True(p.Applied && p.StepId is null, "processus seul créé");
+            Equal(1, repo.ActiveRelationships.Count(), "réalise la capacité, rien d'autre");
+            Equal(false, plan.Simulate(new PlanInput { ProcessId = p.ProcessId, Step = new PlanStepInput { StepId = p.ProcessId, Name = "X" } }).Problems.Count == 0,
+                "le processus n'est pas une de ses étapes");
+            var a = plan.Apply(new PlanInput { ProcessId = p.ProcessId, Step = new PlanStepInput { Name = "Recevoir", AfterStepId = "debut" } });
+            var b = plan.Apply(new PlanInput { ProcessId = p.ProcessId, Step = new PlanStepInput { Name = "Répondre" } });
+            True(a.Applied && b.Applied, "deux étapes");
+            True(!repo.ActiveRelationships.Any(r => r.SourceId == p.ProcessId && repo.Metamodel.RelType(r.TypeKey)?.Roles.Contains(Roles.Sequence) == true),
+                "aucun enchaînement depuis le processus");
+            Equal("Recevoir,Répondre", string.Join(",", Leaves(repo, p.ProcessId!).Select(c => c.Name)), "dans l'ordre");
         });
 
         Test("plan : « Système (exécution automatique) » tapé en acteur pose la propriété ; « Système » seul n'est jamais converti", () =>
@@ -138,6 +177,35 @@ public static class CreationPlanTests
             Equal(after[5].Id, after[4].Next?.To, "puis le contrôle administratif");
             Equal("Réception & intégration", new StepGrid(repo).Process(dict.Id)!.Columns[0].Name, "dans la phase 1");
             Equal(5, new StepGrid(repo).Process(dict.Id)!.Columns[0].Steps.Count, "la phase 1 a 5 étapes");
+        });
+
+        Test("plan : sur les processus d'Hydréane, enregistrer le formulaire prérempli d'une étape sans rien changer ne change rien", () =>
+        {
+            var repo = new Repository();
+            using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, repo);
+            var plan = new CreationPlan(repo);
+            string Snapshot() => string.Join("\n", repo.Relationships.Values.OrderBy(r => r.Id).Select(r => $"{r.Id}|{r.SourceId}|{r.TargetId}|{r.AccessType}|{r.Archived}"))
+                + "#" + repo.Objects.Count + "#" + string.Join("\n", repo.Objects.Values.OrderBy(o => o.Id).Select(o => o.Id + o.Name + string.Join(",", o.Properties.Select(p => p.Key + "=" + p.Value))));
+            var processes = repo.ActiveObjects.Where(o => repo.Metamodel.IsA(o.TypeKey, Roles.Process)).Select(o => o.Id).ToList();
+            var steps = 0;
+            foreach (var pid in processes)
+            {
+                var detail = new StepGrid(repo).Process(pid);
+                if (detail is null || !detail.HasSteps) continue;
+                foreach (var leaf in Leaves(repo, pid))
+                {
+                    var before = Snapshot();
+                    var input = new PlanInput { ProcessId = pid, Step = Prefill(leaf) };
+                    // Comme le formulaire : un homonyme se résout par l'objet déjà relié.
+                    foreach (var l in plan.Simulate(input).Lines.Where(l => l.State == PlanStates.Choose && l.Field != "rupture"))
+                        input.Choices[l.Key] = l.Candidates.First(c => Known(leaf, l.Field).Contains(c.Id)).Id;
+                    var r = plan.Apply(input);
+                    True(r.Applied, $"{leaf.Name} : appliqué ({string.Join(" ; ", r.Problems)})");
+                    Equal(before, Snapshot(), $"{leaf.Name} : rien n'a changé");
+                    steps++;
+                }
+            }
+            True(steps >= 13, $"au moins les 13 étapes du DICT ({steps})");
         });
     }
 }

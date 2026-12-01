@@ -68,6 +68,8 @@ const protectedRoutes: Routes = [
   // Explorer : un espace par couche du système d'information.
   { path: 'capacites', component: CapabilitiesPage },
   { path: 'chaines', loadComponent: () => import('./pages/chains').then((m) => m.ChainsPage) },
+  // Lot 3 : avant « processus/:id », sinon « nouveau » serait pris pour un identifiant.
+  { path: 'processus/nouveau', loadComponent: () => import('./pages/process-new').then((m) => m.ProcessNewPage), canActivate: [requires('contributeur')] },
   { path: 'processus/:id', loadComponent: () => import('./pages/process').then((m) => m.ProcessPage) },
   { path: 'processus/:id/couloirs', loadComponent: () => import('./pages/process-lanes').then((m) => m.ProcessLanesPage) },
   { path: 'applications', component: ListSpacePage, data: { config: APPLICATIONS } },

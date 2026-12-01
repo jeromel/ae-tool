@@ -52,6 +52,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
             <p class="print">Couche : {{ label(layer()) }}</p>
           </div>
           <div class="sl-pills no-print">
+            @if (editor()) { <a class="sl-pill" routerLink="/processus/nouveau"><b>+ Nouveau processus</b></a> }
             <label class="sl-pill">Sous les étapes
               <select (change)="setLayer($any($event.target).value)" aria-label="Afficher sous les étapes">
                 @for (l of layers(); track l) { <option [value]="l" [selected]="layer() === l">{{ label(l) }}</option> }
