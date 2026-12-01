@@ -23,7 +23,11 @@ public static class RepositoryUpgrader
         if (version < 4) MigrateToV4(root);
         if (version < 5) MigrateToV5(root);
         if (version < 6) MigrateToV6(root);
-        return root.Deserialize<Repository>() ?? new Repository();
+        var repo = root.Deserialize<Repository>() ?? new Repository();
+        // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :
+        // la valeur seule change, et un fichier ancien se relit de toute façon.
+        repo.Metamodel.Transcoding.MigrateLegacyMarker();
+        return repo;
     }
 
     /// <summary>Indique si un métamodèle exporté est au format 1 (sans matrice de transcodification).</summary>

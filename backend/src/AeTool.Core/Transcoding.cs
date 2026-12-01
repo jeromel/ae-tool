@@ -38,7 +38,20 @@ public sealed class Transcoding
     public string FallbackElementType { get; set; } = "Grouping";
     public string FallbackRelationType { get; set; } = "Association";
     /// <summary>Propriété écrite à l'export pour retrouver le type au réimport.</summary>
-    public string TypeMarkerProperty { get; set; } = "ae:type";
+    public string TypeMarkerProperty { get; set; } = DefaultTypeMarker;
+
+    /// <summary>Nom du marqueur de type par défaut (ADR 017, point 8).</summary>
+    public const string DefaultTypeMarker = "ae.type";
+    /// <summary>Anciens noms du marqueur, encore lus à l'import, jamais écrits.</summary>
+    public static readonly IReadOnlyList<string> LegacyTypeMarkers = new[] { "ae:type" };
+
+    /// <summary>Un marqueur égal à l'ancien défaut passe au nouveau ; un marqueur choisi par un administrateur n'est pas touché.</summary>
+    public bool MigrateLegacyMarker()
+    {
+        if (!LegacyTypeMarkers.Contains(TypeMarkerProperty)) return false;
+        TypeMarkerProperty = DefaultTypeMarker;
+        return true;
+    }
     /// <summary>Type recevant un concept ArchiMate sans règle.</summary>
     public string UnmappedTypeKey { get; set; } = "autre";
     public string UnmappedRelationTypeKey { get; set; } = "association";
@@ -72,6 +85,9 @@ public sealed class Transcoder
 
     /// <summary>Nom de la propriété marqueur de type.</summary>
     public string Marker => Rules.TypeMarkerProperty;
+
+    /// <summary>Vrai pour le marqueur configuré et pour ses anciens noms : aucun n'est une propriété.</summary>
+    public bool IsMarker(string name) => name == Rules.TypeMarkerProperty || Transcoding.LegacyTypeMarkers.Contains(name);
 
     private void Register(PropertyDefinition p)
     {
@@ -110,7 +126,7 @@ public sealed class Transcoder
 
     /// <summary>Propriétés Archi converties en valeurs du métamodèle ; le marqueur de type n'est jamais conservé.</summary>
     public List<PropertyValue> Values(IEnumerable<ArchiProperty> raw) =>
-        raw.Where(p => p.Name != Rules.TypeMarkerProperty).Select(p => new PropertyValue { Key = KeyOf(p.Name), Value = p.Value }).ToList();
+        raw.Where(p => !IsMarker(p.Name)).Select(p => new PropertyValue { Key = KeyOf(p.Name), Value = p.Value }).ToList();
 
     /// <summary>Valeurs du métamodèle converties en propriétés Archi, avec éventuellement une propriété ajoutée ou corrigée.</summary>
     public List<ArchiProperty> ArchiProperties(IEnumerable<PropertyValue> values, ArchiProperty? extra = null)
@@ -133,13 +149,37 @@ public sealed class Transcoder
     private static string? Find(IReadOnlyList<ArchiProperty> props, string name) =>
         props.Where(p => p.Name == name).Select(p => p.Value).FirstOrDefault();
 
+    /// <summary>Valeur du marqueur : le configuré, sinon un ancien nom. Une valeur vide vaut absence.</summary>
+    public string? MarkerValue(IReadOnlyList<ArchiProperty> props)
+    {
+        if (Find(props, Rules.TypeMarkerProperty) is { } v && v.Trim() != "") return v.Trim();
+        foreach (var legacy in Transcoding.LegacyTypeMarkers)
+            if (Find(props, legacy) is { } l && l.Trim() != "") return l.Trim();
+        return null;
+    }
+
+    /// <summary>
+    /// Ce que l'import doit dire du marqueur : une clé qui ne désigne aucun type (de relation, si <paramref name="relation"/>),
+    /// et un ancien nom portant une autre valeur que le marqueur configuré, qui l'emporte.
+    /// </summary>
+    public (string? Unknown, string? Overridden) MarkerIssues(IReadOnlyList<ArchiProperty> props, bool relation)
+    {
+        var value = MarkerValue(props);
+        string? unknown = value is null ? null : relation ? (_m.RelType(value) is null ? value : null) : (_m.Type(value) is null ? value : null);
+        string? overridden = null;
+        if (Find(props, Rules.TypeMarkerProperty) is { } configured && configured.Trim() != "")
+            foreach (var legacy in Transcoding.LegacyTypeMarkers.Where(l => l != Rules.TypeMarkerProperty))
+                if (Find(props, legacy) is { } l && l.Trim() != "" && !Same(l, configured)) overridden = $"{legacy} = {l.Trim()}";
+        return (unknown, overridden);
+    }
+
     private bool Matches(ElementRule rule, IReadOnlyList<ArchiProperty> props) =>
         !rule.Conditional || props.Any(p => p.Name == rule.WhenProperty && Same(p.Value, rule.WhenValue));
 
     /// <summary>Type du métamodèle pour un élément Archi : marqueur, règle conditionnelle, règle simple, sinon type « non classé ».</summary>
     public TypeChoice ElementType(string archimateType, IReadOnlyList<ArchiProperty> props)
     {
-        if (Find(props, Rules.TypeMarkerProperty) is { } marked && _m.Type(marked) is not null) return new TypeChoice(marked, true);
+        if (MarkerValue(props) is { } marked && _m.Type(marked) is not null) return new TypeChoice(marked, true);
         var candidates = Rules.Elements.Where(r => r.ArchimateType == archimateType).ToList();
         var rule = candidates.FirstOrDefault(r => r.Conditional && Matches(r, props)) ?? candidates.FirstOrDefault(r => !r.Conditional);
         return rule is null ? new TypeChoice(Rules.UnmappedTypeKey, false) : new TypeChoice(rule.TypeKey, true);
@@ -148,7 +188,7 @@ public sealed class Transcoder
     /// <summary>Type du métamodèle pour une relation Archi ; les extrémités sont null quand ce sont des relations.</summary>
     public TypeChoice RelationType(string archimateType, IReadOnlyList<ArchiProperty> props, string? sourceType, string? targetType)
     {
-        if (Find(props, Rules.TypeMarkerProperty) is { } marked && _m.RelType(marked) is not null) return new TypeChoice(marked, true);
+        if (MarkerValue(props) is { } marked && _m.RelType(marked) is not null) return new TypeChoice(marked, true);
         var rule = Rules.Relations
             .Where(r => r.ArchimateType == archimateType
                         && (string.IsNullOrEmpty(r.SourceTypeKey) || r.SourceTypeKey == sourceType)
@@ -279,6 +319,8 @@ public sealed class Transcoder
         if (!Archimate.IsElement(t.FallbackElementType)) Error("concept-hors-standard", $"Concept d'élément de repli invalide : « {t.FallbackElementType} ».", t.FallbackElementType);
         if (!Archimate.IsRelationship(t.FallbackRelationType)) Error("concept-hors-standard", $"Concept de relation de repli invalide : « {t.FallbackRelationType} ».", t.FallbackRelationType);
         if (string.IsNullOrWhiteSpace(t.TypeMarkerProperty)) Error("marqueur-absent", "Le nom de la propriété marqueur est obligatoire.", "TypeMarkerProperty");
+        else if (m.PropertyDefinitions.FirstOrDefault(p => p.Key == t.TypeMarkerProperty || p.ArchiPropertyName == t.TypeMarkerProperty) is { } clash)
+            Error("marqueur-propriete", $"Le marqueur « {t.TypeMarkerProperty} » porte le nom de la propriété « {clash.Label ?? clash.Key} » : choisissez un autre nom.", "TypeMarkerProperty");
         if (m.Type(t.UnmappedTypeKey) is null && m.ObjectTypes.Count > 0 && t.UnmappedTypeKey != "autre")
             Error("regle-type-inconnu", $"Type des concepts sans règle inconnu : « {t.UnmappedTypeKey} ».", t.UnmappedTypeKey);
         if (m.RelType(t.UnmappedRelationTypeKey) is null && m.RelationshipTypes.Count > 0 && t.UnmappedRelationTypeKey != "association")

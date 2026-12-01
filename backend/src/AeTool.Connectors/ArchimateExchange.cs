@@ -86,7 +86,6 @@ public static class ArchimateExchange
     {
         // Archi renumérote les « propid-N » à chaque export : la clé stable est le nom Archi de la propriété.
         var names = new Dictionary<string, string>();
-        var marker = transcoder.Marker;
         var tally = report.For("Définitions de propriétés");
         foreach (var def in model.Element(A + "propertyDefinitions")?.Elements(A + "propertyDefinition") ?? Enumerable.Empty<XElement>())
         {
@@ -95,7 +94,7 @@ public static class ArchimateExchange
             var name = Text(def.Element(A + "name")) ?? "";
             if (name == "") report.Warn("propriete-sans-nom", "Définition de propriété sans nom ; importée sous la clé vide.", id);
             if (!names.TryAdd(id, name)) { report.Error("identifiant-duplique", "Définition de propriété en double.", id); continue; }
-            if (name == marker) continue; // le marqueur de type n'est pas une propriété de l'objet
+            if (transcoder.IsMarker(name)) continue; // le marqueur de type (et ses anciens noms) n'est pas une propriété de l'objet
             if (transcoder.EnsureProperty(name, (string?)def.Attribute("type"), SourceTag)) tally.Added++; else tally.Unchanged++;
         }
         return names;
@@ -207,6 +206,7 @@ public static class ArchimateExchange
     private static string ChooseObjectType(Repository repo, ImportReport report, Transcoder transcoder, ArchObject? existing, string concept,
         List<ArchiProperty> raw, string id)
     {
+        ReportMarker(report, transcoder, raw, id, relation: false);
         if (existing is not null && existing.ArchimateType == concept && repo.Metamodel.Type(existing.TypeKey) is not null) return existing.TypeKey;
         var choice = transcoder.ElementType(concept, raw);
         if (choice.Mapped) return choice.TypeKey;
@@ -270,9 +270,20 @@ public static class ArchimateExchange
     }
 
     /// <summary>Même règle que pour les objets : le type d'une relation déjà connue survit au réimport tant que son concept Archi ne change pas.</summary>
+    /// <summary>Le marqueur ne se perd plus en silence : clé sans type, ou ancien nom contredit par le marqueur configuré.</summary>
+    private static void ReportMarker(ImportReport report, Transcoder transcoder, List<ArchiProperty> raw, string id, bool relation)
+    {
+        var (unknown, overridden) = transcoder.MarkerIssues(raw, relation);
+        if (unknown is not null)
+            report.Warn("marqueur-inconnu", $"Marqueur « {unknown} » ignoré : aucun type {(relation ? "de relation " : "")}ne porte cette clé ; les règles de transcodification s'appliquent.", id);
+        if (overridden is not null)
+            report.Warn("marqueur-contredit", $"Deux marqueurs de type : « {transcoder.Marker} » l'emporte sur « {overridden} ».", id);
+    }
+
     private static string ChooseRelationType(Repository repo, ImportReport report, Transcoder transcoder, Relationship? existing, string concept,
         List<ArchiProperty> raw, string sourceId, string targetId, string id)
     {
+        ReportMarker(report, transcoder, raw, id, relation: true);
         if (existing is not null && existing.ArchimateType == concept && repo.Metamodel.RelType(existing.TypeKey) is not null) return existing.TypeKey;
         // Les extrémités qui sont elles-mêmes des relations n'ont pas de type d'objet.
         var choice = transcoder.RelationType(concept, raw, repo.Objects.GetValueOrDefault(sourceId)?.TypeKey, repo.Objects.GetValueOrDefault(targetId)?.TypeKey);

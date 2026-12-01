@@ -92,15 +92,17 @@ public static class TranscodingTests
             repo.Objects["z2"] = new ArchObject { Id = "z2", TypeKey = "zone-ot", Name = "Zone 4" };
             repo.Relationships["rz"] = new Relationship { Id = "rz", TypeKey = "supervise", SourceId = "z1", TargetId = "z2" };
             var xml = ArchimateExchange.Export(repo).ToString();
-            True(xml.Contains("<name>ae:type</name>"), "le marqueur doit être écrit");
+            True(xml.Contains("<name>ae.type</name>"), "le marqueur doit être écrit sous son nouveau nom");
+            True(!xml.Contains("<name>ae:type</name>"), "l'ancien nom n'est jamais écrit");
             Equal("Grouping", ConceptOf(XDocument.Parse(xml), "z1"), "concept de repli");
             var copy = Import(WithMetamodel(m), xml, out var report);
             Equal(0, report.Anomalies.Count, "anomalies");
             Equal("zone-ot", copy.Objects["z1"].TypeKey, "type d'objet retrouvé");
             Equal("supervise", copy.Relationships["rz"].TypeKey, "type de relation retrouvé");
             True(copy.Objects["z1"].Properties.Count == 0, "le marqueur ne doit pas être une propriété de l'objet");
-            True(copy.Metamodel.Property("ae:type") is null, "le marqueur ne doit pas devenir une définition");
+            True(copy.Metamodel.Property("ae.type") is null, "le marqueur ne doit pas devenir une définition");
         });
+        MarkerTests();
         Test("plusieurs concepts pour un type : concept d'origine conservé, règle principale pour un objet créé dans l'outil", () =>
         {
             var m = Metamodel.Default();
@@ -235,6 +237,104 @@ public static class TranscodingTests
             True(Has("information", "type-sans-regle", "libre"), "type sans règle");
             True(Has("avertissement", "concept-sans-regle", "Resource"), "concept sans règle");
             Equal(1, report.Rules.Single(r => r.Kind == "element" && r.TypeKey == "capacite").Count, "objets concernés par la règle des capacités");
+        });
+    }
+
+    // ADR 017, point 8 : marqueur « ae.type », ancien nom « ae:type » encore lu, rien ne se perd en silence.
+    private static string Marked(string id, string concept, params (string Def, string Value)[] props) =>
+        $"""<element identifier="{id}" xsi:type="{concept}"><name xml:lang="fr">{id}</name>""" + MarkerProps(props) + "</element>";
+
+    private static string MarkedRel(string id, string concept, string source, string target, params (string Def, string Value)[] props) =>
+        $"""<relationship identifier="{id}" xsi:type="{concept}" source="{source}" target="{target}">""" + MarkerProps(props) + "</relationship>";
+
+    private static string MarkerProps((string Def, string Value)[] props) => props.Length == 0 ? "" :
+        "<properties>" + string.Concat(props.Select(p => $"""<property propertyDefinitionRef="{p.Def}"><value xml:lang="fr">{p.Value}</value></property>""")) + "</properties>";
+
+    private const string MarkerDefs = """
+        <propertyDefinition identifier="pn" type="string"><name>ae.type</name></propertyDefinition>
+        <propertyDefinition identifier="po" type="string"><name>ae:type</name></propertyDefinition>
+        """;
+
+    private static Metamodel WithZone()
+    {
+        var m = Metamodel.Default();
+        m.ObjectTypes.Add(new ObjectType { Key = "zone-ot", Label = "Zone OT", LayerKey = "technique" });
+        return m;
+    }
+
+    private static void MarkerTests()
+    {
+        Test("marqueur ae.type : passe avant le concept, pour les éléments et les relations ; jamais propriété ni définition", () =>
+        {
+            var repo = Import(WithMetamodel(WithZone()), Xml(
+                Marked("n1", "Node", ("pn", "zone-ot")) + Marked("a1", "ApplicationComponent"),
+                MarkedRel("r1", "Serving", "n1", "a1", ("pn", "realisation")), MarkerDefs), out var report);
+            Equal("zone-ot", repo.Objects["n1"].TypeKey, "élément classé par le marqueur");
+            Equal("realisation", repo.Relationships["r1"].TypeKey, "relation classée par le marqueur");
+            Equal(0, repo.Objects["n1"].Properties.Count, "le marqueur n'est pas une propriété");
+            Equal(0, repo.Relationships["r1"].Properties.Count, "le marqueur n'est pas une propriété de relation");
+            True(repo.Metamodel.Property("ae.type") is null && repo.Metamodel.Property("ae:type") is null, "aucune définition pour le marqueur");
+            Equal(0, report.Anomalies.Count, "anomalies");
+        });
+        Test("ancien nom ae:type : encore lu, jamais gardé, réécrit en ae.type à l'export", () =>
+        {
+            var repo = Import(WithMetamodel(WithZone()), Xml(
+                Marked("n1", "Node", ("po", "zone-ot")) + Marked("a1", "ApplicationComponent"),
+                MarkedRel("r1", "Serving", "n1", "a1", ("po", "realisation")), MarkerDefs), out var report);
+            Equal("zone-ot", repo.Objects["n1"].TypeKey, "élément classé par l'ancien nom");
+            Equal("realisation", repo.Relationships["r1"].TypeKey, "relation classée par l'ancien nom");
+            Equal(0, repo.Objects["n1"].Properties.Count, "l'ancien nom n'est pas une propriété");
+            Equal(0, report.Anomalies.Count, "anomalies");
+            var xml = ArchimateExchange.Export(repo).ToString();
+            True(xml.Contains("<name>ae.type</name>") && !xml.Contains("<name>ae:type</name>"), "l'export n'écrit que ae.type");
+            var copy = Import(WithMetamodel(WithZone()), xml, out _);
+            Equal("zone-ot", copy.Objects["n1"].TypeKey, "type retrouvé après réécriture");
+        });
+        Test("deux noms, deux valeurs : le marqueur configuré l'emporte, l'import le signale", () =>
+        {
+            var repo = Import(WithMetamodel(WithZone()), Xml(
+                Marked("n1", "Node", ("pn", "zone-ot"), ("po", "noeud")), "", MarkerDefs), out var report);
+            Equal("zone-ot", repo.Objects["n1"].TypeKey, "le configuré l'emporte");
+            var line = report.Anomalies.SingleOrDefault(a => a.Code == "marqueur-contredit");
+            True(line is not null && line.Ref == "n1" && line.Message.Contains("ae:type = noeud"), "ligne qui nomme l'ancien nom et sa valeur");
+            Equal(0, repo.Objects["n1"].Properties.Count, "aucun des deux n'est gardé");
+        });
+        Test("clé inconnue : pas de type inventé, les règles s'appliquent, la ligne d'import nomme la clé", () =>
+        {
+            var repo = Import(WithMetamodel(WithZone()), Xml(
+                Marked("n1", "Node", ("pn", "cle-inconnue")) + Marked("a1", "ApplicationComponent"),
+                MarkedRel("r1", "Serving", "n1", "a1", ("po", "rel-inconnue")), MarkerDefs), out var report);
+            Equal("noeud", repo.Objects["n1"].TypeKey, "règle du concept");
+            Equal("service", repo.Relationships["r1"].TypeKey, "règle du concept de relation");
+            var lines = report.Anomalies.Where(a => a.Code == "marqueur-inconnu").ToList();
+            Equal(2, lines.Count, "une ligne par clé ignorée");
+            True(lines.Any(a => a.Ref == "n1" && a.Message.Contains("« cle-inconnue »")), "clé d'élément nommée");
+            True(lines.Any(a => a.Ref == "r1" && a.Message.Contains("« rel-inconnue »")), "clé de relation nommée");
+            True(repo.Metamodel.Type("cle-inconnue") is null, "aucun type inventé");
+            var again = ArchimateExchange.Import(Fixtures.Stream(Xml(Marked("n1", "Node", ("pn", "cle-inconnue")), "", MarkerDefs)), repo);
+            True(again.Anomalies.Any(a => a.Code == "marqueur-inconnu" && a.Ref == "n1"), "la clé est encore nommée au réimport");
+        });
+        Test("référentiel enregistré avec ae:type : passe à ae.type au chargement ; un marqueur choisi n'est pas touché", () =>
+        {
+            Repository Load(string marker)
+            {
+                var r = new Repository();
+                r.Metamodel.Transcoding.TypeMarkerProperty = marker;
+                return RepositoryUpgrader.Read(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(r)), out _);
+            }
+            Equal("ae.type", Load("ae:type").Metamodel.Transcoding.TypeMarkerProperty, "ancien défaut migré");
+            Equal("mon.marqueur", Load("mon.marqueur").Metamodel.Transcoding.TypeMarkerProperty, "choix de l'administrateur gardé");
+            Equal("ae.type", new Repository().Metamodel.Transcoding.TypeMarkerProperty, "nouveau défaut");
+        });
+        Test("contrôle : le marqueur ne peut pas porter le nom d'une propriété définie", () =>
+        {
+            var m = Metamodel.Default();
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = "ae.type", Label = "Type AE" });
+            True(Transcoder.Errors(m, m.Transcoding).Any(f => f.Code == "marqueur-propriete"), "nom de propriété refusé");
+            m.PropertyDefinitions.RemoveAll(p => p.Key == "ae.type");
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = "autre", Label = "Autre", ArchiName = "ae.type" });
+            True(Transcoder.Errors(m, m.Transcoding).Any(f => f.Code == "marqueur-propriete"), "nom Archi d'une propriété refusé");
+            True(!Transcoder.Errors(Metamodel.Default(), Metamodel.Default().Transcoding).Any(f => f.Code == "marqueur-propriete"), "défaut sans conflit");
         });
     }
 }

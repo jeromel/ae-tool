@@ -160,13 +160,16 @@ par exemple `pos.niveau` valant `zone`, `quartier` ou `îlot`.
 
 Ce que fait la matrice ensuite :
 
-- **À l'import**, pour chaque élément Archi, dans l'ordre : le type inscrit dans la propriété marqueur `ae:type` s'il y en
-  a une ; sinon une règle dont le discriminant correspond ; sinon la règle simple du concept ; sinon le type
-  « Autre (non classé) ».
+- **À l'import**, pour chaque élément ou relation Archi, dans l'ordre : le type inscrit dans la propriété marqueur
+  `ae.type` s'il y en a une ; sinon une règle dont le discriminant correspond ; sinon la règle simple du concept ;
+  sinon le type « Autre (non classé) ». L'ancien nom `ae:type` est encore lu : un fichier exporté avant reste reconnu,
+  et il est réécrit en `ae.type` au prochain export. Une clé qui ne désigne aucun type est ignorée, et le rapport
+  d'import la nomme (« marqueur inconnu ») ; deux marqueurs aux valeurs différentes sont signalés, et `ae.type`
+  l'emporte.
 - **À l'export**, un objet venu d'Archi ressort avec son concept d'origine : l'aller-retour ne perd rien. Un objet créé
   dans l'outil sort avec le concept de la règle principale de son type.
 - **Un type sans équivalent ArchiMate** (« Contrat », « Site industriel »…) n'a pas besoin de règle : il est exporté
-  dans le concept de repli (`Grouping`) avec la propriété `ae:type`, et retrouve son type au réimport.
+  dans le concept de repli (`Grouping`) avec la propriété `ae.type`, et retrouve son type au réimport.
 - **Changer le type d'un objet à la main** est permis, y compris pour un objet venu d'Archi : le choix survit aux
   réimports tant que son concept ArchiMate ne change pas dans Archi.
 

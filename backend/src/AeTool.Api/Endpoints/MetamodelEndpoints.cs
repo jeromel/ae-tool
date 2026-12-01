@@ -372,6 +372,7 @@ public static class MetamodelEndpoints
                 var node = JsonNode.Parse(await Body(req)) ?? throw new JsonException("document vide");
                 // Un métamodèle exporté en version 1 (sans matrice) est migré comme le sont les fichiers de référentiel.
                 incoming = RepositoryUpgrader.IsV1Metamodel(node) ? RepositoryUpgrader.MigrateMetamodel(node) : node.Deserialize<Metamodel>();
+                incoming?.Transcoding.MigrateLegacyMarker();
             }
             catch (JsonException) { return Bad("JSON invalide : le fichier n'est pas un métamodèle lisible."); }
             if (incoming is null || incoming.ObjectTypes.Count == 0) return Bad("Métamodèle vide.");
