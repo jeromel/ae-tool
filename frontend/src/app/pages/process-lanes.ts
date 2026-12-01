@@ -44,7 +44,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       </header>
 
       @if (!d.hasSteps && blank()) {
-        <p class="ln-blank">Aucune étape pour l'instant.@if (editor() && !api.etat) { <button type="button" class="ln-first" (click)="enter(); insertAt(0)">+ Ajouter la première étape</button> }</p>
+        <p class="ln-blank">Aucune étape pour l'instant.@if (editor() && !api.etat && !drawer()) { <button type="button" class="ln-first" (click)="enter(); insertAt(0)">+ Ajouter la première étape</button> }</p>
         @if (drawer(); as dr) { <app-step-drawer [processId]="d.id" [steps]="[]" [phases]="[]" [start]="dr" (saved)="saved($event)" (closed)="close()" /> }
       } @else if (layout(); as l) {
         <!-- P8 : la vue se resserre jusqu'au corps minimal lisible ; au-delà, elle défile, les noms des bandes restant fixes. -->
@@ -113,6 +113,11 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           </ol>
         }
       }
+      <!-- R4 (Camille, 02/12) : ce qui vient d'être saisi n'a pas l'air validé ; dit aussi en lecture. N5 : avant les replis.
+           N4 : sur une vue sans étape, c'est le processus lui-même qui est proposé. -->
+      @if (proposed(); as n) {
+        <p class="ln-proposed-note"><span class="ln-dash" aria-hidden="true"></span>@if (!d.hasSteps) { Ce processus est proposé, non validé } @else { {{ n }} élément{{ n > 1 ? 's' : '' }} proposé{{ n > 1 ? 's' : '' }}, non validé{{ n > 1 ? 's' : '' }} }</p>
+      }
       <!-- Contrôles (EV-13, Colbert) : pour l'architecte, jamais imprimés. -->
       <!-- Repliés (Haussman, 01/12) : sur la vue de l'image, une case vide est un choix ; le contrôle ne le reproche pas en clair. -->
       @if (d.warnings?.length && !(blank() && !d.hasSteps)) {
@@ -124,10 +129,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           <ul>@for (x of d.relabels; track x) { <li>{{ x }}</li> }</ul></details>
       }
       <!-- Pied de l'image : le référentiel, qui dit s'il est un jeu de démonstration ; imprimé. -->
-      <!-- R4 (Camille, 02/12) : ce qui vient d'être saisi n'a pas l'air validé ; dit aussi en lecture. -->
-      @if (proposed(); as n) { <p class="ln-proposed-note"><span class="ln-dash" aria-hidden="true"></span>{{ n }} élément{{ n > 1 ? 's' : '' }} proposé{{ n > 1 ? 's' : '' }}, non validé{{ n > 1 ? 's' : '' }}</p> }
       @if (model()) { <p class="ln-model">{{ model() }}</p> }
-      <footer class="sl-foot sl-help no-print"><span>Étapes · qui · avec quel outil · ce qui passe · où ça casse</span><span class="sl-hint">clic sur une phase : ses étapes · <kbd>F</kbd> plein écran</span></footer>
+      <footer class="sl-foot sl-help no-print"><span>Étapes · qui · avec quel outil · ce qui passe · où ça casse</span><span class="sl-hint">@if (layout()?.phases?.length) { clic sur une phase : ses étapes · }<kbd>F</kbd> plein écran</span></footer>
     } @else if (error()) {
       <h1>Processus</h1>
       <div class="error" role="alert">{{ error() }}</div>
