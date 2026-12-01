@@ -104,8 +104,9 @@ import {
     .sd-value { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .sd-value b { font-weight: 600; overflow-wrap: anywhere; }
     .sd-x { padding: 0 6px; min-height: 0; line-height: 1.4; background: none; color: var(--muted); border: 1px solid var(--line); }
-    .sd-choose { flex-basis: 100%; }
-    .chip { font-style: normal; font-size: 12px; }
+    /* Une liste d'homonymes longue (R5) ou une marque longue (R1) se plie dans sa colonne, sans élargir la page. */
+    .sd-choose { flex-basis: 100%; width: 100%; max-width: 100%; min-width: 0; }
+    .chip { font-style: normal; font-size: 12px; white-space: normal; max-width: 100%; }
     .sd-check { display: flex; align-items: center; gap: 6px; font-weight: 700; }
     .sd-rupture { grid-column: 1 / -1; }
     .sd-rupture legend { color: var(--bad); }
