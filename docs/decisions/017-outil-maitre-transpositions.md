@@ -33,7 +33,7 @@ d'Emmett, `shared/notes/note-faits-ev12-emmett.md`) :
 | Relation à relation selon les types reliés | `RelationRule.SourceTypeKey` / `TargetTypeKey`, la plus contrainte gagne ✓ |
 | Verbe selon les types reliés | le verbe appartient au type de relation de l'outil : un verbe de plus, c'est un type de relation de plus et une règle contrainte ✓ |
 | Plusieurs concepts vers un type, aller-retour sans perte | `ArchObject.ArchimateType` garde le concept d'origine ✓ |
-| Type sans équivalent | concept de repli et marqueur `ae:type` ✓ |
+| Type sans équivalent | concept de repli et marqueur `ae.type` (ex-`ae:type`, point 8) ✓ |
 | Changer les règles sans retyper en silence | `Reclassify` avec simulation ✓ |
 | Propriété à propriété | renommage seulement (`ArchiPropertyName`) ; aucune conversion de valeur |
 | Type selon sa position ou ses relations | absent |
@@ -79,7 +79,7 @@ verrouillé ici parce qu'il vient d'Archi. Seules restent maîtrisées ailleurs 
 - des **règles de propriétés** : nom externe ↔ clé de l'outil, plus une **table de valeurs** facultative (valeur
   externe ↔ valeur de l'outil). Une valeur absente de la table passe telle quelle et figure dans les pertes. Le champ
   `PropertyDefinition.ArchiPropertyName` quitte la propriété pour cette table ;
-- le **repli** : le concept de repli, le marqueur de type (`ae:type`) et les types « non classé ».
+- le **repli** : le concept de repli, le marqueur de type (`ae.type`, point 8) et les types « non classé ».
 
 Une transposition se décrit, s'exporte et s'importe avec le métamodèle, sans code (M5). Une seconde transposition au
 format `archimate` ne demande aucune ligne de code. Un nouveau format en demande, sous la forme d'un adaptateur comme
@@ -144,6 +144,28 @@ Comme le rapprochement de la 005 :
 - **Question 1 (métamodèle modifiable par l'architecte, ou fixé par la méthode)** : le métamodèle est déjà une donnée
   modifiable par un administrateur (001). Si le PO le veut fixé, on retire le droit d'écrire les types à l'architecte,
   ce qui ne touche ni le modèle ni les transpositions.
+
+### 8. Le marqueur de type : `ae.type`, et `ae:type` reste lu (PO, 01/12)
+
+Le marqueur est **la passerelle** : une propriété posée dans Archi avec la **clé** d'un type de l'outil passe avant
+toute règle, à l'import des éléments comme des relations. C'est déjà le code (`Transcoder.ElementType`).
+
+- **Nom** : `ae.type`, avec un point comme les autres propriétés. C'est le défaut de `TypeMarkerProperty`. L'import
+  draw.io le lit déjà.
+- **Lecture des deux** : l'import reconnaît le marqueur configuré et, en plus, une liste fixe d'anciens noms
+  (`ae:type`). Aucun des deux n'est jamais gardé comme propriété. L'export n'écrit que le marqueur configuré. Un
+  fichier exporté hier se relit donc sans perte, et se réécrit au nouveau nom au prochain export.
+- **Référentiels existants** : le métamodèle enregistré porte `ae:type`. Au chargement, une valeur **égale à l'ancien
+  défaut** passe à `ae.type`. Un marqueur choisi par un administrateur n'est pas touché.
+- **Les deux noms sur un même objet, avec deux valeurs** : le marqueur configuré l'emporte, et la ligne de l'import le
+  signale.
+- **Clé inconnue** (aucun type ni type de relation de cette clé) : on n'invente pas de type. On applique les règles
+  comme sans marqueur, et la ligne de l'import nomme la clé ignorée, dans la liste des pertes du point 5. Aujourd'hui,
+  c'est silencieux.
+- **Contrôle du métamodèle** : le nom du marqueur ne peut pas être celui d'une propriété définie.
+
+Pour le point 3 : chaque transposition nommée a son marqueur, et il passe avant ses règles d'objets et de relations.
+Le marqueur n'est pas une règle de propriétés, et la table de valeurs ne s'y applique pas.
 
 ## Conséquences
 
