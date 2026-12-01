@@ -304,3 +304,5 @@ opacity: .35; transform: translateY(-50%); }
 .ln-plus.after { right: -8px; } /* dans la marge de 8 px de la grille : pas de défilement à 1920 */
 .ln-plus:hover, .ln-plus:focus-visible { opacity: 1; background: var(--accent); color: var(--sur-accent); }
 .ln-blank { margin: 24px 0; color: var(--muted); font-size: 16px; }
+/* Le nom mène à la fiche (EV-14) : réduit à son texte, il laisse le reste de la case au clic « modifier ». */
+.ln-step.editable .ln-name { align-self: center; max-width: 100%; }
