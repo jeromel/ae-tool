@@ -273,6 +273,76 @@ public sealed class CreationPlan
         return Write(input, lines, process, existingStep, leaves, phases, automatic, automaticLabel);
     }
 
+    // ------------------------------------------------------------ Collage d'une liste (tranche 1b)
+
+    /// <summary>Une liste collée, lue : les phases dans l'ordre (nom null : pas de phase), chacune avec ses étapes.</summary>
+    public sealed record PastedList(List<(string? Phase, List<string> Steps)> Phases, List<string> Problems)
+    {
+        public int StepCount => Phases.Sum(p => p.Steps.Count);
+    }
+
+    /// <summary>
+    /// Lit une liste collée (tranche 1b) : une ligne « # Phase » ouvre une phase, chaque ligne suivante est une étape. Les
+    /// puces et numéros en tête de ligne (« - », « * », « • », « 1. », « 1) ») et les lignes vides sont ignorés. Si la
+    /// liste a des phases, une étape avant la première est un problème : le processus aurait des étapes hors phase.
+    /// </summary>
+    public static PastedList ReadList(string? text)
+    {
+        var phases = new List<(string? Phase, List<string> Steps)>();
+        var problems = new List<string>();
+        var lines = (text ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var hasPhases = lines.Any(l => l.StartsWith('#'));
+        foreach (var line in lines)
+        {
+            if (line.StartsWith('#'))
+            {
+                var name = line.TrimStart('#').Trim();
+                if (name.Length == 0) { problems.Add("Une ligne « # » sans nom de phase."); continue; }
+                if (phases.Any(p => Text.Key(p.Phase) == Text.Key(name))) problems.Add($"La phase « {name} » apparaît deux fois.");
+                phases.Add((name, new List<string>()));
+                continue;
+            }
+            var step = System.Text.RegularExpressions.Regex.Replace(line, @"^([-*•–]|\d+[.)])\s*", "").Trim();
+            if (step.Length == 0) continue;
+            if (hasPhases && phases.Count == 0) { problems.Add($"« {step} » vient avant la première phase : ouvrez une phase par « # Nom » avant."); continue; }
+            if (phases.Count == 0) phases.Add((null, new List<string>()));
+            phases[^1].Steps.Add(step);
+        }
+        foreach (var p in phases.Where(p => p.Phase is not null && p.Steps.Count == 0)) problems.Add($"La phase « {p.Phase} » n'a pas d'étape.");
+        if (phases.Sum(p => p.Steps.Count) == 0) problems.Add("La liste n'a pas d'étape.");
+        return new PastedList(phases, problems);
+    }
+
+    /// <summary>
+    /// « Nouveau processus » par collage (tranche 1b) : le nom et la capacité passent par le plan comme d'habitude, puis
+    /// chaque étape est ajoutée à la suite, dans sa phase. Rien n'est écrit si une ligne est à choisir, si la liste a un
+    /// problème, ou si le nom désigne un processus existant (ses étapes s'ajoutent dans la vue, pas par collage).
+    /// </summary>
+    public (PlanResult Plan, PastedList List) PasteList(PlanInput input, string? text, bool apply)
+    {
+        var list = ReadList(text);
+        // La simulation porte la première étape : les types d'étape et de phase sont vérifiés avant toute écriture.
+        var flat = list.Phases.SelectMany(p => p.Steps.Select(s => (p.Phase, Step: s))).ToList();
+        PlanInput First(bool withStep) => new()
+        {
+            NewProcessName = input.NewProcessName, Capability = input.Capability, Choices = input.Choices,
+            Step = withStep && flat.Count > 0 ? new PlanStepInput { Name = flat[0].Step, Phase = flat[0].Phase } : null,
+        };
+        var head = Run(First(true), apply: false);
+        var problems = head.Problems.Concat(list.Problems).Distinct().ToList();
+        if (head.Lines.FirstOrDefault(l => l.Field == "processus") is { State: PlanStates.Recognized })
+            problems.Add("Ce processus existe déjà : ajoutez ses étapes dans la vue en couloirs.");
+        var blocked = problems.Count > 0 || head.Lines.Any(l => l.State == PlanStates.Choose);
+        if (!apply || blocked) return (head with { Problems = problems, Applied = false }, list);
+        var created = Run(First(true), apply: true);
+        foreach (var (phase, step) in flat.Skip(1))
+        {
+            var r = Run(new PlanInput { ProcessId = created.ProcessId, Step = new PlanStepInput { Name = step, Phase = phase } }, apply: true);
+            if (!r.Applied) throw new InvalidOperationException($"Collage : « {step} » refusé ({string.Join(" ; ", r.Problems)}).");
+        }
+        return (created with { Lines = head.Lines }, list);
+    }
+
     private static (string? Prev, string? Next) Neighbours(List<string> leaves, string? after)
     {
         if (after == "debut") return (null, leaves.FirstOrDefault());

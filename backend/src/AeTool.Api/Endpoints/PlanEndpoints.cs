@@ -25,5 +25,32 @@ public static class PlanEndpoints
             var result = new CreationPlan(repo, User(req)).Apply(input);
             return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         }));
+
+        // Tranche 1b : « Nouveau processus » par collage d'une liste (« # Phase » ouvre une phase, chaque ligne est une étape).
+        api.MapPost("/plan/collage/simulation", (Workspace ws, PasteInput input, HttpRequest req) =>
+            ws.ReadCurrent((repo, _) => Results.Ok(Paste(new CreationPlan(repo, User(req)), input, apply: false))));
+
+        api.MapPost("/plan/collage/application", (Workspace ws, PasteInput input, HttpRequest req) => ws.Write(repo =>
+        {
+            var result = Paste(new CreationPlan(repo, User(req)), input, apply: true);
+            return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
+        }));
+    }
+
+    public sealed class PasteInput
+    {
+        public string? NewProcessName { get; set; }
+        public string? Capability { get; set; }
+        public string? Text { get; set; }
+        public Dictionary<string, string> Choices { get; set; } = new();
+    }
+
+    public sealed record PastePhase(string? Name, List<string> Steps);
+    public sealed record PasteResult(PlanResult Plan, List<PastePhase> Phases, int StepCount);
+
+    private static PasteResult Paste(CreationPlan plan, PasteInput input, bool apply)
+    {
+        var (result, list) = plan.PasteList(new PlanInput { NewProcessName = input.NewProcessName, Capability = input.Capability, Choices = input.Choices }, input.Text, apply);
+        return new PasteResult(result, list.Phases.Select(p => new PastePhase(p.Phase, p.Steps)).ToList(), list.StepCount);
     }
 }

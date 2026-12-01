@@ -71,6 +71,44 @@ public static class CreationPlanTests
             True(repo.Journal.Count(j => j.Action == "Objet créé (création rapide)") == created.Count, "une entrée au journal par objet");
         });
 
+        Test("plan, tranche 1b : lire une liste collée ; « # Phase » ouvre une phase, puces et numéros ignorés, problèmes dits", () =>
+        {
+            var l = CreationPlan.ReadList("# Réception\r\n- Recevoir la demande\n2) Contrôler les pièces\n\n#  Instruction \n• Instruire\n* Décider\n");
+            Equal("Réception:Recevoir la demande|Contrôler les pièces / Instruction:Instruire|Décider",
+                string.Join(" / ", l.Phases.Select(p => $"{p.Phase}:{string.Join("|", p.Steps)}")), "phases et étapes");
+            Equal(0, l.Problems.Count, "sans problème");
+            var flat = CreationPlan.ReadList("1. A\n2. B");
+            True(flat.Phases.Count == 1 && flat.Phases[0].Phase is null && flat.StepCount == 2, "sans phase : une liste d'étapes");
+            Equal(1, CreationPlan.ReadList("A\n# P\nB").Problems.Count, "étape avant la première phase");
+            Equal(1, CreationPlan.ReadList("# P\nA\n# Q").Problems.Count, "phase sans étape");
+            Equal(1, CreationPlan.ReadList("# P\nA\n# p\nB").Problems.Count, "phase en double");
+            Equal(1, CreationPlan.ReadList("  \n").Problems.Count, "liste vide");
+        });
+
+        Test("plan, tranche 1b : coller une liste crée le processus, ses phases et ses étapes dans l'ordre, en une fois ; la simulation n'écrit rien", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var input = new PlanInput { NewProcessName = "Instruire un permis", Capability = "Urbanisme" };
+            const string text = "# Réception\nRecevoir la demande\nContrôler les pièces\n# Instruction\nInstruire\nDécider";
+            var (sim, list) = plan.PasteList(input, text, apply: false);
+            True(!sim.Applied && sim.Problems.Count == 0 && list.StepCount == 4, "simulé");
+            Equal(0, repo.Objects.Count, "rien d'écrit");
+            var (done, _) = plan.PasteList(input, text, apply: true);
+            True(done.Applied && done.ProcessId is not null, "appliqué");
+            var grid = new StepGrid(repo).Process(done.ProcessId!)!;
+            Equal("Réception:Recevoir la demande,Contrôler les pièces / Instruction:Instruire,Décider",
+                string.Join(" / ", grid.Columns.Select(c => $"{c.Name}:{string.Join(",", c.Steps.Select(s => s.Name))}")), "phases et étapes dans l'ordre");
+            True(grid.Columns.All(c => c.Proposed && c.Steps.All(s => s.Proposed)), "tout est « Proposé »");
+            var (again, _) = plan.PasteList(input, text, apply: true);
+            True(!again.Applied && again.Problems.Any(p => p.Contains("existe déjà")), "un processus existant ne se recolle pas");
+            var before = repo.Objects.Count;
+            var (bad, _) = plan.PasteList(new PlanInput { NewProcessName = "Autre" }, "A\n# P", apply: true);
+            True(!bad.Applied && repo.Objects.Count == before, "une liste à problème n'écrit rien");
+            var (flat, _) = plan.PasteList(new PlanInput { NewProcessName = "Sans phase" }, "- Un\n- Deux\n- Trois", apply: true);
+            Equal("Un,Deux,Trois", string.Join(",", Leaves(repo, flat.ProcessId!).Select(c => c.Name)), "sans phase, dans l'ordre");
+        });
+
         Test("plan : « Nouveau processus » sans étape, puis la première étape : elle n'est pas enchaînée au processus lui-même", () =>
         {
             var repo = new Repository();
