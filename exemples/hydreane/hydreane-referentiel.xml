@@ -1247,7 +1247,7 @@
     </element>
     <element identifier="id-477097e44fed5cccb5a4a8f655e2338b" xsi:type="ApplicationComponent">
       <name xml:lang="fr">HYDROVISION</name>
-      <documentation xml:lang="fr">Supervision et contrôle-commande de l'eau potable : usines, réservoirs et stations de pompage.</documentation>
+      <documentation xml:lang="fr">Instance eau potable : supervision et contrôle-commande des usines, réservoirs et stations de pompage.</documentation>
       <properties>
         <property propertyDefinitionRef="propid-7">
           <value xml:lang="fr">Active</value>
@@ -1263,6 +1263,9 @@
         </property>
         <property propertyDefinitionRef="propid-18">
           <value xml:lang="fr">APP-006</value>
+        </property>
+        <property propertyDefinitionRef="propid-34">
+          <value xml:lang="fr">HYDROVISION eau potable</value>
         </property>
       </properties>
     </element>
@@ -3575,6 +3578,9 @@ Clôture et conservation</value>
         </property>
         <property propertyDefinitionRef="propid-1">
           <value xml:lang="fr">PurchasedSoftware</value>
+        </property>
+        <property propertyDefinitionRef="propid-34">
+          <value xml:lang="fr">HYDROVISION</value>
         </property>
       </properties>
     </element>
@@ -10087,6 +10093,9 @@ Motifs récurrents</value>
     </propertyDefinition>
     <propertyDefinition identifier="propid-33" type="string">
       <name xml:lang="fr">rupture.nature</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-34" type="string">
+      <name xml:lang="fr">ae.alias</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

@@ -260,6 +260,13 @@ public static class ExampleDatasetTests
             var prod = g.Process(repo.ActiveObjects.Single(o => o.Name == "Produire et traiter l'eau").Id)!;
             True(prod.Columns[1].Layers[StepGrid.Servers].All(h => h.Name != "Automates de la station de Valrive"), "l'eau potable ne tourne plus sur la station");
             True(!repo.ActiveObjects.Single(o => o.Name == "HYDROVISION").Documentation!.Contains("épuration"), "HYDROVISION : l'eau potable seule");
+            // Gardes de Colbert (09463ee) et demande de Haussman : autres noms (décision 010), pas d'identifiant d'urbanisation ni de code
+            // catalogue copiés sur l'assainissement, sinon le classeur rattacherait sa ligne au premier objet trouvé.
+            var potable = repo.ActiveObjects.Single(o => o.Name == "HYDROVISION");
+            var ass = repo.ActiveObjects.Single(o => o.Name == "HYDROVISION assainissement");
+            Equal("HYDROVISION eau potable|HYDROVISION", $"{potable.Get("ae.alias")}|{ass.Get("ae.alias")}", "autres noms des deux instances");
+            True(potable.Documentation!.StartsWith("Instance eau potable"), "la description dit l'instance");
+            True(ass.Get("urbanisation.id") is null && ass.Get(CatalogueModel.Code) is null, "l'assainissement ne porte ni l'identifiant d'urbanisation ni le code catalogue");
         });
         Test("jeu Hydréane, EV-13 : carte de phase, le mot de la relation s'il est le seul de la phase, sinon le nom (Colbert, 62727bf)", () =>
         {
