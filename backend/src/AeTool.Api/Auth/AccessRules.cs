@@ -34,6 +34,9 @@ public static class AccessRules
         if (IsUnder(p, "/api/diagrams")) return Roles.Contributor;
         // Scénarios et étapes : saisis par les chefs de projet et les architectes, dès le rôle contributeur.
         if (IsUnder(p, "/api/scenarios")) return Roles.Contributor;
+        // Plan de création (lot 3) : ajouter ou modifier une étape, créer un processus ; les objets créés partent en validation.
+        // La simulation (POST) n'écrit rien, mais elle se réserve aussi aux contributeurs.
+        if (IsUnder(p, "/api/plan")) return Roles.Contributor;
         // Métamodèle, imports et tout chemin d'écriture inconnu : refus par défaut, administrateur seulement.
         return Roles.Administrator;
     }

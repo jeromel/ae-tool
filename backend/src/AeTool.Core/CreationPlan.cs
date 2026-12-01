@@ -162,6 +162,20 @@ public sealed class CreationPlan
     private Relationship? Sequence(string from, string to) =>
         _repo.ActiveRelationships.FirstOrDefault(r => r.SourceId == from && r.TargetId == to && IsRel(r.TypeKey, Roles.Sequence));
 
+    // ------------------------------------------------------------ Complétion
+
+    /// <summary>Complétion d'une case : les objets du bon rôle dont le nom ou un autre nom contient le texte tapé.</summary>
+    public List<PlanCandidate> Suggest(string field, string? typed, int max = 12)
+    {
+        if (!ConceptOfField.ContainsKey(field)) return new();
+        var k = Text.Key(typed);
+        return _repo.ActiveObjects.Where(o => Fits(o, field))
+            .Select(o => (o, rank: k.Length == 0 ? 2 : Text.Key(o.Name).StartsWith(k) ? 0 : Text.Key(o.Name).Contains(k) ? 1
+                : Aliases(o).Any(a => Text.Key(a).Contains(k)) ? 2 : -1))
+            .Where(x => x.rank >= 0).OrderBy(x => x.rank).ThenBy(x => x.o.Name, Text.Order).Take(max)
+            .Select(x => new PlanCandidate(x.o.Id, x.o.Name, x.o.TypeKey)).ToList();
+    }
+
     // ------------------------------------------------------------ Simulation et application
 
     public PlanResult Simulate(PlanInput input) => Run(input, apply: false);

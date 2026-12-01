@@ -54,6 +54,7 @@ public static class AppHost
         EditingEndpoints.Map(api);
         ValidationEndpoints.Map(api);
         ChainEndpoints.Map(api);
+        PlanEndpoints.Map(api);
         ViewEndpoints.Map(api);
         AnalysisEndpoints.Map(api);
         SpaceEndpoints.Map(api);

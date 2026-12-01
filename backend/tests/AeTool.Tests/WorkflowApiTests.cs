@@ -368,6 +368,29 @@ public static class WorkflowApiTests
             True(File.ReadAllBytes(referentiel).SequenceEqual(bytesBefore), "référentiel intact");
             True(File.ReadAllText(journal).Contains("\"TargetKind\":\"compte\""), "nature « compte »");
         });
+        Test("API plan de création (lot 3) : un lecteur ne peut pas ; un contributeur simule, applique, complète ; « à choisir » refusé", () =>
+        {
+            using var rig = new Rig();
+            var input = new { newProcessName = "Traiter une demande", step = new { name = "Recevoir", roles = new[] { "Accueil" }, tool = "GESTDEM", writes = new[] { "Demande" } } };
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/simulation", input).StatusCode, "lecteur refusé");
+            var sim = Client.Json(rig.Contributor.Post("/api/plan/simulation", input));
+            Equal(false, sim.GetProperty("applied").GetBoolean(), "simulation");
+            Equal(4, sim.GetProperty("new").GetInt32(), "quatre nouveaux");
+            var applied = rig.Contributor.Post("/api/plan/application", input);
+            Equal(HttpStatusCode.OK, applied.StatusCode, "appliqué");
+            var processId = Client.Json(applied).GetProperty("processId").GetString();
+            var view = rig.Contributor.GetJson($"/api/processus/{processId}");
+            Equal("Recevoir", view.GetProperty("columns")[0].GetProperty("name").GetString(), "l'étape est dans la vue");
+            var completion = rig.Contributor.GetJson("/api/plan/completion?champ=role&q=acc");
+            Equal("Accueil", completion[0].GetProperty("name").GetString(), "complétion");
+            // Deux rôles du même nom : « à choisir », l'application est refusée (422) et rien n'est écrit.
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "B", roles = new[] { "Doublon" } } }).StatusCode, "premier Doublon");
+            var roleType = rig.Contributor.GetJson("/api/plan/completion?champ=role&q=doublon")[0].GetProperty("typeKey").GetString();
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/objects", new { typeKey = roleType, name = "Doublon" }).StatusCode, "second Doublon");
+            var refused = rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "C", roles = new[] { "Doublon" } } });
+            Equal((HttpStatusCode)422, refused.StatusCode, "à choisir : refusé");
+            Equal(2, rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").GetArrayLength(), "rien d'écrit");
+        });
     }
 
     private static int Repository_CurrentVersion => AeTool.Core.Repository.CurrentSchemaVersion;
