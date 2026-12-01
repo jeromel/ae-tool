@@ -326,11 +326,66 @@ public static class TranscodingTests
             Equal("mon.marqueur", Load("mon.marqueur").Metamodel.Transcoding.TypeMarkerProperty, "choix de l'administrateur gardé");
             Equal("ae.type", new Repository().Metamodel.Transcoding.TypeMarkerProperty, "nouveau défaut");
         });
+        Test("marqueur posé après coup : un marqueur connu et différent reclasse, avec une ligne ; son absence ne défait rien", () =>
+        {
+            var repo = Import(WithMetamodel(WithZone()), Xml(Marked("n1", "Node") + Marked("a1", "ApplicationComponent"),
+                MarkedRel("r1", "Serving", "n1", "a1"), MarkerDefs), out _);
+            Equal("noeud", repo.Objects["n1"].TypeKey, "premier import par les règles");
+            Import(repo, Xml(Marked("n1", "Node", ("pn", "zone-ot")) + Marked("a1", "ApplicationComponent"),
+                MarkedRel("r1", "Serving", "n1", "a1", ("pn", "realisation")), MarkerDefs), out var report);
+            Equal("zone-ot", repo.Objects["n1"].TypeKey, "objet reclassé par le marqueur");
+            Equal("realisation", repo.Relationships["r1"].TypeKey, "relation reclassée par le marqueur");
+            var lines = report.Anomalies.Where(a => a.Code == "reclasse-par-marqueur").ToList();
+            True(lines.Any(a => a.Ref == "n1" && a.Message.Contains("de « Serveur » en « Zone OT »")), "ligne « reclassé de X en Y » pour l'objet : " + string.Join(" | ", lines.Select(l => l.Message)));
+            True(lines.Any(a => a.Ref == "r1"), "ligne pour la relation");
+            Import(repo, Xml(Marked("n1", "Node") + Marked("a1", "ApplicationComponent"), MarkedRel("r1", "Serving", "n1", "a1"), MarkerDefs), out var again);
+            Equal("zone-ot", repo.Objects["n1"].TypeKey, "sans marqueur, le type reste");
+            Equal("realisation", repo.Relationships["r1"].TypeKey, "sans marqueur, le type de relation reste");
+            True(!again.Anomalies.Any(a => a.Code == "reclasse-par-marqueur"), "rien n'est annoncé sans marqueur");
+            Import(repo, Xml(Marked("n1", "Node", ("pn", "zone-ot")) + Marked("a1", "ApplicationComponent"), "", MarkerDefs), out var same);
+            True(!same.Anomalies.Any(a => a.Code == "reclasse-par-marqueur"), "même type : rien n'est annoncé");
+        });
+        Test("export : concept d'origine gardé, marqueur seulement s'il le faut ; tout export se réimporte au même type", () =>
+        {
+            var repo = Import(WithMetamodel(WithZone()), Xml(
+                Marked("n1", "Node", ("pn", "zone-ot")) + Marked("n2", "Node") + Marked("a1", "ApplicationComponent"),
+                MarkedRel("r1", "Serving", "n1", "a1", ("pn", "realisation")) + MarkedRel("r2", "Serving", "n2", "a1"), MarkerDefs), out _);
+            repo.Objects["n2"].TypeKey = "application"; // retypé à la main dans l'outil
+            var doc = XDocument.Parse(ArchimateExchange.Export(repo).ToString());
+            Equal("Node", ConceptOf(doc, "n1"), "élément marqué : concept d'origine");
+            Equal("Node", ConceptOf(doc, "n2"), "élément retypé à la main : concept d'origine");
+            var r1 = doc.Descendants().First(e => e.Name.LocalName == "relationship" && (string?)e.Attribute("identifier") == "r1");
+            Equal("Serving", r1.Attributes().First(a => a.Name.LocalName == "type").Value, "relation marquée : concept d'origine");
+            True(r1.ToString().Contains("realisation"), "la relation porte le marqueur");
+            var r2 = doc.Descendants().First(e => e.Name.LocalName == "relationship" && (string?)e.Attribute("identifier") == "r2");
+            True(!r2.ToString().Contains("propertyDefinitionRef"), "relation donnée par les règles : pas de marqueur");
+            var a1 = doc.Descendants().First(e => e.Name.LocalName == "element" && (string?)e.Attribute("identifier") == "a1");
+            True(!a1.ToString().Contains("propertyDefinitionRef"), "élément donné par les règles : pas de marqueur");
+            var copy = Import(WithMetamodel(WithZone()), doc.ToString(), out _);
+            foreach (var o in repo.Objects.Values) Equal(o.TypeKey, copy.Objects[o.Id].TypeKey, $"type de {o.Id} au réimport");
+            foreach (var r in repo.Relationships.Values) Equal(r.TypeKey, copy.Relationships[r.Id].TypeKey, $"type de {r.Id} au réimport");
+        });
+        Test("invariant sur Hydréane enrichi : tout export se réimporte au même type, éléments et relations", () =>
+        {
+            var dir = ExampleDatasetTests.Locate();
+            if (dir is null) return;
+            var repo = new Repository();
+            using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, repo);
+            using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel-urbanisation.xlsx"))) UrbaImporter.Import(s, repo);
+            var xml = ArchimateExchange.Export(repo).ToString();
+            var copy = new Repository { Metamodel = JsonSerializer.Deserialize<Metamodel>(JsonSerializer.Serialize(repo.Metamodel))! };
+            ArchimateExchange.Import(Fixtures.Stream(xml), copy);
+            var objects = repo.ActiveObjects.Where(o => copy.Objects.ContainsKey(o.Id) && copy.Objects[o.Id].TypeKey != o.TypeKey).Select(o => $"{o.Name} {o.TypeKey}→{copy.Objects[o.Id].TypeKey}").ToList();
+            var relations = repo.ActiveRelationships.Where(r => copy.Relationships.ContainsKey(r.Id) && copy.Relationships[r.Id].TypeKey != r.TypeKey).Select(r => $"{r.Id} {r.TypeKey}→{copy.Relationships[r.Id].TypeKey}").ToList();
+            Equal("", string.Join(" ; ", objects.Take(5)), "objets retypés au réimport");
+            Equal("", string.Join(" ; ", relations.Take(5)), "relations retypées au réimport");
+            Equal(repo.ActiveObjects.Count(), copy.ActiveObjects.Count(), "objets");
+        });
         Test("contrôle : le marqueur ne peut pas porter le nom d'une propriété définie", () =>
         {
             var m = Metamodel.Default();
             m.PropertyDefinitions.Add(new PropertyDefinition { Key = "ae.type", Label = "Type AE" });
-            True(Transcoder.Errors(m, m.Transcoding).Any(f => f.Code == "marqueur-propriete"), "nom de propriété refusé");
+            True(Transcoder.Errors(m, m.Transcoding).Any(f => f.Code == "marqueur-propriete" && f.Message.Contains("supprimez la propriété « ae.type » ou renommez le marqueur")), "nom de propriété refusé, avec la sortie");
             m.PropertyDefinitions.RemoveAll(p => p.Key == "ae.type");
             m.PropertyDefinitions.Add(new PropertyDefinition { Key = "autre", Label = "Autre", ArchiName = "ae.type" });
             True(Transcoder.Errors(m, m.Transcoding).Any(f => f.Code == "marqueur-propriete"), "nom Archi d'une propriété refusé");

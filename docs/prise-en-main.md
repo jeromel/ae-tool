@@ -166,12 +166,16 @@ Ce que fait la matrice ensuite :
   et il est réécrit en `ae.type` au prochain export. Une clé qui ne désigne aucun type est ignorée, et le rapport
   d'import la nomme (« marqueur inconnu ») ; deux marqueurs aux valeurs différentes sont signalés, et `ae.type`
   l'emporte.
-- **À l'export**, un objet venu d'Archi ressort avec son concept d'origine : l'aller-retour ne perd rien. Un objet créé
-  dans l'outil sort avec le concept de la règle principale de son type.
+- **À l'export**, un objet ou une relation venu d'Archi ressort avec son concept d'origine, même si son type a changé
+  dans l'outil : l'aller-retour ne perd rien. Un objet créé dans l'outil sort avec le concept de la règle principale de
+  son type. La propriété `ae.type` n'est écrite que si les règles ne redonneraient pas le type : tout export se
+  réimporte au même type.
 - **Un type sans équivalent ArchiMate** (« Contrat », « Site industriel »…) n'a pas besoin de règle : il est exporté
   dans le concept de repli (`Grouping`) avec la propriété `ae.type`, et retrouve son type au réimport.
 - **Changer le type d'un objet à la main** est permis, y compris pour un objet venu d'Archi : le choix survit aux
-  réimports tant que son concept ArchiMate ne change pas dans Archi.
+  réimports tant que son concept ArchiMate ne change pas dans Archi. Inversement, poser `ae.type` dans Archi sur un
+  élément déjà importé le reclasse au réimport, et le rapport l'annonce (« reclassé de X en Y ») ; retirer ensuite la
+  propriété ne défait pas ce type.
 
 Le bandeau en tête de l'onglet résume l'état de la matrice : concepts transcodés, types sans règle, anomalies.
 

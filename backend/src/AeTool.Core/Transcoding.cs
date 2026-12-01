@@ -180,6 +180,14 @@ public sealed class Transcoder
     public TypeChoice ElementType(string archimateType, IReadOnlyList<ArchiProperty> props)
     {
         if (MarkerValue(props) is { } marked && _m.Type(marked) is not null) return new TypeChoice(marked, true);
+        return RuleElementChoice(archimateType, props);
+    }
+
+    /// <summary>Type donné par les seules règles, sans le marqueur.</summary>
+    private string RuleElementType(string archimateType, IReadOnlyList<ArchiProperty> props) => RuleElementChoice(archimateType, props).TypeKey;
+
+    private TypeChoice RuleElementChoice(string archimateType, IReadOnlyList<ArchiProperty> props)
+    {
         var candidates = Rules.Elements.Where(r => r.ArchimateType == archimateType).ToList();
         var rule = candidates.FirstOrDefault(r => r.Conditional && Matches(r, props)) ?? candidates.FirstOrDefault(r => !r.Conditional);
         return rule is null ? new TypeChoice(Rules.UnmappedTypeKey, false) : new TypeChoice(rule.TypeKey, true);
@@ -189,6 +197,14 @@ public sealed class Transcoder
     public TypeChoice RelationType(string archimateType, IReadOnlyList<ArchiProperty> props, string? sourceType, string? targetType)
     {
         if (MarkerValue(props) is { } marked && _m.RelType(marked) is not null) return new TypeChoice(marked, true);
+        return RuleRelationChoice(archimateType, props, sourceType, targetType);
+    }
+
+    private string RuleRelationType(string archimateType, IReadOnlyList<ArchiProperty> props, string? sourceType, string? targetType) =>
+        RuleRelationChoice(archimateType, props, sourceType, targetType).TypeKey;
+
+    private TypeChoice RuleRelationChoice(string archimateType, IReadOnlyList<ArchiProperty> props, string? sourceType, string? targetType)
+    {
         var rule = Rules.Relations
             .Where(r => r.ArchimateType == archimateType
                         && (string.IsNullOrEmpty(r.SourceTypeKey) || r.SourceTypeKey == sourceType)
@@ -223,28 +239,41 @@ public sealed class Transcoder
     // ------------------------------------------------------------ Export
 
     /// <summary>Concept d'export d'un objet : son concept d'origine si une règle le permet, sinon la règle principale, sinon le repli.</summary>
+    /// <summary>
+    /// Concept et propriété ajoutée pour exporter un objet (ADR 017, point 8). Le concept est le concept d'origine quand
+    /// l'objet en a un, sinon celui de la règle principale de son type, sinon le repli. Le marqueur n'est écrit que si
+    /// les règles, appliquées à ce concept et à ces propriétés, ne redonneraient pas le type : tout export se réimporte
+    /// au même type.
+    /// </summary>
     public ExportChoice ExportElement(ArchObject o)
     {
         var rules = Rules.Elements.Where(r => r.TypeKey == o.TypeKey).ToList();
-        var rule = string.IsNullOrEmpty(o.ArchimateType) ? null : rules.FirstOrDefault(r => r.ArchimateType == o.ArchimateType);
-        // Un objet « non classé » garde son concept standard d'origine : sans cela l'aller-retour le perdrait.
-        if (rule is null && o.TypeKey == Rules.UnmappedTypeKey && rules.Count == 0 && Archimate.IsElement(o.ArchimateType))
-            return new ExportChoice(o.ArchimateType!, null);
-        rule ??= rules.FirstOrDefault(r => r.Principal) ?? rules.FirstOrDefault();
-        if (rule is null) return new ExportChoice(Rules.FallbackElementType, new ArchiProperty(Rules.TypeMarkerProperty, o.TypeKey));
-        return new ExportChoice(rule.ArchimateType, rule.Conditional ? new ArchiProperty(rule.WhenProperty!, rule.WhenValue) : null);
+        var concept = Archimate.IsElement(o.ArchimateType) ? o.ArchimateType!
+            : (rules.FirstOrDefault(r => r.Principal) ?? rules.FirstOrDefault())?.ArchimateType ?? Rules.FallbackElementType;
+        if (RuleElementType(concept, ArchiProperties(o.Properties)) == o.TypeKey) return new ExportChoice(concept, null);
+        // Une règle conditionnelle du type pour ce concept : son discriminant suffit, sans marqueur.
+        foreach (var rule in rules.Where(r => r.ArchimateType == concept && r.Conditional))
+        {
+            var discriminant = new ArchiProperty(rule.WhenProperty!, rule.WhenValue);
+            if (RuleElementType(concept, ArchiProperties(o.Properties, discriminant)) == o.TypeKey) return new ExportChoice(concept, discriminant);
+        }
+        return new ExportChoice(concept, new ArchiProperty(Rules.TypeMarkerProperty, o.TypeKey));
     }
 
-    public ExportChoice ExportRelation(Relationship r)
+    /// <summary>
+    /// Même règle pour une relation ; <paramref name="repo"/> donne le type des extrémités, que les règles de relation
+    /// peuvent contraindre.
+    /// </summary>
+    public ExportChoice ExportRelation(Relationship r, Repository? repo = null)
     {
         var rules = Rules.Relations.Where(x => x.TypeKey == r.TypeKey).ToList();
-        var rule = string.IsNullOrEmpty(r.ArchimateType) ? null : rules.FirstOrDefault(x => x.ArchimateType == r.ArchimateType);
-        if (rule is null && r.TypeKey == Rules.UnmappedRelationTypeKey && rules.Count == 0 && Archimate.IsRelationship(r.ArchimateType))
-            return new ExportChoice(r.ArchimateType!, null);
-        rule ??= rules.FirstOrDefault(x => x.Principal) ?? rules.FirstOrDefault();
-        return rule is null
-            ? new ExportChoice(Rules.FallbackRelationType, new ArchiProperty(Rules.TypeMarkerProperty, r.TypeKey))
-            : new ExportChoice(rule.ArchimateType, null);
+        var concept = Archimate.IsRelationship(r.ArchimateType) ? r.ArchimateType!
+            : (rules.FirstOrDefault(x => x.Principal) ?? rules.FirstOrDefault())?.ArchimateType ?? Rules.FallbackRelationType;
+        var source = repo?.Objects.GetValueOrDefault(r.SourceId)?.TypeKey;
+        var target = repo?.Objects.GetValueOrDefault(r.TargetId)?.TypeKey;
+        return RuleRelationType(concept, ArchiProperties(r.Properties), source, target) == r.TypeKey
+            ? new ExportChoice(concept, null)
+            : new ExportChoice(concept, new ArchiProperty(Rules.TypeMarkerProperty, r.TypeKey));
     }
 
     // ------------------------------------------------------------ Réapplication
@@ -320,7 +349,7 @@ public sealed class Transcoder
         if (!Archimate.IsRelationship(t.FallbackRelationType)) Error("concept-hors-standard", $"Concept de relation de repli invalide : « {t.FallbackRelationType} ».", t.FallbackRelationType);
         if (string.IsNullOrWhiteSpace(t.TypeMarkerProperty)) Error("marqueur-absent", "Le nom de la propriété marqueur est obligatoire.", "TypeMarkerProperty");
         else if (m.PropertyDefinitions.FirstOrDefault(p => p.Key == t.TypeMarkerProperty || p.ArchiPropertyName == t.TypeMarkerProperty) is { } clash)
-            Error("marqueur-propriete", $"Le marqueur « {t.TypeMarkerProperty} » porte le nom de la propriété « {clash.Label ?? clash.Key} » : choisissez un autre nom.", "TypeMarkerProperty");
+            Error("marqueur-propriete", $"Le marqueur « {t.TypeMarkerProperty} » porte le nom de la propriété « {clash.Label ?? clash.Key} » : supprimez la propriété « {clash.Key} » ou renommez le marqueur.", "TypeMarkerProperty");
         if (m.Type(t.UnmappedTypeKey) is null && m.ObjectTypes.Count > 0 && t.UnmappedTypeKey != "autre")
             Error("regle-type-inconnu", $"Type des concepts sans règle inconnu : « {t.UnmappedTypeKey} ».", t.UnmappedTypeKey);
         if (m.RelType(t.UnmappedRelationTypeKey) is null && m.RelationshipTypes.Count > 0 && t.UnmappedRelationTypeKey != "association")
