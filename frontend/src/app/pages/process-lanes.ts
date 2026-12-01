@@ -37,6 +37,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       </header>
 
       @if (layout(); as l) {
+        <!-- P8 : la vue se resserre jusqu'au corps minimal lisible ; au-delà, elle défile, les noms des bandes restant fixes. -->
+        <div class="ln-scroll" tabindex="0" role="region" [attr.aria-label]="'Couloirs du processus ' + d.name + ', défilement horizontal'">
         <div class="ln-grid" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'">
           @if (l.phases.length) {
             <div class="ln-lab ln-lab-ph" style="grid-row: 1" aria-hidden="true"></div>
@@ -81,6 +83,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
             }
           }
         </div>
+        </div>
         @if (ruptures().length) {
           <ol class="ln-reasons">
             @for (s of ruptures(); track s.column.id) { <li><b>{{ rupture(s.rupture!).title }} · {{ s.rupture!.rupture }}</b> : {{ s.rupture!.reason ?? 'raison non renseignée' }}</li> }
@@ -104,24 +107,36 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
     }
   `,
   styles: `
-    :host { display: block; --lab: calc(118px * var(--e)); }
+    :host { display: block; --lab: calc(118px * var(--e));
+      /* P8, seuil provisoire (Camille le fixera) : corps de 12 px dans les cases, 11 px pour les tâches, colonnes de 120 px. */
+      --fmin: 12px; --fmin-t: 11px; --cmin: 120px; }
     .ln-title { font-size: calc(46px * var(--e)); }
-    .ln-grid { display: grid; grid-template-columns: var(--lab) repeat(var(--n), minmax(0, 1fr)); column-gap: calc(8px * var(--e)); row-gap: calc(10px * var(--e));
+    .ln-grid { display: grid; grid-template-columns: var(--lab) repeat(var(--n), minmax(var(--cmin), 1fr)); column-gap: calc(8px * var(--e)); row-gap: calc(10px * var(--e));
       position: relative; }
+    .ln-scroll { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 4px; }
+    /* La grille a la largeur de ses colonnes : sans cela, les noms collants s'arrêteraient au bord de l'écran. */
+    .ln-scroll > .ln-grid { min-width: calc(var(--lab) + var(--n) * (var(--cmin) + 8px * var(--e))); box-sizing: border-box;
+      /* La pointe de la dernière flèche de données reste dans la grille : pas de défilement pour quelques pixels. */
+      padding-right: 8px; }
+    .ln-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .ln-lab { display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 10px; background: var(--ink); color: var(--card);
-      font-family: var(--display); font-weight: 900; font-size: calc(17px * var(--e)); text-align: center; grid-column: 1; }
-    .ln-lab-ph { background: none; }
+      font-family: var(--display); font-weight: 900; font-size: calc(17px * var(--e)); text-align: center;
+      /* Collant : un élément collant ne sort pas de sa zone de grille ; le nom couvre donc toute sa ligne, sur la largeur
+         de la première colonne, et reste à gauche quand les étapes défilent. */
+      grid-column: 1 / -1; justify-self: start; width: var(--lab); box-sizing: border-box;
+      position: sticky; left: 0; z-index: 3; box-shadow: calc(8px * var(--e)) 0 0 var(--bg); }
+    .ln-lab-ph { background: var(--bg); box-shadow: none; }
     .ln-phase { display: flex; align-items: center; min-width: 0; min-height: calc(64px * var(--e)); container-type: inline-size;
       padding: 6px calc(16px * var(--e)) 6px calc(16px * var(--e));
       background: var(--trait, var(--accent)); color: var(--sur, #fff); text-decoration: none; font-family: var(--display); font-weight: 900;
       line-height: 1.1; clip-path: polygon(0 0, calc(100% - 26px * var(--e)) 0, 100% 50%, calc(100% - 26px * var(--e)) 100%, 0 100%, calc(20px * var(--e)) 50%);
       print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .ln-pin { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .ln-pname { min-width: 0; font-size: min(calc(21px * var(--e)), 7cqi); hyphens: auto; }
+    .ln-pname { min-width: 0; font-size: max(var(--fmin), min(calc(21px * var(--e)), 7cqi)); hyphens: auto; }
     /* Phase d'une seule étape (13 colonnes à 1920) : le numéro au-dessus du nom, qui garde la place. */
     @container (max-width: 220px) {
       .ln-pin { flex-direction: column; gap: 3px; text-align: center; }
-      .ln-pname { font-size: min(calc(18px * var(--e)), 17cqi); hyphens: none; }
+      .ln-pname { font-size: max(var(--fmin), min(calc(18px * var(--e)), 17cqi)); hyphens: none; }
     }
     .ln-pnum { display: grid; place-items: center; flex: none; width: calc(32px * var(--e)); height: calc(32px * var(--e)); border-radius: 999px; background: var(--card);
       color: var(--trait, var(--accent)); font-size: calc(18px * var(--e)); }
@@ -131,11 +146,11 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
     .ln-num { display: grid; place-items: center; align-self: center; width: calc(28px * var(--e)); height: calc(28px * var(--e)); border-radius: 999px;
       background: var(--trait, var(--accent)); color: var(--card); font-weight: 900; font-size: calc(15px * var(--e)); }
     .ln-name { color: var(--ink); text-decoration: none; text-align: center; font-family: var(--display); font-weight: 900; line-height: 1.12;
-      font-size: min(calc(18px * var(--e)), 13cqi); hyphens: manual; overflow-wrap: break-word; }
-    .ln-tasks { margin: 4px 0 0; padding-left: 1.05em; color: var(--ink); font-size: min(calc(15px * var(--e)), 11.5cqi); line-height: 1.25; }
+      font-size: max(var(--fmin), min(calc(18px * var(--e)), 13cqi)); hyphens: manual; overflow-wrap: break-word; }
+    .ln-tasks { margin: 4px 0 0; padding-left: 1.05em; color: var(--ink); font-size: max(var(--fmin-t), min(calc(15px * var(--e)), 11.5cqi)); line-height: 1.25; }
     .ln-tasks li { margin: 2px 0; }
     .ln-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: calc(60px * var(--e));
-      padding: 6px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-align: center; font-size: calc(14px * var(--e)); line-height: 1.2; }
+      padding: 6px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-align: center; font-size: max(var(--fmin), calc(14px * var(--e))); line-height: 1.2; }
     .ln-cell a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
     .ln-cell a:hover, .ln-name:hover { text-decoration: underline; }
     .ln-tool { background: var(--app-fond); border-color: transparent; font-family: var(--display); }
@@ -160,7 +175,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
     /* Le trait passe devant les cases de toutes les bandes et descend jusqu'à l'éclair. */
     .ln-cut { position: relative; z-index: 2; justify-self: start; width: 0; margin-left: calc(-4px * var(--e) - 1px); margin-bottom: calc(-14px * var(--e));
       border-left: 3px solid var(--bad); pointer-events: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-    .ln-cut-label { display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--bad); font-size: calc(14px * var(--e));
+    .ln-cut-label { display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--bad); font-size: max(var(--fmin), calc(14px * var(--e)));
       line-height: 1.2; cursor: help; }
     .ln-cut-label b { font-weight: 900; }
     .ln-bolt { width: calc(16px * var(--e)); height: calc(24px * var(--e)); background: var(--bad);
@@ -168,13 +183,13 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
     .ln-reasons { margin: calc(14px * var(--e)) 0 0; padding-left: 1.2em; color: var(--ink); font-size: calc(15px * var(--e)); columns: 2; column-gap: 32px; }
     .ln-reasons li { margin: 3px 0; break-inside: avoid; }
     @media print {
-      :host { --e: .6; }
+      /* L'impression garde le resserrement sur une page : pas de plancher ni de défilement (seuil d'impression : Camille). */
+      :host { --e: .6; --fmin: 0px; --fmin-t: 0px; --cmin: 0px; }
+      .ln-scroll { overflow: visible; }
+      .ln-lab { position: static; box-shadow: none; }
       .ln-grid { column-gap: 4px; row-gap: 5px; }
       .ln-cell, .ln-step { padding: 4px; }
       .ln-reasons { margin-top: 6px; }
-    }
-    @media screen and (max-width: 760px) {
-      .ln-grid { overflow-x: auto; grid-template-columns: var(--lab) repeat(var(--n), minmax(120px, 1fr)); }
     }
   `,
 })
