@@ -112,10 +112,10 @@ public static class ArchimateExchange
             var concept = (string?)el.Attribute(Xsi + "type") ?? "";
             var raw = ReadProperties(el, propertyNames, report, id);
             repo.Objects.TryGetValue(id, out var existing);
-            var typeKey = ChooseObjectType(repo, report, transcoder, existing, concept, raw, id);
+            var (typeKey, origin) = ChooseObjectType(repo, report, transcoder, existing, concept, raw, id);
             var incoming = new ArchObject
             {
-                Id = id, TypeKey = typeKey, ArchimateType = concept, Name = Text(el.Element(A + "name")) ?? "",
+                Id = id, TypeKey = typeKey, TypeOrigin = origin, ArchimateType = concept, Name = Text(el.Element(A + "name")) ?? "",
                 Documentation = Text(el.Element(A + "documentation")),
                 Properties = transcoder.Values(raw), Source = SourceTag,
             };
@@ -145,6 +145,8 @@ public static class ArchimateExchange
                           || existing.Documentation != incoming.Documentation || !Same(existing.Properties, incoming.Properties);
             // La bascule n'est pas une modification du contenu : elle est annoncée par une note, pas comptée « modifié ».
             if (returning) existing.Source = SourceTag;
+            // L'origine du type suit l'import (marqueur ou règle) sans compter comme une modification du contenu.
+            existing.TypeOrigin = origin;
             if (!changed) { tally.Unchanged++; continue; }
             existing.TypeKey = incoming.TypeKey;
             existing.ArchimateType = incoming.ArchimateType;
@@ -203,17 +205,17 @@ public static class ArchimateExchange
     /// Un objet déjà présent garde son type tant que son concept Archi n'a pas changé : un retypage fait dans l'outil survit au réimport.
     /// Sinon la matrice décide ; un concept sans règle tombe dans le type « non classé » et l'anomalie est signalée.
     /// </summary>
-    private static string ChooseObjectType(Repository repo, ImportReport report, Transcoder transcoder, ArchObject? existing, string concept,
-        List<ArchiProperty> raw, string id)
+    private static (string Type, string? Origin) ChooseObjectType(Repository repo, ImportReport report, Transcoder transcoder, ArchObject? existing,
+        string concept, List<ArchiProperty> raw, string id)
     {
         ReportMarker(report, transcoder, raw, id, relation: false);
+        var marked = repo.Metamodel.Type(transcoder.MarkerValue(raw) ?? "")?.Key;
         if (existing is not null && existing.ArchimateType == concept && repo.Metamodel.Type(existing.TypeKey) is not null)
-            return Remarked(report, transcoder, raw, existing.TypeKey, repo.Metamodel.Type(transcoder.MarkerValue(raw) ?? "")?.Key,
-                t => repo.Metamodel.Type(t)?.Label ?? t, existing.Name, id);
+            return Remarked(report, existing.TypeKey, existing.TypeOrigin, marked, t => repo.Metamodel.Type(t)?.Label ?? t, existing.Name, id);
         var choice = transcoder.ElementType(concept, raw);
-        if (choice.Mapped) return choice.TypeKey;
+        if (choice.Mapped) return (choice.TypeKey, marked is not null ? TypeOrigins.Marker : null);
         report.Warn("concept-non-transcode", $"Concept « {concept} » sans règle de transcodification : classé dans le type « {repo.Metamodel.Transcoding.UnmappedTypeKey} ».", id);
-        return transcoder.EnsureUnmappedType();
+        return (transcoder.EnsureUnmappedType(), null);
     }
 
     private static HashSet<string> ImportRelationships(XElement model, Repository repo, ImportReport report, Dictionary<string, string> propertyNames, Transcoder transcoder)
@@ -232,9 +234,10 @@ public static class ArchimateExchange
             var sourceId = (string?)el.Attribute("source") ?? "";
             var targetId = (string?)el.Attribute("target") ?? "";
             repo.Relationships.TryGetValue(id, out var existing);
+            var (relType, origin) = ChooseRelationType(repo, report, transcoder, existing, concept, raw, sourceId, targetId, id);
             var incoming = new Relationship
             {
-                Id = id, TypeKey = ChooseRelationType(repo, report, transcoder, existing, concept, raw, sourceId, targetId, id),
+                Id = id, TypeKey = relType, TypeOrigin = origin,
                 ArchimateType = concept, SourceId = sourceId, TargetId = targetId,
                 Name = Text(el.Element(A + "name")), Documentation = Text(el.Element(A + "documentation")),
                 Properties = transcoder.Values(raw),
@@ -253,6 +256,8 @@ public static class ArchimateExchange
             if (existing is not null)
                 incoming.Properties.AddRange(existing.Properties.Where(p => CatalogueModel.IsOwned(p.Key) && incoming.Properties.All(i => i.Key != p.Key)));
             if (existing is null) { repo.Relationships[id] = incoming; tally.Added++; continue; }
+            // Comparée avec l'origine d'avant : l'origine seule n'est pas une modification du contenu.
+            incoming.TypeOrigin = existing.TypeOrigin;
             // Décision 015 : une relation revenue d'Archi devient une relation d'Archi, catalogue compris. Elle est archivée si
             // elle manque au fichier suivant. Les propriétés du catalogue restent gardées par IsOwned, ci-dessus.
             var returning = existing.Source != SourceTag;
@@ -262,7 +267,8 @@ public static class ArchimateExchange
             var received = incoming.ArchimateType;
             if (existing.ArchimateType is null && transcoder.ExportRelation(existing, repo).Concept == received) incoming.ArchimateType = null;
             // Comme pour un objet, la bascule seule n'est pas une modification du contenu.
-            if (Json(existing) == Json(incoming)) { if (returning) existing.Source = SourceTag; tally.Unchanged++; continue; }
+            if (Json(existing) == Json(incoming)) { if (returning) existing.Source = SourceTag; existing.TypeOrigin = origin; tally.Unchanged++; continue; }
+            incoming.TypeOrigin = origin;
             incoming.ArchimateType = received;
             incoming.Source = SourceTag;
             repo.Relationships[id] = incoming;
@@ -271,7 +277,6 @@ public static class ArchimateExchange
         return seen;
     }
 
-    /// <summary>Même règle que pour les objets : le type d'une relation déjà connue survit au réimport tant que son concept Archi ne change pas.</summary>
     /// <summary>Le marqueur ne se perd plus en silence : clé sans type, ou ancien nom contredit par le marqueur configuré.</summary>
     private static void ReportMarker(ImportReport report, Transcoder transcoder, List<ArchiProperty> raw, string id, bool relation)
     {
@@ -283,29 +288,31 @@ public static class ArchimateExchange
     }
 
     /// <summary>
-    /// Objet ou relation déjà connu sous le même concept : il garde son type, sauf si un marqueur connu et différent le
-    /// reclasse (ADR 017, point 8). L'absence de marqueur ne défait jamais un type.
+    /// Objet ou relation déjà connu sous le même concept : il garde son type et son origine, sauf si un marqueur connu le
+    /// fixe ; différent, il le reclasse (ADR 017, point 8). L'absence de marqueur ne défait jamais un type.
     /// </summary>
-    private static string Remarked(ImportReport report, Transcoder transcoder, List<ArchiProperty> raw, string current, string? marked,
+    private static (string Type, string? Origin) Remarked(ImportReport report, string current, string? currentOrigin, string? marked,
         Func<string, string> label, string? name, string id)
     {
-        if (marked is null || marked == current) return current;
+        if (marked is null) return (current, currentOrigin);
+        if (marked == current) return (current, TypeOrigins.Marker);
         report.Warn("reclasse-par-marqueur", $"{(name is null ? "Relation" : $"« {name} »")} reclassé{(name is null ? "e" : "")} de « {label(current)} » en « {label(marked)} » par le marqueur de type.", id);
-        return marked;
+        return (marked, TypeOrigins.Marker);
     }
 
-    private static string ChooseRelationType(Repository repo, ImportReport report, Transcoder transcoder, Relationship? existing, string concept,
-        List<ArchiProperty> raw, string sourceId, string targetId, string id)
+    /// <summary>Même règle que pour les objets : le type d'une relation déjà connue survit au réimport tant que son concept Archi ne change pas.</summary>
+    private static (string Type, string? Origin) ChooseRelationType(Repository repo, ImportReport report, Transcoder transcoder, Relationship? existing,
+        string concept, List<ArchiProperty> raw, string sourceId, string targetId, string id)
     {
         ReportMarker(report, transcoder, raw, id, relation: true);
+        var marked = repo.Metamodel.RelType(transcoder.MarkerValue(raw) ?? "")?.Key;
         if (existing is not null && existing.ArchimateType == concept && repo.Metamodel.RelType(existing.TypeKey) is not null)
-            return Remarked(report, transcoder, raw, existing.TypeKey, repo.Metamodel.RelType(transcoder.MarkerValue(raw) ?? "")?.Key,
-                t => repo.Metamodel.RelType(t)?.Label ?? t, null, id);
+            return Remarked(report, existing.TypeKey, existing.TypeOrigin, marked, t => repo.Metamodel.RelType(t)?.Label ?? t, null, id);
         // Les extrémités qui sont elles-mêmes des relations n'ont pas de type d'objet.
         var choice = transcoder.RelationType(concept, raw, repo.Objects.GetValueOrDefault(sourceId)?.TypeKey, repo.Objects.GetValueOrDefault(targetId)?.TypeKey);
-        if (choice.Mapped) return choice.TypeKey;
+        if (choice.Mapped) return (choice.TypeKey, marked is not null ? TypeOrigins.Marker : null);
         report.Warn("concept-non-transcode", $"Concept de relation « {concept} » sans règle de transcodification : classé dans le type « {repo.Metamodel.Transcoding.UnmappedRelationTypeKey} ».", id);
-        return transcoder.EnsureUnmappedRelationType();
+        return (transcoder.EnsureUnmappedRelationType(), null);
     }
 
     private static void ImportFolders(XElement model, Repository repo, ImportReport report)

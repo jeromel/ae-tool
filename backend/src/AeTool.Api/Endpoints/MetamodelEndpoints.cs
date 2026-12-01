@@ -334,7 +334,20 @@ public static class MetamodelEndpoints
                 return Results.Ok(result);
             }, BackupReasons.MatrixReapplied);
         });
+
+        // ADR 017, point 8 : « rendre à la matrice » un type fixé (marqueur ou saisie) ; la prochaine réapplication le recalcule.
+        api.MapPost("/metamodel/transcoding/rendre", (Workspace ws, GiveBackInput input, HttpRequest req) => ws.Write(repo =>
+        {
+            string? name;
+            if (input.Kind == "objet" && repo.Objects.TryGetValue(input.Id, out var o)) { if (!TypeOrigins.IsFixed(o.TypeOrigin)) return Results.Ok(new { changed = false }); o.TypeOrigin = null; name = o.Name; }
+            else if (input.Kind == "relation" && repo.Relationships.TryGetValue(input.Id, out var r)) { if (!TypeOrigins.IsFixed(r.TypeOrigin)) return Results.Ok(new { changed = false }); r.TypeOrigin = null; name = null; }
+            else return Results.NotFound(new { error = "Objet ou relation introuvable." });
+            repo.Log(User(req), "Type rendu à la matrice", input.Kind == "objet" ? JournalKinds.Object : JournalKinds.Relationship, input.Id, null, name);
+            return Results.Ok(new { changed = true });
+        }));
     }
+
+    public sealed record GiveBackInput(string Kind, string Id);
 
     // ------------------------------------------------------------ Réglages, grille, échange
 

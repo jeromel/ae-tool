@@ -115,7 +115,8 @@ public static class ObjectEndpoints
             if (PropertyProblems(repo.Metamodel, input.Properties, o) is { Count: > 0 } problems) return InvalidValues(problems);
             var before = ChangeSet.Capture(o);
             if (!string.IsNullOrWhiteSpace(input.Name)) o.Name = input.Name.Trim();
-            if (input.TypeKey is not null) o.TypeKey = input.TypeKey;
+            // Un type choisi dans l'outil est fixé : la matrice ne le défait plus (ADR 017, point 8).
+            if (input.TypeKey is not null && input.TypeKey != o.TypeKey) { o.TypeKey = input.TypeKey; o.TypeOrigin = TypeOrigins.Manual; }
             Dto.Apply(o, input);
             CatalogueModel.AssignCode(repo, o);
             if (input.ClearVisualOverride == true) o.VisualOverride = null;
@@ -167,7 +168,7 @@ public static class ObjectEndpoints
             var before = ChangeSet.Capture(repo, r);
             var phraseBefore = RelationPhrase(repo, r);
             if (input.Name is not null) r.Name = string.IsNullOrWhiteSpace(input.Name) ? null : input.Name.Trim();
-            if (input.TypeKey is not null) r.TypeKey = input.TypeKey;
+            if (input.TypeKey is not null && input.TypeKey != r.TypeKey) { r.TypeKey = input.TypeKey; r.TypeOrigin = TypeOrigins.Manual; }
             if (input.Properties is not null) r.Properties = input.Properties;
             var changes = ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(repo, r));
             if (changes.Count > 0)

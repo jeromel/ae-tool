@@ -67,7 +67,13 @@ public sealed record Finding(string Severity, string Code, string Message, strin
 public sealed record RuleUsage(string Kind, string TypeKey, string ArchimateType, string? Condition, int Count);
 public sealed record TranscodingReport(List<Finding> Findings, List<RuleUsage> Rules);
 public sealed record Move(string Kind, string From, string To, int Count);
-public sealed record Reclassification(int Changes, List<Move> Moves, bool DryRun);
+public sealed record Reclassification(int Changes, List<Move> Moves, bool DryRun)
+{
+    /// <summary>Ce que la matrice changerait mais laisse, parce que le type est fixé (marqueur ou saisie).</summary>
+    public List<KeptType> Kept { get; init; } = new();
+}
+/// <summary>Un objet ou une relation dont le type est fixé : la matrice le classerait en <paramref name="To"/>.</summary>
+public sealed record KeptType(string Kind, string Id, string Name, string From, string To, string Origin);
 
 public sealed class Transcoder
 {
@@ -289,11 +295,14 @@ public sealed class Transcoder
         var objectType = repo.Objects.Values.ToDictionary(o => o.Id, o => o.TypeKey);
         var moves = new Dictionary<(string Kind, string From, string To), int>();
         var objectChanges = new List<(ArchObject Item, string To)>();
+        var kept = new List<KeptType>();
         foreach (var o in repo.Objects.Values.Where(o => !string.IsNullOrEmpty(o.ArchimateType)))
         {
             if (!ruled.Contains(o.TypeKey) && o.TypeKey != Rules.UnmappedTypeKey && o.ArchimateType == Rules.FallbackElementType) continue;
             var to = ElementType(o.ArchimateType!, ArchiProperties(o.Properties)).TypeKey;
             if (to == o.TypeKey) continue;
+            // Type fixé par un marqueur ou par une saisie : la matrice ne le défait jamais ; la simulation le nomme à part.
+            if (TypeOrigins.IsFixed(o.TypeOrigin)) { kept.Add(new KeptType("objet", o.Id, o.Name, o.TypeKey, to, o.TypeOrigin!)); continue; }
             objectChanges.Add((o, to));
             objectType[o.Id] = to;
             Count(moves, "objet", o.TypeKey, to);
@@ -305,11 +314,18 @@ public sealed class Transcoder
             if (!relRuled.Contains(r.TypeKey) && r.TypeKey != Rules.UnmappedRelationTypeKey && r.ArchimateType == Rules.FallbackRelationType) continue;
             var to = RelationType(r.ArchimateType!, ArchiProperties(r.Properties), objectType.GetValueOrDefault(r.SourceId), objectType.GetValueOrDefault(r.TargetId)).TypeKey;
             if (to == r.TypeKey) continue;
+            if (TypeOrigins.IsFixed(r.TypeOrigin))
+            {
+                var name = $"{repo.Objects.GetValueOrDefault(r.SourceId)?.Name ?? r.SourceId} → {repo.Objects.GetValueOrDefault(r.TargetId)?.Name ?? r.TargetId}";
+                kept.Add(new KeptType("relation", r.Id, name, r.TypeKey, to, r.TypeOrigin!));
+                continue;
+            }
             relationChanges.Add((r, to));
             Count(moves, "relation", r.TypeKey, to);
         }
         var result = new Reclassification(objectChanges.Count + relationChanges.Count,
-            moves.Select(kv => new Move(kv.Key.Kind, kv.Key.From, kv.Key.To, kv.Value)).OrderBy(x => x.Kind).ThenByDescending(x => x.Count).ToList(), dryRun);
+            moves.Select(kv => new Move(kv.Key.Kind, kv.Key.From, kv.Key.To, kv.Value)).OrderBy(x => x.Kind).ThenByDescending(x => x.Count).ToList(), dryRun)
+            { Kept = kept.OrderBy(k => k.Kind).ThenBy(k => k.Name, StringComparer.CurrentCulture).ToList() };
         if (dryRun || result.Changes == 0) return result;
         foreach (var (item, to) in objectChanges)
         {

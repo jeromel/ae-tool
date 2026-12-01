@@ -4,7 +4,8 @@ import { ConfirmPanel } from './confirm-panel';
 import { MetaStore } from './store';
 
 interface Move { kind: string; from: string; to: string; count: number; }
-interface Reclassification { changes: number; moves: Move[]; dryRun: boolean; }
+interface Kept { kind: string; id: string; name: string; from: string; to: string; origin: string; }
+interface Reclassification { changes: number; moves: Move[]; dryRun: boolean; kept?: Kept[]; }
 
 /** Simulation puis réapplication de la matrice enregistrée aux objets et relations déjà importés. */
 @Component({
@@ -36,6 +37,19 @@ interface Reclassification { changes: number; moves: Move[]; dryRun: boolean; }
               Pour l'éviter, donnez d'abord ce rôle au nouveau type, dans l'onglet « {{ l.tab }} ».</p>
           }
           @if (!confirming()) { <div class="tools" style="margin-top: 12px"><button type="button" (click)="confirming.set(true)" [disabled]="blocked()">Réappliquer la matrice</button></div> }
+        }
+        <!-- ADR 017, point 8 : un type fixé par un marqueur ou une saisie n'est jamais défait ; on le nomme à part. -->
+        @if (r.kept?.length) {
+          <h3>Types fixés, laissés tels quels</h3>
+          <p class="muted">La matrice les classerait autrement, mais leur type a été fixé par un marqueur <i>ae.type</i> dans Archi ou choisi dans l'outil. « Rendre à la matrice » les laisse à la prochaine réapplication.</p>
+          <table>
+            <tr><th scope="col">Nature</th><th scope="col">Nom</th><th scope="col">Type fixé</th><th scope="col">Type de la matrice</th><th scope="col">Fixé par</th><th scope="col" aria-label="Action"></th></tr>
+            @for (k of r.kept; track k.kind + k.id) {
+              <tr><td>{{ k.kind === 'objet' ? 'Objet' : 'Relation' }}</td><td>{{ k.name }}</td><td>{{ label(k.kind, k.from) }}</td><td>{{ label(k.kind, k.to) }}</td>
+                <td>{{ originLabel(k.origin) }}</td>
+                <td><button type="button" class="ghost" (click)="giveBack(k)" [disabled]="busy()">Rendre à la matrice</button></td></tr>
+            }
+          </table>
         }
       }
       @if (confirming() && result()) {
@@ -98,6 +112,18 @@ export class ReapplyPanel {
       this.store.error.set((e as Error).message);
     }
     this.busy.set(false);
+  }
+
+  protected originLabel(origin: string): string {
+    return origin === 'marqueur' ? 'marqueur Archi' : "saisie dans l'outil";
+  }
+
+  /** Repasse un type fixé à la règle, puis refait la simulation : il y apparaît désormais parmi les changements. */
+  protected async giveBack(k: Kept): Promise<void> {
+    this.busy.set(true);
+    const ok = await this.store.run(async () => { await this.api.post('/metamodel/transcoding/rendre', { kind: k.kind, id: k.id }); });
+    this.busy.set(false);
+    if (ok) await this.simulate();
   }
 
   protected async apply(): Promise<void> {

@@ -41,6 +41,8 @@ public sealed class ArchObject
 
     /// <summary>Concept ArchiMate d'origine quand l'objet vient d'un import Archi ; sert à le réexporter à l'identique.</summary>
     public string? ArchimateType { get; set; }
+    /// <summary>D'où vient le type (ADR 017, point 8) : null = la matrice (règle), sinon <see cref="TypeOrigins"/>.</summary>
+    public string? TypeOrigin { get; set; }
     /// <summary>Identifiant de l'objet dans chaque source externe rapprochée : clé de la source → identifiant chez elle.</summary>
     public Dictionary<string, string> ExternalRefs { get; set; } = new();
 
@@ -78,6 +80,22 @@ public sealed class Relationship
     public bool Archived { get; set; }
     /// <summary>Type de relation ArchiMate d'origine quand la relation vient d'un import Archi.</summary>
     public string? ArchimateType { get; set; }
+    /// <summary>D'où vient le type, comme pour un objet : null = la matrice.</summary>
+    public string? TypeOrigin { get; set; }
+}
+
+/// <summary>
+/// Origine d'un type (ADR 017, point 8). La règle (valeur absente, ancien JSON compris) se recalcule quand on réapplique
+/// la matrice ; un type fixé par un marqueur Archi ou par une saisie dans l'outil n'est jamais défait par elle.
+/// </summary>
+public static class TypeOrigins
+{
+    public const string Rule = "regle";
+    public const string Marker = "marqueur";
+    public const string Manual = "saisie";
+    public static bool IsFixed(string? origin) => origin is Marker or Manual;
+    /// <summary>La règle s'écrit null : un objet d'avant ce champ et un objet classé par la matrice se lisent pareil.</summary>
+    public static string? Stored(string? origin) => IsFixed(origin) ? origin : null;
 }
 
 /// <summary>Dossier de classement. Ce n'est pas une relation d'architecture.</summary>

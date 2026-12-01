@@ -73,6 +73,7 @@ public static class CatalogueEndpoints
             {
                 var before = ChangeSet.Capture(o);
                 o.TypeKey = shareType;
+                o.TypeOrigin = TypeOrigins.Manual; // conversion décidée dans l'outil : la matrice ne la défait pas
                 o.Set(CatalogueModel.Subtype, CatalogueModel.FileShareSubtype);
                 o.UpdatedAt = DateTime.UtcNow; o.UpdatedBy = User(req);
                 repo.Log(User(req), "Objet reclassé en partage de fichiers", JournalKinds.Object, o.Id, ChangeSet.Between(meta, before, ChangeSet.Capture(o)), o.Name);

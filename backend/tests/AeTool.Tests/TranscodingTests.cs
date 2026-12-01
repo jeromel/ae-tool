@@ -381,6 +381,47 @@ public static class TranscodingTests
             Equal("", string.Join(" ; ", relations.Take(5)), "relations retypées au réimport");
             Equal(repo.ActiveObjects.Count(), copy.ActiveObjects.Count(), "objets");
         });
+        Test("origine du type : l'import pose marqueur ou règle ; réappliquer la matrice ne défait jamais un type fixé", () =>
+        {
+            var repo = Import(WithMetamodel(WithZone()), Xml(
+                Marked("n1", "Node", ("pn", "zone-ot")) + Marked("n2", "Node") + Marked("n3", "Node") + Marked("a1", "ApplicationComponent"),
+                MarkedRel("r1", "Serving", "n1", "a1", ("pn", "realisation")) + MarkedRel("r2", "Serving", "n2", "a1"), MarkerDefs), out _);
+            Equal(TypeOrigins.Marker, repo.Objects["n1"].TypeOrigin, "classé par le marqueur");
+            Equal(TypeOrigins.Marker, repo.Relationships["r1"].TypeOrigin, "relation classée par le marqueur");
+            Equal(null, repo.Objects["n2"].TypeOrigin, "classé par la matrice : rien d'écrit");
+            Equal(null, repo.Relationships["r2"].TypeOrigin, "relation classée par la matrice");
+            repo.Objects["n3"].TypeKey = "application"; repo.Objects["n3"].TypeOrigin = TypeOrigins.Manual; // choisi sur la fiche
+            var t = new Transcoder(repo.Metamodel);
+            var sim = t.Reclassify(repo, dryRun: true);
+            Equal(0, sim.Changes, "rien à changer : les types fixés sont laissés");
+            Equal("objet n1 zone-ot→noeud marqueur|objet n3 application→noeud saisie|relation r1 realisation→service marqueur",
+                string.Join("|", sim.Kept.OrderBy(k => k.Kind).ThenBy(k => k.Id).Select(k => $"{k.Kind} {k.Id} {k.From}→{k.To} {k.Origin}")), "laissés, nommés à part");
+            t.Reclassify(repo, dryRun: false);
+            Equal("zone-ot", repo.Objects["n1"].TypeKey, "le marqueur tient");
+            Equal("application", repo.Objects["n3"].TypeKey, "la saisie tient");
+            Equal("realisation", repo.Relationships["r1"].TypeKey, "le marqueur de relation tient");
+            // « Rendre à la matrice » : l'origine repasse à la règle, la réapplication suivante recalcule.
+            repo.Objects["n1"].TypeOrigin = null;
+            var after = t.Reclassify(repo, dryRun: false);
+            Equal(1, after.Changes, "rendu à la matrice : recalculé");
+            Equal("noeud", repo.Objects["n1"].TypeKey, "type de la matrice");
+            Equal(2, after.Kept.Count, "les deux autres restent laissés");
+        });
+        Test("origine du type : réimport sans marqueur garde l'origine ; ancien JSON sans le champ = règle ; l'origine seule ne compte pas « modifié »", () =>
+        {
+            var xml = Xml(Marked("n1", "Node", ("pn", "zone-ot")) + Marked("a1", "ApplicationComponent"), MarkedRel("r1", "Serving", "n1", "a1", ("pn", "realisation")), MarkerDefs);
+            var repo = Import(WithMetamodel(WithZone()), xml, out _);
+            Import(repo, xml, out var again);
+            Equal(0, again.For("Objets").Updated + again.For("Relations").Updated, "réimport identique : rien de modifié");
+            Equal(2, again.For("Objets").Unchanged, "les deux objets comptés inchangés");
+            Equal(1, again.For("Relations").Unchanged, "la relation comptée inchangée");
+            Import(repo, Xml(Marked("n1", "Node") + Marked("a1", "ApplicationComponent"), MarkedRel("r1", "Serving", "n1", "a1"), MarkerDefs), out _);
+            Equal(TypeOrigins.Marker, repo.Objects["n1"].TypeOrigin, "sans marqueur, l'origine reste");
+            Equal(TypeOrigins.Marker, repo.Relationships["r1"].TypeOrigin, "idem pour la relation");
+            var json = JsonSerializer.Serialize(new Repository { Objects = { ["x"] = new ArchObject { Id = "x", TypeKey = "noeud", Name = "X" } } }).Replace("\"TypeOrigin\":null,", "");
+            True(!json.Contains("TypeOrigin"), "JSON sans le champ");
+            Equal(null, RepositoryUpgrader.Read(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)), out _).Objects["x"].TypeOrigin, "ancien JSON : règle");
+        });
         Test("contrôle : le marqueur ne peut pas porter le nom d'une propriété définie", () =>
         {
             var m = Metamodel.Default();
