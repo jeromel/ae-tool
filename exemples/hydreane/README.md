@@ -8,7 +8,7 @@ rien anonymiser.
 
 | Fichier | Contenu |
 |---|---|
-| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 602 éléments, 1495 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Répondre à une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
+| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 604 éléments, 1496 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Répondre à une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
 | `hydreane-catalogue-donnees-flux.xlsx` | catalogue des données et des flux : 23 applications, 18 objets de données, 87 attributs, 30 flux applicatifs, 11 flux techniques, 57 liens de traçabilité, listes de référence |
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
@@ -40,7 +40,7 @@ rattachés au référentiel, une application et quatre flux à créer, trois for
 | Industrielle | usines, stations, équipements d'exploitation, matières et réseaux d'eau |
 | Transformation | 7 projets (télérelève, portail abonnés, facturation en SaaS, segmentation industrielle, GMAO, données, messagerie), chacun avec ses vues existant et cible |
 
-Situations volontairement présentes pour exercer l'outil : 13 applications du modèle absentes du classeur, une
+Situations volontairement présentes pour exercer l'outil : 14 applications du modèle absentes du classeur (dont HYDROVISION assainissement), une
 application retirée et une à l'usage arrêté, deux notations incomplètes, neuf décisions « À instruire » dont ONDINE
 (facturation, déclencheur rouge sur C1), des décisions retenues en comité qui s'écartent de la décision calculée.
 
@@ -99,6 +99,8 @@ de la relation entre l'étape et l'objet (« Agent de ligne », « Facture envoy
 | changement de main | passe entre personnes, hors outil |
 | contournement | sort dans un tableur ou sur papier, faute de fonction |
 
-**Hypothèse du jeu** : HYDROVISION supervise aussi la station d'épuration (sa description le dit). C'est ce qui donne ses
-outils au processus « Traiter les eaux usées », qui n'en avait aucun.
+**Deux instances qui tombent séparément sont deux applications** (règle de Colbert) : HYDROVISION supervise l'eau
+potable (usines, réservoirs, stations de pompage) ; « HYDROVISION assainissement », hébergée sur les automates de la
+station de Valrive, sert les étapes de « Traiter les eaux usées ». L'impact d'un automate d'usine n'atteint donc pas la
+station d'épuration.
 

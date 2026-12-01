@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
-import { AUTOMATIC_LABEL } from '../lanes-reading';
+import { AUTOMATIC_LABEL, cellLabel } from '../lanes-reading';
 import { DATA_ROWS, type StepItem, dataRow, firstHosts, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
 
 interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; automatic?: boolean; }
@@ -90,7 +90,7 @@ interface Detail {
             <div class="sl-rub sl-who" [class.empty]="!s.layers['qui']?.length && !s.automatic"><div class="sl-who-in">
               @if (s.layers['qui']?.length || s.automatic) {
                 <div class="sl-who-list">
-                  @for (w of s.layers['qui']; track w.id) { <span class="sl-person"><span class="sl-ini" aria-hidden="true">{{ initials(w.name) }}</span><a [routerLink]="['/objets', w.id]">{{ w.name }}</a></span> }
+                  @for (w of s.layers['qui']; track w.id) { <span class="sl-person"><span class="sl-ini" aria-hidden="true">{{ initials(word(w)) }}</span><a [routerLink]="['/objets', w.id]" [title]="w.name">{{ word(w) }}</a></span> }
                   <!-- R1 (EV-13) : une étape automatique n'a pas d'acteur, ce n'est pas un oubli ; jamais compté comme un acteur. -->
                   @if (s.automatic) { <span class="sl-person sl-auto"><span class="sl-ini" aria-hidden="true"></span>{{ autoLabel }}</span> }
                 </div>
@@ -101,7 +101,7 @@ interface Detail {
               <p class="sl-k">Entre</p>
               <div class="sl-data">
                 @for (t of startOf(d, i); track t.id) { <span class="sl-end-pill"><small>déclencheur</small><a [routerLink]="['/objets', t.id]">{{ t.name }}</a></span> }
-                @for (x of cell(s, 'lit'); track x.id) { <span [title]="x.name + ' : ' + x.via"><a [routerLink]="['/objets', x.id]">{{ x.name }}</a></span> }
+                @for (x of cell(s, 'lit'); track x.id) { <span [title]="x.name + ' : ' + x.via"><a [routerLink]="['/objets', x.id]">{{ x.via === 'lu et écrit' ? x.name : word(x) }}</a></span> }
                 @empty { @if (!startOf(d, i).length) { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> } }
               </div>
             </div>
@@ -109,7 +109,7 @@ interface Detail {
               <p class="sl-k">Sort</p>
               <div class="sl-data out">
                 @for (t of endOf(d, i); track t.id) { <span class="sl-end-pill"><small>produit</small><a [routerLink]="['/objets', t.id]">{{ t.name }}</a></span> }
-                @for (x of cell(s, 'ecrit'); track x.id) { <span [title]="x.name + ' : ' + x.via"><a [routerLink]="['/objets', x.id]">{{ x.name }}</a></span> }
+                @for (x of cell(s, 'ecrit'); track x.id) { <span [title]="x.name + ' : ' + x.via"><a [routerLink]="['/objets', x.id]">{{ word(x) }}</a></span> }
                 @empty { @if (!endOf(d, i).length) { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> } }
               </div>
             </div>
@@ -211,6 +211,8 @@ export class ProcessPage {
       || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
   }
   autoLabel = AUTOMATIC_LABEL;
+  /** Mot d'une case (Colbert, 62727bf) : celui de la relation, sinon le nom de l'objet (gardé en infobulle). */
+  word = cellLabel;
   firstHosts = firstHosts;
   /** Une seule rangée jusqu'à six cartes (EV-13, risque 4 de Colbert ; P7 : Facturer a six étapes) ; au-delà, quatre par rangée. */
   cols(d: Detail): number { const n = d.columns.length; return Math.max(1, n <= 6 ? n : 4); }

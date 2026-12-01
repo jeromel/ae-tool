@@ -22,8 +22,9 @@ public static class ExampleDatasetTests
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
             // EV-13 : DICT approfondi selon IMG_1814 (+35 éléments : 5 phases, 9 étapes, 8 services, 10 données, 3 acteurs).
             // P7, lots 1 à 4 : +89 étapes, +28 services, +7 objets métier ; les 19 processus de tête ont leur vue pleine.
-            Equal(602, repo.ActiveObjects.Count(), "objets");
-            Equal(1495, repo.ActiveRelationships.Count(), "relations");
+            // + HYDROVISION assainissement et son service (règle de Colbert : deux instances qui tombent séparément).
+            Equal(604, repo.ActiveObjects.Count(), "objets");
+            Equal(1496, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -242,7 +243,6 @@ public static class ExampleDatasetTests
             var reclamation = repo.Relationships[g.Process(Id("Traiter une réclamation"))!.Columns[2].Next!.RelationId];
             string? R(string k) => reclamation.Properties.FirstOrDefault(p => p.Key == k)?.Value;
             Equal("Messagerie et portail → Suivi des demandes, changement de main", $"{R("rupture.de")} → {R("rupture.vers")}, {R("rupture.nature")}", "réclamation 3 → 4 (correction de Haussman)");
-            True(repo.ActiveObjects.Single(o => o.Name == "HYDROVISION").Documentation!.Contains("station d'épuration"), "eaux usées : l'hypothèse HYDROVISION est écrite (condition de Haussman)");
             var dictSteps = g.Process(Id("Répondre à une déclaration de travaux"))!.Columns.SelectMany(c => c.Steps).ToList();
             Equal("changement d'outil,ressaisie,changement d'outil,changement d'outil,ressaisie",
                 string.Join(",", dictSteps.Where(c => c.Next?.Rupture is not null).Select(c => c.Next!.Nature)), "les 5 ruptures du DICT ont leur nature");
@@ -250,6 +250,24 @@ public static class ExampleDatasetTests
             True(g.Process(Id("Relever les compteurs"))!.Columns[2].Tasks[0] == "Compteurs non communicants seulement", "Relever : les étapes 2 et 3 s'excluent");
             Equal("Terminal de relève", string.Join(",", g.Process(Id("Relever les compteurs"))!.Columns.SelectMany(c => c.Layers[StepGrid.Applications])
                 .Where(a => a.Family == StepGrid.FamilyMobile).Select(a => a.Via)), "l'outil mobile de la relève");
+        });
+        Test("jeu Hydréane : HYDROVISION en deux instances ; les eaux usées tournent sur les automates de la station (Colbert, 62727bf)", () =>
+        {
+            var g = new StepGrid(repo);
+            var eu = g.Process(repo.ActiveObjects.Single(o => o.Name == "Traiter les eaux usées").Id)!;
+            Equal("HYDROVISION assainissement", string.Join(",", eu.Columns[1].Layers[StepGrid.Applications].Select(a => a.Name)), "Épurer : l'instance de l'assainissement");
+            Equal("Automates de la station de Valrive", string.Join(",", eu.Columns[1].Layers[StepGrid.Servers].Select(h => h.Name)), "Épurer ne tourne plus sur les automates des usines d'eau potable");
+            var prod = g.Process(repo.ActiveObjects.Single(o => o.Name == "Produire et traiter l'eau").Id)!;
+            True(prod.Columns[1].Layers[StepGrid.Servers].All(h => h.Name != "Automates de la station de Valrive"), "l'eau potable ne tourne plus sur la station");
+            True(!repo.ActiveObjects.Single(o => o.Name == "HYDROVISION").Documentation!.Contains("épuration"), "HYDROVISION : l'eau potable seule");
+        });
+        Test("jeu Hydréane, EV-13 : carte de phase, le mot de la relation s'il est le seul de la phase, sinon le nom (Colbert, 62727bf)", () =>
+        {
+            var dict = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            string Out(StepColumn c) => string.Join(",", c.Layers[StepGrid.Data].Where(d => d.Via == "écrit").Select(d => d.Label ?? d.Name));
+            Equal("Emprise et contexte|Dossier enrichi|Réponse envoyée", $"{Out(dict.Columns[0])}|{Out(dict.Columns[1])}|{Out(dict.Columns[2])}", "ce qui sort d'une phase : le mot de l'étape qui l'écrit");
+            Equal("Agent de ligne,Gestionnaire", string.Join(",", dict.Columns[1].Layers[StepGrid.Who].Select(w => w.Label ?? w.Name)), "qui : le mot, unique dans la phase");
+            Equal("Agent,Tiers", string.Join(",", dict.Columns[4].Layers[StepGrid.Who].Select(w => w.Label ?? w.Name)), "phase 5 : « Agent », seul mot d'Agent réseau dans la phase");
         });
         Test("jeu Hydréane, EV-13 : seuls les processus de tête sont listés ; une phase s'ouvre depuis son processus (risque 5)", () =>
         {

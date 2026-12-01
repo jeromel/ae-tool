@@ -382,14 +382,19 @@ public sealed class StepGrid
         var consumed = data.Where(Reads).Select(d => d.Id).ToHashSet();
         var entering = data.Where(d => Reads(d) && !produced.Contains(d.Id)).Select(d => d.Id).ToHashSet();
         var leaving = data.Where(d => Writes(d) && !consumed.Contains(d.Id)).Select(d => d.Id).ToHashSet();
+        // Mot d'une case de phase (Colbert, 62727bf) : celui de la relation s'il est le seul employé dans la phase pour cet objet,
+        // sinon le nom de l'objet (« Dossier validé » sort d'une seule étape ; « Mesure process » écrite par trois, sous trois mots, non).
+        static string? Unique(IEnumerable<StepItem> items) { var l = items.Select(i => i.Label).Where(x => x is not null).Distinct().ToList(); return l.Count == 1 ? l[0] : null; }
         var phaseData = entering.Union(leaving)
-            .Select(id => Item(id, AccessWord(entering.Contains(id) && leaving.Contains(id) ? "ReadWrite" : entering.Contains(id) ? "Read" : "Write"), "acces"))
+            .Select(id => Item(id, AccessWord(entering.Contains(id) && leaving.Contains(id) ? "ReadWrite" : entering.Contains(id) ? "Read" : "Write"), "acces")
+                with { Label = Unique(data.Where(d => d.Id == id)) })
             .Concat(data.Where(d => !Reads(d) && !Writes(d)).DistinctBy(d => d.Id))
             .OrderBy(d => d.Name, Text.Order).ToList();
         var apps = steps.SelectMany(s => s.Layers[Applications]).DistinctBy(a => a.Id + "|" + a.ViaId).ToList();
         var layers = new Dictionary<string, List<StepItem>>
         {
-            [Who] = steps.SelectMany(s => s.Layers[Who]).DistinctBy(w => w.Id).OrderBy(w => w.Name, Text.Order).ToList(),
+            [Who] = steps.SelectMany(s => s.Layers[Who]).GroupBy(w => w.Id).Select(g => g.First() with { Label = Unique(g) })
+                .OrderBy(w => w.Name, Text.Order).ToList(),
             [Data] = phaseData,
             [Applications] = Sorted(apps).ToList(),
         };

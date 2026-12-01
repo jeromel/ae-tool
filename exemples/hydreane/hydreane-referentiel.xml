@@ -1247,7 +1247,7 @@
     </element>
     <element identifier="id-477097e44fed5cccb5a4a8f655e2338b" xsi:type="ApplicationComponent">
       <name xml:lang="fr">HYDROVISION</name>
-      <documentation xml:lang="fr">Supervision et contrôle-commande des usines, réservoirs, stations de pompage et de la station d'épuration.</documentation>
+      <documentation xml:lang="fr">Supervision et contrôle-commande de l'eau potable : usines, réservoirs et stations de pompage.</documentation>
       <properties>
         <property propertyDefinitionRef="propid-7">
           <value xml:lang="fr">Active</value>
@@ -3560,6 +3560,24 @@ Clôture et conservation</value>
       <name xml:lang="fr">Dossier clôturé</name>
       <documentation xml:lang="fr">État du dossier de déclaration de travaux produit par l'étape « Signature et archivage ».</documentation>
     </element>
+    <element identifier="id-hyd-app-hydrovision-assainissement" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">HYDROVISION assainissement</name>
+      <documentation xml:lang="fr">Supervision et contrôle-commande de la station d'épuration de Valrive et des postes de relèvement. Instance distincte de celle de l'eau potable : elle tombe séparément.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">DAS</value>
+        </property>
+        <property propertyDefinitionRef="propid-9">
+          <value xml:lang="fr">DSI/IND</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">PurchasedSoftware</value>
+        </property>
+      </properties>
+    </element>
     <element identifier="id-hyd-svc-portail-abonne" xsi:type="ApplicationService">
       <name xml:lang="fr">Portail abonné</name>
       <documentation xml:lang="fr">Demandes, factures et compte de l'abonné en ligne.</documentation>
@@ -3623,7 +3641,11 @@ Clôture et conservation</value>
     </element>
     <element identifier="id-hyd-svc-supervision-des-installations" xsi:type="ApplicationService">
       <name xml:lang="fr">Supervision des installations</name>
-      <documentation xml:lang="fr">Conduite à distance des usines, des réservoirs, des stations de pompage et de la station d'épuration.</documentation>
+      <documentation xml:lang="fr">Conduite à distance des usines, des réservoirs et des stations de pompage d'eau potable.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-supervision-de-l-assainissement" xsi:type="ApplicationService">
+      <name xml:lang="fr">Supervision de l'assainissement</name>
+      <documentation xml:lang="fr">Conduite à distance de la station d'épuration et des postes de relèvement.</documentation>
     </element>
     <element identifier="id-hyd-svc-prevision-de-la-demande" xsi:type="ApplicationService">
       <name xml:lang="fr">Prévision de la demande</name>
@@ -6854,7 +6876,7 @@ Motifs récurrents</value>
     <relationship identifier="id-2ab4b78d99f75e07a2afd781e26ed1f6" source="id-058a4faedf2456aaae3f8869eb1e4a9d" target="id-477097e44fed5cccb5a4a8f655e2338b" xsi:type="Serving">
       <name xml:lang="fr">remonte les mesures</name>
     </relationship>
-    <relationship identifier="id-b5185e04f2d35581ae3c398ced756ad6" source="id-774a1f0fb27058a79b9be328e1596f30" target="id-477097e44fed5cccb5a4a8f655e2338b" xsi:type="Serving">
+    <relationship identifier="id-b5185e04f2d35581ae3c398ced756ad6" source="id-774a1f0fb27058a79b9be328e1596f30" target="id-hyd-app-hydrovision-assainissement" xsi:type="Serving">
       <name xml:lang="fr">remonte les mesures</name>
     </relationship>
     <relationship identifier="id-b9489d6955785a4eb59c0f4359333330" source="id-bdc160e3a09a50f19494f0027e8982ad" target="id-d470c6f6abbe5adfaa2b41ede1f603c2" xsi:type="Serving">
@@ -7214,6 +7236,7 @@ Motifs récurrents</value>
     <relationship identifier="id-hyd-r-realise-modelisation-hydraulique" source="id-93180118cd4f533bbee8f47688bac3cf" target="id-hyd-svc-modelisation-hydraulique" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-gestion-du-patrimoine" source="id-c6c525321bd951dab5e24f99764a714c" target="id-hyd-svc-gestion-du-patrimoine" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-supervision-des-installations" source="id-477097e44fed5cccb5a4a8f655e2338b" target="id-hyd-svc-supervision-des-installations" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-supervision-de-l-assainissement" source="id-hyd-app-hydrovision-assainissement" target="id-hyd-svc-supervision-de-l-assainissement" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-prevision-de-la-demande" source="id-ac9948b5b88b5ea89aab16dbffe4320e" target="id-hyd-svc-prevision-de-la-demande" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-historisation-des-mesures" source="id-cc1bae32d64656278a77dd131f332560" target="id-hyd-svc-historisation-des-mesures" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-gestion-du-laboratoire" source="id-b471a9ba62ed51a6a5e1af63a308f1c4" target="id-hyd-svc-gestion-du-laboratoire" xsi:type="Realization" />
@@ -8003,21 +8026,21 @@ Motifs récurrents</value>
       <name xml:lang="fr">Bilans transmis</name>
     </relationship>
     <relationship identifier="id-hyd-r-p7-compose-traiter-les-eaux-usees-recevoir-les-effluents" source="id-95cc91cf8f1759c19c163c398c579fc9" target="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" xsi:type="Composition" />
-    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-recevoir-les-effluents" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-recevoir-les-effluents" source="id-hyd-svc-supervision-de-l-assainissement" target="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-recevoir-les-effluents" source="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Write">
       <name xml:lang="fr">Débits entrants</name>
     </relationship>
     <relationship identifier="id-hyd-r-p7-declenche-traiter-les-eaux-usees-recevoir-les-effluents" source="id-hyd-p7-traiter-les-eaux-usees-recevoir-les-effluents" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-p7-compose-traiter-les-eaux-usees-epurer" source="id-95cc91cf8f1759c19c163c398c579fc9" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-p7-qui-traiter-les-eaux-usees-epurer" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Assignment" />
-    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-epurer" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-epurer" source="id-hyd-svc-supervision-de-l-assainissement" target="id-hyd-p7-traiter-les-eaux-usees-epurer" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-epurer" source="id-hyd-p7-traiter-les-eaux-usees-epurer" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="ReadWrite">
       <name xml:lang="fr">Paramètres d'épuration</name>
     </relationship>
     <relationship identifier="id-hyd-r-p7-declenche-traiter-les-eaux-usees-epurer" source="id-hyd-p7-traiter-les-eaux-usees-epurer" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Triggering" />
     <relationship identifier="id-hyd-r-p7-compose-traiter-les-eaux-usees-traiter-les-boues" source="id-95cc91cf8f1759c19c163c398c579fc9" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-p7-qui-traiter-les-eaux-usees-traiter-les-boues" source="id-a8bb6ca31c9d5e9790769bd2079adbb4" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Assignment" />
-    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-svc-supervision-des-installations" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-svc-supervision-de-l-assainissement" target="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" xsi:type="Serving" />
     <relationship identifier="id-hyd-r-p7-lit-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-traiter-les-boues" source="id-hyd-p7-traiter-les-eaux-usees-traiter-les-boues" target="id-hyd-donnee-boues-d-epuration" xsi:type="Access" accessType="Write">
       <name xml:lang="fr">Boues évacuées</name>
@@ -8031,7 +8054,7 @@ Motifs récurrents</value>
           <value xml:lang="fr">Les tonnages de boues évacuées sont tenus dans un tableur à part, et le bilan annuel les recompte à la main.</value>
         </property>
         <property propertyDefinitionRef="propid-31">
-          <value xml:lang="fr">Supervision des installations</value>
+          <value xml:lang="fr">Supervision de l'assainissement</value>
         </property>
         <property propertyDefinitionRef="propid-32">
           <value xml:lang="fr">Historisation des mesures</value>
