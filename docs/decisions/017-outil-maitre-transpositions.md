@@ -163,6 +163,26 @@ toute règle, à l'import des éléments comme des relations. C'est déjà le co
   comme sans marqueur, et la ligne de l'import nomme la clé ignorée, dans la liste des pertes du point 5. Aujourd'hui,
   c'est silencieux.
 - **Contrôle du métamodèle** : le nom du marqueur ne peut pas être celui d'une propriété définie.
+- **Un marqueur posé après coup l'emporte sur le type existant** (écart 3 d'Emmett, 01/12). Aujourd'hui, au
+  réimport, un objet ou une relation déjà connu sous le même concept garde son type avant toute lecture du marqueur.
+  Désormais : un marqueur **connu** et **différent** du type existant reclasse l'objet ou la relation par le chemin de
+  `Reclassify` (rôles, contrôle des couples), et le rapport porte « reclassé de X en Y ». **L'absence de marqueur ne
+  défait jamais un type** : sans marqueur, le type existant reste prioritaire, comme aujourd'hui.
+  - Avant le temps C, le réimport écrit directement, comme toute valeur venue d'Archi (014), et la ligne du rapport
+    rend le changement visible.
+  - Au temps C, un changement de type est **une proposition parmi les autres** du point 5 : le valideur l'accepte ou
+    la refuse, et l'appliquer passe par `Reclassify`. Aucune file de validation à part.
+  - ~ Un fichier ancien réimporté peut proposer de revenir à un type changé depuis dans l'outil. Avant C, la ligne du
+    rapport le montre ; au temps C, le valideur refuse.
+- **L'export garde le concept d'origine et n'écrit le marqueur que s'il le faut** (écart 4 d'Emmett, 01/12). Même règle
+  pour les éléments et les relations :
+  - le concept écrit est le **concept d'origine** quand l'objet en a un, même si aucune règle de son type ne porte ce
+    concept. Sinon, c'est le concept de la règle principale, ou le repli ;
+  - le marqueur est écrit **si et seulement si** l'import de ce concept et de ces propriétés par les règles ne
+    redonnerait pas le type. C'est un invariant testable : tout export se réimporte au même type.
+
+  Une Serving marquée `realisation` ressort donc en Serving avec `ae.type = realisation`, au lieu de devenir une
+  Realization.
 
 Pour le point 3 : chaque transposition nommée a son marqueur, et il passe avant ses règles d'objets et de relations.
 Le marqueur n'est pas une règle de propriétés, et la table de valeurs ne s'y applique pas.
