@@ -4,10 +4,10 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
-import { AUTOMATIC_LABEL, cellLabel } from '../lanes-reading';
+import { automaticText, cellLabel } from '../lanes-reading';
 import { DATA_ROWS, type StepItem, dataRow, firstHosts, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
 
-interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; automatic?: boolean; }
+interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; automatic?: boolean; automaticLabel?: string | null; }
 interface Place { kind: string; parentId: string; parentName: string; columnId: string; columnName: string; via: string | null; }
 interface Detail {
   id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; places: Place[];
@@ -92,7 +92,7 @@ interface Detail {
                 <div class="sl-who-list">
                   @for (w of s.layers['qui']; track w.id) { <span class="sl-person"><span class="sl-ini" aria-hidden="true">{{ initials(word(w)) }}</span><a [routerLink]="['/objets', w.id]" [title]="w.name">{{ word(w) }}</a></span> }
                   <!-- R1 (EV-13) : une étape automatique n'a pas d'acteur, ce n'est pas un oubli ; jamais compté comme un acteur. -->
-                  @if (s.automatic) { <span class="sl-person sl-auto"><span class="sl-ini" aria-hidden="true"></span>{{ autoLabel }}</span> }
+                  @if (s.automatic) { <span class="sl-person sl-auto"><span class="sl-ini" aria-hidden="true"></span>{{ autoText(s.automaticLabel) }}</span> }
                 </div>
               } @else { <ng-container *ngTemplateOutlet="gap; context: { $implicit: s.id }" /> }
             </div></div>
@@ -210,7 +210,7 @@ export class ProcessPage {
       || (!this.cell(s, 'ecrit').length && !this.endOf(d, i).length)
       || !s.layers['applications']?.length || (this.servers() && !this.knownHosts(s)));
   }
-  autoLabel = AUTOMATIC_LABEL;
+  autoText = automaticText;
   /** Mot d'une case (Colbert, 62727bf) : celui de la relation, sinon le nom de l'objet (gardé en infobulle). */
   word = cellLabel;
   firstHosts = firstHosts;

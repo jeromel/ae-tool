@@ -147,6 +147,20 @@ public static class ExampleDatasetTests
             Equal("2,3,10", string.Join(",", steps.Select((c, i) => (c, i)).Where(x => x.c.Automatic).Select(x => x.i + 1)), "étapes automatiques de l'image");
             True(!steps[3].Automatic && steps[3].Layers[StepGrid.Who].Count == 0, "étape 4 : ni acteur ni automatique, case vide comme l'image (PO, 01/12)");
             True(steps.Where(c => c.Automatic).All(c => c.Layers[StepGrid.Who].Count == 0), "« Système (exécution automatique) » n'est jamais compté comme un acteur");
+            // Mot par étape (Colbert, 01/12) : celui de l'image ; la phase prend le mot commun de ses étapes automatiques.
+            Equal("Traitements automatiques|Traitements automatiques|Système (exécution automatique)",
+                string.Join("|", steps.Where(c => c.Automatic).Select(c => c.AutomaticLabel)), "mots des étapes 2, 3 et 10");
+            Equal("Traitements automatiques|Système (exécution automatique)",
+                string.Join("|", dict.Columns.Where(c => c.Automatic).Select(c => c.AutomaticLabel)), "mots des phases 1 et 3");
+            var controle = repo.ActiveObjects.Single(o => o.Name == "Contrôle administratif");
+            controle.Set(StepGrid.AutomaticLabelProperty, "Robot");
+            try
+            {
+                var w = new StepGrid(repo).Process(dictId)!;
+                True(w.Warnings.Any(x => x.Contains("« Contrôle administratif » porte le mot « Robot » sans être déclarée automatique")), "contrôle : mot sans automatique");
+                True(!w.Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Contrôle administratif").Automatic, "le mot seul ne rend pas automatique");
+            }
+            finally { controle.Properties.RemoveAll(x => x.Key == StepGrid.AutomaticLabelProperty); }
             Equal("True,False,True,False,False", string.Join(",", dict.Columns.Select(c => c.Automatic)), "phase : automatique si une de ses étapes l'est (1 et 3 mixtes)");
             Equal("« Pré-analyse automatique » n'a pas d'acteur : la case reste vide. Liez un acteur, ou déclarez l'étape automatique.",
                 string.Join(" | ", dict.Warnings), "Hydréane : un seul contrôle, l'étape 4 sans acteur ; jamais l'étape 10");

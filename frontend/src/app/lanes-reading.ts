@@ -13,7 +13,7 @@ export interface StepItem {
 export interface Passage { relationId: string; to: string; rupture: string | null; reason: string | null; number: number | null; }
 export interface LaneColumn {
   id: string; name: string; kind: string; layers: Record<string, StepItem[]>;
-  tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean; icon?: string | null;
+  tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean; automaticLabel?: string | null; icon?: string | null;
 }
 
 /** Une phase : son rang (à partir de 0, il donne sa teinte), la première colonne d'étape qu'elle couvre (à partir de 1) et combien. */
@@ -86,6 +86,11 @@ export function phaseHue(index: number | null): string | null {
  * PO (01/12) : c'est le libellé de la valeur oui de `processus.automatique`, pas un objet « Système ».
  */
 export const AUTOMATIC_LABEL = 'Système (exécution automatique)';
+
+/** Mot de la case d'une étape automatique : le sien (`processus.automatique.libelle`, Colbert 01/12), sinon le défaut. */
+export function automaticText(label: string | null | undefined): string {
+  return label?.trim() || AUTOMATIC_LABEL;
+}
 
 /**
  * Case Acteurs (R1, décision de Colbert) : les acteurs, puis « Système (exécution automatique) » quand la colonne l'est

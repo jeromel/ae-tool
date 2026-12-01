@@ -29,6 +29,11 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
     /// libellé n'est jamais compté comme un acteur. Une étape marquée qui a un acteur montre l'acteur (et un contrôle le dit).
     /// </summary>
     public bool Automatic { get; init; }
+    /// <summary>
+    /// Mot de la case Acteurs d'une étape automatique (`processus.automatique.libelle`, décision de Colbert du 01/12) ; null :
+    /// le libellé par défaut. Phase : le mot commun à ses étapes automatiques, sinon null.
+    /// </summary>
+    public string? AutomaticLabel { get; init; }
     /// <summary>Pictogramme de l'étape (`processus.icone`), clé d'un jeu fermé ; null : aucun.</summary>
     public string? Icon { get; init; }
 }
@@ -118,6 +123,8 @@ public sealed class StepGrid
     public const string FamilyOffice = "bureau", FamilyMobile = "mobile";
     /// <summary>Reprise R1 : étape automatique, propriété oui/non (une valeur absente vaut non).</summary>
     public const string AutomaticProperty = "processus.automatique";
+    /// <summary>Mot propre d'une étape automatique (« Traitements automatiques ») ; sans lui, le libellé par défaut.</summary>
+    public const string AutomaticLabelProperty = "processus.automatique.libelle";
     /// <summary>Origine d'une application (`asset.origin`) ; « SaaS » : elle tourne chez son éditeur.</summary>
     public const string OriginProperty = "asset.origin";
     /// <summary>Ligne Serveurs d'un processus : <c>ViaKind</c> d'une application hébergée chez son éditeur, ou sans hébergement connu.</summary>
@@ -399,7 +406,9 @@ public sealed class StepGrid
             [Applications] = Sorted(apps).ToList(),
         };
         if (ServersAvailable) layers[Servers] = ProcessServers(apps.Select(a => a.Id).Distinct());
-        return new StepColumn(phase, Obj(phase).Name, "phase", new List<StepItem>(), layers) { Steps = steps, Automatic = steps.Any(s => s.Automatic) };
+        return new StepColumn(phase, Obj(phase).Name, "phase", new List<StepItem>(), layers) { Steps = steps, Automatic = steps.Any(s => s.Automatic),
+            // Règle des cartes : le mot s'il est le seul des étapes automatiques de la phase, sinon le défaut.
+            AutomaticLabel = steps.Where(s => s.Automatic).Select(s => s.AutomaticLabel ?? "").Distinct().ToList() is [var only] && only != "" ? only : null };
     }
 
     /// <summary>Applications d'une colonne de processus, telles que l'écran les montre : directes et par un service applicatif.</summary>
@@ -446,7 +455,8 @@ public sealed class StepGrid
         var automatic = string.Equals(Obj(step).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase);
         var icon = Obj(step).Get(IconProperty)?.Trim();
         return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers)
-            { Tasks = tasks, Automatic = automatic && layers[Who].Count == 0, Icon = string.IsNullOrEmpty(icon) ? null : icon };
+            { Tasks = tasks, Automatic = automatic && layers[Who].Count == 0, Icon = string.IsNullOrEmpty(icon) ? null : icon,
+              AutomaticLabel = automatic && layers[Who].Count == 0 && Obj(step).Get(AutomaticLabelProperty)?.Trim() is { Length: > 0 } word ? word : null };
     }
 
     /// <summary>
@@ -503,6 +513,9 @@ public sealed class StepGrid
         foreach (var c in leaves.Where(c => c.Layers[Who].Count > 0 && string.Equals(Obj(c.Id).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase)))
             warnings.Add($"« {c.Name} » est déclarée automatique mais a un acteur ({string.Join(", ", c.Layers[Who].Select(w => w.Name))}) : l'acteur est affiché.");
         // Complétude (Colbert, 01/12) : ni acteur ni « automatique », la case reste vide comme sur l'image ; le contrôle le dit.
+        foreach (var c in leaves.Where(c => Obj(c.Id).Get(AutomaticLabelProperty)?.Trim() is { Length: > 0 }
+                     && !string.Equals(Obj(c.Id).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase)))
+            warnings.Add($"« {c.Name} » porte le mot « {Obj(c.Id).Get(AutomaticLabelProperty)!.Trim()} » sans être déclarée automatique : le mot n'est pas affiché.");
         foreach (var c in leaves.Where(c => c.Layers[Who].Count == 0 && !c.Automatic))
             warnings.Add($"« {c.Name} » n'a pas d'acteur : la case reste vide. Liez un acteur, ou déclarez l'étape automatique.");
         var shown = leaves.Where(c => c.Next is not null).Select(c => c.Next!.RelationId).ToHashSet();

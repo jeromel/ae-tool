@@ -93,7 +93,9 @@ de la relation entre l'étape et l'objet (« Agent de ligne », « Facture envoy
 Le DICT reprend mot à mot le contenu de l'image du PO (01/12) : son nom, « Traitement d'une déclaration de travaux », les
 phases avec « & », et **l'étape 4, « Pré-analyse automatique », sans acteur** : sa case Acteurs est vide, et le contrôle
 de la vue le signale. C'est la seule case vide du jeu, laissée exprès. Les étapes 2, 3 et 10 sont déclarées automatiques
-(`processus.automatique = oui`) et se lisent « Système (exécution automatique) ».
+(`processus.automatique = oui`) et portent le mot de l'image (`processus.automatique.libelle`) : « Traitements
+automatiques » pour les étapes 2 et 3, « Système (exécution automatique) » pour l'étape 10, qui est aussi le mot par
+défaut.
 
 **Nature d'une rupture** (`rupture.nature`), selon que l'information passe d'une étape à l'autre, et comment :
 

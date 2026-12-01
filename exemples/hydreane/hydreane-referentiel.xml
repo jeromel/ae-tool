@@ -3331,6 +3331,9 @@ Conservation de la preuve</value>
         <property propertyDefinitionRef="propid-29">
           <value xml:lang="fr">envoi</value>
         </property>
+        <property propertyDefinitionRef="propid-35">
+          <value xml:lang="fr">Système (exécution automatique)</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-guichet-unique" xsi:type="BusinessActor">
@@ -3411,6 +3414,9 @@ Classement initial</value>
         <property propertyDefinitionRef="propid-29">
           <value xml:lang="fr">document</value>
         </property>
+        <property propertyDefinitionRef="propid-35">
+          <value xml:lang="fr">Traitements automatiques</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-hyd-dict-donnee-pieces-normalisees" xsi:type="BusinessObject">
@@ -3430,6 +3436,9 @@ Journalisation</value>
         </property>
         <property propertyDefinitionRef="propid-29">
           <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-35">
+          <value xml:lang="fr">Traitements automatiques</value>
         </property>
       </properties>
     </element>
@@ -10093,6 +10102,9 @@ Motifs récurrents</value>
     </propertyDefinition>
     <propertyDefinition identifier="propid-34" type="string">
       <name xml:lang="fr">ae.alias</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-35" type="string">
+      <name xml:lang="fr">processus.automatique.libelle</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

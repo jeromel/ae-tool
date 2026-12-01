@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
-import { type LaneColumn, type LaneStep, AUTOMATIC_LABEL, LANE_BANDS, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, ruptureLabel, tools, whoCell } from '../lanes-reading';
+import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, ruptureLabel, tools, whoCell } from '../lanes-reading';
 import { Picto } from '../picto';
 
 interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; relabels?: string[]; }
@@ -62,7 +62,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
             <div class="ln-cell" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 3" [class.empty]="who.empty">
               @if (who.actors.length) { <app-picto class="ln-who-icon" name="personne" /> }
               @for (w of who.actors; track w.id; let last = $last) { <span><a [routerLink]="['/objets', w.id]" [title]="w.name">{{ label(w) }}</a>@if (!last) { + }</span> }
-              @if (who.automatic) { <app-picto class="ln-who-icon auto" name="systeme" /><span class="ln-auto">{{ autoLabel }}</span> }
+              @if (who.automatic) { <app-picto class="ln-who-icon auto" name="systeme" /><span class="ln-auto">{{ autoText(s.column.automaticLabel) }}</span> }
               <!-- Acteur non renseigné : case vide, comme sur l'image du PO (01/12) ; le lecteur d'écran l'entend quand même. -->
               @if (who.empty) { <span class="ln-hidden">Acteur non renseigné</span> }
             </div>
@@ -91,7 +91,11 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
         }
       }
       <!-- Contrôles (EV-13, Colbert) : pour l'architecte, jamais imprimés. -->
-      @for (w of d.warnings ?? []; track $index) { <p class="ln-warn no-print sl-act" role="note">{{ w }}</p> }
+      <!-- Repliés (Haussman, 01/12) : sur la vue de l'image, une case vide est un choix ; le contrôle ne le reproche pas en clair. -->
+      @if (d.warnings?.length) {
+        <details class="ln-relabels no-print sl-act"><summary>{{ d.warnings!.length }} contrôle(s) de la vue</summary>
+          <ul>@for (w of d.warnings; track $index) { <li>{{ w }}</li> }</ul></details>
+      }
       @if (d.relabels?.length) {
         <details class="ln-relabels no-print sl-act"><summary>{{ d.relabels!.length }} case(s) disent un autre mot que le nom de l'objet</summary>
           <ul>@for (x of d.relabels; track x) { <li>{{ x }}</li> }</ul></details>
@@ -108,8 +112,9 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
   `,
   styles: `
     :host { display: block; --lab: calc(118px * var(--e));
-      /* P8, seuil provisoire (Camille le fixera) : corps de 12 px dans les cases, 11 px pour les tâches, colonnes de 120 px. */
-      --fmin: 12px; --fmin-t: 11px; --cmin: 120px; }
+      /* P8, seuil provisoire (Camille le fixera) : corps de 12 px dans les cases, 11 px pour les tâches, colonnes de 105 px,
+         l'écartement de l'image du PO (13 étapes sur 1 600 px) : le DICT tient à 1920 menu ouvert. */
+      --fmin: 12px; --fmin-t: 11px; --cmin: 105px; }
     .ln-title { font-size: calc(46px * var(--e)); }
     .ln-grid { display: grid; grid-template-columns: var(--lab) repeat(var(--n), minmax(var(--cmin), 1fr)); column-gap: calc(8px * var(--e)); row-gap: calc(10px * var(--e));
       position: relative; }
@@ -154,7 +159,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
     .ln-cell a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
     .ln-cell a:hover, .ln-name:hover { text-decoration: underline; }
     .ln-tool { background: var(--app-fond); border-color: transparent; font-family: var(--display); }
-    .ln-tool b { font-weight: 800; overflow-wrap: anywhere; }
+    /* Un mot trop long pour la colonne se coupe par césure (« cartogra-phique »), pas au hasard. */
+    .ln-tool b { font-weight: 800; hyphens: auto; overflow-wrap: break-word; }
     .ln-flow { position: relative; background: none; border: 0; border-bottom: 3px solid var(--accent); border-radius: 0; color: var(--ink); justify-content: flex-end;
       padding-bottom: 8px; }
     .ln-flow::after { content: ''; position: absolute; right: -6px; bottom: -8px; border: 6.5px solid transparent; border-left: 9px solid var(--accent); }
@@ -171,7 +177,6 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       font-size: calc(14px * var(--e)); font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .ln-relabels { margin-top: 8px; color: var(--muted); font-size: calc(14px * var(--e)); }
     .ln-auto { color: var(--muted); font-style: italic; }
-    .ln-warn { margin: calc(10px * var(--e)) 0 0; padding: 8px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: calc(15px * var(--e)); }
     /* Le trait passe devant les cases de toutes les bandes et descend jusqu'à l'éclair. */
     .ln-cut { position: relative; z-index: 2; justify-self: start; width: 0; margin-left: calc(-4px * var(--e) - 1px); margin-bottom: calc(-14px * var(--e));
       border-left: 3px solid var(--bad); pointer-events: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -216,7 +221,7 @@ export class ProcessLanesPage {
     this.api.get('/summary').then((x) => this.model.set(x?.modelName ?? '')).catch(() => undefined);
   }
 
-  autoLabel = AUTOMATIC_LABEL;
+  autoText = automaticText;
   /** R1 : acteurs, « Système (exécution automatique) », ou une case vide quand rien n'est renseigné. */
   whoOf(s: LaneStep) { return whoCell(s.column.layers['qui'] ?? [], s.column.automatic); }
   toolsOf(s: LaneStep) { return tools(s.column.layers['applications'] ?? [], this.toolsBy()); }
