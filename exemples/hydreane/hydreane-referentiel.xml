@@ -771,7 +771,7 @@
       <name xml:lang="fr">Planifier la maintenance préventive</name>
     </element>
     <element identifier="id-53bcd5be32ae5c60803dc0c84edf2aa9" xsi:type="BusinessProcess">
-      <name xml:lang="fr">Répondre à une déclaration de travaux</name>
+      <name xml:lang="fr">Traitement d'une déclaration de travaux</name>
     </element>
     <element identifier="id-b962b6a3139b5a8d9e0cfab2c026a9f4" xsi:type="BusinessProcess">
       <name xml:lang="fr">Programmer le renouvellement des réseaux</name>
@@ -3299,9 +3299,6 @@ Horodatage de la demande</value>
 Calcul de proximité réseau
 Détection des zones sensibles</value>
         </property>
-        <property propertyDefinitionRef="propid-28">
-          <value xml:lang="fr">oui</value>
-        </property>
         <property propertyDefinitionRef="propid-29">
           <value xml:lang="fr">carte</value>
         </property>
@@ -3386,19 +3383,19 @@ Conservation de la preuve</value>
       <documentation xml:lang="fr">Signature et conservation du dossier clôturé.</documentation>
     </element>
     <element identifier="id-hyd-dict-phase-reception" xsi:type="BusinessProcess">
-      <name xml:lang="fr">Réception et intégration</name>
+      <name xml:lang="fr">Réception &amp; intégration</name>
     </element>
     <element identifier="id-hyd-dict-phase-traitement" xsi:type="BusinessProcess">
-      <name xml:lang="fr">Traitement et planification</name>
+      <name xml:lang="fr">Traitement &amp; planification</name>
     </element>
     <element identifier="id-hyd-dict-phase-validation" xsi:type="BusinessProcess">
-      <name xml:lang="fr">Validation et envoi</name>
+      <name xml:lang="fr">Validation &amp; envoi</name>
     </element>
     <element identifier="id-hyd-dict-phase-intervention" xsi:type="BusinessProcess">
       <name xml:lang="fr">Intervention terrain</name>
     </element>
     <element identifier="id-hyd-dict-phase-cloture" xsi:type="BusinessProcess">
-      <name xml:lang="fr">Clôture et archivage</name>
+      <name xml:lang="fr">Clôture &amp; archivage</name>
     </element>
     <element identifier="id-hyd-dict-collecter" xsi:type="BusinessProcess">
       <name xml:lang="fr">Collecte des documents</name>

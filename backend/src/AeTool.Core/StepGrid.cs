@@ -25,7 +25,7 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
     public List<StepColumn> Steps { get; init; } = new();
     /// <summary>
     /// Reprise R1 (décision de Colbert) : étape déclarée automatique (`processus.automatique` = oui) et sans acteur ; elle se
-    /// lit « Traitement automatique », distincte d'un acteur non renseigné. Phase : au moins une de ses étapes l'est. Ce
+    /// lit « Système (exécution automatique) », distincte d'un acteur non renseigné. Phase : au moins une de ses étapes l'est. Ce
     /// libellé n'est jamais compté comme un acteur. Une étape marquée qui a un acteur montre l'acteur (et un contrôle le dit).
     /// </summary>
     public bool Automatic { get; init; }
@@ -502,6 +502,9 @@ public sealed class StepGrid
         var warnings = new List<string>();
         foreach (var c in leaves.Where(c => c.Layers[Who].Count > 0 && string.Equals(Obj(c.Id).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase)))
             warnings.Add($"« {c.Name} » est déclarée automatique mais a un acteur ({string.Join(", ", c.Layers[Who].Select(w => w.Name))}) : l'acteur est affiché.");
+        // Complétude (Colbert, 01/12) : ni acteur ni « automatique », la case reste vide comme sur l'image ; le contrôle le dit.
+        foreach (var c in leaves.Where(c => c.Layers[Who].Count == 0 && !c.Automatic))
+            warnings.Add($"« {c.Name} » n'a pas d'acteur : la case reste vide. Liez un acteur, ou déclarez l'étape automatique.");
         var shown = leaves.Where(c => c.Next is not null).Select(c => c.Next!.RelationId).ToHashSet();
         var leafIds = leaves.Select(c => c.Id).ToHashSet();
         // Vers une étape hors de la vue (la phase suivante, quand une phase s'ouvre seule) : ce n'est pas un défaut.

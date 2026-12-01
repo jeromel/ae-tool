@@ -79,7 +79,7 @@ public static class ExampleDatasetTests
                 + " via " + string.Join(",", t.Via.Select(v => v.Name));
             // EV-13 : une phase n'est pas une étape, l'impact descend à l'étape (Localiser est devenue « Pré-analyse automatique »).
             // P7 lot 2 : le renouvellement a ses étapes ; l'impact descend à celle qui s'arrête (Recenser les tronçons à risque).
-            Equal("Programmer le renouvellement des réseaux › Recenser les tronçons à risque via ATLAS SIG ; Répondre à une déclaration de travaux › Pré-analyse automatique via ATLAS SIG",
+            Equal("Programmer le renouvellement des réseaux › Recenser les tronçons à risque via ATLAS SIG ; Traitement d'une déclaration de travaux › Pré-analyse automatique via ATLAS SIG",
                 string.Join(" ; ", g.TouchedOffChainSteps(vm).Select(Read)), "DICT : l'étape de pré-analyse s'arrête, via ATLAS SIG");
             Equal(2, g.TouchedOffChain(vm).Count, "2 processus hors chaîne touchés");
             var dictExpress = repo.ActiveObjects.Single(o => o.Name == "DICT Express").Id;
@@ -89,9 +89,9 @@ public static class ExampleDatasetTests
         Test("jeu Hydréane, EV-13 : DICT en 5 phases et 13 étapes, ordre des phases tiré des étapes, qui, données avec le sens, outils (C7)", () =>
         {
             var g = new StepGrid(repo);
-            var dict = g.ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux");
+            var dict = g.ProcessViews.Single(p => p.Name == "Traitement d'une déclaration de travaux");
             True(dict.Ordered && dict.HasPhases && dict.Top, "ordre complet, phases, processus de tête");
-            Equal("Réception et intégration,Traitement et planification,Validation et envoi,Intervention terrain,Clôture et archivage",
+            Equal("Réception & intégration,Traitement & planification,Validation & envoi,Intervention terrain,Clôture & archivage",
                 string.Join(",", dict.Columns.Select(c => c.Name)), "5 phases, dans l'ordre de leur première étape (risque 3)");
             Equal("4,4,2,2,1", string.Join(",", dict.Columns.Select(c => c.Steps.Count)), "13 étapes");
             True(dict.Columns.All(c => c.Kind == "phase"), "une colonne de phase");
@@ -114,7 +114,7 @@ public static class ExampleDatasetTests
         });
         Test("jeu Hydréane, EV-13 : une phase agrège ses étapes, entre et sort sans l'interne (risques 1 et 2 de Colbert)", () =>
         {
-            var dict = new StepGrid(repo).ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux");
+            var dict = new StepGrid(repo).ProcessViews.Single(p => p.Name == "Traitement d'une déclaration de travaux");
             string Data(StepColumn c) => string.Join(",", c.Layers[StepGrid.Data].Select(d => $"{d.Name} ({d.Via})"));
             Equal("Emprise des réseaux concernés (écrit),Tronçon de canalisation (lu)", Data(dict.Columns[0]), "phase 1 : l'emprise sort, le tronçon entre ; déclaration, pièces et dossier intégré restent internes");
             Equal("Dossier enrichi (écrit),Emprise des réseaux concernés (lu)", Data(dict.Columns[1]), "phase 2 : l'emprise entre, le dossier enrichi sort");
@@ -126,7 +126,7 @@ public static class ExampleDatasetTests
         Test("jeu Hydréane, EV-13 : tâches des étapes, 5 ruptures déclarées sur les enchaînements, numérotées dans l'ordre", () =>
         {
             var g = new StepGrid(repo);
-            var steps = g.ProcessViews.Single(p => p.Name == "Répondre à une déclaration de travaux").Columns.SelectMany(c => c.Steps).ToList();
+            var steps = g.ProcessViews.Single(p => p.Name == "Traitement d'une déclaration de travaux").Columns.SelectMany(c => c.Steps).ToList();
             Equal(13, steps.Count, "13 étapes");
             Equal(39, steps.Sum(s => s.Tasks.Count), "3 tâches par étape");
             Equal("Localisation de l'emprise|Calcul de proximité réseau|Détection des zones sensibles", string.Join("|", steps[3].Tasks), "tâches de la pré-analyse, une par ligne");
@@ -141,15 +141,17 @@ public static class ExampleDatasetTests
         Test("jeu Hydréane, EV-13 R1 : étape automatique distincte d'un acteur non renseigné ; phase mixte ; contrôles (décision de Colbert)", () =>
         {
             var g = new StepGrid(repo);
-            var dictId = repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id;
+            var dictId = repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux").Id;
             var dict = g.Process(dictId)!;
             var steps = dict.Columns.SelectMany(c => c.Steps).ToList();
-            Equal("2,3,4,10", string.Join(",", steps.Select((c, i) => (c, i)).Where(x => x.c.Automatic).Select(x => x.i + 1)), "étapes automatiques de l'image");
-            True(steps.Where(c => c.Automatic).All(c => c.Layers[StepGrid.Who].Count == 0), "« Traitement automatique » n'est jamais compté comme un acteur");
+            Equal("2,3,10", string.Join(",", steps.Select((c, i) => (c, i)).Where(x => x.c.Automatic).Select(x => x.i + 1)), "étapes automatiques de l'image");
+            True(!steps[3].Automatic && steps[3].Layers[StepGrid.Who].Count == 0, "étape 4 : ni acteur ni automatique, case vide comme l'image (PO, 01/12)");
+            True(steps.Where(c => c.Automatic).All(c => c.Layers[StepGrid.Who].Count == 0), "« Système (exécution automatique) » n'est jamais compté comme un acteur");
             Equal("True,False,True,False,False", string.Join(",", dict.Columns.Select(c => c.Automatic)), "phase : automatique si une de ses étapes l'est (1 et 3 mixtes)");
-            Equal("", string.Join(" | ", dict.Warnings), "Hydréane : aucun contrôle");
-            var phase1 = g.Process(repo.ActiveObjects.Single(o => o.Name == "Réception et intégration").Id)!;
-            Equal("", string.Join(" | ", phase1.Warnings), "une phase ouverte seule : la rupture vers la phase suivante n'est pas un défaut");
+            Equal("« Pré-analyse automatique » n'a pas d'acteur : la case reste vide. Liez un acteur, ou déclarez l'étape automatique.",
+                string.Join(" | ", dict.Warnings), "Hydréane : un seul contrôle, l'étape 4 sans acteur ; jamais l'étape 10");
+            var phase1 = g.Process(repo.ActiveObjects.Single(o => o.Name == "Réception & intégration").Id)!;
+            True(!phase1.Warnings.Any(w => w.StartsWith("Rupture")), "une phase ouverte seule : la rupture vers la phase suivante n'est pas un défaut");
 
             // Copie : une étape automatique reçoit un acteur ; une rupture est posée sur un enchaînement qui saute une étape.
             var xml = File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"));
@@ -161,14 +163,15 @@ public static class ExampleDatasetTests
             var cd = new StepGrid(copy).Process(dictId)!;
             var collecte = cd.Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Collecte des documents");
             True(!collecte.Automatic && collecte.Layers[StepGrid.Who].Single().Name == "Agent réseau", "marquée et affectée : l'acteur est affiché");
-            Equal(2, cd.Warnings.Count, "deux contrôles");
+            Equal(3, cd.Warnings.Count, "trois contrôles : les deux posés, et l'étape 4 sans acteur");
             True(cd.Warnings[0].Contains("Collecte des documents") && cd.Warnings[0].Contains("automatique"), "contrôle : automatique avec un acteur");
-            True(cd.Warnings[1].Contains("Contrôle → contact") && cd.Warnings[1].Contains("ne se suivent pas"), "contrôle : rupture entre deux étapes non consécutives");
+            True(cd.Warnings[1].Contains("Pré-analyse automatique") && cd.Warnings[1].Contains("pas d'acteur"), "contrôle : étape sans acteur");
+            True(cd.Warnings[2].Contains("Contrôle → contact") && cd.Warnings[2].Contains("ne se suivent pas"), "contrôle : rupture entre deux étapes non consécutives");
         });
         Test("jeu Hydréane, EV-13 fidélité : les mots de l'image sont les noms des relations ; pictogrammes ; outil mobile ; contrôle", () =>
         {
             var g = new StepGrid(repo);
-            var dict = g.Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            var dict = g.Process(repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux").Id)!;
             var steps = dict.Columns.SelectMany(c => c.Steps).ToList();
             string Who(int i) => string.Join(" + ", steps[i].Layers[StepGrid.Who].Select(w => w.Label ?? w.Name));
             Equal("Gestionnaire|Agent de ligne|Coordinateur ligne|Agent + Tiers", $"{Who(4)}|{Who(5)}|{Who(8)}|{Who(12)}", "acteurs : les mots de l'image");
@@ -243,7 +246,7 @@ public static class ExampleDatasetTests
             var reclamation = repo.Relationships[g.Process(Id("Traiter une réclamation"))!.Columns[2].Next!.RelationId];
             string? R(string k) => reclamation.Properties.FirstOrDefault(p => p.Key == k)?.Value;
             Equal("Messagerie et portail → Suivi des demandes, changement de main", $"{R("rupture.de")} → {R("rupture.vers")}, {R("rupture.nature")}", "réclamation 3 → 4 (correction de Haussman)");
-            var dictSteps = g.Process(Id("Répondre à une déclaration de travaux"))!.Columns.SelectMany(c => c.Steps).ToList();
+            var dictSteps = g.Process(Id("Traitement d'une déclaration de travaux"))!.Columns.SelectMany(c => c.Steps).ToList();
             Equal("changement d'outil,ressaisie,changement d'outil,changement d'outil,ressaisie",
                 string.Join(",", dictSteps.Where(c => c.Next?.Rupture is not null).Select(c => c.Next!.Nature)), "les 5 ruptures du DICT ont leur nature");
             Equal("Paiement en ligne", recouvrer.Columns[3].Layers[StepGrid.Applications].Single().Label, "Recouvrer, étape 4 : le mot de la case");
@@ -270,7 +273,7 @@ public static class ExampleDatasetTests
         });
         Test("jeu Hydréane, EV-13 : carte de phase, le mot de la relation s'il est le seul de la phase, sinon le nom (Colbert, 62727bf)", () =>
         {
-            var dict = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            var dict = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux").Id)!;
             string Out(StepColumn c) => string.Join(",", c.Layers[StepGrid.Data].Where(d => d.Via == "écrit").Select(d => d.Label ?? d.Name));
             Equal("Emprise et contexte|Dossier enrichi|Réponse envoyée", $"{Out(dict.Columns[0])}|{Out(dict.Columns[1])}|{Out(dict.Columns[2])}", "ce qui sort d'une phase : le mot de l'étape qui l'écrit");
             Equal("Agent de ligne,Gestionnaire", string.Join(",", dict.Columns[1].Layers[StepGrid.Who].Select(w => w.Label ?? w.Name)), "qui : le mot, unique dans la phase");
@@ -280,23 +283,23 @@ public static class ExampleDatasetTests
         {
             var g = new StepGrid(repo);
             Equal(5, g.ProcessViews.Count(v => !v.Top), "les 5 phases du DICT ont leur vue, hors liste");
-            Equal(1, g.ProcessViews.Count(v => v.Top && v.Name == "Répondre à une déclaration de travaux"), "le DICT est de tête");
+            Equal(1, g.ProcessViews.Count(v => v.Top && v.Name == "Traitement d'une déclaration de travaux"), "le DICT est de tête");
             True(g.ProcessViews.Where(v => !v.Top).All(v => v.Columns.All(c => c.Steps.Count == 0)), "une phase montre ses étapes");
-            var phase = g.Process(repo.ActiveObjects.Single(o => o.Name == "Validation et envoi").Id)!;
+            var phase = g.Process(repo.ActiveObjects.Single(o => o.Name == "Validation & envoi").Id)!;
             Equal("Validation finale,Envoi de la réponse", string.Join(",", phase.Columns.Select(c => c.Name)), "la phase : ses étapes");
-            Equal("Répondre à une déclaration de travaux › Validation et envoi", string.Join(" ; ", phase.Places.Select(x => $"{x.ParentName} › {x.ColumnName}")), "la phase dit son processus");
+            Equal("Traitement d'une déclaration de travaux › Validation & envoi", string.Join(" ; ", phase.Places.Select(x => $"{x.ParentName} › {x.ColumnName}")), "la phase dit son processus");
         });
         Test("jeu Hydréane, EV-06 : un processus sur son écran, ses étapes ou une colonne, et où il se place (revue §4.5)", () =>
         {
             var g = new StepGrid(repo);
             string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name).Id;
             string Places(ProcessDetail p) => string.Join(" ; ", p.Places.Select(x => $"{x.ParentName} › {x.ColumnName}" + (x.Via is null ? "" : $" via {x.Via}")));
-            var dict = g.Process(Id("Répondre à une déclaration de travaux"))!;
+            var dict = g.Process(Id("Traitement d'une déclaration de travaux"))!;
             True(dict.HasSteps && dict.Columns.Count == 5, "DICT : ses 5 phases");
             Equal("", Places(dict), "DICT ne fait partie d'aucune chaîne");
             True(dict.OffChain is not null, "DICT : hors chaîne");
             var step = g.Process(Id("Validation finale"))!;
-            Equal("Validation et envoi › Validation finale", Places(step), "une étape de processus dit sa phase");
+            Equal("Validation & envoi › Validation finale", Places(step), "une étape de processus dit sa phase");
             // P7 : tous les processus d'Hydréane ont des étapes ; le cas « sans étapes » se vérifie sur un processus fabriqué ici.
             var xml = File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"));
             var essai = new Repository();
@@ -315,7 +318,7 @@ public static class ExampleDatasetTests
             var g = new StepGrid(repo);
             string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name).Id;
             string Read(List<StepItem> l) => string.Join(" ; ", l.Select(i => i.Name + (i.Via is null ? "" : $" ({i.Via})")));
-            var dict = g.Process(Id("Répondre à une déclaration de travaux"))!;
+            var dict = g.Process(Id("Traitement d'une déclaration de travaux"))!;
             Equal("Réponse aux déclarations de travaux", Read(dict.Services), "rend le service (réalisation)");
             Equal("Répondre aux déclarations de travaux (Gérer le patrimoine et les travaux)", Read(dict.Capabilities), "C15 : la capacité et son domaine");
             Equal("Réception d'une déclaration de travaux (Réception de la déclaration)", Read(dict.Triggers), "E11 : l'événement déclenche la première étape");
@@ -324,11 +327,11 @@ public static class ExampleDatasetTests
         });
         Test("jeu Hydréane, EV-06 point 3 : ligne Serveurs du DICT, serveurs modélisés et hébergement chez l'éditeur (C16)", () =>
         {
-            var dict = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            var dict = new StepGrid(repo).Process(repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux").Id)!;
             string Read(StepColumn c) => string.Join(", ", c.Layers[StepGrid.Servers].Select(i => i.ViaKind == StepGrid.HostingUnknown ? $"inconnu ({i.Via})" : $"{i.Name} ({i.Via})"));
             // EV-13 : les cartes sont les phases ; la ligne Serveurs d'une phase réunit celle de ses étapes.
-            Equal("Validation et envoi : VM-GED-01 (Courrier & parapheur), hébergé chez l'éditeur (DICT Express)",
-                "Validation et envoi : " + Read(dict.Columns[2]), "C16 : la phase 3");
+            Equal("Validation & envoi : VM-GED-01 (Courrier & parapheur), hébergé chez l'éditeur (DICT Express)",
+                "Validation & envoi : " + Read(dict.Columns[2]), "C16 : la phase 3");
             var editeur = dict.Columns[2].Layers[StepGrid.Servers].Single(i => i.ViaKind == StepGrid.HostedByVendor);
             Equal("Hébergement éditeur DICT Express", repo.Objects[editeur.Id].Name, "le lien mène au nœud d'hébergement modélisé");
             Equal("VM-SIG-01 (ATLAS SIG)", string.Join(",", dict.Columns[0].Layers[StepGrid.Servers].Where(i => i.Via == "ATLAS SIG").Select(i => $"{i.Name} ({i.Via})")), "C16 : ATLAS SIG sur VM-SIG-01, phase 1");
@@ -359,7 +362,7 @@ public static class ExampleDatasetTests
         {
             // EV-13 : la pré-analyse (ancienne Localiser) n'est plus servie que par « Consultation de la cartographie ».
             var g = new StepGrid(repo);
-            var pre = g.ProcessViews.Single(v => v.Name == "Répondre à une déclaration de travaux").Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Pré-analyse automatique");
+            var pre = g.ProcessViews.Single(v => v.Name == "Traitement d'une déclaration de travaux").Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Pré-analyse automatique");
             Equal("ATLAS SIG via le service", string.Join(", ", pre.Layers[StepGrid.Applications].Select(a => $"{a.Name} via le {a.ViaKind}")), "l'écran : ATLAS SIG par le service seulement");
             var vm = repo.ActiveObjects.Single(o => o.Name == "VM-SIG-01").Id;
             True(g.TouchedOffChainSteps(vm).Any(t => t.StepName == "Pré-analyse automatique"), "I2 : l'impact de VM-SIG-01 touche la pré-analyse");
@@ -388,7 +391,7 @@ public static class ExampleDatasetTests
             var g = new StepGrid(ReadScope.Project(repo));
             True(!g.ServersAvailable, "couche serveurs absente");
             True(g.Chains.SelectMany(c => c.Columns).All(c => !c.Layers.ContainsKey(StepGrid.Servers)), "aucune cellule serveurs");
-            var dict = g.Process(repo.ActiveObjects.Single(o => o.Name == "Répondre à une déclaration de travaux").Id)!;
+            var dict = g.Process(repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux").Id)!;
             True(dict.Columns.All(c => !c.Layers.ContainsKey(StepGrid.Servers)), "C17 : pas de ligne Serveurs sur le processus");
         });
         Test("jeu Hydréane : rejeu du modèle sans écart", () =>

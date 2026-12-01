@@ -61,7 +61,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
               @if (who.actors.length) { <app-picto class="ln-who-icon" name="personne" /> }
               @for (w of who.actors; track w.id; let last = $last) { <span><a [routerLink]="['/objets', w.id]" [title]="w.name">{{ label(w) }}</a>@if (!last) { + }</span> }
               @if (who.automatic) { <app-picto class="ln-who-icon auto" name="systeme" /><span class="ln-auto">{{ autoLabel }}</span> }
-              @if (who.empty) { <span class="ln-gap" title="Acteur non renseigné">—</span> }
+              <!-- Acteur non renseigné : case vide, comme sur l'image du PO (01/12) ; le lecteur d'écran l'entend quand même. -->
+              @if (who.empty) { <span class="ln-hidden">Acteur non renseigné</span> }
             </div>
             @let ts = toolsOf(s);
             <!-- Famille d'outil (décision de Colbert) : bureau ou mobile ; l'outil mobile se distingue, comme sur l'image. -->
@@ -143,6 +144,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       padding-bottom: 8px; }
     .ln-flow::after { content: ''; position: absolute; right: -6px; bottom: -8px; border: 6.5px solid transparent; border-left: 9px solid var(--accent); }
     .ln-gap { color: var(--muted); }
+    .ln-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .ln-subtitle { margin-top: 4px; }
     .ln-icon { --picto: calc(30px * var(--e)); align-self: center; color: var(--trait, var(--accent)); }
     .ln-who-icon { --picto: calc(20px * var(--e)); color: var(--etape-trait, var(--accent)); }
@@ -200,7 +202,7 @@ export class ProcessLanesPage {
   }
 
   autoLabel = AUTOMATIC_LABEL;
-  /** R1 : acteurs, « Traitement automatique », ou « — » quand rien n'est renseigné. */
+  /** R1 : acteurs, « Système (exécution automatique) », ou une case vide quand rien n'est renseigné. */
   whoOf(s: LaneStep) { return whoCell(s.column.layers['qui'] ?? [], s.column.automatic); }
   toolsOf(s: LaneStep) { return tools(s.column.layers['applications'] ?? [], this.toolsBy()); }
   produced(s: LaneStep) { return producedData(s.column.layers['donnees'] ?? []); }

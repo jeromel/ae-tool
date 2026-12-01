@@ -25,7 +25,7 @@ public static class PropertyLabels
         [StepGrid.RuptureNatureProperty] = ("Nature de la rupture", false),
         ["rupture.de"] = ("Rupture : outil de départ", false),
         ["rupture.vers"] = ("Rupture : outil d'arrivée", false),
-        [StepGrid.AutomaticProperty] = ("Traitement automatique", false),
+        [StepGrid.AutomaticProperty] = ("Exécution automatique", false),
         [StepGrid.IconProperty] = ("Pictogramme de l'étape", true),
         [StepGrid.ToolFamilyProperty] = ("Famille d'outil", false),
         ["data.master"] = ("Source maîtresse", false),

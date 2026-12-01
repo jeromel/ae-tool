@@ -81,12 +81,15 @@ export function phaseHue(index: number | null): string | null {
   return index === null || index < 0 ? null : PHASE_HUES[index % PHASE_HUES.length];
 }
 
-/** Reprise R1 : une étape sans acteur parce qu'elle est automatique ; jamais compté comme un acteur. */
-export const AUTOMATIC_LABEL = 'Traitement automatique';
+/**
+ * Reprise R1 : une étape sans acteur parce qu'elle est automatique ; jamais compté comme un acteur. Les mots de l'image du
+ * PO (01/12) : c'est le libellé de la valeur oui de `processus.automatique`, pas un objet « Système ».
+ */
+export const AUTOMATIC_LABEL = 'Système (exécution automatique)';
 
 /**
- * Case Acteurs (R1, décision de Colbert) : les acteurs, puis « Traitement automatique » quand la colonne l'est (une phase
- * mixte a les deux) ; vide (« — ») seulement si rien n'est renseigné.
+ * Case Acteurs (R1, décision de Colbert) : les acteurs, puis « Système (exécution automatique) » quand la colonne l'est
+ * (une phase mixte a les deux) ; vide seulement si rien n'est renseigné.
  */
 export function whoCell(items: StepItem[], automatic: boolean | undefined): { actors: StepItem[]; automatic: boolean; empty: boolean } {
   return { actors: items, automatic: !!automatic, empty: items.length === 0 && !automatic };

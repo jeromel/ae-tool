@@ -50,8 +50,8 @@ test('couloirs : cinq teintes de phase sans le rouge des ruptures, qui reviennen
   assert.equal(phaseHue(null), null);
 });
 
-test('R1 : « Traitement automatique » se distingue d\'un acteur non renseigné ; une phase mixte a les deux', () => {
-  assert.equal(AUTOMATIC_LABEL, 'Traitement automatique');
+test('R1 : « Système (exécution automatique) » se distingue d\'un acteur non renseigné ; une phase mixte a les deux', () => {
+  assert.equal(AUTOMATIC_LABEL, 'Système (exécution automatique)', 'les mots de l\'image du PO');
   assert.deepEqual(whoCell([], true), { actors: [], automatic: true, empty: false });
   assert.deepEqual(whoCell([], false), { actors: [], automatic: false, empty: true });
   const mixte = whoCell([item('Guichet unique')], true);

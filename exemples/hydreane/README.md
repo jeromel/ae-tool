@@ -8,7 +8,7 @@ rien anonymiser.
 
 | Fichier | Contenu |
 |---|---|
-| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 604 éléments, 1496 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Répondre à une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
+| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 604 éléments, 1496 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Traitement d'une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
 | `hydreane-catalogue-donnees-flux.xlsx` | catalogue des données et des flux : 23 applications, 18 objets de données, 87 attributs, 30 flux applicatifs, 11 flux techniques, 57 liens de traçabilité, listes de référence |
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
@@ -86,9 +86,14 @@ de chaque forme, critère par critère, est dans la note de Haussman.
 
 ### Les vues en couloirs (EV-13, P7)
 
-Les 19 processus de tête sont découpés en étapes (89 étapes hors DICT, 13 pour le DICT) et chacun donne sa vue en couloirs, sans case « — » : étapes et tâches, acteurs (ou « Traitement
-automatique »), outils désignés par leur fonction, données produites, ruptures potentielles. Le mot d'une case est le nom
+Les 19 processus de tête sont découpés en étapes (89 étapes hors DICT, 13 pour le DICT) et chacun donne sa vue en couloirs : étapes et tâches, acteurs (ou « Système
+(exécution automatique) »), outils désignés par leur fonction, données produites, ruptures potentielles. Le mot d'une case est le nom
 de la relation entre l'étape et l'objet (« Agent de ligne », « Facture envoyée ») ; l'objet garde son nom.
+
+Le DICT reprend mot à mot le contenu de l'image du PO (01/12) : son nom, « Traitement d'une déclaration de travaux », les
+phases avec « & », et **l'étape 4, « Pré-analyse automatique », sans acteur** : sa case Acteurs est vide, et le contrôle
+de la vue le signale. C'est la seule case vide du jeu, laissée exprès. Les étapes 2, 3 et 10 sont déclarées automatiques
+(`processus.automatique = oui`) et se lisent « Système (exécution automatique) ».
 
 **Nature d'une rupture** (`rupture.nature`), selon que l'information passe d'une étape à l'autre, et comment :
 
