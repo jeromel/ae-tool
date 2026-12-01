@@ -90,7 +90,7 @@ export class ProcessNewPage {
     this.saving.set(true);
     try {
       const r: PlanResult = await this.api.post('/plan/application', this.body());
-      this.router.navigate(['/processus', r.processId, 'couloirs']);
+      this.router.navigate(['/processus', r.processId, 'couloirs'], { queryParams: { premiere: 1 } });
     } catch (e) {
       this.error.set(e instanceof ApiError && e.problems.length ? e.problems : [(e as Error).message]);
     } finally {

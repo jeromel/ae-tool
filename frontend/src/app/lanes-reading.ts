@@ -8,12 +8,16 @@ export interface StepItem {
   label?: string | null;
   /** Famille d'un outil : bureau ou mobile. */
   family?: string | null;
+  /** R4 : l'objet est « Proposé », pas encore validé. */
+  proposed?: boolean;
 }
 
 export interface Passage { relationId: string; to: string; rupture: string | null; reason: string | null; number: number | null; }
 export interface LaneColumn {
   id: string; name: string; kind: string; layers: Record<string, StepItem[]>;
   tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean; automaticLabel?: string | null; icon?: string | null;
+  /** R4 : l'étape ou la phase est « Proposé ». */
+  proposed?: boolean;
 }
 
 /** Une phase : son rang (à partir de 0, il donne sa teinte), la première colonne d'étape qu'elle couvre (à partir de 1) et combien. */
@@ -119,3 +123,21 @@ export function lanesSubtitle(by: 'fonction' | 'nom'): string {
   return by === 'fonction' ? 'Vue fonctionnelle · les outils sont volontairement désignés par leur fonction'
     : 'Vue fonctionnelle · les outils sont désignés par le nom de l\'application';
 }
+
+/**
+ * R4 (Camille, 02/12 ; M6) : éléments « Proposé » de la vue, comptés une fois chacun : phases, étapes, acteurs, outils et
+ * données. La vue les borde en pointillé et dit « N éléments proposés, non validés », en lecture aussi.
+ */
+export function proposedCount(columns: LaneColumn[]): number {
+  const ids = new Set<string>();
+  const walk = (c: LaneColumn) => {
+    if (c.proposed) ids.add(c.id);
+    for (const k of ['qui', 'applications', 'donnees']) for (const i of c.layers[k] ?? []) if (i.proposed) ids.add(i.id);
+    (c.steps ?? []).forEach(walk);
+  };
+  columns.forEach(walk);
+  return ids.size;
+}
+
+/** Une case est bordée en pointillé si l'un des objets qu'elle montre est « Proposé ». */
+export function anyProposed(items: StepItem[]): boolean { return items.some((i) => !!i.proposed); }

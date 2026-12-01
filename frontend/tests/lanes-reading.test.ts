@@ -1,7 +1,7 @@
 // Tests de lanes-reading.ts (vue d'un processus en couloirs, EV-13), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, readData, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
+import { AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, readData, proposedCount, anyProposed, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
 
 const item = (name: string, via: string | null = null, viaKind: string | null = null) =>
   ({ id: name, name, typeLabel: '', via, viaKind, viaId: null, capability: null });
@@ -81,4 +81,16 @@ test('couloirs, donnée lue (lot 3) : « lu : » seulement si elle n\'arrive pas
   assert.deepEqual(readData(cur, prev).map((d) => d.name), ['Référentiel'], 'la demande arrive par la flèche ; le dossier passe sur la sienne ; sans doublon');
   assert.deepEqual(readData([item('Demande', 'lu')], null).map((d) => d.name), ['Demande'], 'première étape : rien n\'entre');
   assert.deepEqual(readData([item('Demande', 'lu')], [item('Demande', 'lu et écrit')]).map((d) => d.name), [], 'lu et écrit avant : elle arrive');
+});
+
+test('couloirs, R4 : les éléments « Proposé » comptés une fois, phases, étapes et objets des cases', () => {
+  const p = (name: string) => ({ ...item(name), proposed: true });
+  const st = (id: string, proposed: boolean, layers: LaneColumn['layers']): LaneColumn => ({ id, name: id, kind: 'etape', layers, proposed });
+  const cols: LaneColumn[] = [{ id: 'P1', name: 'P1', kind: 'phase', layers: {}, proposed: true, steps: [
+    st('a', true, { qui: [p('Agent')], applications: [item('GRC')], donnees: [p('Avis')] }),
+    st('b', false, { qui: [p('Agent')], donnees: [item('Demande')] }),
+  ] }];
+  assert.equal(proposedCount(cols), 4, 'la phase, l\'étape a, l\'agent (une fois), l\'avis');
+  assert.equal(anyProposed([item('GRC'), p('X')]), true);
+  assert.equal(anyProposed([item('GRC')]), false);
 });

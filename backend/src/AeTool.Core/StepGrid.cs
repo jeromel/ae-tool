@@ -12,6 +12,8 @@ public sealed record StepItem(string Id, string Name, string TypeLabel, string? 
     public string? Label { get; init; }
     /// <summary>Famille d'un outil (`outil.famille` du service, sinon de l'application) : bureau ou mobile ; null hors outil.</summary>
     public string? Family { get; init; }
+    /// <summary>R4 (Camille, 02/12 ; M6) : l'objet est « Proposé », pas encore validé ; la vue en couloirs borde sa case en pointillé.</summary>
+    public bool Proposed { get; init; }
 }
 
 /// <summary>Une colonne : une étape (chaîne ou processus), ou une capacité quand la chaîne n'a pas d'étapes.</summary>
@@ -19,6 +21,8 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
 {
     /// <summary>Tâches d'une étape de processus (`processus.taches`, une par ligne) ; vide sinon (EV-13).</summary>
     public List<string> Tasks { get; init; } = new();
+    /// <summary>R4 : l'étape (ou la phase) est « Proposé », pas encore validée.</summary>
+    public bool Proposed { get; init; }
     /// <summary>Passage vers l'étape suivante (enchaînement), avec sa rupture si l'architecte l'a déclarée ; null en fin ou hors ordre.</summary>
     public StepPassage? Next { get; init; }
     /// <summary>Phase (EV-13) : ses étapes, dans l'ordre ; la colonne elle-même agrège ce qu'elles portent. Vide pour une étape.</summary>
@@ -190,7 +194,7 @@ public sealed class StepGrid
     private ArchObject Obj(string id) => _repo.Objects[id];
     private string Label(ArchObject o) => _m.Type(o.TypeKey)?.Label ?? o.TypeKey;
     private StepItem Item(string id, string? via = null, string? viaKind = null, string? viaId = null) =>
-        new(id, Obj(id).Name, Label(Obj(id)), via, viaKind, viaId);
+        new(id, Obj(id).Name, Label(Obj(id)), via, viaKind, viaId) { Proposed = Obj(id).ValidationStatus == Validation.Proposed };
 
     /// <summary>Voisins reliés par une relation qui n'est ni une décomposition ni un enchaînement.</summary>
     private IEnumerable<string> Linked(string id) =>
@@ -413,7 +417,7 @@ public sealed class StepGrid
             [Applications] = Sorted(apps).ToList(),
         };
         if (ServersAvailable) layers[Servers] = ProcessServers(apps.Select(a => a.Id).Distinct());
-        return new StepColumn(phase, Obj(phase).Name, "phase", new List<StepItem>(), layers) { Steps = steps, Automatic = steps.Any(s => s.Automatic),
+        return new StepColumn(phase, Obj(phase).Name, "phase", new List<StepItem>(), layers) { Steps = steps, Proposed = Obj(phase).ValidationStatus == Validation.Proposed, Automatic = steps.Any(s => s.Automatic),
             // Règle des cartes : le mot s'il est le seul des étapes automatiques de la phase, sinon le défaut.
             AutomaticLabel = steps.Where(s => s.Automatic).Select(s => s.AutomaticLabel ?? "").Distinct().ToList() is [var only] && only != "" ? only : null };
     }
@@ -462,7 +466,7 @@ public sealed class StepGrid
         var automatic = string.Equals(Obj(step).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase);
         var icon = Obj(step).Get(IconProperty)?.Trim();
         return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers)
-            { Tasks = tasks, Automatic = automatic && layers[Who].Count == 0, Icon = string.IsNullOrEmpty(icon) ? null : icon,
+            { Tasks = tasks, Proposed = Obj(step).ValidationStatus == Validation.Proposed, Automatic = automatic && layers[Who].Count == 0, Icon = string.IsNullOrEmpty(icon) ? null : icon,
               AutomaticLabel = automatic && layers[Who].Count == 0 && Obj(step).Get(AutomaticLabelProperty)?.Trim() is { Length: > 0 } word ? word : null };
     }
 

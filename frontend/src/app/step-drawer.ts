@@ -14,7 +14,7 @@ import {
  */
 @Component({
   selector: 'app-step-drawer',
-  host: { class: 'sd no-print', role: 'region', '[attr.aria-label]': 'title()', '(keydown.escape)': 'closed.emit()' },
+  host: { class: 'sd no-print', role: 'region', '[attr.aria-label]': 'title()' },
   template: `
     <header class="sd-head">
       <h2 class="sd-title">{{ title() }}</h2>
@@ -24,10 +24,12 @@ import {
       <label class="sd-f sd-name"><span>Nom de l'étape</span>
         <input type="text" [value]="form().name" (input)="patch({ name: $any($event.target).value })" required autocomplete="off" /></label>
       @if (!form().stepId) {
+        @if (steps().length) {
         <label class="sd-f"><span>Position</span>
           <select [value]="form().after || last()" (change)="setAfter($any($event.target).value)">
             @for (o of positions(); track o.value) { <option [value]="o.value" [selected]="o.value === (form().after || last())">{{ o.label }}</option> }
           </select></label>
+        }
         @if (phases().length) {
           <label class="sd-f"><span>Phase @if (mark('phase', form().phase); as m) { @if (m.word) { <i class="chip" [class]="tone(m.tone)">{{ m.word }}</i> } }</span>
             <input type="text" [value]="form().phase" (input)="patch({ phase: $any($event.target).value })" list="sd-phases" autocomplete="off" />
