@@ -183,6 +183,21 @@ toute règle, à l'import des éléments comme des relations. C'est déjà le co
 
   Une Serving marquée `realisation` ressort donc en Serving avec `ae.type = realisation`, au lieu de devenir une
   Realization.
+- **Un type fixé n'est jamais défait par la matrice** (écart signalé par Emmett, 01/12). Le marqueur n'est pas gardé.
+  Réappliquer la matrice (`Reclassify`) recalcule donc le type à partir du concept et des propriétés, et un partage de
+  fichiers marqué redevient un nœud. La saisie a le même défaut : un type choisi dans l'outil est défait de la même
+  façon, ce qui contredit le point 1.
+  - **Un champ `TypeOrigin`** sur l'objet et sur la relation, à trois valeurs : `regle` (absent = `regle`, ancien JSON
+    compris), `marqueur`, `saisie`. Il dit **d'où vient** `TypeKey`, et ne porte pas de second type.
+  - **Qui le pose** : l'import pose `marqueur` quand le marqueur a décidé, sinon `regle`. Tout changement de type dans
+    l'outil pose `saisie` : fiche, conversion du catalogue, `CreationPlan`. La fusion ou la suppression d'un type par
+    l'administrateur garde l'origine.
+  - **`Reclassify` ne touche que `regle`.** La simulation nomme à part les objets laissés (« type fixé par marqueur »,
+    « type fixé par saisie »), et chaque ligne offre « rendre à la matrice », qui repasse l'objet à `regle`.
+  - La garde actuelle (type sans règle, exporté au concept de repli) devient un cas de `marqueur`. Elle reste en place
+    pour les objets d'avant ce champ.
+  - ✗ **Écarté : garder le type lu dans le marqueur (`MarkedType`).** Ce serait deux types sur un objet, qui divergent
+    au premier changement fait dans l'outil, sans couvrir la saisie.
 
 Pour le point 3 : chaque transposition nommée a son marqueur, et il passe avant ses règles d'objets et de relations.
 Le marqueur n'est pas une règle de propriétés, et la table de valeurs ne s'y applique pas.
