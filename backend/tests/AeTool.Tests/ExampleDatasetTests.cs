@@ -21,9 +21,9 @@ public static class ExampleDatasetTests
             // Seul signalement attendu : « Partage Exploitation », nœud nommé « Partage… » sans sous-type, laissé exprès.
             Equal("partage-sans-sous-type", string.Join(",", archi.Anomalies.Select(a => a.Code)), "anomalies");
             // EV-13 : DICT approfondi selon IMG_1814 (+35 éléments : 5 phases, 9 étapes, 8 services, 10 données, 3 acteurs).
-            // P7, lots 1 à 3 (facture, incident, eau) : +65 étapes, +20 services, +5 objets métier.
-            Equal(568, repo.ActiveObjects.Count(), "objets");
-            Equal(1375, repo.ActiveRelationships.Count(), "relations");
+            // P7, lots 1 à 4 : +89 étapes, +28 services, +7 objets métier ; les 19 processus de tête ont leur vue pleine.
+            Equal(602, repo.ActiveObjects.Count(), "objets");
+            Equal(1495, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });
@@ -181,7 +181,7 @@ public static class ExampleDatasetTests
             Equal(14, dict.Relabels.Count, "contrôle : 14 cases (9 acteurs, 1 outil, 4 données) disent un autre mot que le nom de l'objet");
             True(dict.Relabels.Contains("Affectation au secteur : « Agent de ligne » pour Agent réseau"), "le contrôle dit l'étape, le mot et l'objet");
         });
-        Test("jeu Hydréane, P7 lots 1 à 3 : facture, incident et eau ont leur vue pleine, ruptures avec leurs outils et leur nature", () =>
+        Test("jeu Hydréane, P7 : les 18 processus de tête hors DICT ont leur vue pleine, ruptures avec leurs outils et leur nature", () =>
         {
             var g = new StepGrid(repo);
             string Id(string name) => repo.ActiveObjects.Single(o => o.Name == name && repo.Metamodel.IsA(o.TypeKey, Roles.Process)).Id;
@@ -202,7 +202,16 @@ public static class ExampleDatasetTests
                 ["Gérer une non-conformité sanitaire"] = (5, "1>2 Laboratoire → astreinte ; 3>4 Qualité → clientèle"),
                 ["Déclarer l'autosurveillance"] = (4, "1>2 Mesures → bilans"),
                 ["Traiter les eaux usées"] = (4, "3>4 Boues → registre"),
+                // Lot 4 (support).
+                ["Passer un marché"] = (5, "2>3 Portail → analyse"),
+                ["Payer les fournisseurs"] = (5, "1>2 Portail → commande ; 3>4 Comptabilité → trésorerie"),
+                ["Établir la paie"] = (5, "1>2 Temps → paie"),
+                ["Délivrer les habilitations"] = (4, "3>4 Habilitation → badge"),
+                ["Traiter une réclamation"] = (5, "1>2 Appel → dossier ; 3>4 Service technique → réponse"),
             };
+            // P7 : les 19 processus de tête ont des étapes, le DICT compris.
+            Equal(19, g.ProcessViews.Count(v => v.Top), "19 processus de tête, tous découpés");
+            Equal(19, expected.Count + 1, "chaque processus de tête est vérifié ici (le DICT par ses propres tests)");
             foreach (var (name, (count, ruptures)) in expected)
             {
                 var d = g.Process(Id(name))!;
@@ -230,6 +239,9 @@ public static class ExampleDatasetTests
             Equal("contournement", g.Process(Id("Facturer les consommations"))!.Columns[0].Next!.Nature, "Facturer 1 → 2 : contournement par un tableur (Haussman)");
             Equal("ressaisie", g.Process(Id("Intervenir sur une fuite"))!.Columns[0].Next!.Nature, "Intervenir 1 → 2 : l'information passe, à la main (règle de Haussman)");
             Equal("changement de main", g.Process(Id("Gérer une non-conformité sanitaire"))!.Columns[2].Next!.Nature, "non-conformité 3 → 4 : entre personnes, hors outil");
+            var reclamation = repo.Relationships[g.Process(Id("Traiter une réclamation"))!.Columns[2].Next!.RelationId];
+            string? R(string k) => reclamation.Properties.FirstOrDefault(p => p.Key == k)?.Value;
+            Equal("Messagerie et portail → Suivi des demandes, changement de main", $"{R("rupture.de")} → {R("rupture.vers")}, {R("rupture.nature")}", "réclamation 3 → 4 (correction de Haussman)");
             True(repo.ActiveObjects.Single(o => o.Name == "HYDROVISION").Documentation!.Contains("station d'épuration"), "eaux usées : l'hypothèse HYDROVISION est écrite (condition de Haussman)");
             var dictSteps = g.Process(Id("Répondre à une déclaration de travaux"))!.Columns.SelectMany(c => c.Steps).ToList();
             Equal("changement d'outil,ressaisie,changement d'outil,changement d'outil,ressaisie",
@@ -260,9 +272,13 @@ public static class ExampleDatasetTests
             True(dict.OffChain is not null, "DICT : hors chaîne");
             var step = g.Process(Id("Validation finale"))!;
             Equal("Validation et envoi › Validation finale", Places(step), "une étape de processus dit sa phase");
-            // P7 : « Intervenir sur une fuite » a ses étapes depuis le lot 2 ; « Établir la paie » reste sans étapes jusqu'au lot 4.
-            var paie = g.Process(Id("Établir la paie"))!;
-            True(!paie.HasSteps && paie.Columns.Count == 1 && paie.Columns[0].Id == paie.Id, "sans étapes : une seule colonne, le processus");
+            // P7 : tous les processus d'Hydréane ont des étapes ; le cas « sans étapes » se vérifie sur un processus fabriqué ici.
+            var xml = File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"));
+            var essai = new Repository();
+            using (var s2 = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml.Replace("  </elements>",
+                "    <element identifier=\"id-test-sans-etapes\" xsi:type=\"BusinessProcess\">\n      <name xml:lang=\"fr\">Processus d'essai</name>\n    </element>\n  </elements>")))) ArchimateExchange.Import(s2, essai);
+            var seul = new StepGrid(essai).Process("id-test-sans-etapes")!;
+            True(!seul.HasSteps && seul.Columns.Count == 1 && seul.Columns[0].Id == seul.Id, "sans étapes : une seule colonne, le processus");
             var fuite = g.Process(Id("Intervenir sur une fuite"))!;
             True(fuite.HasSteps && fuite.Columns.Count == 6, "Intervenir sur une fuite : ses 6 étapes (P7 lot 2)");
             // CH10, voie (a) : « Intervenir sur une fuite » réalise « Réparer les fuites », qui ne sert que l'étape Intervenir.

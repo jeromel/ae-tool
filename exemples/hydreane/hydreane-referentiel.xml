@@ -3645,6 +3645,38 @@ Clôture et conservation</value>
       <name xml:lang="fr">Transmission réglementaire</name>
       <documentation xml:lang="fr">Envoi des bilans d'autosurveillance à l'Agence de bassin.</documentation>
     </element>
+    <element identifier="id-hyd-svc-gestion-des-achats" xsi:type="ApplicationService">
+      <name xml:lang="fr">Gestion des achats</name>
+      <documentation xml:lang="fr">Besoins, analyses des offres et commandes.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-echanges-fournisseurs" xsi:type="ApplicationService">
+      <name xml:lang="fr">Échanges fournisseurs</name>
+      <documentation xml:lang="fr">Dépôt des offres et des factures par les fournisseurs.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-circuit-de-signature" xsi:type="ApplicationService">
+      <name xml:lang="fr">Circuit de signature</name>
+      <documentation xml:lang="fr">Signature des marchés et des actes.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-paiements-bancaires" xsi:type="ApplicationService">
+      <name xml:lang="fr">Paiements bancaires</name>
+      <documentation xml:lang="fr">Virements, rapprochements bancaires et lettrage.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-suivi-des-habilitations" xsi:type="ApplicationService">
+      <name xml:lang="fr">Suivi des habilitations</name>
+      <documentation xml:lang="fr">Besoins, formations et titres d'habilitation.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-gestion-des-badges" xsi:type="ApplicationService">
+      <name xml:lang="fr">Gestion des badges</name>
+      <documentation xml:lang="fr">Droits d'accès des badges aux sites.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-accueil-telephonique" xsi:type="ApplicationService">
+      <name xml:lang="fr">Accueil téléphonique</name>
+      <documentation xml:lang="fr">Appels des usagers, file d'attente et serveur vocal.</documentation>
+    </element>
+    <element identifier="id-hyd-svc-suivi-des-demandes" xsi:type="ApplicationService">
+      <name xml:lang="fr">Suivi des demandes</name>
+      <documentation xml:lang="fr">Dossiers des demandes et réclamations des usagers.</documentation>
+    </element>
     <element identifier="id-hyd-donnee-tournee-de-releve" xsi:type="BusinessObject">
       <name xml:lang="fr">Tournée de relève</name>
       <documentation xml:lang="fr">Secteur, ordre de passage et compteurs à relever lors d'une tournée.</documentation>
@@ -3664,6 +3696,14 @@ Clôture et conservation</value>
     <element identifier="id-hyd-donnee-boues-d-epuration" xsi:type="BusinessObject">
       <name xml:lang="fr">Boues d'épuration</name>
       <documentation xml:lang="fr">Boues issues du traitement des eaux usées, déshydratées puis évacuées.</documentation>
+    </element>
+    <element identifier="id-hyd-donnee-facture-fournisseur" xsi:type="BusinessObject">
+      <name xml:lang="fr">Facture fournisseur</name>
+      <documentation xml:lang="fr">Facture reçue d'un fournisseur, rapprochée de la commande avant paiement.</documentation>
+    </element>
+    <element identifier="id-hyd-donnee-bulletin-de-paie" xsi:type="BusinessObject">
+      <name xml:lang="fr">Bulletin de paie</name>
+      <documentation xml:lang="fr">Bulletin mensuel d'un salarié : éléments de paie, cotisations, net à payer.</documentation>
     </element>
     <element identifier="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="BusinessProcess">
       <name xml:lang="fr">Recevoir la demande</name>
@@ -4574,6 +4614,336 @@ Registre d'exploitation</value>
         </property>
         <property propertyDefinitionRef="propid-29">
           <value xml:lang="fr">controle</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-passer-un-marche-exprimer-le-besoin" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Exprimer le besoin</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Cahier des charges
+Estimation
+Choix de la procédure</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-passer-un-marche-publier-la-consultation" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Publier la consultation</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Avis de publicité
+Dossier de consultation
+Questions des candidats</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-passer-un-marche-analyser-les-offres" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Analyser les offres</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Ouverture des plis
+Grille de notation
+Rapport d'analyse</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-passer-un-marche-attribuer-le-marche" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Attribuer le marché</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Commission d'appel d'offres
+Délibération
+Signature</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">signature</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-passer-un-marche-notifier-et-commander" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Notifier et commander</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Notification au titulaire
+Bon de commande
+Suivi des délais</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-payer-les-fournisseurs-recevoir-la-facture" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Recevoir la facture</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Dépôt sur le portail
+Contrôle des mentions
+Enregistrement</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">courrier</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-payer-les-fournisseurs-rapprocher-de-la-commande" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Rapprocher de la commande</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Commande et réception
+Écarts de prix ou de quantité
+Service fait</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Comptabiliser la facture</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Imputation
+Écriture
+Échéance</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-payer-les-fournisseurs-mettre-en-paiement" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Mettre en paiement</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Proposition de paiement
+Validation
+Virement</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-payer-les-fournisseurs-rapprocher-le-releve-bancaire" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Rapprocher le relevé bancaire</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Relevé bancaire
+Lettrage
+Écarts</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-etablir-la-paie-collecter-les-elements-variables" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Collecter les éléments variables</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Temps et absences
+Heures d'astreinte
+Primes</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-etablir-la-paie-calculer-la-paie" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Calculer la paie</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Bulletins
+Cotisations
+Écarts au mois précédent</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">engrenage</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-etablir-la-paie-controler-la-paie" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Contrôler la paie</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Écarts significatifs
+Cas particuliers
+Validation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-etablir-la-paie-verser-les-salaires" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Verser les salaires</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Virements
+Déclaration sociale
+Bulletins dématérialisés</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-etablir-la-paie-comptabiliser-la-paie" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Comptabiliser la paie</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Écritures de paie
+Charges sociales
+Rapprochement</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-delivrer-les-habilitations-identifier-les-besoins" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Identifier les besoins</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Postes exposés
+Habilitations échues
+Plan de formation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-delivrer-les-habilitations-former-et-evaluer" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Former et évaluer</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Inscription
+Session de formation
+Évaluation</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">personne</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-delivrer-les-habilitations-delivrer-le-titre" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Délivrer le titre</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Avis du formateur
+Signature de l'employeur
+Remise du titre</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">signature</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Ouvrir les accès aux sites</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Droits du badge
+Zones autorisées
+Date d'échéance</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">document</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-une-reclamation-recevoir-la-reclamation" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Recevoir la réclamation</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Appel, courriel ou portail
+Identification de l'abonné
+Motif</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">telephone</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-une-reclamation-enregistrer-et-qualifier" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Enregistrer et qualifier</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Création du dossier
+Catégorie
+Délai de réponse</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">liste</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-une-reclamation-instruire" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Instruire</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Consultation du compte
+Vérification des index
+Avis du service technique</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">controle</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-une-reclamation-repondre-a-l-abonne" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Répondre à l'abonné</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Courrier ou courriel
+Geste commercial
+Délai annoncé</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">envoi</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-p7-traiter-une-reclamation-clore-et-analyser" xsi:type="BusinessProcess">
+      <name xml:lang="fr">Clore et analyser</name>
+      <properties>
+        <property propertyDefinitionRef="propid-25">
+          <value xml:lang="fr">Clôture du dossier
+Satisfaction
+Motifs récurrents</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value xml:lang="fr">coche</value>
         </property>
         <property propertyDefinitionRef="propid-28">
           <value xml:lang="fr">oui</value>
@@ -6849,6 +7219,14 @@ Registre d'exploitation</value>
     <relationship identifier="id-hyd-r-realise-gestion-du-laboratoire" source="id-b471a9ba62ed51a6a5e1af63a308f1c4" target="id-hyd-svc-gestion-du-laboratoire" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-envoi-de-sms" source="id-677c964953e85353a9ec6c7b448d857d" target="id-hyd-svc-envoi-de-sms" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-realise-transmission-reglementaire" source="id-9183172936575c85a1cc4c2f3d729865" target="id-hyd-svc-transmission-reglementaire" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-gestion-des-achats" source="id-1d6a2e92c72559d69a8c2745eecfae36" target="id-hyd-svc-gestion-des-achats" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-echanges-fournisseurs" source="id-6e2e6a3afb2d59d985b0da9c01e6ef47" target="id-hyd-svc-echanges-fournisseurs" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-circuit-de-signature" source="id-88fe710ad23f501eaa65bbbe4e86dc48" target="id-hyd-svc-circuit-de-signature" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-paiements-bancaires" source="id-c2c2a484d8ff5da59cafb59c2fc81a20" target="id-hyd-svc-paiements-bancaires" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-suivi-des-habilitations" source="id-ababb435272f5006af3902cb37af7626" target="id-hyd-svc-suivi-des-habilitations" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-gestion-des-badges" source="id-9955203db6ba5e0183fcd7796b303aae" target="id-hyd-svc-gestion-des-badges" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-accueil-telephonique" source="id-e3feb38e92cf505ead5f13b8590cc825" target="id-hyd-svc-accueil-telephonique" xsi:type="Realization" />
+    <relationship identifier="id-hyd-r-realise-suivi-des-demandes" source="id-f2728b81387c5987b706845bf0811c97" target="id-hyd-svc-suivi-des-demandes" xsi:type="Realization" />
     <relationship identifier="id-hyd-r-p7-compose-souscrire-un-abonnement-recevoir-la-demande" source="id-95fcc88dfd785a3896f0951bad3b29f7" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Composition" />
     <relationship identifier="id-hyd-r-p7-qui-souscrire-un-abonnement-recevoir-la-demande" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-souscrire-un-abonnement-recevoir-la-demande" xsi:type="Assignment">
       <name xml:lang="fr">Conseiller</name>
@@ -7668,6 +8046,310 @@ Registre d'exploitation</value>
     <relationship identifier="id-hyd-r-p7-lit-traiter-les-eaux-usees-controler-le-rejet" source="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" target="id-hyd-donnee-boues-d-epuration" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-hyd-r-p7-ecrit-traiter-les-eaux-usees-controler-le-rejet" source="id-hyd-p7-traiter-les-eaux-usees-controler-le-rejet" target="id-816e443fb5f55b5e9c3b0dc3c2389872" xsi:type="Access" accessType="Write">
       <name xml:lang="fr">Rejet mesuré</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-passer-un-marche-exprimer-le-besoin" source="id-50602e71d3265bf28bb2c100cc9d2bcd" target="id-hyd-p7-passer-un-marche-exprimer-le-besoin" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-passer-un-marche-exprimer-le-besoin" source="id-3ba9f58e98455dc38ac6d0051ab8a2cd" target="id-hyd-p7-passer-un-marche-exprimer-le-besoin" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-passer-un-marche-exprimer-le-besoin" source="id-hyd-svc-gestion-des-achats" target="id-hyd-p7-passer-un-marche-exprimer-le-besoin" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-passer-un-marche-exprimer-le-besoin" source="id-hyd-p7-passer-un-marche-exprimer-le-besoin" target="id-e33d7b55b6b9523788da8b956e1a5249" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Besoin exprimé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-passer-un-marche-exprimer-le-besoin" source="id-hyd-p7-passer-un-marche-exprimer-le-besoin" target="id-hyd-p7-passer-un-marche-publier-la-consultation" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-passer-un-marche-publier-la-consultation" source="id-50602e71d3265bf28bb2c100cc9d2bcd" target="id-hyd-p7-passer-un-marche-publier-la-consultation" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-passer-un-marche-publier-la-consultation" source="id-3ba9f58e98455dc38ac6d0051ab8a2cd" target="id-hyd-p7-passer-un-marche-publier-la-consultation" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-passer-un-marche-publier-la-consultation" source="id-hyd-svc-echanges-fournisseurs" target="id-hyd-p7-passer-un-marche-publier-la-consultation" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-passer-un-marche-publier-la-consultation" source="id-hyd-p7-passer-un-marche-publier-la-consultation" target="id-e33d7b55b6b9523788da8b956e1a5249" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Consultation publiée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-passer-un-marche-publier-la-consultation" source="id-hyd-p7-passer-un-marche-publier-la-consultation" target="id-hyd-p7-passer-un-marche-analyser-les-offres" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Portail → analyse</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les offres déposées sur le portail sont téléchargées puis rangées à la main dans MARCHÉS+ : une pièce oubliée fausse l'analyse.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Échanges fournisseurs</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion des achats</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-passer-un-marche-analyser-les-offres" source="id-50602e71d3265bf28bb2c100cc9d2bcd" target="id-hyd-p7-passer-un-marche-analyser-les-offres" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-passer-un-marche-analyser-les-offres" source="id-3ba9f58e98455dc38ac6d0051ab8a2cd" target="id-hyd-p7-passer-un-marche-analyser-les-offres" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-passer-un-marche-analyser-les-offres" source="id-hyd-svc-gestion-des-achats" target="id-hyd-p7-passer-un-marche-analyser-les-offres" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-passer-un-marche-analyser-les-offres" source="id-hyd-p7-passer-un-marche-analyser-les-offres" target="id-e33d7b55b6b9523788da8b956e1a5249" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Offres analysées</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-passer-un-marche-analyser-les-offres" source="id-hyd-p7-passer-un-marche-analyser-les-offres" target="id-hyd-p7-passer-un-marche-attribuer-le-marche" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-passer-un-marche-attribuer-le-marche" source="id-50602e71d3265bf28bb2c100cc9d2bcd" target="id-hyd-p7-passer-un-marche-attribuer-le-marche" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-passer-un-marche-attribuer-le-marche" source="id-3ba9f58e98455dc38ac6d0051ab8a2cd" target="id-hyd-p7-passer-un-marche-attribuer-le-marche" xsi:type="Assignment">
+      <name xml:lang="fr">Commission</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-passer-un-marche-attribuer-le-marche" source="id-hyd-svc-circuit-de-signature" target="id-hyd-p7-passer-un-marche-attribuer-le-marche" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-passer-un-marche-attribuer-le-marche" source="id-hyd-p7-passer-un-marche-attribuer-le-marche" target="id-e33d7b55b6b9523788da8b956e1a5249" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Marché signé</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-passer-un-marche-attribuer-le-marche" source="id-hyd-p7-passer-un-marche-attribuer-le-marche" target="id-hyd-p7-passer-un-marche-notifier-et-commander" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-passer-un-marche-notifier-et-commander" source="id-50602e71d3265bf28bb2c100cc9d2bcd" target="id-hyd-p7-passer-un-marche-notifier-et-commander" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-passer-un-marche-notifier-et-commander" source="id-3ba9f58e98455dc38ac6d0051ab8a2cd" target="id-hyd-p7-passer-un-marche-notifier-et-commander" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-passer-un-marche-notifier-et-commander" source="id-hyd-svc-gestion-des-achats" target="id-hyd-p7-passer-un-marche-notifier-et-commander" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-passer-un-marche-notifier-et-commander" source="id-hyd-p7-passer-un-marche-notifier-et-commander" target="id-e33d7b55b6b9523788da8b956e1a5249" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Commande passée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-payer-les-fournisseurs-recevoir-la-facture" source="id-a7ada6c9af055f0b9c23e3f1a7d08270" target="id-hyd-p7-payer-les-fournisseurs-recevoir-la-facture" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-payer-les-fournisseurs-recevoir-la-facture" source="id-hyd-svc-echanges-fournisseurs" target="id-hyd-p7-payer-les-fournisseurs-recevoir-la-facture" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-payer-les-fournisseurs-recevoir-la-facture" source="id-hyd-p7-payer-les-fournisseurs-recevoir-la-facture" target="id-hyd-donnee-facture-fournisseur" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Facture reçue</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-payer-les-fournisseurs-recevoir-la-facture" source="id-hyd-p7-payer-les-fournisseurs-recevoir-la-facture" target="id-hyd-p7-payer-les-fournisseurs-rapprocher-de-la-commande" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Portail → commande</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les factures du portail arrivent en PDF : le rapprochement avec la commande se fait en relisant chaque facture et en retapant ses montants.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Échanges fournisseurs</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion des achats</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-payer-les-fournisseurs-rapprocher-de-la-commande" source="id-a7ada6c9af055f0b9c23e3f1a7d08270" target="id-hyd-p7-payer-les-fournisseurs-rapprocher-de-la-commande" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-payer-les-fournisseurs-rapprocher-de-la-commande" source="id-a43477dbea285b3eb7cc68b945580ffe" target="id-hyd-p7-payer-les-fournisseurs-rapprocher-de-la-commande" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-payer-les-fournisseurs-rapprocher-de-la-commande" source="id-hyd-svc-gestion-des-achats" target="id-hyd-p7-payer-les-fournisseurs-rapprocher-de-la-commande" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-payer-les-fournisseurs-rapprocher-de-la-commande" source="id-hyd-p7-payer-les-fournisseurs-rapprocher-de-la-commande" target="id-hyd-donnee-facture-fournisseur" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Service fait constaté</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-payer-les-fournisseurs-rapprocher-de-la-commande" source="id-hyd-p7-payer-les-fournisseurs-rapprocher-de-la-commande" target="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-payer-les-fournisseurs-comptabiliser-la-facture" source="id-a7ada6c9af055f0b9c23e3f1a7d08270" target="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-payer-les-fournisseurs-comptabiliser-la-facture" source="id-a43477dbea285b3eb7cc68b945580ffe" target="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-payer-les-fournisseurs-comptabiliser-la-facture" source="id-0059f8ee32ab5551b1ea78c907de5deb" target="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-payer-les-fournisseurs-comptabiliser-la-facture" source="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" target="id-hyd-donnee-facture-fournisseur" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-payer-les-fournisseurs-comptabiliser-la-facture" source="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" target="id-42fde71dc3775639a21cf626d63c355b" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Facture comptabilisée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-payer-les-fournisseurs-comptabiliser-la-facture" source="id-hyd-p7-payer-les-fournisseurs-comptabiliser-la-facture" target="id-hyd-p7-payer-les-fournisseurs-mettre-en-paiement" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Comptabilité → trésorerie</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les échéances de FINEO sont exportées en fichier pour TRESO une fois par semaine : une facture validée après l'export attend la semaine suivante, et la pénalité de retard avec elle.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Comptabilisation</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Paiements bancaires</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-payer-les-fournisseurs-mettre-en-paiement" source="id-a7ada6c9af055f0b9c23e3f1a7d08270" target="id-hyd-p7-payer-les-fournisseurs-mettre-en-paiement" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-payer-les-fournisseurs-mettre-en-paiement" source="id-a43477dbea285b3eb7cc68b945580ffe" target="id-hyd-p7-payer-les-fournisseurs-mettre-en-paiement" xsi:type="Assignment">
+      <name xml:lang="fr">Trésorier</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-payer-les-fournisseurs-mettre-en-paiement" source="id-hyd-svc-paiements-bancaires" target="id-hyd-p7-payer-les-fournisseurs-mettre-en-paiement" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-payer-les-fournisseurs-mettre-en-paiement" source="id-hyd-p7-payer-les-fournisseurs-mettre-en-paiement" target="id-42fde71dc3775639a21cf626d63c355b" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Paiement émis</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-payer-les-fournisseurs-mettre-en-paiement" source="id-hyd-p7-payer-les-fournisseurs-mettre-en-paiement" target="id-hyd-p7-payer-les-fournisseurs-rapprocher-le-releve-bancaire" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-payer-les-fournisseurs-rapprocher-le-releve-bancaire" source="id-a7ada6c9af055f0b9c23e3f1a7d08270" target="id-hyd-p7-payer-les-fournisseurs-rapprocher-le-releve-bancaire" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-payer-les-fournisseurs-rapprocher-le-releve-bancaire" source="id-hyd-svc-paiements-bancaires" target="id-hyd-p7-payer-les-fournisseurs-rapprocher-le-releve-bancaire" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-payer-les-fournisseurs-rapprocher-le-releve-bancaire" source="id-hyd-p7-payer-les-fournisseurs-rapprocher-le-releve-bancaire" target="id-42fde71dc3775639a21cf626d63c355b" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Paiement rapproché</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-etablir-la-paie-collecter-les-elements-variables" source="id-b01b1d73c4e750b58b806afb2c706ff8" target="id-hyd-p7-etablir-la-paie-collecter-les-elements-variables" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-etablir-la-paie-collecter-les-elements-variables" source="id-hyd-svc-planification-des-temps" target="id-hyd-p7-etablir-la-paie-collecter-les-elements-variables" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-etablir-la-paie-collecter-les-elements-variables" source="id-hyd-p7-etablir-la-paie-collecter-les-elements-variables" target="id-84cac6d18e1253e4803efb6b79c233fe" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Éléments variables</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-etablir-la-paie-collecter-les-elements-variables" source="id-hyd-p7-etablir-la-paie-collecter-les-elements-variables" target="id-hyd-p7-etablir-la-paie-calculer-la-paie" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Temps → paie</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">Les heures d'astreinte déclarées dans TEMPO arrivent dans PAIE RH par un fichier remis chaque mois et corrigé à la main : une déclaration en retard décale le paiement d'un mois.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Planification des temps</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Calcul de la paie</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-etablir-la-paie-calculer-la-paie" source="id-b01b1d73c4e750b58b806afb2c706ff8" target="id-hyd-p7-etablir-la-paie-calculer-la-paie" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-etablir-la-paie-calculer-la-paie" source="id-9d3b393c4a3a535da94153514570a282" target="id-hyd-p7-etablir-la-paie-calculer-la-paie" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-etablir-la-paie-calculer-la-paie" source="id-hyd-p7-etablir-la-paie-calculer-la-paie" target="id-84cac6d18e1253e4803efb6b79c233fe" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-etablir-la-paie-calculer-la-paie" source="id-hyd-p7-etablir-la-paie-calculer-la-paie" target="id-hyd-donnee-bulletin-de-paie" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Paie calculée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-etablir-la-paie-calculer-la-paie" source="id-hyd-p7-etablir-la-paie-calculer-la-paie" target="id-hyd-p7-etablir-la-paie-controler-la-paie" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-etablir-la-paie-controler-la-paie" source="id-b01b1d73c4e750b58b806afb2c706ff8" target="id-hyd-p7-etablir-la-paie-controler-la-paie" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-etablir-la-paie-controler-la-paie" source="id-f89c3c9b67ec54e8b1cacfdcce703d45" target="id-hyd-p7-etablir-la-paie-controler-la-paie" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-etablir-la-paie-controler-la-paie" source="id-9d3b393c4a3a535da94153514570a282" target="id-hyd-p7-etablir-la-paie-controler-la-paie" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-etablir-la-paie-controler-la-paie" source="id-hyd-p7-etablir-la-paie-controler-la-paie" target="id-hyd-donnee-bulletin-de-paie" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Paie validée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-etablir-la-paie-controler-la-paie" source="id-hyd-p7-etablir-la-paie-controler-la-paie" target="id-hyd-p7-etablir-la-paie-verser-les-salaires" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-etablir-la-paie-verser-les-salaires" source="id-b01b1d73c4e750b58b806afb2c706ff8" target="id-hyd-p7-etablir-la-paie-verser-les-salaires" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-etablir-la-paie-verser-les-salaires" source="id-hyd-svc-paiements-bancaires" target="id-hyd-p7-etablir-la-paie-verser-les-salaires" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-etablir-la-paie-verser-les-salaires" source="id-hyd-p7-etablir-la-paie-verser-les-salaires" target="id-hyd-donnee-bulletin-de-paie" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Salaires versés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-etablir-la-paie-verser-les-salaires" source="id-hyd-p7-etablir-la-paie-verser-les-salaires" target="id-hyd-p7-etablir-la-paie-comptabiliser-la-paie" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-etablir-la-paie-comptabiliser-la-paie" source="id-b01b1d73c4e750b58b806afb2c706ff8" target="id-hyd-p7-etablir-la-paie-comptabiliser-la-paie" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-etablir-la-paie-comptabiliser-la-paie" source="id-a43477dbea285b3eb7cc68b945580ffe" target="id-hyd-p7-etablir-la-paie-comptabiliser-la-paie" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-etablir-la-paie-comptabiliser-la-paie" source="id-0059f8ee32ab5551b1ea78c907de5deb" target="id-hyd-p7-etablir-la-paie-comptabiliser-la-paie" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-lit-etablir-la-paie-comptabiliser-la-paie" source="id-hyd-p7-etablir-la-paie-comptabiliser-la-paie" target="id-hyd-donnee-bulletin-de-paie" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-hyd-r-p7-ecrit-etablir-la-paie-comptabiliser-la-paie" source="id-hyd-p7-etablir-la-paie-comptabiliser-la-paie" target="id-42fde71dc3775639a21cf626d63c355b" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Paie comptabilisée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-delivrer-les-habilitations-identifier-les-besoins" source="id-39ea53eb4a1e5c08a9061c4f9d749096" target="id-hyd-p7-delivrer-les-habilitations-identifier-les-besoins" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-delivrer-les-habilitations-identifier-les-besoins" source="id-f89c3c9b67ec54e8b1cacfdcce703d45" target="id-hyd-p7-delivrer-les-habilitations-identifier-les-besoins" xsi:type="Assignment">
+      <name xml:lang="fr">Gestionnaire RH</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-delivrer-les-habilitations-identifier-les-besoins" source="id-hyd-svc-suivi-des-habilitations" target="id-hyd-p7-delivrer-les-habilitations-identifier-les-besoins" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-delivrer-les-habilitations-identifier-les-besoins" source="id-hyd-p7-delivrer-les-habilitations-identifier-les-besoins" target="id-dc391ce46b0b51ce892da9112af2983b" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Besoins recensés</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-delivrer-les-habilitations-identifier-les-besoins" source="id-hyd-p7-delivrer-les-habilitations-identifier-les-besoins" target="id-hyd-p7-delivrer-les-habilitations-former-et-evaluer" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-delivrer-les-habilitations-former-et-evaluer" source="id-39ea53eb4a1e5c08a9061c4f9d749096" target="id-hyd-p7-delivrer-les-habilitations-former-et-evaluer" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-delivrer-les-habilitations-former-et-evaluer" source="id-190adac447d75585834414a2c42d8c24" target="id-hyd-p7-delivrer-les-habilitations-former-et-evaluer" xsi:type="Assignment" />
+    <relationship identifier="id-hyd-r-p7-sert-delivrer-les-habilitations-former-et-evaluer" source="id-hyd-svc-suivi-des-habilitations" target="id-hyd-p7-delivrer-les-habilitations-former-et-evaluer" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-delivrer-les-habilitations-former-et-evaluer" source="id-hyd-p7-delivrer-les-habilitations-former-et-evaluer" target="id-dc391ce46b0b51ce892da9112af2983b" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Formation suivie</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-delivrer-les-habilitations-former-et-evaluer" source="id-hyd-p7-delivrer-les-habilitations-former-et-evaluer" target="id-hyd-p7-delivrer-les-habilitations-delivrer-le-titre" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-delivrer-les-habilitations-delivrer-le-titre" source="id-39ea53eb4a1e5c08a9061c4f9d749096" target="id-hyd-p7-delivrer-les-habilitations-delivrer-le-titre" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-delivrer-les-habilitations-delivrer-le-titre" source="id-f89c3c9b67ec54e8b1cacfdcce703d45" target="id-hyd-p7-delivrer-les-habilitations-delivrer-le-titre" xsi:type="Assignment">
+      <name xml:lang="fr">Gestionnaire RH</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-delivrer-les-habilitations-delivrer-le-titre" source="id-hyd-svc-suivi-des-habilitations" target="id-hyd-p7-delivrer-les-habilitations-delivrer-le-titre" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-delivrer-les-habilitations-delivrer-le-titre" source="id-hyd-p7-delivrer-les-habilitations-delivrer-le-titre" target="id-dc391ce46b0b51ce892da9112af2983b" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Titre délivré</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-delivrer-les-habilitations-delivrer-le-titre" source="id-hyd-p7-delivrer-les-habilitations-delivrer-le-titre" target="id-hyd-p7-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Habilitation → badge</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">L'habilitation délivrée dans FORMA-HAB n'ouvre pas le badge : le contrôle d'accès est mis à jour sur demande, et une habilitation échue laisse un badge actif pour l'espace confiné.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Suivi des habilitations</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Gestion des badges</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement d'outil</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" source="id-39ea53eb4a1e5c08a9061c4f9d749096" target="id-hyd-p7-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" source="id-f89c3c9b67ec54e8b1cacfdcce703d45" target="id-hyd-p7-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" xsi:type="Assignment">
+      <name xml:lang="fr">Gestionnaire RH</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" source="id-hyd-svc-gestion-des-badges" target="id-hyd-p7-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" source="id-hyd-p7-delivrer-les-habilitations-ouvrir-les-acces-aux-sites" target="id-dc391ce46b0b51ce892da9112af2983b" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Accès ouverts</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-traiter-une-reclamation-recevoir-la-reclamation" source="id-59d259092e255e13b17fb72999bf1df9" target="id-hyd-p7-traiter-une-reclamation-recevoir-la-reclamation" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-traiter-une-reclamation-recevoir-la-reclamation" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-traiter-une-reclamation-recevoir-la-reclamation" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-traiter-une-reclamation-recevoir-la-reclamation" source="id-hyd-svc-accueil-telephonique" target="id-hyd-p7-traiter-une-reclamation-recevoir-la-reclamation" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-une-reclamation-recevoir-la-reclamation" source="id-hyd-p7-traiter-une-reclamation-recevoir-la-reclamation" target="id-4ef5d4ce5611560b8da85b00f8f6950e" xsi:type="Access" accessType="Write">
+      <name xml:lang="fr">Réclamation reçue</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-traiter-une-reclamation-recevoir-la-reclamation" source="id-hyd-p7-traiter-une-reclamation-recevoir-la-reclamation" target="id-hyd-p7-traiter-une-reclamation-enregistrer-et-qualifier" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Appel → dossier</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">L'appel n'ouvre pas la fiche dans le CRM : le conseiller retape le nom et le motif après avoir raccroché.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Accueil téléphonique</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Suivi des demandes</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">ressaisie</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-traiter-une-reclamation-enregistrer-et-qualifier" source="id-59d259092e255e13b17fb72999bf1df9" target="id-hyd-p7-traiter-une-reclamation-enregistrer-et-qualifier" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-traiter-une-reclamation-enregistrer-et-qualifier" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-traiter-une-reclamation-enregistrer-et-qualifier" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-traiter-une-reclamation-enregistrer-et-qualifier" source="id-hyd-svc-suivi-des-demandes" target="id-hyd-p7-traiter-une-reclamation-enregistrer-et-qualifier" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-une-reclamation-enregistrer-et-qualifier" source="id-hyd-p7-traiter-une-reclamation-enregistrer-et-qualifier" target="id-4ef5d4ce5611560b8da85b00f8f6950e" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Réclamation qualifiée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-traiter-une-reclamation-enregistrer-et-qualifier" source="id-hyd-p7-traiter-une-reclamation-enregistrer-et-qualifier" target="id-hyd-p7-traiter-une-reclamation-instruire" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-traiter-une-reclamation-instruire" source="id-59d259092e255e13b17fb72999bf1df9" target="id-hyd-p7-traiter-une-reclamation-instruire" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-traiter-une-reclamation-instruire" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-traiter-une-reclamation-instruire" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-traiter-une-reclamation-instruire" source="id-337238e2c4d45cd780274ffc22b9a909" target="id-hyd-p7-traiter-une-reclamation-instruire" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-une-reclamation-instruire" source="id-hyd-p7-traiter-une-reclamation-instruire" target="id-4ef5d4ce5611560b8da85b00f8f6950e" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Réclamation instruite</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-traiter-une-reclamation-instruire" source="id-hyd-p7-traiter-une-reclamation-instruire" target="id-hyd-p7-traiter-une-reclamation-repondre-a-l-abonne" xsi:type="Triggering">
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value xml:lang="fr">Service technique → réponse</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value xml:lang="fr">L'avis du service technique arrive par courriel, sans être rattaché au dossier : quand le délai presse, la réponse est écrite sans lui.</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value xml:lang="fr">Messagerie et portail</value>
+        </property>
+        <property propertyDefinitionRef="propid-32">
+          <value xml:lang="fr">Suivi des demandes</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value xml:lang="fr">changement de main</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-compose-traiter-une-reclamation-repondre-a-l-abonne" source="id-59d259092e255e13b17fb72999bf1df9" target="id-hyd-p7-traiter-une-reclamation-repondre-a-l-abonne" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-qui-traiter-une-reclamation-repondre-a-l-abonne" source="id-0b91fa3cda04530abf2ee9f73949cb63" target="id-hyd-p7-traiter-une-reclamation-repondre-a-l-abonne" xsi:type="Assignment">
+      <name xml:lang="fr">Conseiller</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-sert-traiter-une-reclamation-repondre-a-l-abonne" source="id-hyd-svc-suivi-des-demandes" target="id-hyd-p7-traiter-une-reclamation-repondre-a-l-abonne" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-une-reclamation-repondre-a-l-abonne" source="id-hyd-p7-traiter-une-reclamation-repondre-a-l-abonne" target="id-4ef5d4ce5611560b8da85b00f8f6950e" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Réponse envoyée</name>
+    </relationship>
+    <relationship identifier="id-hyd-r-p7-declenche-traiter-une-reclamation-repondre-a-l-abonne" source="id-hyd-p7-traiter-une-reclamation-repondre-a-l-abonne" target="id-hyd-p7-traiter-une-reclamation-clore-et-analyser" xsi:type="Triggering" />
+    <relationship identifier="id-hyd-r-p7-compose-traiter-une-reclamation-clore-et-analyser" source="id-59d259092e255e13b17fb72999bf1df9" target="id-hyd-p7-traiter-une-reclamation-clore-et-analyser" xsi:type="Composition" />
+    <relationship identifier="id-hyd-r-p7-sert-traiter-une-reclamation-clore-et-analyser" source="id-hyd-svc-suivi-des-demandes" target="id-hyd-p7-traiter-une-reclamation-clore-et-analyser" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-p7-ecrit-traiter-une-reclamation-clore-et-analyser" source="id-hyd-p7-traiter-une-reclamation-clore-et-analyser" target="id-4ef5d4ce5611560b8da85b00f8f6950e" xsi:type="Access" accessType="ReadWrite">
+      <name xml:lang="fr">Réclamation close</name>
     </relationship>
   </relationships>
   <organizations>
