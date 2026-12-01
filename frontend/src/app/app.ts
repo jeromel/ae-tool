@@ -192,6 +192,10 @@ export class App {
       untracked(() => this.refreshCount());
       untracked(() => this.refreshStates());
     });
+    // Une écriture sans navigation (tiroir de la vue en couloirs) : les compteurs se relisent aussi.
+    effect(() => {
+      if (this.api.writes() > 0) untracked(() => this.refreshCount());
+    });
     this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) {
         this.inAdmin.set(isAdminUrl(e.urlAfterRedirects));

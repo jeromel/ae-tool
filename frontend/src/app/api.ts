@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 /** Message affiché quand le serveur refuse une action faute de rôle suffisant. */
 const DENIED = 'Votre rôle ne permet pas cette action.';
@@ -16,6 +16,11 @@ export class Api {
   private readonly base = '/api';
   /** Jeton CSRF de la session courante, renvoyé sur chaque écriture. Renseigné par `Session`. */
   csrfToken: string | null = null;
+  /**
+   * Compte les écritures réussies. Le menu relit ses compteurs (« À valider », « Mes saisies ») quand il change : une saisie
+   * faite sans changer de page (tiroir de la vue en couloirs, lot 3) y paraît aussitôt (constat de Camille, 02/12).
+   */
+  readonly writes = signal(0);
   /** Appelé quand le serveur répond 401 hors routes d'authentification (session expirée). Renseigné par `Session`. */
   onUnauthorized: (() => void) | null = null;
   /**
@@ -75,6 +80,7 @@ export class Api {
       if (response.status === 401 && !path.startsWith('/auth/')) this.onUnauthorized?.();
       throw new ApiError(message, problems);
     }
+    if (method !== 'GET' && !path.startsWith('/auth/') && !path.endsWith('/simulation')) this.writes.update((n) => n + 1);
     return response.status === 204 ? (undefined as T) : response.json();
   }
 }

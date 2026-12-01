@@ -3,7 +3,7 @@ import { Api, ApiError } from './api';
 import type { LanePhase, LaneStep } from './lanes-reading';
 import {
   LIST_FIELDS, type Known, type ListField, type PlanField, type PlanLine, type PlanResult, type StepForm,
-  afterOptions, autoChoices, lineFor, phaseFor, planInput, ruptureAt, stateMark, summary,
+  afterOptions, autoChoices, candidateLabel, lineFor, phaseFor, planInput, ruptureAt, stateMark, summary,
 } from './step-form';
 
 /**
@@ -48,7 +48,7 @@ import {
                 @if (l && l.state === 'a-choisir') {
                   <select class="sd-choose" (change)="choose(l.key, $any($event.target).value)" [attr.aria-label]="'Lequel : ' + v">
                     <option value="">Lequel ?</option>
-                    @for (c of l.candidates; track c.id) { <option [value]="c.id">{{ c.name }} · {{ c.typeKey }} · {{ c.id.slice(-6) }}</option> }
+                    @for (c of l.candidates; track c.id) { <option [value]="c.id">{{ candidateLabel(c) }}</option> }
                     <option value="nouveau">Un nouveau « {{ v }} »</option>
                   </select>
                 }
@@ -155,6 +155,7 @@ export class StepDrawer {
 
   line(field: string, typed: string): PlanLine | null { return lineFor(this.result(), field, typed); }
   markOf = stateMark;
+  candidateLabel = candidateLabel;
   mark(field: string, typed: string) { return typed.trim() ? stateMark(this.line(field, typed)) : null; }
   tone(t: string): string { return 'chip ' + ({ ok: 'ok', new: 'info', choose: 'warn', auto: '', none: '' } as Record<string, string>)[t]; }
 

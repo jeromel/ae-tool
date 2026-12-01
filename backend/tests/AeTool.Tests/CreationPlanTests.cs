@@ -179,6 +179,36 @@ public static class CreationPlanTests
             Equal(5, new StepGrid(repo).Process(dict.Id)!.Columns[0].Steps.Count, "la phase 1 a 5 étapes");
         });
 
+        Test("plan, R1 : le mot d'une case reconnaît l'objet (« Gestionnaire » sur le DICT) et la nouvelle case le redit ; les homonymes disent où ils servent", () =>
+        {
+            var repo = new Repository();
+            using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, repo);
+            var dict = repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux");
+            var plan = new CreationPlan(repo);
+            var roles = repo.ActiveObjects.Count(o => repo.Metamodel.IsA(o.TypeKey, Roles.Who));
+            var input = new PlanInput { ProcessId = dict.Id, Step = new PlanStepInput { Name = "Pré-qualifier", Phase = "Réception & intégration", Roles = { "gestionnaire" }, RuptureGoes = "avant",
+                AfterStepId = Leaves(repo, dict.Id)[3].Id } };
+            var line = plan.Simulate(input).Lines.Single(l => l.Field == "role");
+            Equal(PlanStates.Recognized, line.State, "reconnu par le mot de la case");
+            Equal("Gestionnaire des déclarations", repo.Objects[line.ObjectId!].Name, "l'objet sous le mot");
+            Equal("mot", line.By, "reconnu par le mot");
+            var r = plan.Apply(input);
+            True(r.Applied, "appliqué");
+            Equal(roles, repo.ActiveObjects.Count(o => repo.Metamodel.IsA(o.TypeKey, Roles.Who)), "aucun rôle en double");
+            var leaf = Leaves(repo, dict.Id).Single(c => c.Id == r.StepId);
+            Equal("gestionnaire", leaf.Layers[StepGrid.Who].Single().Label, "la case redit le mot tapé");
+            // Deux objets sous le même mot : « à choisir », chacun dit où il sert.
+            var other = new ArchObject { Id = "id-autre", TypeKey = repo.Objects[line.ObjectId!].TypeKey, Name = "Gestionnaire paie" };
+            repo.Objects[other.Id] = other;
+            var paie = repo.ActiveObjects.First(o => repo.Metamodel.IsA(o.TypeKey, Roles.Process) && o.Id != dict.Id);
+            repo.Relationships["id-rel-autre"] = new Relationship { Id = "id-rel-autre", TypeKey = repo.Relationships.Values.First(x => x.SourceId == line.ObjectId).TypeKey,
+                SourceId = other.Id, TargetId = paie.Id, Name = "Gestionnaire" };
+            var amb = new CreationPlan(repo).Simulate(input).Lines.Single(l => l.Field == "role");
+            Equal(PlanStates.Choose, amb.State, "deux objets sous le mot : à choisir");
+            True(amb.Candidates.All(c => c.Where is { Length: > 0 }), "chacun dit où il sert");
+            True(amb.Candidates.Single(c => c.Id == other.Id).Where!.Contains(paie.Name), $"l'autre sert à {paie.Name} : {amb.Candidates.Single(c => c.Id == other.Id).Where}");
+        });
+
         Test("plan : sur les processus d'Hydréane, enregistrer le formulaire prérempli d'une étape sans rien changer ne change rien", () =>
         {
             var repo = new Repository();

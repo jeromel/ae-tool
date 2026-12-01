@@ -1,7 +1,7 @@
 // Tests de step-form.ts (formulaire « Ajouter ou modifier une étape », lot 3 tranche 1a), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterOptions, afterValue, autoChoices, emptyForm, lineFor, phaseFor, planInput, prefill, ruptureAt, stateMark, summary, type PlanResult } from '../src/app/step-form.ts';
+import { afterOptions, afterValue, autoChoices, candidateLabel, emptyForm, lineFor, phaseFor, planInput, prefill, ruptureAt, stateMark, summary, type PlanResult } from '../src/app/step-form.ts';
 import { laneLayout, type LaneColumn } from '../src/app/lanes-reading.ts';
 
 const item = (id: string, via: string | null = null, viaKind: string | null = null, viaId: string | null = null) =>
@@ -74,4 +74,14 @@ test('formulaire : positions, phase proposée, rupture sur le passage d\'inserti
   assert.equal(ruptureAt(steps, 'b'), 'B → C');
   assert.equal(ruptureAt(steps, 'a'), null);
   assert.equal(ruptureAt(steps, 'c'), null, 'à la fin : pas de passage');
+});
+
+test('formulaire, R1 et R5 : la marque nomme l\'objet reconnu par un mot de case ; un homonyme dit où il sert, sans identifiant', () => {
+  const l = { key: 'role:gestionnaire', field: 'role', typed: 'Gestionnaire', state: 'reconnu', objectId: 'g1', typeKey: 't', by: 'mot',
+    candidates: [{ id: 'g1', name: 'Gestionnaire des déclarations', typeKey: 't', where: 'Rôle · sert à Contrôle administratif' }] };
+  assert.equal(stateMark(l).word, 'reconnu : Gestionnaire des déclarations (affiché « Gestionnaire »)');
+  assert.equal(stateMark({ ...l, by: 'autre-nom', typed: 'GD' }).word, 'reconnu : Gestionnaire des déclarations (autre nom)');
+  assert.equal(stateMark({ ...l, by: 'nom' }).word, 'reconnu');
+  assert.equal(candidateLabel(l.candidates[0]), 'Gestionnaire des déclarations — Rôle · sert à Contrôle administratif');
+  assert.ok(!candidateLabel(l.candidates[0]).includes('g1'), 'jamais d\'identifiant');
 });

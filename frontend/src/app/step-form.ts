@@ -30,8 +30,8 @@ export interface StepForm {
   ruptureGoes: '' | 'avant' | 'apres';
 }
 
-export interface PlanCandidate { id: string; name: string; typeKey: string; }
-export interface PlanLine { key: string; field: string; typed: string; state: string; objectId: string | null; typeKey: string | null; candidates: PlanCandidate[]; }
+export interface PlanCandidate { id: string; name: string; typeKey: string; where?: string | null; }
+export interface PlanLine { key: string; field: string; typed: string; state: string; objectId: string | null; typeKey: string | null; candidates: PlanCandidate[]; by?: string | null; }
 export interface PlanResult { lines: PlanLine[]; problems: string[]; applied: boolean; processId: string | null; stepId: string | null; recognized: number; new: number; toChoose: number; }
 
 /** Identifiants déjà reliés à l'étape, par champ : un homonyme se résout par l'objet déjà relié, sans rien demander. */
@@ -93,7 +93,13 @@ export function lineFor(result: PlanResult | null, field: string, typed: string)
 /** Marque d'une valeur : le mot dit l'état, la couleur ne fait que le doubler (accessibilité). */
 export function stateMark(line: PlanLine | null): { word: string; tone: 'ok' | 'new' | 'choose' | 'auto' | 'none' } {
   switch (line?.state) {
-    case 'reconnu': return { word: 'reconnu', tone: 'ok' };
+    case 'reconnu': {
+      // R1 (Haussman, 02/12) : reconnu par un autre nom ou par le mot d'une case, la marque nomme l'objet.
+      const name = line.candidates.find((c) => c.id === line.objectId)?.name;
+      if (name && line.by === 'mot') return { word: `reconnu : ${name} (affiché « ${line.typed} »)`, tone: 'ok' };
+      if (name && line.by === 'autre-nom') return { word: `reconnu : ${name} (autre nom)`, tone: 'ok' };
+      return { word: 'reconnu', tone: 'ok' };
+    }
     case 'nouveau': return { word: 'nouveau', tone: 'new' };
     case 'a-choisir': return { word: 'à choisir', tone: 'choose' };
     case 'automatique': return { word: 'automatique', tone: 'auto' };
@@ -144,4 +150,9 @@ export function ruptureAt(steps: LaneStep[], after: string): string | null {
   const i = steps.findIndex((s) => s.column.id === after);
   if (i < 0 || i === steps.length - 1) return null;
   return steps[i].rupture?.rupture ?? null;
+}
+
+/** Un homonyme dans la liste « Lequel ? » (R5) : son nom, son type en mots, où il sert, ses autres noms ; jamais d'identifiant. */
+export function candidateLabel(c: PlanCandidate): string {
+  return c.where ? `${c.name} — ${c.where}` : c.name;
 }

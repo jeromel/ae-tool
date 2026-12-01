@@ -43,8 +43,10 @@ public sealed class PlanInput
     public Dictionary<string, string> Choices { get; set; } = new();
 }
 
-public sealed record PlanCandidate(string Id, string Name, string TypeKey);
-public sealed record PlanLine(string Key, string Field, string Typed, string State, string? ObjectId, string? TypeKey, List<PlanCandidate> Candidates);
+/// <summary>Un objet candidat ; <c>Where</c> dit où il sert (les étapes qui l'emploient), pour choisir entre homonymes.</summary>
+public sealed record PlanCandidate(string Id, string Name, string TypeKey, string? Where = null);
+/// <summary>Une ligne du plan. <c>By</c> : comment la valeur a été reconnue (« nom », « autre-nom », « mot » d'une case).</summary>
+public sealed record PlanLine(string Key, string Field, string Typed, string State, string? ObjectId, string? TypeKey, List<PlanCandidate> Candidates, string? By = null);
 public sealed record PlanResult(List<PlanLine> Lines, List<string> Problems, bool Applied, string? ProcessId, string? StepId)
 {
     public int Recognized => Lines.Count(l => l.State == PlanStates.Recognized);
@@ -108,24 +110,52 @@ public sealed class CreationPlan
     private static IEnumerable<string> Aliases(ArchObject o) =>
         (o.Get(AliasProperty) ?? "").Split(';').Select(a => a.Trim()).Where(a => a.Length > 0);
 
-    /// <summary>Une ligne : reconnue par le nom, puis par les autres noms ; plusieurs candidats donnent « à choisir », jamais le premier.</summary>
+    /// <summary>
+    /// Mots d'un objet dans les cases d'une vue (R1, recette de Haussman du 02/12) : les noms des relations qui le lient à une
+    /// étape (« Gestionnaire » pour « Gestionnaire des déclarations » sur le DICT). Le mot affiché reconnaît l'objet.
+    /// </summary>
+    private IEnumerable<string> Words(ArchObject o) =>
+        _repo.ActiveRelationships.Where(r => (r.SourceId == o.Id || r.TargetId == o.Id) && !string.IsNullOrWhiteSpace(r.Name)
+                                             && !IsRel(r.TypeKey, Roles.Decomposition) && !IsRel(r.TypeKey, Roles.Sequence)
+                                             && _repo.Objects.TryGetValue(r.SourceId == o.Id ? r.TargetId : r.SourceId, out var other) && _m.IsA(other.TypeKey, Roles.Process))
+            .Select(r => r.Name!.Trim());
+
+    /// <summary>Où sert un objet (R5) : son type en mots, les étapes qui l'emploient (trois au plus), ses autres noms ; jamais d'identifiant.</summary>
+    private string Where(ArchObject o)
+    {
+        var steps = _repo.ActiveRelationships.Where(r => r.SourceId == o.Id || r.TargetId == o.Id)
+            .Select(r => r.SourceId == o.Id ? r.TargetId : r.SourceId)
+            .Where(id => _repo.Objects.TryGetValue(id, out var x) && !x.Archived && _m.IsA(x.TypeKey, Roles.Process))
+            .Select(id => _repo.Objects[id].Name).Distinct().OrderBy(n => n, Text.Order).ToList();
+        var type = _m.Type(o.TypeKey)?.Label ?? o.TypeKey;
+        var where = steps.Count == 0 ? "employé nulle part"
+            : "sert à " + string.Join(", ", steps.Take(3)) + (steps.Count > 3 ? $" et {steps.Count - 3} autre(s)" : "");
+        var aliases = Aliases(o).ToList();
+        return $"{type} · {where}" + (aliases.Count > 0 ? " · autres noms : " + string.Join(", ", aliases) : "");
+    }
+
+    private PlanCandidate Candidate(ArchObject o) => new(o.Id, o.Name, o.TypeKey, Where(o));
+
+    /// <summary>Une ligne : reconnue par le nom, puis par les autres noms, puis par le mot d'une case ; plusieurs candidats donnent « à choisir », jamais le premier.</summary>
     private PlanLine Recognize(string field, string typed, PlanInput input, IEnumerable<ArchObject>? among = null)
     {
         var key = $"{field}:{Text.Key(typed)}";
         var pool = (among ?? _repo.ActiveObjects).Where(o => Fits(o, field)).ToList();
+        var by = "nom";
         var found = pool.Where(o => Text.Key(o.Name) == Text.Key(typed)).ToList();
-        if (found.Count == 0) found = pool.Where(o => Aliases(o).Any(a => Text.Key(a) == Text.Key(typed))).ToList();
-        var candidates = found.Select(o => new PlanCandidate(o.Id, o.Name, o.TypeKey)).ToList();
+        if (found.Count == 0) { by = "autre-nom"; found = pool.Where(o => Aliases(o).Any(a => Text.Key(a) == Text.Key(typed))).ToList(); }
+        if (found.Count == 0) { by = "mot"; found = pool.Where(o => Words(o).Any(w => Text.Key(w) == Text.Key(typed))).ToList(); }
+        var candidates = found.Select(Candidate).ToList();
         var newType = TypeFor(ConceptOfField[field]);
         if (input.Choices.TryGetValue(key, out var chosen))
         {
             if (chosen == PlanStates.New) return new PlanLine(key, field, typed, PlanStates.New, null, newType, candidates);
-            if (found.FirstOrDefault(o => o.Id == chosen) is { } c) return new PlanLine(key, field, typed, PlanStates.Recognized, c.Id, c.TypeKey, candidates);
+            if (found.FirstOrDefault(o => o.Id == chosen) is { } c) return new PlanLine(key, field, typed, PlanStates.Recognized, c.Id, c.TypeKey, candidates, by);
         }
         return found.Count switch
         {
             0 => new PlanLine(key, field, typed, PlanStates.New, null, newType, candidates),
-            1 => new PlanLine(key, field, typed, PlanStates.Recognized, found[0].Id, found[0].TypeKey, candidates),
+            1 => new PlanLine(key, field, typed, PlanStates.Recognized, found[0].Id, found[0].TypeKey, candidates, by),
             _ => new PlanLine(key, field, typed, PlanStates.Choose, null, null, candidates),
         };
     }
@@ -175,9 +205,9 @@ public sealed class CreationPlan
         var k = Text.Key(typed);
         return _repo.ActiveObjects.Where(o => Fits(o, field))
             .Select(o => (o, rank: k.Length == 0 ? 2 : Text.Key(o.Name).StartsWith(k) ? 0 : Text.Key(o.Name).Contains(k) ? 1
-                : Aliases(o).Any(a => Text.Key(a).Contains(k)) ? 2 : -1))
+                : Aliases(o).Any(a => Text.Key(a).Contains(k)) || Words(o).Any(w => Text.Key(w).Contains(k)) ? 2 : -1))
             .Where(x => x.rank >= 0).OrderBy(x => x.rank).ThenBy(x => x.o.Name, Text.Order).Take(max)
-            .Select(x => new PlanCandidate(x.o.Id, x.o.Name, x.o.TypeKey)).ToList();
+            .Select(x => Candidate(x.o)).ToList();
     }
 
     // ------------------------------------------------------------ Simulation et application
@@ -342,13 +372,16 @@ public sealed class CreationPlan
         string Other(Relationship r) => r.SourceId == s.Id ? r.TargetId : r.SourceId;
         ArchObject? O(string id) => _repo.Objects.GetValueOrDefault(id);
 
+        // R1 : une valeur reconnue par le mot d'une case garde ce mot sur la relation créée, la case le redit.
+        string? WordOf(string id) => lines.FirstOrDefault(l => l.ObjectId == id && l.By == "mot" && l.State == PlanStates.Recognized)?.Typed;
+        Relationship Named(Relationship r, string id) { if (WordOf(id) is { } w) r.Name = w; return r; }
         var roles = lines.Where(l => l.Field == "role" && l.State != PlanStates.Automatic).Select(Resolve).ToHashSet();
         foreach (var r in mine.Where(r => O(Other(r)) is { } o && Fits(o, "role") && !roles.Contains(o.Id))) r.Archived = true;
-        foreach (var id in roles.Where(id => !mine.Any(r => !r.Archived && Other(r) == id))) Link("Assignment", id, s.Id);
+        foreach (var id in roles.Where(id => !mine.Any(r => !r.Archived && Other(r) == id))) Named(Link("Assignment", id, s.Id), id);
 
         var tools = lines.Where(l => l.Field == "outil").Select(Resolve).ToHashSet();
         foreach (var r in mine.Where(r => O(Other(r)) is { } o && Fits(o, "outil") && !tools.Contains(o.Id))) r.Archived = true;
-        foreach (var id in tools.Where(id => !mine.Any(r => !r.Archived && Other(r) == id))) Link("Serving", id, s.Id);
+        foreach (var id in tools.Where(id => !mine.Any(r => !r.Archived && Other(r) == id))) Named(Link("Serving", id, s.Id), id);
 
         var reads = lines.Where(l => l.Field == "lu").Select(Resolve).ToHashSet();
         var writes = lines.Where(l => l.Field == "ecrit").Select(l => l.State == PlanStates.New && lines.FirstOrDefault(x => x.Field == "lu" && Text.Key(x.Typed) == Text.Key(l.Typed)) is { } same
@@ -359,7 +392,7 @@ public sealed class CreationPlan
             // Retirer « lu » d'un lu-et-écrit le ramène à Write : la relation est modifiée, pas recréée (aller-retour Archi).
             if (mine.FirstOrDefault(r => !r.Archived && Other(r) == d && (r.AccessType is not null || _m.RelConceptOf(r.TypeKey) == "Access")) is { } existing)
                 existing.AccessType = access;
-            else Link("Access", s.Id, d, access);
+            else Named(Link("Access", s.Id, d, access), d);
         }
         foreach (var r in mine.Where(r => !r.Archived && O(Other(r)) is { } o && Fits(o, "lu") && !reads.Contains(o.Id) && !writes.Contains(o.Id))) r.Archived = true;
 

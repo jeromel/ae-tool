@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../api';
-import { type PlanResult, lineFor, planInput, stateMark } from '../step-form';
+import { type PlanResult, candidateLabel, lineFor, planInput, stateMark } from '../step-form';
 
 /**
  * « Nouveau processus » (lot 3, tranche 1a) : un nom, la capacité au choix, puis la vue en couloirs vide, où l'on ajoute
@@ -25,7 +25,7 @@ import { type PlanResult, lineFor, planInput, stateMark } from '../step-form';
         <label class="block"><span>Plusieurs objets s'appellent « {{ l.typed }} » : lequel ?</span>
           <select (change)="pick(l.key, $any($event.target).value)">
             <option value="">Lequel ?</option>
-            @for (c of l.candidates; track c.id) { <option [value]="c.id">{{ c.name }} · {{ c.typeKey }} · {{ c.id.slice(-6) }}</option> }
+            @for (c of l.candidates; track c.id) { <option [value]="c.id">{{ candidateLabel(c) }}</option> }
             <option value="nouveau">Un nouveau « {{ l.typed }} »</option>
           </select></label>
       }
@@ -56,6 +56,7 @@ export class ProcessNewPage {
   caps = signal<{ id: string; name: string }[]>([]);
   private timer: ReturnType<typeof setTimeout> | undefined;
 
+  candidateLabel = candidateLabel;
   choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir'));
   problems = computed(() => [...(this.result()?.problems ?? []), ...this.error()]);
   ready = computed(() => !!this.name().trim() && !!this.result() && this.result()!.problems.length === 0 && this.result()!.toChoose === 0);
