@@ -63,6 +63,8 @@ public static class CreationPlanTests
             Equal("GESTDEM", string.Join(",", leaves[1].Layers[StepGrid.Applications].Select(i => i.Name)), "outil");
             Equal("Avis,Demande", string.Join(",", leaves[1].Layers[StepGrid.Data].Select(i => i.Name).OrderBy(x => x)), "données lue et écrite");
             Equal("Enregistrer|Accuser réception", string.Join("|", leaves[0].Tasks), "tâches");
+            // R4 : la vue dit ce qui est « Proposé » (l'étape et les objets de ses cases).
+            True(leaves[1].Proposed && leaves[1].Layers[StepGrid.Who].Single().Proposed && leaves[1].Layers[StepGrid.Data].All(d => d.Proposed), "Proposé visible dans la vue");
             var created = repo.Objects.Values.ToList();
             True(created.All(o => o.TypeOrigin == TypeOrigins.Manual && o.ValidationStatus == Validation.Proposed), "créés fixés et proposés");
             True(new StepGrid(repo).Process(r1.ProcessId!)!.Places.Count >= 0, "la vue se calcule");
