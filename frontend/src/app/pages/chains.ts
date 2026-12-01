@@ -183,6 +183,8 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
         <a [routerLink]="['/processus', p.id]">{{ p.name }}</a>
         @if (p.topCapability) { <span class="via">{{ p.topCapability }}@if (attach && editor()) {<span class="no-print"> · <a [routerLink]="['/objets', p.id]">Rattacher</a></span>}</span> }
         @if (offHit(p.id); as h) { <b class="sl-ohit">● touché : {{ h }}</b> }
+        <!-- Demande du PO (01/12) : la vue en couloirs en un clic, comme le DICT. -->
+        <a class="act no-print" [routerLink]="['/processus', p.id, 'couloirs']" [attr.aria-label]="'Vue en couloirs de ' + p.name">couloirs</a>
       </li>
     </ng-template>
 
