@@ -9,7 +9,7 @@ import { LAYER_LABELS, impactTileText, mergedItems, NO_LAYER, OFF_CHAIN, type St
 
 interface Column { id: string; name: string; kind: string; capabilities: StepItem[]; layers: Record<string, StepItem[]>; }
 interface Chain { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; whole: Column | null; }
-interface OffChain { id: string; name: string; nature: string | null; topCapability: string | null; }
+interface OffChain { id: string; name: string; nature: string | null; topCapability: string | null; hasSteps?: boolean; }
 interface Grid {
   serversAvailable: boolean; natureKnown: boolean; layers: string[]; domains: { id: string; name: string }[];
   domainOf: Record<string, string>; chains: Chain[]; offChain: OffChain[];
@@ -182,11 +182,11 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
     <!-- Un processus hors chaîne : son nom, sa capacité, ce que l'impact y touche (E9). -->
     <ng-template #offItem let-p let-attach="attach">
       <li [class.hit]="touchedOff().includes(p.id)">
-        <a [routerLink]="['/processus', p.id]">{{ p.name }}</a>
+        <!-- Livraison 2 du lot 3 (PO, 01/12 ; Haussman, (a)) : le nom d'un processus à étapes ouvre la vue en couloirs, comme le DICT. -->
+        <a [routerLink]="p.hasSteps ? ['/processus', p.id, 'couloirs'] : ['/processus', p.id]">{{ p.name }}</a>
         @if (p.topCapability) { <span class="via">{{ p.topCapability }}@if (attach && editor()) {<span class="no-print"> · <a [routerLink]="['/objets', p.id]">Rattacher</a></span>}</span> }
         @if (offHit(p.id); as h) { <b class="sl-ohit">● touché : {{ h }}</b> }
-        <!-- Demande du PO (01/12) : la vue en couloirs en un clic, comme le DICT. -->
-        <a class="act no-print" [routerLink]="['/processus', p.id, 'couloirs']" [attr.aria-label]="'Vue en couloirs de ' + p.name">couloirs</a>
+        @if (p.hasSteps) { <a class="act no-print" [routerLink]="['/processus', p.id]" [attr.aria-label]="'Vue en cartes de ' + p.name">cartes</a> }
       </li>
     </ng-template>
 

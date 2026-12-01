@@ -133,9 +133,12 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
     :host { display: block; --lab: calc(118px * var(--e));
       /* P8, seuil provisoire (Camille le fixera) : corps de 12 px dans les cases, 11 px pour les tâches, colonnes de 105 px,
          l'écartement de l'image du PO (13 étapes sur 1 600 px) : le DICT tient à 1920 menu ouvert. */
-      --fmin: 12px; --fmin-t: 11px; --cmin: 105px; }
+      --fmin: 12px; --fmin-t: 11px; --cmin: 105px;
+      /* Plafond (PO, Haussman, 02/12) : une colonne n'est jamais plus large que celles du DICT à 1920 (13 étapes, ~110 px),
+         même typographie ; un processus court est calé à gauche (Camille, note-calage-couloirs). */
+      --cmax: 110px; }
     .ln-title { font-size: calc(46px * var(--e)); }
-    .ln-grid { display: grid; grid-template-columns: var(--lab) repeat(var(--n), minmax(var(--cmin), 1fr)); column-gap: calc(8px * var(--e)); row-gap: calc(10px * var(--e));
+    .ln-grid { display: grid; grid-template-columns: var(--lab) repeat(var(--n), minmax(var(--cmin), var(--cmax))); justify-content: start; column-gap: calc(8px * var(--e)); row-gap: calc(10px * var(--e));
       position: relative; }
     .ln-scroll { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 4px; }
     /* La grille a la largeur de ses colonnes : sans cela, les noms collants s'arrêteraient au bord de l'écran. */
@@ -184,7 +187,6 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       padding-bottom: 8px; }
     .ln-flow::after { content: ''; position: absolute; right: -6px; bottom: -8px; border: 6.5px solid transparent; border-left: 9px solid var(--accent); }
     .ln-gap { color: var(--muted); }
-    .ln-read { color: var(--muted); font-size: max(var(--fmin-t), calc(13px * var(--e))); }
     .ln-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .ln-subtitle { margin-top: 4px; }
     .ln-icon { --picto: calc(30px * var(--e)); align-self: center; color: var(--trait, var(--accent)); }
@@ -209,7 +211,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
     .ln-reasons li { margin: 3px 0; break-inside: avoid; }
     @media print {
       /* L'impression garde le resserrement sur une page : pas de plancher ni de défilement (seuil d'impression : Camille). */
-      :host { --e: .6; --fmin: 0px; --fmin-t: 0px; --cmin: 0px; }
+      :host { --e: .6; --fmin: 0px; --fmin-t: 0px; --cmin: 0px; --cmax: 76px; } /* 76 px : une colonne du DICT sur une page A4 paysage */
       .ln-scroll { overflow: visible; }
       .ln-lab { position: static; box-shadow: none; }
       .ln-grid { column-gap: 4px; row-gap: 5px; }

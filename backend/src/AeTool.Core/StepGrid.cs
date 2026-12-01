@@ -86,7 +86,11 @@ public sealed record ProcessDetail(string Id, string Name, bool HasSteps, bool O
 }
 
 /// <summary>Processus hors de toute chaîne ; <c>Nature</c> : celle de sa capacité de premier niveau (`capacite.nature`).</summary>
-public sealed record OffChainProcess(string Id, string Name, string? Nature, string? TopCapability);
+public sealed record OffChainProcess(string Id, string Name, string? Nature, string? TopCapability)
+{
+    /// <summary>Le processus est découpé en étapes : son nom ouvre alors la vue en couloirs (demande du PO du 01/12, livraison 2 du lot 3).</summary>
+    public bool HasSteps { get; init; }
+}
 
 /// <summary>
 /// Un processus hors chaîne touché par l'objet désigné (revue de Camille du 28/11, E9) : l'étape qui s'arrête (absente si le
@@ -270,7 +274,8 @@ public sealed class StepGrid
             if (_to[p.Id].Any(r => _decomposition.Contains(r.TypeKey) && Is(r.SourceId, _processes))) continue;
             var top = Linked(p.Id).Where(id => Is(id, _capabilities)).Select(Top).FirstOrDefault();
             var nature = top is null ? null : Obj(top).Get(NatureProperty);
-            OffChain.Add(new OffChainProcess(p.Id, p.Name, string.IsNullOrWhiteSpace(nature) ? null : nature.Trim(), top is null ? null : Obj(top).Name));
+            OffChain.Add(new OffChainProcess(p.Id, p.Name, string.IsNullOrWhiteSpace(nature) ? null : nature.Trim(), top is null ? null : Obj(top).Name)
+                { HasSteps = ProcessViews.Any(v => v.Id == p.Id) });
         }
     }
 

@@ -398,6 +398,10 @@ public static class ExampleDatasetTests
             True(g.NatureKnown, "capacite.nature posée sur les capacités de premier niveau (note de Haussman du 28/11, §2)");
             Equal(4, g.OffChain.Count(p => p.Nature == "support"), "C8 : 4 processus de support");
             Equal(3, g.OffChain.Count(p => p.Nature == "cœur" && p.TopCapability == "Gérer le patrimoine et les travaux"), "C8 : 3 trous de patrimoine, pas du support");
+            // Livraison 2 du lot 3 : le nom d'un processus à étapes ouvre la vue en couloirs.
+            True(g.OffChain.Single(p => p.Name == "Planifier la maintenance préventive").HasSteps, "la maintenance préventive a des étapes");
+            True(g.OffChain.Single(p => p.Name == "Traitement d'une déclaration de travaux").HasSteps, "le DICT aussi");
+            True(g.OffChain.All(p => p.HasSteps == (g.Process(p.Id)!.HasSteps)), "HasSteps dit la même chose que la vue du processus");
             True(g.OffChain.All(p => !p.Name.StartsWith("Recevoir") && !p.Name.StartsWith("Rédiger")), "une étape de processus n'est pas hors chaîne");
         });
         Test("jeu Hydréane, EV-06 : lecteur « métier », pas de couche serveurs ni d'impact de serveur (C9)", () =>

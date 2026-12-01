@@ -306,3 +306,5 @@ opacity: .35; transform: translateY(-50%); }
 .ln-blank { margin: 24px 0; color: var(--muted); font-size: 16px; }
 /* Le nom mène à la fiche (EV-14) : réduit à son texte, il laisse le reste de la case au clic « modifier ». */
 .ln-step.editable .ln-name { align-self: center; max-width: 100%; }
+/* Donnée lue hors flèche entrante (lot 3) : « lu : … », discrète au-dessus de la donnée écrite. */
+.ln-read { color: var(--muted); font-size: max(var(--fmin-t), calc(13px * var(--e))); }
