@@ -200,7 +200,7 @@ tout.
 Passage à la 0.15.13 : les comptes **lecteurs déjà créés** passent « sans l'infrastructure » (décision 012). Pour rendre à
 l'un d'eux tout le référentiel, Administration › Utilisateurs › Accès en lecture.
 
-Passage à la version qui suit la 0.15.49 (SEC-01) :
+Passage à la 0.15.50 (SEC-01, durcissement de sécurité) :
 - **les sources REST existantes** : déclarer leur hôte dans `Sources:Destinations` **avant** la mise à jour, sinon
   elles sont refusées. Vérifiez aussi l'adresse de vos sources après la mise à jour : un secret enregistré auparavant
   est lié à l'adresse qu'il servait à ce moment-là ;

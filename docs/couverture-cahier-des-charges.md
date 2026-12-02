@@ -82,7 +82,7 @@
 | ET-04 Base relationnelle | **Dérogation** | dérogation maintenue, seuils suivis (décision 011, qui remplace la 004) : stockage par fichier conservé pour la généralisation ; l'administrateur suit les quatre seuils de révision |
 | ET-05 Pas de composant lourd | Couvert | un processus, un dossier |
 | ET-10 Spécifications et tests dans Git | Couvert | |
-| ET-11 Tests automatisés | Couvert | 380 tests du serveur et 52 de l'interface ; les scripts échouent si un test échoue ; pas de chaîne d'intégration continue |
+| ET-11 Tests automatisés | Couvert | 492 tests du serveur et 140 de l'interface (0.15.50) ; les scripts échouent si un test échoue ; pas de chaîne d'intégration continue |
 | ET-12 Analyse statique et formatage | Partiel | avertissements du compilateur bloquants ; pas de règle de formatage automatisée |
 | ET-13 Revue par une seconde personne | **À la DSI** | le code a été produit avec une IA : la revue humaine reste entièrement à faire |
 | ET-14 Documentation minimale | Couvert | prise en main, architecture, décisions, exploitation, installation, sécurité |
@@ -94,7 +94,7 @@
 | ET-30 Hébergement interne | Couvert | aucune donnée ne sort |
 | ET-31 Aucun flux vers l'OT | Couvert | |
 | ET-32 Authentification unique, rôles, journalisation | Couvert, à valider | voir EF-50 |
-| ET-33 Chiffrement, secrets, OWASP ASVS | Partiel | HTTPS par l'hébergement, secrets hors du code ; auto-évaluation seulement |
+| ET-33 Chiffrement, secrets, OWASP ASVS | Partiel | 0.15.50 (SEC-01, neuf constats corrigés, `securite.md`) : HTTPS imposé hors du poste (décision 020) ; destinations des sources REST fixées par le serveur et adresse jointe contrôlée, secret lié à sa destination, réponses bornées (019) ; identité Entra par identifiant immuable, mode strict (018) ; lecture XML bornée ; secrets hors du code ; auto-évaluation seulement, Entra réel et IIS non recettés |
 | ET-34 Homologation | À la DSI | |
 
 ## Données
