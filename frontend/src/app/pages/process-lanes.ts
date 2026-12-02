@@ -38,13 +38,16 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           @if (editor() && !api.etat) {
             @if (editMode()) {
               <!-- E2 (M7) : annuler la dernière modification, la sienne, tant que personne n'a écrit depuis ; Ctrl+Z hors saisie. -->
-              <button type="button" class="sl-pill ln-undo" [disabled]="!undo()" (click)="undoLast()" [title]="undo() ? 'Annuler : ' + undo()!.label + ' (Ctrl+Z)' : 'Rien à annuler'"
-                [attr.aria-label]="undo() ? 'Annuler : ' + undo()!.label : 'Rien à annuler'"><b>Annuler</b></button>
+              <!-- U1 (Camille, Haussman) : « Défaire », pas « Annuler » (qui se lirait « jeter la séance » et double le formulaire). -->
+              <button type="button" class="sl-pill ln-undo" [disabled]="!undo()" (click)="undoLast()" [title]="undo() ? 'Défaire : ' + undo()!.label + ' (Ctrl+Z)' : 'Rien à défaire'"
+                [attr.aria-label]="undo() ? 'Défaire : ' + undo()!.label : 'Rien à défaire'"><svg class="ln-undo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg><b>Défaire</b></button>
               <button type="button" class="sl-pill ln-mode on" (click)="leave()"><b>Terminer</b></button>
             }
             @else { <button type="button" class="sl-pill ln-mode" (click)="enter()"><b>Modifier</b></button> }
           }
           <!-- R3 (Camille, 02/12) : liens texte sous les pastilles ; le titre du DICT tient sur une ligne à 1920. -->
+          <!-- U2 : la confirmation, sous les boutons, quelques secondes, lue par les lecteurs d'écran. -->
+          <span class="ln-undo-note" aria-live="polite">{{ editMode() ? undoNote() : '' }}</span>
           <span class="ln-links"><a [routerLink]="['/processus', d.id]">Vue en cartes</a> · <a [routerLink]="['/objets', d.id]">Ouvrir la fiche</a></span>
         </div>
       </header>
@@ -138,7 +141,6 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           </ol>
         }
       }
-      @if (editMode() && undoNote()) { <p class="ln-undo-note no-print" aria-live="polite">{{ undoNote() }}</p> }
       <!-- R4 (Camille, 02/12) : ce qui vient d'être saisi n'a pas l'air validé ; dit aussi en lecture. N5 : avant les replis.
            N4 : sur une vue sans étape, c'est le processus lui-même qui est proposé. -->
       @if (proposed(); as n) {
@@ -319,6 +321,9 @@ export class ProcessLanesPage {
   undo = signal<{ label: string } | null>(null);
   private router = inject(Router);
   undoNote = signal('');
+  private noteTimer: ReturnType<typeof setTimeout> | undefined;
+  /** U2 : la confirmation reste environ 6 secondes. */
+  private note(text: string) { clearTimeout(this.noteTimer); this.undoNote.set(text); this.noteTimer = setTimeout(() => this.undoNote.set(''), 6000); }
   refreshUndo() { this.api.get('/plan/annulation').then((u) => this.undo.set(u ?? null)).catch(() => this.undo.set(null)); }
   ctrlZ(e: KeyboardEvent) {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey || !this.editMode() || this.cell()) return;
@@ -332,7 +337,7 @@ export class ProcessLanesPage {
     if (!u || !id) return;
     try {
       await this.api.post('/plan/annulation', {});
-      this.undoNote.set(`Annulé : ${u.label}.`);
+      this.note(`Défait : ${u.label}.`);
       this.cell.set(null);
       this.drawer.set(null);
       // L'annulation peut avoir retiré le processus lui-même (créé par collage) : on revient alors aux chaînes.
@@ -340,7 +345,7 @@ export class ProcessLanesPage {
       await this.load(id);
       if (this.error()) { this.router.navigate(['/chaines']); return; }
     } catch (e) {
-      this.undoNote.set(`Pas annulé : ${(e as ApiError).problems?.[0] ?? (e as Error).message}`);
+      this.note(`Pas défait : ${(e as ApiError).problems?.[0] ?? (e as Error).message}`);
     }
     this.refreshUndo();
   }

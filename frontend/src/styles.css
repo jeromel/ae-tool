@@ -348,4 +348,10 @@ opacity: .35; transform: translateY(-50%); }
 .ln-sub span { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 .ce-pending { margin: 4px 0 0; font-size: 12px; }
 .ce-pending .chip { font-style: normal; font-size: 11px; }
-.ln-undo-note { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.ln-undo-note { flex-basis: 100%; min-height: 0; contain: inline-size; /* ne compte pas dans la largeur de l’en-tête */ text-align: right; color: var(--ink); font-size: 14px; font-weight: 700; }
+.ln-undo-note:empty { display: none; }
+.sl-pill.ln-undo { display: inline-flex; align-items: center; gap: 6px; }
+.ln-undo-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* U1 : en mode, « Défaire » et « Terminer » plus serrés : le titre du DICT garde sa ligne à 1920 et la grille ne descend pas. */
+.sl-pills:has(.ln-mode) { gap: 8px; }
+.sl-pill.ln-undo, .sl-pill.ln-mode { padding-inline: 12px; }
