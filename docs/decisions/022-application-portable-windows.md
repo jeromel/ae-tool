@@ -36,7 +36,7 @@ distribution par les Releases d'un dépôt GitHub public (point 10).
    - Pas d'`IncludeAllContentForSelfExtract`.
 3. **Le runtime Windows est téléchargé depuis nuget.org à la publication**, et seulement pour ce package. Ce ne sont pas
    des dépendances au sens de la 006 : c'est le cadre .NET lui-même, de Microsoft, à la version que porte le SDK figé par
-   la 021. Aucun paquet NuGet n'entre dans le code. Ce service nouveau (nuget.org) est soumis à l'accord du PO. La
+   la 021. Aucun paquet NuGet n'entre dans le code. Ce service nouveau (nuget.org, en lecture seule) est accordé par le PO le 02/12/2026. La
    publication prouve que la signature des paquets est vérifiée : un paquet altéré doit être refusé (NU3xxx).
 4. **L'interface est incorporée à l'exécutable.**
    - Les fichiers de `wwwroot` deviennent des ressources incorporées, uniquement dans la publication portable.
