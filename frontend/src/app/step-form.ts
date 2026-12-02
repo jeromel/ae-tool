@@ -233,3 +233,22 @@ export function anchorRight(index: number, count: number): boolean { return coun
 export function typingKey(e: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }): boolean {
   return e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && e.key !== ' ';
 }
+
+// ---------------------------------------------------------------------------------------- EV-18 E3 : retirer une étape
+
+export interface RemovalOption { value: string; label: string; }
+export interface RemovalResult {
+  stepName: string | null; number: number | null; effects: string[]; question: string | null; options: RemovalOption[];
+  problems: string[]; applied: boolean; shared: boolean;
+}
+
+/** Titre du tiroir de retrait (maquette de Camille §4.5) : « Retirer l'étape 7 « Prise de contact » de ce processus ? ». */
+export function removalTitle(r: Pick<RemovalResult, 'number' | 'stepName'>): string {
+  return `Retirer l'étape ${r.number} « ${r.stepName} » de ce processus ?`;
+}
+
+/** Le bouton n'agit qu'une fois la question de la rupture répondue (aucune réponse cochée d'avance). */
+export function removalReady(r: Pick<RemovalResult, 'question' | 'options' | 'problems'>, answer: string | null): boolean {
+  if (r.problems.length) return false;
+  return !r.question || r.options.some((o) => o.value === answer);
+}

@@ -415,6 +415,29 @@ public static class WorkflowApiTests
             Equal(HttpStatusCode.Conflict, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "refusé");
             Equal(3, rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").GetArrayLength(), "les deux étapes restent");
         });
+        Test("API plan, EV-18 E3 : retirer une étape ; un lecteur ne peut pas ; ce qui en dépend est dit avant ; « Défaire » la remet", () =>
+        {
+            using var rig = new Rig();
+            var processId = Client.Json(rig.Contributor.Post("/api/plan/application", new { newProcessName = "Traiter une demande", step = new { name = "Recevoir" } })).GetProperty("processId").GetString();
+            var second = Client.Json(rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Répondre", roles = new[] { "Instructeur" }, writes = new[] { "Réponse" } } }));
+            var stepId = second.GetProperty("stepId").GetString();
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Clore" } }).StatusCode, "troisième étape");
+            var input = new { processId, stepId };
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/retrait/simulation", input).StatusCode, "lecteur refusé");
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/retrait/application", input).StatusCode, "lecteur refusé");
+            var sim = Client.Json(rig.Contributor.Post("/api/plan/retrait/simulation", input));
+            Equal(2, sim.GetProperty("number").GetInt32(), "étape 2");
+            var effects = sim.GetProperty("effects").ToString();
+            True(effects.Contains("l'enchaînement 1 → 3 sera créé") && effects.Contains("« Réponse » n'est plus lu ni écrit") && effects.Contains("« Instructeur » reste au référentiel"), effects);
+            Equal(3, rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").GetArrayLength(), "la simulation n'écrit rien");
+            Equal(HttpStatusCode.UnprocessableEntity, rig.Contributor.Post("/api/plan/retrait/application", new { processId, stepId = "inconnue" }).StatusCode, "étape inconnue : 422");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/retrait/application", input).StatusCode, "retirée");
+            string Names() => string.Join(",", rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("name").GetString()));
+            Equal("Recevoir,Clore", Names(), "la vue sans l'étape");
+            Equal("étape « Répondre » retirée", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "ce que « Défaire » défait");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "défait");
+            Equal("Recevoir,Répondre,Clore", Names(), "l'étape est revenue, à sa place");
+        });
     }
 
     private static int Repository_CurrentVersion => AeTool.Core.Repository.CurrentSchemaVersion;

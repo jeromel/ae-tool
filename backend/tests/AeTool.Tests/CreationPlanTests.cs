@@ -277,5 +277,102 @@ public static class CreationPlanTests
             }
             True(steps >= 13, $"au moins les 13 étapes du DICT ({steps})");
         });
+
+        Test("plan, E3 : retirer une étape du DICT dont le passage d'entrée porte une rupture ; dit avant, rupture jamais déplacée en silence, acteurs et outils gardés", () =>
+        {
+            var repo = new Repository();
+            using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, repo);
+            var dict = repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux");
+            var before = Leaves(repo, dict.Id);
+            var j = Enumerable.Range(1, before.Count - 2).First(k => before[k - 1].Next?.Rupture is not null && before[k].Next?.Rupture is null);
+            var step = before[j];
+            var shared = step.Layers[StepGrid.Who].Select(i => i.Id).Concat(step.Layers[StepGrid.Applications].Select(i => i.Id)).ToList();
+            True(shared.Count > 0, "l'étape a des acteurs ou des outils");
+            var plan = new CreationPlan(repo, "banc");
+            var input = new RemovalInput { ProcessId = dict.Id, StepId = step.Id };
+            var sim = plan.Remove(input, apply: false);
+            Equal(false, sim.Applied, "la simulation n'écrit rien");
+            Equal(j + 1, sim.Number, "numéro de l'étape");
+            True(sim.Question?.Contains($"n°{before[j - 1].Next!.Number} « {before[j - 1].Next!.Rupture} »") == true, $"la question nomme la rupture : {sim.Question}");
+            Equal("garder,retirer", string.Join(",", sim.Options.Select(o => o.Value)), "deux réponses, aucune d'avance");
+            True(sim.Effects.Any(e => e.Contains("au référentiel : seuls leurs liens avec l'étape sont archivés")), "acteurs et outils : dit avant");
+            Equal(false, plan.Remove(input, apply: true).Applied, "sans réponse, rien n'est écrit");
+            Equal(before.Count, Leaves(repo, dict.Id).Count, "le DICT est intact");
+            input.Rupture = "garder";
+            True(plan.Remove(input, apply: true).Applied, "appliqué");
+            var after = Leaves(repo, dict.Id);
+            Equal(before.Count - 1, after.Count, "une étape de moins");
+            Equal(string.Join(",", before.Where((c, k) => k != j).Select(c => c.Name)), string.Join(",", after.Select(c => c.Name)), $"ordre (retirée : {step.Name}, j={j})");
+            Equal(before[j + 1].Id, after[j].Id, "la suivante prend sa place");
+            Equal(after[j].Id, after[j - 1].Next?.To, "l'enchaînement est recousu");
+            Equal(before[j - 1].Next!.Rupture, after[j - 1].Next?.Rupture, "la rupture est sur le nouvel enchaînement");
+            True(repo.Objects[step.Id].Archived, "l'étape est archivée, pas effacée");
+            True(shared.All(id => !repo.Objects[id].Archived), "acteurs et outils restent au référentiel");
+            True(repo.Relationships.Values.Where(r => r.SourceId == step.Id || r.TargetId == step.Id).All(r => r.Archived), "tous ses liens sont archivés");
+            True(repo.Journal.Any(e => e.Action == "Étape retirée (vue en couloirs)" && e.TargetId == step.Id), "le journal le dit");
+        });
+
+        Test("plan, E3 : enchaînement recousu, donnée orpheline dite, deux ruptures (l'une gardée), première étape, étape partagée gardée ailleurs", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p = plan.Apply(new PlanInput { NewProcessName = "P", Step = new PlanStepInput { Name = "A", Writes = { "Demande" } } }).ProcessId!;
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "B", Roles = { "Agent" }, Reads = { "Demande" }, Writes = { "Brouillon", "Avis" } } });
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "C", Reads = { "Avis" } } });
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "D" } });
+            string Names() => string.Join(",", Leaves(repo, p).Select(c => c.Name));
+            string Id(string name) => Leaves(repo, p).Single(c => c.Name == name).Id;
+            Relationship Seq(string a, string b) => repo.ActiveRelationships.Single(r => r.SourceId == Id(a) && r.TargetId == Id(b) && repo.Metamodel.RelType(r.TypeKey)!.Roles.Contains(Roles.Sequence));
+            void Cut(Relationship r, string title) => r.Properties.Add(new PropertyValue { Key = StepGrid.RuptureProperty, Value = title });
+
+            // Sans rupture : recousu sans question ; la donnée que seule B écrivait est dite, les autres non.
+            var b = Id("B");
+            var sim = plan.Remove(new RemovalInput { ProcessId = p, StepId = b }, apply: false);
+            Equal(null, sim.Question, "pas de question");
+            True(sim.Effects.Contains("l'enchaînement 1 → 3 sera créé, pour que le processus reste continu"), "recousu, dit avant");
+            True(sim.Effects.Contains("« Brouillon » n'est plus lu ni écrit par aucune étape de ce processus ; la donnée reste au référentiel"), "donnée orpheline");
+            True(!sim.Effects.Any(e => e.StartsWith("« Avis » n'est plus") || e.StartsWith("« Demande » n'est plus")), "les données encore employées ne le sont pas");
+            True(plan.Remove(new RemovalInput { ProcessId = p, StepId = b }, apply: true).Applied, "appliqué");
+            Equal("A,C,D", Names(), "B retirée");
+            True(repo.ActiveObjects.Any(o => o.Name == "Brouillon") && repo.ActiveObjects.Any(o => o.Name == "Agent"), "objets partagés gardés");
+            Seq("A", "C");
+
+            // Deux ruptures sur les passages de C : le nouvel enchaînement n'en porte qu'une ; la gardée garde sa relation.
+            Cut(Seq("A", "C"), "Avant C");
+            var outC = Seq("C", "D");
+            Cut(outC, "Après C");
+            sim = plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("C") }, apply: false);
+            Equal("entree,sortie,retirer", string.Join(",", sim.Options.Select(o => o.Value)), "trois réponses");
+            True(sim.Question!.Contains("n°1 « Avant C »") && sim.Question.Contains("n°2 « Après C »"), sim.Question);
+            Equal(false, plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("C"), Rupture = "garder" }, apply: true).Applied, "une réponse hors de la question est refusée");
+            True(plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("C"), Rupture = "sortie" }, apply: true).Applied, "appliqué");
+            Equal("A,D", Names(), "C retirée");
+            Equal(outC.Id, Seq("A", "D").Id, "la relation de la rupture gardée est celle qui mène à D");
+            Equal("Après C", Leaves(repo, p)[0].Next?.Rupture, "la rupture gardée");
+
+            // Première étape : rien à recoudre ; sa rupture est retirée, et c'est dit, sans question.
+            sim = plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("A") }, apply: false);
+            Equal(null, sim.Question, "pas de question : aucun enchaînement pour la recevoir");
+            True(sim.Effects.Any(e => e.StartsWith("la rupture n°1 « Après C » est retirée")), "dit avant");
+            True(!sim.Effects.Any(e => e.StartsWith("l'enchaînement")), "rien de créé");
+            True(plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("A") }, apply: true).Applied, "appliqué");
+            Equal("D", Names(), "A retirée");
+            Equal(null, Leaves(repo, p)[0].Next, "aucun passage");
+
+            // Étape partagée : elle sert aussi à Q ; retirée de P, elle reste dans Q avec ses liens.
+            var q = plan.Apply(new PlanInput { NewProcessName = "Q", Step = new PlanStepInput { Name = "E" } }).ProcessId!;
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "F", Roles = { "Agent" } } });
+            var f = Id("F");
+            var composition = repo.ActiveRelationships.First(r => r.TargetId == f && repo.Metamodel.RelType(r.TypeKey)!.Roles.Contains(Roles.Decomposition));
+            repo.Relationships["comp-q"] = new Relationship { Id = "comp-q", TypeKey = composition.TypeKey, SourceId = q, TargetId = f };
+            sim = plan.Remove(new RemovalInput { ProcessId = p, StepId = f }, apply: false);
+            True(sim.Shared && sim.Effects.Any(e => e.StartsWith("l'étape sert aussi à « Q »")), "dit avant");
+            True(plan.Remove(new RemovalInput { ProcessId = p, StepId = f }, apply: true).Applied, "appliqué");
+            Equal("D", Names(), "F retirée de P");
+            Equal(false, repo.Objects[f].Archived, "F n'est pas archivée");
+            True(Leaves(repo, q).Any(c => c.Id == f && c.Layers[StepGrid.Who].Any(w => w.Name == "Agent")), "F reste dans Q, avec son acteur");
+
+            Equal("Étape introuvable dans ce processus.", plan.Remove(new RemovalInput { ProcessId = p, StepId = f }, apply: false).Problems.Single(), "hors du processus");
+        });
     }
 }

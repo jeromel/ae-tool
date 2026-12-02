@@ -6,6 +6,7 @@ import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, l
 import { Picto } from '../picto';
 import { StepDrawer } from '../step-drawer';
 import { CellEditor, type CellSaved, type CellTarget } from '../cell-editor';
+import { StepRemoval } from '../step-removal';
 import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey } from '../step-form';
 
 interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; relabels?: string[]; }
@@ -19,8 +20,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
  * Rien n'est fermé à la création depuis la vue (EV-14) : chaque cellule mène à l'objet qu'elle montre.
  */
 @Component({
-  imports: [RouterLink, Picto, StepDrawer, CellEditor],
-  host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'escape()', '(document:keydown)': 'ctrlZ($event)' },
+  imports: [RouterLink, Picto, StepDrawer, CellEditor, StepRemoval],
+  host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'escape()', '(document:keydown)': 'ctrlZ($event)', '(document:click)': 'outside($event)' },
   template: `
     @if (detail(); as d) {
       <header class="sl-head">
@@ -73,13 +74,23 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           @for (s of l.steps; track s.column.id; let i = $index, last = $last) {
             <!-- Lot 3 (forme de Camille, 01/12) : un clic sur une colonne la modifie ; un « + » entre deux colonnes insère. -->
             <div class="ln-step" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 2" [style.--trait]="trait(s.phase)" [style.--fond]="fond(s.phase)"
-              [class.editable]="editable()" [class.on]="editing() === s.column.id" [class.ln-proposed]="s.column.proposed">
+              [class.editable]="editable()" [class.on]="editing() === s.column.id || removal() === s.column.id" [class.ln-proposed]="s.column.proposed">
               @if (editable()) {
                 <button type="button" class="ln-plus before no-print" (click)="insertCell(i)" [attr.aria-label]="i === 0 ? 'Insérer une étape en tête' : 'Insérer une étape entre ' + (i) + ' et ' + (i + 1)">+</button>
                 @if (last) { <button type="button" class="ln-plus after no-print" (click)="insertCell(i + 1)" aria-label="Ajouter une étape à la fin">+</button> }
               }
               <!-- E1 : le numéro ouvre « Tout modifier » (le formulaire de la tranche 1a, dans le tiroir). -->
-              @if (editable()) { <button type="button" class="ln-num" (click)="edit(s)" [attr.aria-label]="'Tout modifier l’étape ' + s.number" [title]="'Tout modifier l’étape ' + s.number">{{ s.number }}</button> }
+              @if (editable()) { <button type="button" class="ln-num" (click)="edit(s)" [attr.aria-label]="'Tout modifier l’étape ' + s.number" [title]="'Tout modifier l’étape ' + s.number">{{ s.number }}</button>
+                <!-- E3 (maquette §4.5, §10) : le menu ⋯ de l'étape ; Suppr sur une case sélectionnée fait de même. -->
+                <button type="button" class="ln-more no-print" (click)="toggleMenu(s.column.id)" aria-haspopup="menu" [attr.aria-expanded]="menu() === s.column.id"
+                  [attr.aria-label]="'Actions de l’étape ' + s.number" [title]="'Actions de l’étape ' + s.number"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg></button>
+                @if (menu() === s.column.id) {
+                  <div class="ln-menu no-print" role="menu" [attr.aria-label]="'Actions de l’étape ' + s.number">
+                    <button type="button" role="menuitem" (click)="menu.set(null); edit(s)">Tout modifier</button>
+                    <button type="button" role="menuitem" class="ln-menu-bad" (click)="askRemove(s.column.id)">Retirer l'étape</button>
+                  </div>
+                }
+              }
               @else { <span class="ln-num">{{ s.number }}</span> }
               @if (s.column.icon) { <app-picto class="ln-icon" [name]="s.column.icon" /> }
               <!-- E1 : en mode « Modifier », chaque case se sélectionne (clic), s'ouvre (double clic, F2, Entrée, frappe directe). -->
@@ -132,7 +143,9 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           }
         </div>
         </div>
-        @if (drawer(); as dr) {
+        @if (removal(); as rm) {
+          <app-step-removal [processId]="d.id" [stepId]="rm" (removed)="removed($event)" (closed)="closeRemoval()" />
+        } @else if (drawer(); as dr) {
           <!-- Tiroir sous la grille : il recouvre le texte des ruptures le temps de la saisie, qui revient à la fermeture. -->
           <app-step-drawer [processId]="d.id" [steps]="realSteps()" [phases]="l.phases" [start]="dr" (saved)="saved($event)" (closed)="close()" />
         } @else if (ruptures().length) {
@@ -313,7 +326,36 @@ export class ProcessLanesPage {
     this.drawer.set({ form: emptyForm(after, phaseFor(steps, this.layout()?.phases ?? [], after)), known: {} });
   }
 
-  edit(s: LaneStep) { this.cell.set(null); this.drawer.set(prefill(s.column)); }
+  edit(s: LaneStep) { this.cell.set(null); this.removal.set(null); this.drawer.set(prefill(s.column)); }
+
+  // ---------------------------------------------------------------------------------------- E3 : retirer
+  /** Étape dont le menu ⋯ est ouvert, et étape dont le retrait est demandé (tiroir des dépendances). */
+  menu = signal<string | null>(null);
+  removal = signal<string | null>(null);
+  toggleMenu(stepId: string) { this.menu.set(this.menu() === stepId ? null : stepId); }
+  /** Un clic hors du menu ⋯ le ferme. */
+  outside(e: Event) { if (this.menu() && !(e.target as HTMLElement).closest('.ln-menu, .ln-more')) this.menu.set(null); }
+  askRemove(stepId: string) {
+    this.menu.set(null);
+    this.cell.set(null);
+    this.drawer.set(null);
+    this.removal.set(stepId);
+  }
+  closeRemoval() {
+    const id = this.removal();
+    this.removal.set(null);
+    const i = id ? this.indexOf(id) : -1;
+    if (i >= 0) this.select({ index: i, field: this.sel()?.field ?? 'name' });
+  }
+  async removed(label: string) {
+    const id = this.detail()?.id;
+    this.removal.set(null);
+    this.sel.set(null);
+    if (!id) return;
+    await this.load(id);
+    this.refreshUndo();
+    this.note(`Retiré : ${label.replace(/ retirée$/, '')}. « Défaire » la remet.`);
+  }
   close() { this.drawer.set(null); }
   enter() { this.editMode.set(true); this.refreshUndo(); }
 
@@ -340,6 +382,7 @@ export class ProcessLanesPage {
       this.note(`Défait : ${u.label}.`);
       this.cell.set(null);
       this.drawer.set(null);
+      this.removal.set(null);
       // L'annulation peut avoir retiré le processus lui-même (créé par collage) : on revient alors aux chaînes.
       if (u.label.startsWith('processus ')) { this.router.navigate(['/chaines']); return; }
       await this.load(id);
@@ -350,10 +393,12 @@ export class ProcessLanesPage {
     this.refreshUndo();
   }
   /** « Terminer » : tout est déjà enregistré ; le tiroir se ferme avec le mode. */
-  leave() { this.drawer.set(null); this.cell.set(null); this.sel.set(null); this.editMode.set(false); }
+  leave() { this.drawer.set(null); this.removal.set(null); this.menu.set(null); this.cell.set(null); this.sel.set(null); this.editMode.set(false); }
   /** Échap : la saisie d'une case l'arrête elle-même ; puis le tiroir, la sélection, enfin le mode (EV-18 §1). */
   escape() {
     if (this.cell()) this.cellCancelled();
+    else if (this.menu()) this.menu.set(null);
+    else if (this.removal()) this.closeRemoval();
     else if (this.drawer()) this.close();
     else if (this.sel()) this.sel.set(null);
     else if (this.editMode()) this.leave();
@@ -444,6 +489,8 @@ export class ProcessLanesPage {
     if (e.key.startsWith('Arrow')) { const to = arrowCell(n, c, e.key); if (to) { e.preventDefault(); this.select(to); } return; }
     if (e.key === 'Tab') { const to = nextCell(n, c, e.shiftKey ? -1 : 1); if (to) { e.preventDefault(); this.select(to); } return; }
     if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); this.openAt(c.index, c.field); return; }
+    // E3 (maquette §7) : Suppr retire l'étape de la case sélectionnée, après le tiroir des dépendances ; jamais pendant la saisie.
+    if (e.key === 'Delete') { e.preventDefault(); this.askRemove(x.stepId); return; }
     if (typingKey(e)) { e.preventDefault(); this.openAt(c.index, c.field, e.key); }
   }
 

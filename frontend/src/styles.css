@@ -308,6 +308,16 @@ opacity: .35; transform: translateY(-50%); }
 .ln-plus.before { left: calc(-4px * var(--e) - 12px); }
 .ln-plus.after { right: -8px; } /* dans la marge de 8 px de la grille : pas de défilement à 1920 */
 .ln-plus:hover, .ln-plus:focus-visible { opacity: 1; background: var(--accent); color: var(--sur-accent); }
+/* EV-18 E3 (maquette §4.5) : le menu ⋯ de l'étape, en haut à droite de sa case ; cible de 24 × 24 px (§7). */
+.ln-more { position: absolute; top: 4px; right: 4px; z-index: 4; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 900; line-height: 1; opacity: .55; }
+.ln-more svg { width: 16px; height: 16px; fill: currentColor; }
+.ln-more:hover, .ln-more:focus-visible, .ln-more[aria-expanded="true"] { opacity: 1; background: var(--card); }
+.ln-menu { position: absolute; top: 30px; right: 4px; z-index: 7; display: flex; flex-direction: column; min-width: 160px; padding: 4px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.ln-menu button { justify-content: flex-start; text-align: left; border: 0; background: none; color: var(--ink); padding: 6px 10px; font-weight: 600; }
+.ln-menu button:hover, .ln-menu button:focus-visible { background: var(--accent-soft); }
+.ln-menu .ln-menu-bad { color: var(--bad); }
 .ln-blank { margin: 24px 0; color: var(--muted); font-size: 16px; }
 /* Le nom mène à la fiche (EV-14) : réduit à son texte, il laisse le reste de la case au clic « modifier ». */
 .ln-step.editable .ln-name { align-self: center; max-width: 100%; }

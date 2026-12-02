@@ -41,6 +41,17 @@ public static class PlanEndpoints
             return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         });
 
+        // E3 (M4) : retirer une étape ; la simulation dit ce qui en dépend, l'application refuse tant que la rupture n'a pas sa réponse.
+        api.MapPost("/plan/retrait/simulation", (Workspace ws, RemovalInput input, HttpRequest req) =>
+            ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).Remove(input, apply: false))));
+
+        api.MapPost("/plan/retrait/application", (Workspace ws, RemovalInput input, HttpRequest req) =>
+        {
+            var result = ws.WriteUndoable(repo => new CreationPlan(repo, User(req)).Remove(input, apply: true), r => r.Applied, User(req),
+                r => $"étape « {r.StepName} » retirée", _ => input.ProcessId);
+            return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
+        });
+
         // E2 : ce que « Annuler » annulerait (204 : rien), puis l'annulation (409 : rien à annuler, ou quelqu'un a écrit depuis).
         api.MapGet("/plan/annulation", (Workspace ws, HttpRequest req) =>
             ws.Undoable(User(req)) is { } u ? Results.Ok(new { u.Label, u.At, u.ProcessId }) : Results.NoContent());

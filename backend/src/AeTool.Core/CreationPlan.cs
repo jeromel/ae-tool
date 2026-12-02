@@ -44,6 +44,22 @@ public sealed class PlanInput
 }
 
 /// <summary>Un objet candidat ; <c>Where</c> dit où il sert (les étapes qui l'emploient), pour choisir entre homonymes.</summary>
+/// <summary>Retrait d'une étape (E3) : <c>Rupture</c> répond à la question, s'il y en a une (« garder », « entree », « sortie », « retirer »).</summary>
+public sealed class RemovalInput
+{
+    public string? ProcessId { get; set; }
+    public string? StepId { get; set; }
+    public string? Rupture { get; set; }
+}
+
+public sealed record RemovalOption(string Value, string Label);
+
+/// <summary>Ce que le retrait fera, dit avant (<c>Effects</c>), et la question de la rupture, sans réponse d'avance.</summary>
+public sealed record RemovalResult(string? StepName, int? Number, List<string> Effects, string? Question, List<RemovalOption> Options, List<string> Problems, bool Applied, bool Shared)
+{
+    public static RemovalResult Refused(string problem) => new(null, null, new(), null, new(), new() { problem }, false, false);
+}
+
 public sealed record PlanCandidate(string Id, string Name, string TypeKey, string? Where = null);
 /// <summary>Une ligne du plan. <c>By</c> : comment la valeur a été reconnue (« nom », « autre-nom », « mot » d'une case).</summary>
 public sealed record PlanLine(string Key, string Field, string Typed, string State, string? ObjectId, string? TypeKey, List<PlanCandidate> Candidates, string? By = null);
@@ -341,6 +357,152 @@ public sealed class CreationPlan
             if (!r.Applied) throw new InvalidOperationException($"Collage : « {step} » refusé ({string.Join(" ; ", r.Problems)}).");
         }
         return (created with { Lines = head.Lines }, list);
+    }
+
+    // ------------------------------------------------------------ Retrait d'une étape (EV-18 E3, M4)
+
+    /// <summary>
+    /// Retirer une étape d'un processus (maquette de Camille §4.5, règle C1 ratifiée par Haussman) : ce qui en dépend est dit
+    /// avant, et l'on archive l'étape et ses liens, jamais l'objet partagé (acteur, outil, donnée). L'enchaînement est recousu
+    /// quand l'étape était enchaînée des deux côtés. Une rupture portée par un passage de l'étape ne bouge jamais en silence :
+    /// elle va sur le nouvel enchaînement ou elle est retirée, sur une réponse sans valeur cochée d'avance. Une étape qui sert
+    /// aussi à un autre processus y reste : seul son lien avec celui-ci est archivé.
+    /// </summary>
+    public RemovalResult Remove(RemovalInput input, bool apply)
+    {
+        var problems = new List<string>();
+        if (!_repo.Objects.TryGetValue(input.ProcessId ?? "", out var process) || process.Archived || !_m.IsA(process.TypeKey, Roles.Process))
+            return RemovalResult.Refused("Processus introuvable.");
+        var (leaves, phases) = Shape(process.Id);
+        var i = leaves.IndexOf(input.StepId ?? "");
+        if (i < 0) return RemovalResult.Refused("Étape introuvable dans ce processus.");
+        var step = _repo.Objects[leaves[i]];
+        var columns = new StepGrid(_repo).Process(process.Id)!.Columns.SelectMany(c => c.Kind == "phase" ? c.Steps : new List<StepColumn> { c }).ToList();
+        var prev = i > 0 ? leaves[i - 1] : null;
+        var next = i + 1 < leaves.Count ? leaves[i + 1] : null;
+        var inLink = prev is null ? null : Sequence(prev, step.Id);
+        var outLink = next is null ? null : Sequence(step.Id, next);
+        var direct = prev is not null && next is not null ? Sequence(prev, next) : null;
+        var rejoin = inLink is not null && outLink is not null;
+        var effects = new List<string>();
+        if (rejoin && direct is null) effects.Add($"l'enchaînement {i} → {i + 2} sera créé, pour que le processus reste continu");
+
+        // Ruptures des deux passages de l'étape, avec leur numéro dans la vue.
+        string? Rupture(Relationship? r) => r is null ? null : Prop(r, StepGrid.RuptureProperty) is { } v && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
+        string Named(int? index, Relationship r) => (index is { } k && columns[k].Next?.Number is { } n ? $"n°{n} " : "") + $"« {Rupture(r)} »";
+        var ruptures = new List<(string Side, Relationship Link, string Label)>();
+        if (Rupture(inLink) is not null) ruptures.Add(("entree", inLink!, Named(i - 1, inLink!)));
+        if (Rupture(outLink) is not null) ruptures.Add(("sortie", outLink!, Named(i, outLink!)));
+        var movable = rejoin && Rupture(direct) is null;
+        string? question = null;
+        var options = new List<RemovalOption>();
+        if (ruptures.Count > 0 && !movable)
+            foreach (var r in ruptures)
+                effects.Add($"la rupture {r.Label} est retirée : le passage qui la porte disparaît, sans enchaînement pour la recevoir");
+        else if (ruptures.Count == 1)
+        {
+            question = $"La rupture {ruptures[0].Label} est sur un passage de l'étape. Où va-t-elle ?";
+            options.Add(new("garder", $"Sur le nouvel enchaînement {i} → {i + 2}"));
+            options.Add(new("retirer", "Elle est retirée"));
+        }
+        else if (ruptures.Count == 2)
+        {
+            question = $"Les ruptures {ruptures[0].Label} et {ruptures[1].Label} sont sur les passages de l'étape ; le nouvel enchaînement {i} → {i + 2} n'en porte qu'une. Laquelle garder ?";
+            options.Add(new("entree", $"Garder {ruptures[0].Label}"));
+            options.Add(new("sortie", $"Garder {ruptures[1].Label}"));
+            options.Add(new("retirer", "Retirer les deux"));
+        }
+
+        // L'étape sert-elle ailleurs ? Ses parents hors de ce processus (lui-même et ses phases) le disent.
+        var here = phases.Append(process.Id).ToHashSet();
+        var compositions = _repo.ActiveRelationships.Where(r => r.TargetId == step.Id && IsRel(r.TypeKey, Roles.Decomposition)).ToList();
+        var elsewhere = compositions.Where(r => !here.Contains(r.SourceId) && _repo.Objects.TryGetValue(r.SourceId, out var p) && !p.Archived)
+            .Select(r => _repo.Objects[r.SourceId].Name).Distinct().OrderBy(n => n, Text.Order).ToList();
+        var shared = elsewhere.Count > 0;
+        string Quote(IEnumerable<string> names) => string.Join(", ", names.Select(n => $"« {n} »"));
+        string? Other(Relationship r) => r.SourceId == step.Id ? r.TargetId : r.TargetId == step.Id ? r.SourceId : null;
+        var links = _repo.ActiveRelationships.Where(r => r.SourceId == step.Id || r.TargetId == step.Id).ToList();
+        if (shared)
+            effects.Add($"l'étape sert aussi à {Quote(elsewhere)} : elle y reste, avec ses acteurs, ses outils et ses données ; seul son lien avec ce processus est archivé");
+        else
+        {
+            var kept = new List<string>();
+            var orphan = new List<string>();
+            var others = new List<string>();
+            foreach (var r in links.Where(r => !IsRel(r.TypeKey, Roles.Decomposition) || !here.Contains(r.SourceId)))
+            {
+                if (r == inLink || r == outLink || !_repo.Objects.TryGetValue(Other(r)!, out var o)) continue;
+                if (Fits(o, "lu"))
+                {
+                    var stillUsed = leaves.Where(l => l != step.Id).Any(l => _repo.ActiveRelationships.Any(x => (x.SourceId == l && x.TargetId == o.Id || x.TargetId == l && x.SourceId == o.Id)));
+                    (stillUsed ? kept : orphan).Add(o.Name);
+                }
+                else if (Fits(o, "role") || Fits(o, "outil")) kept.Add(o.Name);
+                else others.Add(o.Name);
+            }
+            foreach (var d in orphan.Distinct())
+                effects.Add($"« {d} » n'est plus lu ni écrit par aucune étape de ce processus ; la donnée reste au référentiel");
+            if (kept.Count > 0)
+            {
+                var k = kept.Distinct().ToList();
+                effects.Add($"{Quote(k)} {(k.Count > 1 ? "restent" : "reste")} au référentiel : seuls leurs liens avec l'étape sont archivés");
+            }
+            if (others.Count > 0)
+                effects.Add($"{others.Count} autre{(others.Count > 1 ? "s" : "")} lien{(others.Count > 1 ? "s" : "")} de l'étape, avec {Quote(others.Distinct())}, {(others.Count > 1 ? "sont archivés" : "est archivé")}");
+        }
+        var phase = compositions.FirstOrDefault(r => phases.Contains(r.SourceId))?.SourceId;
+        if (phase is not null && !leaves.Any(l => l != step.Id && _repo.ActiveRelationships.Any(r => r.SourceId == phase && r.TargetId == l && IsRel(r.TypeKey, Roles.Decomposition))))
+            effects.Add($"la phase « {_repo.Objects[phase].Name} » n'aura plus d'étape : elle n'est plus affichée, mais reste au référentiel");
+        if (leaves.Count == 1) effects.Add("le processus n'aura plus d'étape");
+
+        var result = new RemovalResult(step.Name, i + 1, effects, question, options, problems, false, shared);
+        var choice = input.Rupture;
+        if (!apply || (question is not null && !options.Any(o => o.Value == choice))) return result;
+
+        // Écriture : les passages, puis l'étape (ou son seul lien avec ce processus).
+        if (rejoin)
+        {
+            var keep = !movable ? null : choice switch
+            {
+                "garder" => ruptures[0].Link,
+                "entree" => inLink,
+                "sortie" => outLink,
+                _ => null,
+            };
+            if (direct is null && keep == inLink) { inLink!.TargetId = next!; outLink!.Archived = true; }
+            else if (direct is null && keep == outLink) { outLink!.SourceId = prev!; inLink!.Archived = true; }
+            else
+            {
+                inLink!.Archived = true;
+                outLink!.Archived = true;
+                var target = direct ?? Link("Triggering", prev!, next!);
+                if (keep is not null)
+                    foreach (var p in keep.Properties.Where(p => p.Key.StartsWith(StepGrid.RuptureProperty)))
+                        target.Properties.Add(new PropertyValue { Key = p.Key, Value = p.Value });
+            }
+        }
+        else
+        {
+            if (inLink is not null) inLink.Archived = true;
+            if (outLink is not null) outLink.Archived = true;
+        }
+        var before = ChangeSet.Capture(step);
+        if (shared)
+        {
+            foreach (var r in compositions.Where(r => here.Contains(r.SourceId))) r.Archived = true;
+            _repo.Log(_user, "Étape retirée du processus (vue en couloirs)", JournalKinds.Object, step.Id, null, $"{step.Name} : retirée de « {process.Name} », elle reste dans {Quote(elsewhere)}");
+        }
+        else
+        {
+            // Une relation recousue (la rupture gardée) ne touche plus l'étape : elle reste.
+            foreach (var r in links.Where(r => r.SourceId == step.Id || r.TargetId == step.Id)) r.Archived = true;
+            step.Archived = true;
+            step.UpdatedAt = _now;
+            step.UpdatedBy = _user;
+            _repo.Log(_user, "Étape retirée (vue en couloirs)", JournalKinds.Object, step.Id, ChangeSet.Between(_m, before, ChangeSet.Capture(step)),
+                $"{step.Name} : retirée de « {process.Name} »");
+        }
+        return result with { Applied = true };
     }
 
     private static (string? Prev, string? Next) Neighbours(List<string> leaves, string? after)
