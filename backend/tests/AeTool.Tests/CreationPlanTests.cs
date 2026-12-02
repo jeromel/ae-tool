@@ -395,5 +395,93 @@ public static class CreationPlanTests
             True(plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("G"), Rupture = "garder" }, apply: true).Applied, "G retirée");
             Equal("Avant G|raison gardée", string.Join("|", direct.Properties.Select(x => x.Value)), "remplacée, une seule raison ; la rupture.vers que la gardée ne porte pas est partie");
         });
+
+        Test("plan, E4 : nom proche ; une lettre sous 8 caractères, deux au-delà, ou l'ancien nom suivi de mots ; casse ignorée", () =>
+        {
+            True(CreationPlan.Near("Gestion des dossiers", "Gestion des dossiers DICT"), "mots ajoutés");
+            True(CreationPlan.Near("Gestionnaire", "Gestionaire"), "une lettre de moins");
+            True(CreationPlan.Near("Gestion des dossiers", "gestion des dosiers"), "casse et une lettre");
+            True(CreationPlan.Near("Avis", "Avs"), "une lettre sous 8");
+            True(!CreationPlan.Near("Alarme", "Salarié"), "deux lettres sous 8 : pas proche");
+            True(!CreationPlan.Near("Gestion des dossiers", "Gestion des courriers"), "trois lettres et plus : pas proche");
+            True(!CreationPlan.Near("Avis", "avis"), "même nom : reconnu, pas proche");
+            True(!CreationPlan.Near("Dossier DICT", "Dossier"), "mots retirés : pas proche (un nom plus court est un autre objet)");
+        });
+
+        Test("plan, E4 : sur le DICT, un outil tapé proche de l'actuel pose la question ; « remplacer » crée une application pour cette étape, « renommer » renomme partout", () =>
+        {
+            Repository Fresh()
+            {
+                var r = new Repository();
+                using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, r);
+                return r;
+            }
+            var repo = Fresh();
+            var dict = repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux");
+            var plan = new CreationPlan(repo, "banc");
+            // Une étape dont l'outil sert aussi à d'autres étapes.
+            var leaf = Leaves(repo, dict.Id).First(c => Prefill(c).Tools.Count == 1 && Leaves(repo, dict.Id).Count(o => Prefill(o).Tools.SequenceEqual(Prefill(c).Tools)) > 2);
+            var tool = Prefill(leaf).Tools[0];
+            var toolId = Known(leaf, "outil").Single();
+            var others = plan.Uses(toolId, leaf.Id);
+            var typed = tool + " DICT";
+            PlanInput Input(Repository r, StepColumn c) { var s = Prefill(c); s.Tools = new() { typed }; return new PlanInput { ProcessId = dict.Id, Step = s }; }
+            var input = Input(repo, leaf);
+            var sim = plan.Simulate(input);
+            var q = sim.Lines.Single(l => l.Field == "renommage");
+            Equal(PlanStates.Choose, q.State, "la question, sans réponse d'avance");
+            Equal(typed, q.Typed, "la valeur tapée");
+            Equal(toolId, q.Candidates.Single().Id, "l'outil actuel");
+            True(q.Candidates.Single().Where!.StartsWith($"sert aussi à {others.Steps.Count} autres étapes dans {others.Processes.Count} processus"), q.Candidates.Single().Where!);
+            Equal(false, plan.Apply(input).Applied, "sans réponse, rien n'est écrit");
+
+            // Remplacer pour cette étape : une application nouvelle ; l'ancienne reste pour les autres étapes.
+            input.Choices[q.Key] = PlanStates.Replace;
+            True(plan.Apply(input).Applied, "remplacé");
+            var after = Leaves(repo, dict.Id).Single(c => c.Id == leaf.Id);
+            Equal(typed, Prefill(after).Tools.Single(), "cette étape a l'outil nouveau");
+            Equal(tool, repo.Objects[toolId].Name, "l'ancien garde son nom");
+            Equal(others.Steps.Count, plan.Uses(toolId).Steps.Count, "et ses autres étapes");
+
+            // Renommer partout, sur un référentiel neuf : même objet, nouveau nom, ancien nom en autre nom, partout.
+            repo = Fresh();
+            plan = new CreationPlan(repo, "banc");
+            leaf = Leaves(repo, dict.Id).Single(c => c.Id == leaf.Id);
+            input = Input(repo, leaf);
+            input.Choices[plan.Simulate(input).Lines.Single(l => l.Field == "renommage").Key] = toolId;
+            var objects = repo.Objects.Count;
+            True(plan.Apply(input).Applied, "renommé");
+            Equal(objects, repo.Objects.Count, "aucun objet créé");
+            Equal(typed, repo.Objects[toolId].Name, "renommé");
+            True(repo.Objects[toolId].Get(CreationPlan.AliasProperty)!.Split(';').Contains(tool), "l'ancien nom devient un autre nom");
+            Equal(others.Steps.Count + 1, plan.Uses(toolId).Steps.Count, "toutes ses étapes le gardent");
+            True(repo.Journal.Any(j => j.Action == "Objet renommé (vue en couloirs)" && j.TargetId == toolId), "journal");
+            // L'ancien nom reconnaît l'objet renommé (autre nom).
+            var back = Prefill(Leaves(repo, dict.Id).Single(c => c.Id == leaf.Id));
+            back.Tools = new() { tool };
+            Equal("autre-nom", plan.Simulate(new PlanInput { ProcessId = dict.Id, Step = back }).Lines.Single(l => l.Field == "outil").By, "reconnu par son autre nom");
+        });
+
+        Test("plan, E4 : renommer partout depuis le menu ; étapes et processus dits avant ; nom vide, inchangé ou homonyme refusé", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p = plan.Apply(new PlanInput { NewProcessName = "P", Step = new PlanStepInput { Name = "A", Tool = "GESTDEM" } }).ProcessId!;
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "B", Tool = "GESTDEM" } });
+            var q = plan.Apply(new PlanInput { NewProcessName = "Q", Step = new PlanStepInput { Name = "C", Tool = "GESTDEM" } }).ProcessId!;
+            plan.Apply(new PlanInput { ProcessId = q, Step = new PlanStepInput { Name = "D", Tool = "GED" } });
+            var app = repo.ActiveObjects.Single(o => o.Name == "GESTDEM");
+            var sim = plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM 2" }, apply: false);
+            Equal("3 étapes ; P, Q", $"{sim.Steps} étapes ; {string.Join(", ", sim.Processes)}", "dit avant");
+            Equal("GESTDEM", app.Name, "la simulation n'écrit rien");
+            Equal("Tapez le nouveau nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = " " }, false).Problems.Single(), "vide");
+            Equal("C'est déjà son nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM" }, false).Problems.Single(), "inchangé");
+            True(plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "ged" }, true).Problems.Single().Contains("homonyme"), "homonyme refusé");
+            True(plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM 2" }, true).Applied, "renommé");
+            Equal("GESTDEM 2", app.Name, "nouveau nom");
+            Equal("GESTDEM", app.Get(CreationPlan.AliasProperty), "ancien nom en autre nom");
+            True(plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM" }, true).Applied, "retour à l'ancien nom");
+            Equal("GESTDEM 2", app.Get(CreationPlan.AliasProperty), "l'autre nom ne double pas le nom");
+        });
     }
 }

@@ -3,7 +3,7 @@ import { Api, ApiError } from './api';
 import type { LanePhase, LaneStep } from './lanes-reading';
 import {
   LIST_FIELDS, type Known, type ListField, type PlanField, type PlanLine, type PlanResult, type StepForm,
-  afterOptions, autoChoices, candidateLabel, lineFor, phaseFor, planInput, ruptureAt, stateMark, summary,
+  afterOptions, autoChoices, candidateLabel, lineFor, phaseFor, planInput, renameQuestion, renamings, ruptureAt, stateMark, summary,
 } from './step-form';
 
 /**
@@ -66,6 +66,16 @@ import {
           <datalist [id]="'sd-c-' + f.key">@for (c of suggestions()[f.field] ?? []; track c.id) { <option [value]="c.name">{{ c.typeLabel }}</option> }</datalist>
         </div>
       }
+      <!-- E4 (maquette §4.3) : remplacer pour cette étape, ou renommer partout ; aucune réponse cochée d'avance. -->
+      @for (l of renames(); track l.key) {
+        @let q = rename(l);
+        <fieldset class="sd-f sd-rename"><legend>{{ q.legend }}</legend>
+          @for (o of q.options; track o.value) {
+            <label class="sd-opt"><input type="radio" [name]="'sd-' + l.key" [checked]="choices()[l.key] === o.value" (change)="choose(l.key, o.value)" /> {{ o.label }}</label>
+            <p class="sd-hint sd-opt-hint">{{ o.hint }}</p>
+          }
+        </fieldset>
+      }
       <label class="sd-f sd-tasks"><span>Tâches <small>(une par ligne)</small></span>
         <textarea rows="3" [value]="form().tasks" (input)="patch({ tasks: $any($event.target).value })"></textarea></label>
       <div class="sd-f">
@@ -114,6 +124,10 @@ import {
     .chip { font-style: normal; font-size: 12px; white-space: normal; max-width: 100%; }
     .sd-check { display: flex; align-items: center; gap: 6px; font-weight: 700; }
     .sd-rupture { grid-column: 1 / -1; }
+    .sd-rename { grid-column: 1 / -1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+    .sd-rename legend { padding: 0 4px; }
+    .sd-opt { display: flex; gap: 6px; align-items: baseline; font-weight: 600; margin: 4px 0 0; }
+    .sd-opt-hint { margin: 0 0 4px 24px; font-size: 13px; }
     .sd-rupture legend { color: var(--bad); }
     .sd-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .sd-sum { flex-basis: 100%; margin: 0; }
@@ -132,6 +146,8 @@ export class StepDrawer {
   closed = output<void>();
 
   listFields = LIST_FIELDS;
+  renames = computed(() => renamings(this.result()));
+  rename = renameQuestion;
   form = signal<StepForm>(null!);
   choices = signal<Record<string, string>>({});
   result = signal<PlanResult | null>(null);

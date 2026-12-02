@@ -1,8 +1,8 @@
-import { Component, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { Api, ApiError } from './api';
 import type { LaneColumn } from './lanes-reading';
 import {
-  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, stateMark,
+  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, renameQuestion, renamings, stateMark,
 } from './step-form';
 
 /** Ce que la vue ouvre : une case d'une étape existante, ou le nom d'une étape à insérer (column null). */
@@ -55,6 +55,16 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
         <label><input type="radio" [name]="'ce-' + l.key" [checked]="choices()[l.key] === 'nouveau'" (change)="pick(l.key, 'nouveau')" /> Un nouveau « {{ l.typed }} »</label>
       </fieldset>
     }
+    <!-- E4 (maquette §4.3) : une valeur proche de celle que la case perd ; aucune réponse cochée d'avance. -->
+    @for (l of renames(); track l.key) {
+      @let q = rename(l);
+      <fieldset class="ce-choose ce-rename"><legend>{{ q.legend }}</legend>
+        @for (o of q.options; track o.value) {
+          <label><input type="radio" [name]="'ce-' + l.key" [checked]="choices()[l.key] === o.value" (change)="pick(l.key, o.value)" /> {{ o.label }}</label>
+          <p class="ce-hint">{{ o.hint }}</p>
+        }
+      </fieldset>
+    }
     @if (target().insert?.rupture; as r) {
       <fieldset class="ce-choose"><legend>Le passage porte la rupture « {{ r }} » : où va-t-elle ?</legend>
         <label><input type="radio" name="ce-rupture" [checked]="rupture() === 'avant'" (change)="setRupture('avant')" /> avant la nouvelle étape</label>
@@ -72,6 +82,7 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
 export class CellEditor {
   private api = inject(Api);
   private host = inject(ElementRef<HTMLElement>);
+  private destroy = inject(DestroyRef);
   processId = input.required<string>();
   target = input.required<CellTarget>();
   saved = output<CellSaved>();
@@ -104,16 +115,34 @@ export class CellEditor {
     const m = this.busy() ? { word: '', tone: 'none' as const } : stateMark(lineFor(this.result(), f, typed));
     return { typed, word: m.word, tone: m.tone };
   });
-  choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir' && l.field !== 'rupture'));
+  choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir' && l.field !== 'rupture' && l.field !== 'renommage'));
+  renames = computed(() => renamings(this.result()));
+  rename = renameQuestion;
   blocked = computed(() => {
     const r = this.result();
     if (!r) return '';
     if (this.choose().some((l) => !this.choices()[l.key])) return 'Choisissez d\'abord lequel.';
+    if (this.renames().some((l) => !this.choices()[l.key])) return 'Remplacer pour cette étape, ou renommer partout ?';
     if (this.target().insert?.rupture && !this.rupture()) return 'Dites où va la rupture.';
     return r.problems.filter((p) => !p.startsWith('Nommez')).join(' ; ');
   });
 
   constructor() {
+    // Le cadre est posé dans la grille, que son conteneur fait défiler : une question longue (« Lequel ? », E4) serait rognée
+    // en bas. La grille grandit d'autant tant que le cadre est ouvert, et le cadre est amené à l'écran.
+    afterNextRender(() => {
+      const host = this.host.nativeElement as HTMLElement;
+      const grid = host.closest('.ln-grid') as HTMLElement | null;
+      if (!grid || typeof ResizeObserver === 'undefined') return;
+      const fit = () => {
+        grid.style.paddingBottom = '';
+        const need = host.offsetTop + host.offsetHeight + 12 - grid.clientHeight;
+        if (need > 0) { grid.style.paddingBottom = `${need}px`; host.scrollIntoView({ block: 'nearest' }); }
+      };
+      const ro = new ResizeObserver(fit);
+      ro.observe(host);
+      this.destroy.onDestroy(() => { ro.disconnect(); grid.style.paddingBottom = ''; });
+    });
     afterNextRender(() => {
       const t = this.target();
       const multi = CELL_INFO[t.field].multi;

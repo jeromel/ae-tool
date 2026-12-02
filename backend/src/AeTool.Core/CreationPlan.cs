@@ -8,6 +8,9 @@ public static class PlanStates
     public const string New = "nouveau";
     /// <summary>« Système (exécution automatique) » tapé en acteur : pose la propriété, ne crée aucun objet.</summary>
     public const string Automatic = "automatique";
+    /// <summary>E4 (§4.3) : réponse à la question du nom proche, « remplacer pour cette étape » ou « renommer partout ».</summary>
+    public const string Replace = "remplacer";
+    public const string Rename = "renommer";
 }
 
 /// <summary>Une étape à ajouter (StepId absent) ou à modifier, telle que le formulaire la décrit.</summary>
@@ -55,6 +58,19 @@ public sealed class RemovalInput
 }
 
 /// <summary>Une réponse ; <c>Hint</c>, ligne grise dessous (Camille, rendu d'E3).</summary>
+/// <summary>Renommer partout (E4) : l'objet et son nouveau nom.</summary>
+public sealed class RenameInput
+{
+    public string? ObjectId { get; set; }
+    public string? Name { get; set; }
+}
+
+/// <summary>Ce que touche le renommage, dit avant : nombre d'étapes et processus.</summary>
+public sealed record RenameResult(string? OldName, string? Name, string? TypeLabel, int Steps, List<string> Processes, List<string> Problems, bool Applied)
+{
+    public static RenameResult Refused(string problem) => new(null, null, null, 0, new(), new() { problem }, false);
+}
+
 public sealed record RemovalOption(string Value, string Label, string? Hint = null);
 
 /// <summary>Ce que le retrait fera, dit avant (<c>Effects</c>), et la question de la rupture, sans réponse d'avance.</summary>
@@ -287,6 +303,8 @@ public sealed class CreationPlan
         foreach (var t in lines.Where(l => l.State == PlanStates.New && l.TypeKey is null).Select(l => l.Field).Distinct())
             problems.Add($"Le métamodèle n'a pas de type pour un « {t} » nouveau.");
 
+        // E4 (§4.3) : une valeur nouvelle proche d'une valeur que l'étape perd pose la question, sans réponse d'avance.
+        if (existingStep is not null) lines.AddRange(Renamings(existingStep, lines, input));
         var blocked = problems.Count > 0 || lines.Any(l => l.State == PlanStates.Choose);
         if (!apply || blocked) return new PlanResult(lines, problems, false, process?.Id, existingStep?.Id);
         return Write(input, lines, process, existingStep, leaves, phases, automatic, automaticLabel);
@@ -514,6 +532,124 @@ public sealed class CreationPlan
         return result with { Applied = true };
     }
 
+    // ------------------------------------------------------------ Remplacer ou renommer partout (EV-18 E4, M3)
+
+    /// <summary>Lu et écrit désignent les mêmes objets : une seule question pour une donnée.</summary>
+    private static string Group(string field) => field is "lu" or "ecrit" ? "donnee" : field;
+
+    /// <summary>
+    /// Nom proche (§4.3, seuil validé par Haussman) : au plus une lettre d'écart sous 8 caractères, deux au-delà, ou l'ancien
+    /// nom suivi de mots ajoutés (« Gestion des dossiers » → « Gestion des dossiers DICT »). Casse et espaces ignorés.
+    /// </summary>
+    public static bool Near(string? old, string? typed)
+    {
+        var a = Text.Key(old);
+        var b = Text.Key(typed);
+        if (a.Length == 0 || b.Length == 0 || a == b) return false;
+        if (b.StartsWith(a + " ")) return true;
+        var max = Math.Max(a.Length, b.Length) < 8 ? 1 : 2;
+        if (Math.Abs(a.Length - b.Length) > max) return false;
+        var d = new int[b.Length + 1];
+        for (var j = 0; j <= b.Length; j++) d[j] = j;
+        for (var i = 1; i <= a.Length; i++)
+        {
+            var prev = d[0];
+            d[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                var cur = d[j];
+                d[j] = Math.Min(Math.Min(d[j] + 1, d[j - 1] + 1), prev + (a[i - 1] == b[j - 1] ? 0 : 1));
+                prev = cur;
+            }
+        }
+        return d[b.Length] <= max;
+    }
+
+    /// <summary>Étapes (processus feuilles) qui emploient l'objet, sauf <paramref name="except"/>, et leurs processus de tête.</summary>
+    public (List<string> Steps, List<string> Processes) Uses(string objectId, string? except = null)
+    {
+        var steps = _repo.ActiveRelationships.Where(r => (r.SourceId == objectId || r.TargetId == objectId) && !IsRel(r.TypeKey, Roles.Decomposition))
+            .Select(r => r.SourceId == objectId ? r.TargetId : r.SourceId)
+            .Where(id => id != except && _repo.Objects.TryGetValue(id, out var x) && !x.Archived && _m.IsA(x.TypeKey, Roles.Process) && !Children(id).Any())
+            .Distinct().ToList();
+        string Top(string id)
+        {
+            var seen = new HashSet<string>();
+            while (seen.Add(id) && _repo.ActiveRelationships.FirstOrDefault(r => r.TargetId == id && IsRel(r.TypeKey, Roles.Decomposition)
+                       && _repo.Objects.TryGetValue(r.SourceId, out var p) && !p.Archived && _m.IsA(p.TypeKey, Roles.Process)) is { } up) id = up.SourceId;
+            return id;
+        }
+        var processes = steps.Select(Top).Distinct().Select(id => _repo.Objects[id].Name).OrderBy(n => n, Text.Order).ToList();
+        return (steps, processes);
+    }
+
+    /// <summary>« sert aussi à 5 autres étapes dans 3 processus : A, B, C » ; ou « ne sert à aucune autre étape ».</summary>
+    private string UsesText(string objectId, string? except)
+    {
+        var (steps, processes) = Uses(objectId, except);
+        if (steps.Count == 0) return except is null ? "ne sert à aucune étape" : "ne sert à aucune autre étape";
+        var other = except is null ? "" : (steps.Count > 1 ? " autres" : " autre");
+        return $"sert {(except is null ? "" : "aussi ")}à {steps.Count}{other} étape{(steps.Count > 1 ? "s" : "")} dans {processes.Count} processus : {string.Join(", ", processes)}";
+    }
+
+    private IEnumerable<PlanLine> Renamings(ArchObject step, List<PlanLine> lines, PlanInput input)
+    {
+        var linked = _repo.ActiveRelationships.Where(r => (r.SourceId == step.Id || r.TargetId == step.Id) && !IsRel(r.TypeKey, Roles.Decomposition) && !IsRel(r.TypeKey, Roles.Sequence))
+            .Select(r => r.SourceId == step.Id ? r.TargetId : r.SourceId).Distinct()
+            .Select(id => _repo.Objects.GetValueOrDefault(id)).OfType<ArchObject>().Where(o => !o.Archived).ToList();
+        var kept = lines.Where(l => l.State == PlanStates.Recognized && l.ObjectId is not null).Select(l => l.ObjectId!).ToHashSet();
+        var seen = new HashSet<string>();
+        foreach (var l in lines.Where(l => l.State == PlanStates.New && l.Field is "role" or "outil" or "lu" or "ecrit").ToList())
+        {
+            var key = $"renommage:{Group(l.Field)}:{Text.Key(l.Typed)}";
+            if (!seen.Add(key)) continue;
+            var near = linked.Where(o => Fits(o, l.Field) && !kept.Contains(o.Id) && Near(o.Name, l.Typed)).ToList();
+            if (near.Count == 0) continue;
+            var candidates = near.Select(o => new PlanCandidate(o.Id, o.Name, o.TypeKey, UsesText(o.Id, step.Id))).ToList();
+            input.Choices.TryGetValue(key, out var c);
+            if (c == PlanStates.Replace) yield return new PlanLine(key, "renommage", l.Typed, PlanStates.Replace, null, null, candidates, l.Field);
+            else if (near.FirstOrDefault(o => o.Id == c) is { } o) yield return new PlanLine(key, "renommage", l.Typed, PlanStates.Rename, o.Id, o.TypeKey, candidates, l.Field);
+            else yield return new PlanLine(key, "renommage", l.Typed, PlanStates.Choose, null, null, candidates, l.Field);
+        }
+    }
+
+    /// <summary>Renommer un objet : l'ancien nom devient un autre nom (<c>ae.alias</c>), que la reconnaissance retrouve.</summary>
+    private void Rename(ArchObject o, string name)
+    {
+        name = name.Trim();
+        var before = ChangeSet.Capture(o);
+        var old = o.Name;
+        var aliases = Aliases(o).Where(a => Text.Key(a) != Text.Key(name)).ToList();
+        if (!aliases.Any(a => Text.Key(a) == Text.Key(old))) aliases.Add(old);
+        o.Name = name;
+        SetProperty(o, AliasProperty, string.Join(";", aliases));
+        o.UpdatedAt = _now;
+        o.UpdatedBy = _user;
+        _repo.Log(_user, "Objet renommé (vue en couloirs)", JournalKinds.Object, o.Id, ChangeSet.Between(_m, before, ChangeSet.Capture(o)),
+            $"{old} → {name} ; l'ancien nom devient un autre nom");
+    }
+
+    /// <summary>
+    /// Renommer partout (§4.3, menu de la case) : ce qui sera touché est dit avant (étapes, processus). Refusé pour un nom vide,
+    /// inchangé, ou déjà porté par un autre objet du même type (il ferait un homonyme).
+    /// </summary>
+    public RenameResult RenameEverywhere(RenameInput input, bool apply)
+    {
+        if (!_repo.Objects.TryGetValue(input.ObjectId ?? "", out var o) || o.Archived) return RenameResult.Refused("Objet introuvable.");
+        var name = (input.Name ?? "").Trim();
+        var (steps, processes) = Uses(o.Id);
+        var type = _m.Type(o.TypeKey)?.Label ?? o.TypeKey;
+        var problems = new List<string>();
+        if (name.Length == 0) problems.Add("Tapez le nouveau nom.");
+        else if (name == o.Name) problems.Add("C'est déjà son nom.");
+        else if (_repo.ActiveObjects.Any(x => x.Id != o.Id && x.TypeKey == o.TypeKey && Text.Key(x.Name) == Text.Key(name)))
+            problems.Add($"Un autre objet de type {type} s'appelle déjà « {name} » : renommer ferait un homonyme.");
+        var result = new RenameResult(o.Name, name, type, steps.Count, processes, problems, false);
+        if (!apply || problems.Count > 0) return result;
+        Rename(o, name);
+        return result with { Applied = true };
+    }
+
     private static (string? Prev, string? Next) Neighbours(List<string> leaves, string? after)
     {
         if (after == "debut") return (null, leaves.FirstOrDefault());
@@ -565,6 +701,14 @@ public sealed class CreationPlan
     private PlanResult Write(PlanInput input, List<PlanLine> lines, ArchObject? process, ArchObject? existingStep, List<string> leaves, List<string> phases,
         bool automatic, string? automaticLabel)
     {
+        // E4 : « renommer partout » d'abord ; la valeur tapée désigne alors l'objet renommé, dont la relation est gardée.
+        foreach (var ren in lines.Where(l => l.Field == "renommage" && l.State == PlanStates.Rename).ToList())
+        {
+            var o = _repo.Objects[ren.ObjectId!];
+            Rename(o, ren.Typed);
+            lines = lines.Select(l => l.State == PlanStates.New && Group(l.Field) == Group(ren.By!) && Text.Key(l.Typed) == Text.Key(ren.Typed)
+                ? l with { State = PlanStates.Recognized, ObjectId = o.Id, TypeKey = o.TypeKey, By = "nom" } : l).ToList();
+        }
         // Les relations de la phase et de la capacité ne sont créées qu'une fois : on regarde l'existant avant de lier.
         bool Linked(string a, string b) => _repo.ActiveRelationships.Any(r => r.SourceId == a && r.TargetId == b || r.SourceId == b && r.TargetId == a);
         if (process is null)

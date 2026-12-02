@@ -441,6 +441,33 @@ public static class WorkflowApiTests
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { stepId, name = "Répondre" }, undoLabel = "acteurs de l'étape 2 vidés" }).StatusCode, "case vidée");
             Equal("acteurs de l'étape 2 vidés", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "libellé de Défaire");
         });
+        Test("API plan, EV-18 E4 : nom proche, question puis renommage partout ; renommer depuis le menu, dit avant ; « Défaire » le remet", () =>
+        {
+            using var rig = new Rig();
+            var created = Client.Json(rig.Contributor.Post("/api/plan/application", new { newProcessName = "Traiter une demande", step = new { name = "Recevoir", tool = "Gestion des dossiers" } }));
+            var processId = created.GetProperty("processId").GetString();
+            var stepId = created.GetProperty("stepId").GetString();
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Clore", tool = "Gestion des dossiers" } }).StatusCode, "deuxième étape");
+            var input = new { processId, step = new { stepId, name = "Recevoir", tools = new[] { "Gestion des dossiers DICT" } } };
+            var sim = Client.Json(rig.Contributor.Post("/api/plan/simulation", input));
+            var q = sim.GetProperty("lines").EnumerateArray().Single(l => l.GetProperty("field").GetString() == "renommage");
+            Equal("a-choisir", q.GetProperty("state").GetString(), "question");
+            Equal("sert aussi à 1 autre étape dans 1 processus : Traiter une demande", q.GetProperty("candidates")[0].GetProperty("where").GetString(), "où elle sert");
+            Equal((HttpStatusCode)422, rig.Contributor.Post("/api/plan/application", input).StatusCode, "sans réponse : 422");
+            var appId = q.GetProperty("candidates")[0].GetProperty("id").GetString();
+            var key = q.GetProperty("key").GetString()!;
+            var answered = new { processId, step = input.step, choices = new Dictionary<string, string> { [key] = appId! } };
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", answered).StatusCode, "renommé partout");
+            Equal("Gestion des dossiers DICT", rig.Contributor.GetJson($"/api/objects/{appId}").GetProperty("object").GetProperty("name").GetString(), "même objet, nouveau nom");
+            // Depuis le menu : dit avant, puis appliqué ; « Défaire » remet le nom.
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/renommage/simulation", new { objectId = appId, name = "GDD" }).StatusCode, "lecteur refusé");
+            var ren = Client.Json(rig.Contributor.Post("/api/plan/renommage/simulation", new { objectId = appId, name = "GDD" }));
+            Equal("2 Traiter une demande", $"{ren.GetProperty("steps").GetInt32()} {ren.GetProperty("processes")[0].GetString()}", "dit avant");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/renommage/application", new { objectId = appId, name = "GDD" }).StatusCode, "renommé");
+            Equal("« Gestion des dossiers DICT » renommé en « GDD »", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "Défaire");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "défait");
+            Equal("Gestion des dossiers DICT", rig.Contributor.GetJson($"/api/objects/{appId}").GetProperty("object").GetProperty("name").GetString(), "nom remis");
+        });
     }
 
     private static int Repository_CurrentVersion => AeTool.Core.Repository.CurrentSchemaVersion;

@@ -52,6 +52,17 @@ public static class PlanEndpoints
             return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         });
 
+        // E4 (M3) : renommer un objet partout ; la simulation dit les étapes et processus touchés, l'ancien nom devient un autre nom.
+        api.MapPost("/plan/renommage/simulation", (Workspace ws, RenameInput input, HttpRequest req) =>
+            ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).RenameEverywhere(input, apply: false))));
+
+        api.MapPost("/plan/renommage/application", (Workspace ws, RenameInput input, HttpRequest req) =>
+        {
+            var result = ws.WriteUndoable(repo => new CreationPlan(repo, User(req)).RenameEverywhere(input, apply: true), r => r.Applied, User(req),
+                r => $"« {r.OldName} » renommé en « {r.Name} »", _ => null);
+            return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
+        });
+
         // E2 : ce que « Annuler » annulerait (204 : rien), puis l'annulation (409 : rien à annuler, ou quelqu'un a écrit depuis).
         api.MapGet("/plan/annulation", (Workspace ws, HttpRequest req) =>
             ws.Undoable(User(req)) is { } u ? Results.Ok(new { u.Label, u.At, u.ProcessId }) : Results.NoContent());
