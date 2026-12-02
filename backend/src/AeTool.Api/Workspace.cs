@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization.Metadata;
+using System.Text.Json;
 using AeTool.Api.Storage;
 using AeTool.Connectors;
 using AeTool.Core;
@@ -129,6 +131,7 @@ public sealed class Workspace
     {
         lock (_gate)
         {
+            _writes++;
             DailyBackup();
             if (backupReason is not null) _store.Backup(_repo, backupReason, Now());
             var result = command(_repo);
@@ -167,6 +170,7 @@ public sealed class Workspace
     {
         lock (_gate)
         {
+            _writes++;
             _store.Backup(_repo, BackupReasons.Reset, Now());
             var journal = _repo.Journal;
             _repo = new Repository { Journal = journal };
@@ -174,6 +178,77 @@ public sealed class Workspace
             _analyzer = null; _projections.Clear(); _scoped.Clear();
             _store.Save(_repo);
         }
+    }
+
+    // ------------------------------------------------------------ Annuler la dernière modification (EV-18, E2)
+
+    /// <summary>La dernière modification annulable : qui, quoi, l'état d'avant, et le numéro de l'écriture qui l'a faite.</summary>
+    private sealed record UndoSlot(string User, string Label, byte[] Before, long Write, DateTime At, string? ProcessId);
+    private UndoSlot? _undo;
+    /// <summary>Compte des écritures du référentiel (pas du journal seul : une connexion n'empêche pas d'annuler).</summary>
+    private long _writes;
+
+    private static readonly JsonSerializerOptions SnapshotOptions = new()
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers = { info => { if (info.Type == typeof(Repository)) info.Properties.Remove(info.Properties.First(p => p.Name == nameof(Repository.Journal))); } },
+        },
+    };
+
+    /// <summary>
+    /// Écriture annulable (saisie dans la vue en couloirs) : l'état d'avant est photographié en mémoire. Tout ou rien : si la
+    /// commande échoue en cours de route, l'état d'avant est rendu et rien n'est sauvegardé. Si elle aboutit sans rien faire
+    /// (<paramref name="done"/> faux), il n'y a rien à annuler.
+    /// </summary>
+    public T WriteUndoable<T>(Func<Repository, T> command, Func<T, bool> done, string user, Func<T, string> label, Func<T, string?> processId)
+    {
+        lock (_gate)
+        {
+            var before = JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions);
+            T result;
+            try { result = Write(command); }
+            catch
+            {
+                Rewind(before);
+                throw;
+            }
+            if (done(result)) _undo = new UndoSlot(user, label(result), before, _writes, Now(), processId(result));
+            return result;
+        }
+    }
+
+    /// <summary>Ce que « Annuler » annulerait pour cet utilisateur, ou null : rien, ou quelqu'un a écrit depuis.</summary>
+    public (string Label, DateTime At, string? ProcessId)? Undoable(string user)
+    {
+        lock (_gate) return _undo is { } u && u.User == user && u.Write == _writes ? (u.Label, u.At, u.ProcessId) : null;
+    }
+
+    /// <summary>
+    /// Annule la dernière modification de cet utilisateur, si personne n'a écrit depuis : l'état d'avant est rendu, le journal
+    /// n'est pas rembobiné (il garde la modification et son annulation). Renvoie ce qui a été annulé, ou null.
+    /// </summary>
+    public string? Undo(string user)
+    {
+        lock (_gate)
+        {
+            if (_undo is not { } u || u.User != user || u.Write != _writes) return null;
+            Rewind(u.Before);
+            _undo = null;
+            _writes++;
+            _repo.Log(user, "Modification annulée (vue en couloirs)", JournalKinds.Object, u.ProcessId, null, u.Label);
+            _store.Save(_repo);
+            return u.Label;
+        }
+    }
+
+    private void Rewind(byte[] before)
+    {
+        using var stream = new MemoryStream(before);
+        var restored = RepositoryUpgrader.Read(stream, out _);
+        restored.Journal = _repo.Journal;
+        _repo = restored;
+        _analyzer = null; _projections.Clear(); _scoped.Clear();
     }
 
     // ------------------------------------------------------------ Sauvegardes
@@ -202,6 +277,7 @@ public sealed class Workspace
     {
         lock (_gate)
         {
+            _writes++;
             if (_store.BackupPath(name) is not { } path) return null;
             // Lu avant toute écriture : une sauvegarde illisible ne détruit rien.
             var restored = _store.ReadBackup(path);

@@ -1,6 +1,6 @@
 import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { Api } from '../api';
+import { Router, RouterLink } from '@angular/router';
+import { Api, ApiError } from '../api';
 import { Session } from '../session';
 import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, readData, proposedCount, anyProposed, ruptureLabel, tools, whoCell } from '../lanes-reading';
 import { Picto } from '../picto';
@@ -20,7 +20,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
  */
 @Component({
   imports: [RouterLink, Picto, StepDrawer, CellEditor],
-  host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'escape()' },
+  host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'escape()', '(document:keydown)': 'ctrlZ($event)' },
   template: `
     @if (detail(); as d) {
       <header class="sl-head">
@@ -36,7 +36,12 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
             <option value="fonction">par leur fonction</option><option value="nom">par leur nom</option></select></label>
           <!-- R2, R3 (Camille, 02/12 ; EV-18 §1) : la vue se lit ; « Modifier » ouvre le mode, « Terminer » le ferme. -->
           @if (editor() && !api.etat) {
-            @if (editMode()) { <button type="button" class="sl-pill ln-mode on" (click)="leave()"><b>Terminer</b></button> }
+            @if (editMode()) {
+              <!-- E2 (M7) : annuler la dernière modification, la sienne, tant que personne n'a écrit depuis ; Ctrl+Z hors saisie. -->
+              <button type="button" class="sl-pill ln-undo" [disabled]="!undo()" (click)="undoLast()" [title]="undo() ? 'Annuler : ' + undo()!.label + ' (Ctrl+Z)' : 'Rien à annuler'"
+                [attr.aria-label]="undo() ? 'Annuler : ' + undo()!.label : 'Rien à annuler'"><b>Annuler</b></button>
+              <button type="button" class="sl-pill ln-mode on" (click)="leave()"><b>Terminer</b></button>
+            }
             @else { <button type="button" class="sl-pill ln-mode" (click)="enter()"><b>Modifier</b></button> }
           }
           <!-- R3 (Camille, 02/12) : liens texte sous les pastilles ; le titre du DICT tient sur une ligne à 1920. -->
@@ -50,7 +55,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       } @else if (layout(); as l) {
         <!-- P8 : la vue se resserre jusqu'au corps minimal lisible ; au-delà, elle défile, les noms des bandes restant fixes. -->
         <div class="ln-scroll" tabindex="0" role="region" [attr.aria-label]="'Couloirs du processus ' + d.name + ', défilement horizontal'">
-        <div class="ln-grid" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'" (keydown)="gridKey($event)">
+        <div class="ln-grid" [class.editing]="editable()" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'" (keydown)="gridKey($event)">
           @if (l.phases.length) {
             <div class="ln-lab ln-lab-ph" style="grid-row: 1" aria-hidden="true"></div>
             @for (p of l.phases; track p.id) {
@@ -133,6 +138,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           </ol>
         }
       }
+      @if (editMode() && undoNote()) { <p class="ln-undo-note no-print" aria-live="polite">{{ undoNote() }}</p> }
       <!-- R4 (Camille, 02/12) : ce qui vient d'être saisi n'a pas l'air validé ; dit aussi en lecture. N5 : avant les replis.
            N4 : sur une vue sans étape, c'est le processus lui-même qui est proposé. -->
       @if (proposed(); as n) {
@@ -307,7 +313,37 @@ export class ProcessLanesPage {
 
   edit(s: LaneStep) { this.cell.set(null); this.drawer.set(prefill(s.column)); }
   close() { this.drawer.set(null); }
-  enter() { this.editMode.set(true); }
+  enter() { this.editMode.set(true); this.refreshUndo(); }
+
+  // ---------------------------------------------------------------------------------------- E2 : annuler
+  undo = signal<{ label: string } | null>(null);
+  private router = inject(Router);
+  undoNote = signal('');
+  refreshUndo() { this.api.get('/plan/annulation').then((u) => this.undo.set(u ?? null)).catch(() => this.undo.set(null)); }
+  ctrlZ(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey || !this.editMode() || this.cell()) return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, app-step-drawer')) return;
+    e.preventDefault();
+    this.undoLast();
+  }
+  async undoLast() {
+    const u = this.undo();
+    const id = this.detail()?.id;
+    if (!u || !id) return;
+    try {
+      await this.api.post('/plan/annulation', {});
+      this.undoNote.set(`Annulé : ${u.label}.`);
+      this.cell.set(null);
+      this.drawer.set(null);
+      // L'annulation peut avoir retiré le processus lui-même (créé par collage) : on revient alors aux chaînes.
+      if (u.label.startsWith('processus ')) { this.router.navigate(['/chaines']); return; }
+      await this.load(id);
+      if (this.error()) { this.router.navigate(['/chaines']); return; }
+    } catch (e) {
+      this.undoNote.set(`Pas annulé : ${(e as ApiError).problems?.[0] ?? (e as Error).message}`);
+    }
+    this.refreshUndo();
+  }
   /** « Terminer » : tout est déjà enregistré ; le tiroir se ferme avec le mode. */
   leave() { this.drawer.set(null); this.cell.set(null); this.sel.set(null); this.editMode.set(false); }
   /** Échap : la saisie d'une case l'arrête elle-même ; puis le tiroir, la sélection, enfin le mode (EV-18 §1). */
@@ -369,7 +405,16 @@ export class ProcessLanesPage {
     this.sel.set(null);
     this.place(Math.min(i, steps.length - 1), 'name', i >= steps.length);
     this.cell.set({ column: null, field: 'name', number: i + 1, typed: '',
-      insert: { after, phase: phaseFor(steps, this.layout()?.phases ?? [], after), rupture: ruptureAt(steps, after) } });
+      insert: { after, phase: phaseFor(steps, this.layout()?.phases ?? [], after), rupture: ruptureAt(steps, after), between: this.between(i) } });
+  }
+
+  /** A1 : « entre 6 « Affectation au secteur » et 7 « Prise de contact » », « en tête », « à la fin ». */
+  private between(i: number): string {
+    const steps = this.realSteps();
+    const n = (k: number) => `${k + 1} « ${steps[k].column.name} »`;
+    if (i === 0) return `en tête, avant ${n(0)}`;
+    if (i >= steps.length) return `à la fin, après ${n(steps.length - 1)}`;
+    return `entre ${n(i - 1)} et ${n(i)}`;
   }
 
   private place(i: number, field: CellField, end = false) {
@@ -408,7 +453,7 @@ export class ProcessLanesPage {
     const t = this.cell();
     const id = this.detail()?.id;
     if (!t || !id) return;
-    if (r.changed) { this.lastChange.set(r.summary); await this.load(id); }
+    if (r.changed) { this.lastChange.set(r.summary); this.undoNote.set(''); await this.load(id); this.refreshUndo(); }
     this.cell.set(null);
     const i = this.indexOf(r.stepId);
     if (i < 0) return;
@@ -428,6 +473,7 @@ export class ProcessLanesPage {
     const id = this.detail()?.id;
     if (!id) return;
     await this.load(id);
+    this.refreshUndo();
     const steps = this.realSteps();
     const i = steps.findIndex((s) => s.column.id === stepId);
     if (added && i >= 0) this.insertAt(i + 1); else this.close();

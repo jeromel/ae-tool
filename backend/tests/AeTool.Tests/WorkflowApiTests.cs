@@ -391,6 +391,30 @@ public static class WorkflowApiTests
             Equal((HttpStatusCode)422, refused.StatusCode, "à choisir : refusé");
             Equal(2, rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").GetArrayLength(), "rien d'écrit");
         });
+        Test("API plan, EV-18 E2 : annuler la dernière modification ; son auteur seul, une fois, et pas si quelqu'un a écrit depuis", () =>
+        {
+            using var rig = new Rig();
+            var created = Client.Json(rig.Contributor.Post("/api/plan/application", new { newProcessName = "Traiter une demande", step = new { name = "Recevoir", roles = new[] { "Accueil" } } }));
+            var processId = created.GetProperty("processId").GetString();
+            var objects = rig.Contributor.GetJson("/api/objects?limit=5000").GetProperty("items").GetArrayLength();
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Répondre", roles = new[] { "Instructeur" }, writes = new[] { "Réponse" } } }).StatusCode, "deuxième étape");
+            var undoable = rig.Contributor.GetJson("/api/plan/annulation");
+            Equal("étape « Répondre » ajoutée", undoable.GetProperty("label").GetString(), "ce que « Annuler » annulerait");
+            Equal(HttpStatusCode.NoContent, rig.Admin.Get("/api/plan/annulation").StatusCode, "rien pour un autre");
+            Equal(HttpStatusCode.Conflict, rig.Admin.Post("/api/plan/annulation", new { }).StatusCode, "un autre n'annule pas");
+            var undone = rig.Contributor.Post("/api/plan/annulation", new { });
+            Equal(HttpStatusCode.OK, undone.StatusCode, "annulé");
+            Equal(objects, rig.Contributor.GetJson("/api/objects?limit=5000").GetProperty("items").GetArrayLength(), "l'étape, le rôle et la donnée ont disparu");
+            Equal("Recevoir", string.Join(",", rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("name").GetString())), "la vue d'avant");
+            Equal(HttpStatusCode.Conflict, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "une seule fois");
+            True(rig.Admin.GetJson("/api/journal?limit=50").ToString().Contains("Modification annulée"), "le journal garde l'annulation");
+            // Quelqu'un écrit entre-temps : l'annulation est refusée, rien n'est perdu.
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Clore" } }).StatusCode, "troisième étape");
+            Equal(HttpStatusCode.OK, rig.Admin.Post("/api/plan/application", new { processId, step = new { name = "Archiver" } }).StatusCode, "un autre écrit");
+            Equal(HttpStatusCode.NoContent, rig.Contributor.Get("/api/plan/annulation").StatusCode, "plus rien à annuler");
+            Equal(HttpStatusCode.Conflict, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "refusé");
+            Equal(3, rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").GetArrayLength(), "les deux étapes restent");
+        });
     }
 
     private static int Repository_CurrentVersion => AeTool.Core.Repository.CurrentSchemaVersion;

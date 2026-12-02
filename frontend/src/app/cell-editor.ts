@@ -10,7 +10,7 @@ export interface CellTarget {
   column: LaneColumn | null;
   field: CellField;
   number: number;
-  insert: { after: string; phase: string; rupture: string | null } | null;
+  insert: { after: string; phase: string; rupture: string | null; between: string } | null;
   /** Caractère tapé pour ouvrir la saisie (frappe directe) : il remplace le nom, ou commence une valeur. */
   typed: string;
 }
@@ -39,6 +39,8 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
       </ul>
       <input #box type="text" class="ce-input" [value]="text()" [attr.list]="'ce-c'" autocomplete="off" [attr.aria-label]="'Ajouter : ' + info().label"
         [placeholder]="values().length ? 'Entrée ajoute, Tab passe' : info().label" (input)="typing($any($event.target).value)" (keydown)="key($event)" />
+      <!-- A2 (Camille, Haussman ; M5) : pendant la frappe, ce que deviendrait la valeur tapée, avant Entrée ou Tab. -->
+      @if (pending(); as p) { <p class="ce-pending" aria-live="polite">« {{ p.typed }} » : @if (p.word) { <i class="chip" [class]="tone(p.tone)">{{ p.word }}</i>{{ p.tone === 'new' ? ', sera créé' : '' }} } @else { … }</p> }
       <datalist id="ce-c">@for (c of suggestions(); track c.id) { <option [value]="c.name">{{ c.typeLabel }}</option> }</datalist>
     } @else if (target().field === 'tasks') {
       <textarea #box class="ce-input" rows="4" [value]="text()" aria-label="Tâches, une par ligne" (input)="typing($any($event.target).value)" (keydown)="key($event)"></textarea>
@@ -78,7 +80,7 @@ export class CellEditor {
   info = computed(() => CELL_INFO[this.target().field]);
   heading = computed(() => {
     const t = this.target();
-    return t.column ? `Étape ${t.number} · ${t.column.name} · ${this.info().label}` : `Nouvelle étape ${t.number} · Nom`;
+    return t.column ? `Étape ${t.number} · ${t.column.name} · ${this.info().label}` : `Nouvelle étape ${t.insert?.between ?? ''} · Nom`;
   });
   values = signal<string[]>([]);
   text = signal('');
@@ -93,6 +95,15 @@ export class CellEditor {
   private seq = 0;
 
   candidateLabel = candidateLabel;
+  busy = signal(false);
+  /** La valeur en cours de frappe et sa marque (vide tant que la simulation n'a pas répondu pour ce texte). */
+  pending = computed(() => {
+    const typed = this.text().trim();
+    const f = this.info().plan;
+    if (!typed || !f) return null;
+    const m = this.busy() ? { word: '', tone: 'none' as const } : stateMark(lineFor(this.result(), f, typed));
+    return { typed, word: m.word, tone: m.tone };
+  });
   choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir' && l.field !== 'rupture'));
   blocked = computed(() => {
     const r = this.result();
@@ -184,7 +195,10 @@ export class CellEditor {
 
   private simulate() {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { this.run().catch((e) => this.errors.set([(e as Error).message])); }, 200);
+    this.busy.set(true);
+    this.timer = setTimeout(() => {
+      this.run().catch((e) => this.errors.set([(e as Error).message])).finally(() => this.busy.set(false));
+    }, 200);
   }
 
   /** Enregistre la case, puis rend la main à la vue. Une case inchangée ne s'écrit pas (Tab qui parcourt la vue). */

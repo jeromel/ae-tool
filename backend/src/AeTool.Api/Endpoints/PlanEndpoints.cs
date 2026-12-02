@@ -20,21 +20,38 @@ public static class PlanEndpoints
         api.MapPost("/plan/simulation", (Workspace ws, PlanInput input, HttpRequest req) =>
             ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).Simulate(input))));
 
-        api.MapPost("/plan/application", (Workspace ws, PlanInput input, HttpRequest req) => ws.Write(repo =>
+        // E2 : chaque application est annulable par son auteur, tant que personne n'a écrit depuis.
+        api.MapPost("/plan/application", (Workspace ws, PlanInput input, HttpRequest req) =>
         {
-            var result = new CreationPlan(repo, User(req)).Apply(input);
+            var result = ws.WriteUndoable(repo => new CreationPlan(repo, User(req)).Apply(input), r => r.Applied, User(req), r => Label(input, r), r => r.ProcessId);
             return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
-        }));
+        });
 
         // Tranche 1b : « Nouveau processus » par collage d'une liste (« # Phase » ouvre une phase, chaque ligne est une étape).
         api.MapPost("/plan/collage/simulation", (Workspace ws, PasteInput input, HttpRequest req) =>
             ws.ReadCurrent((repo, _) => Results.Ok(Paste(new CreationPlan(repo, User(req)), input, apply: false))));
 
-        api.MapPost("/plan/collage/application", (Workspace ws, PasteInput input, HttpRequest req) => ws.Write(repo =>
+        api.MapPost("/plan/collage/application", (Workspace ws, PasteInput input, HttpRequest req) =>
         {
-            var result = Paste(new CreationPlan(repo, User(req)), input, apply: true);
+            var result = ws.WriteUndoable(repo => Paste(new CreationPlan(repo, User(req)), input, apply: true), r => r.Plan.Applied, User(req),
+                r => $"processus « {input.NewProcessName?.Trim()} » créé avec {r.StepCount} étape{(r.StepCount > 1 ? "s" : "")}", r => r.Plan.ProcessId);
             return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
-        }));
+        });
+
+        // E2 : ce que « Annuler » annulerait (204 : rien), puis l'annulation (409 : rien à annuler, ou quelqu'un a écrit depuis).
+        api.MapGet("/plan/annulation", (Workspace ws, HttpRequest req) =>
+            ws.Undoable(User(req)) is { } u ? Results.Ok(new { u.Label, u.At, u.ProcessId }) : Results.NoContent());
+        api.MapPost("/plan/annulation", (Workspace ws, HttpRequest req) =>
+            ws.Undo(User(req)) is { } label ? Results.Ok(new { Label = label })
+                : Results.Conflict(new { problems = new[] { "Rien à annuler : la dernière modification a déjà été annulée, ou le référentiel a changé depuis." } }));
+    }
+
+    /// <summary>Ce que dit « Annuler : … » : l'étape ajoutée ou modifiée, ou le processus créé.</summary>
+    private static string Label(PlanInput input, PlanResult r)
+    {
+        if (input.Step is { } s)
+            return s.StepId is null ? $"étape « {s.Name.Trim()} » ajoutée" : $"étape « {s.Name.Trim()} » modifiée";
+        return $"processus « {input.NewProcessName?.Trim()} » créé";
     }
 
     public sealed class PasteInput

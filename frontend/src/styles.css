@@ -294,8 +294,11 @@ label.btn:hover { background: var(--accent-soft); }
 
 /* Vue en couloirs, lot 3 (forme de Camille, 01/12) : clic sur une colonne pour la modifier, « + » entre deux colonnes pour insérer. */
 .ln-step { position: relative; }
-.ln-step.editable { cursor: pointer; }
-.ln-step.editable:hover, .ln-step.on { outline: 2px solid var(--trait, var(--accent)); outline-offset: 2px; }
+.ln-step.editable { cursor: default; }
+/* A1 (Camille, rendu d'E1) : depuis la saisie dans la case, on survole une case, pas la colonne ; la colonne n'est entourée
+   que pour « Tout modifier » (tiroir ouvert). */
+.ln-step.on { outline: 2px solid var(--trait, var(--accent)); outline-offset: 2px; }
+.ln-grid.editing [data-cell]:hover { outline: 1px dashed var(--accent); outline-offset: 1px; }
 button.ln-num { border: 0; padding: 0; min-height: 0; cursor: pointer; }
 /* R8 (Camille, 02/12) : cible de 24 × 24 px, centrée dans la gouttière, à hauteur des numéros (12 px de marge + 14 px de
    demi-numéro), jamais sur le texte des tâches. */
@@ -343,3 +346,6 @@ opacity: .35; transform: translateY(-50%); }
 .ce-retry { min-height: 0; padding: 0 8px; font-size: 12px; }
 /* E1 : en mode, les libellés des lignes « lu » et « écrit » se coupent comme les liens de la lecture : la grille garde sa largeur. */
 .ln-sub span { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.ce-pending { margin: 4px 0 0; font-size: 12px; }
+.ce-pending .chip { font-style: normal; font-size: 11px; }
+.ln-undo-note { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
