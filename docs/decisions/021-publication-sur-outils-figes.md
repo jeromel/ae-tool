@@ -1,6 +1,6 @@
 # 021 — La publication se fait sur des outils figés et s'arrête sur une faille élevée
 
-**État : Proposée** (02/12/2026, chantier SEC-01, point 8 de la demande du PO). **Remplace, pour la publication
+**État : Acceptée** (ratifiée par le PO le 02/12/2026 ; proposée le 02/12/2026, chantier SEC-01, point 8 de la demande du PO). **Remplace, pour la publication
 seulement, la phrase de la [008](008-cadre-dotnet-suit-le-sdk.md) « `global.json` laisse choisir le SDK le plus
 récent installé ».** Pour construire et essayer sur un poste, la 008 reste valable.
 

@@ -1,6 +1,6 @@
 # 019 — Sources REST : destinations fixées par le serveur, secret lié à sa destination, réponses bornées
 
-**État : Proposée** (02/12/2026, chantier SEC-01, points 1, 2 et 3 de la demande du PO). Complète la
+**État : Acceptée** (ratifiée par le PO le 02/12/2026 ; proposée le 02/12/2026, chantier SEC-01, points 1, 2 et 3 de la demande du PO). Complète la
 [005](005-sources-externes.md), qui reste valable.
 
 ## Contexte

@@ -1,6 +1,6 @@
 # 018 — Identité Entra ID : l'identifiant immuable dans un locataire fixé ; refus des personnes non habilitées
 
-**État : Proposée** (02/12/2026, chantier SEC-01, points 4 et 5 de la demande du PO,
+**État : Acceptée** (ratifiée par le PO le 02/12/2026 ; proposée le 02/12/2026, chantier SEC-01, points 4 et 5 de la demande du PO,
 `shared/notes/note-durcissement-securite-haussman.md`). Complète la [003](003-authentification-et-roles.md) et le
 point 1 de la [012](012-acces-reserve-a-des-personnes-nommees.md), qui restent valables.
 

@@ -1,6 +1,6 @@
 # 020 — HTTPS obligatoire hors du poste ; HTTP seulement sur autorisation explicite
 
-**État : Proposée** (02/12/2026, chantier SEC-01, point 6 de la demande du PO).
+**État : Acceptée** (ratifiée par le PO le 02/12/2026 ; proposée le 02/12/2026, chantier SEC-01, point 6 de la demande du PO).
 
 ## Contexte
 
