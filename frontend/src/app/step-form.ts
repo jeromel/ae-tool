@@ -261,3 +261,7 @@ export const EMPTIABLE: CellField[] = ['roles', 'tools', 'reads', 'writes'];
 const EMPTIED: Partial<Record<CellField, string>> = { roles: 'acteurs', tools: 'outils', reads: 'données lues', writes: 'données écrites' };
 /** « Vidé : outils de l'étape 6 ». */
 export function emptiedNote(field: CellField, number: number): string { return `Vidé : ${EMPTIED[field] ?? field} de l'étape ${number}`; }
+/** Ce que « Défaire » dira (Camille) : « outils de l'étape 6 vidés », « données lues de l'étape 2 vidées ». */
+export function emptiedUndo(field: CellField, number: number): string {
+  return `${EMPTIED[field] ?? field} de l'étape ${number} ${field === 'reads' || field === 'writes' ? 'vidées' : 'vidés'}`;
+}

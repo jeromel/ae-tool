@@ -437,6 +437,9 @@ public static class WorkflowApiTests
             Equal("étape « Répondre » retirée", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "ce que « Défaire » défait");
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "défait");
             Equal("Recevoir,Répondre,Clore", Names(), "l'étape est revenue, à sa place");
+            // Camille : la case vidée par Suppr dit ce que « Défaire » défera.
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { stepId, name = "Répondre" }, undoLabel = "acteurs de l'étape 2 vidés" }).StatusCode, "case vidée");
+            Equal("acteurs de l'étape 2 vidés", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "libellé de Défaire");
         });
     }
 

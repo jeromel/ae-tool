@@ -20,7 +20,7 @@ import { type RemovalResult, removalReady, removalTitle } from './step-form';
       } @else {
         @if (r.effects.length) { <ul class="sr-effects">@for (e of r.effects; track e) { <li>{{ e }}</li> }</ul> }
         @if (r.question) {
-          <fieldset class="sd-f sd-rupture"><legend><span class="sr-bolt" aria-hidden="true">↯</span> {{ r.question }}</legend>
+          <fieldset class="sd-f sd-rupture"><legend><svg class="sr-bolt" viewBox="0 0 16 24" aria-hidden="true"><polygon points="8.8,0 1.6,13.2 7.2,13.2 4.8,24 14.4,9.6 8.8,9.6 12,0" /></svg> {{ r.question }}</legend>
             @for (o of r.options; track o.value) {
               <label><input type="radio" name="sr-rupture" [value]="o.value" [checked]="answer() === o.value" (change)="answer.set(o.value)" /> {{ o.label }}</label>
               <!-- Camille (rendu d'E3) : le titre de la rupture gardée ne change pas, dit en gris. -->
@@ -52,7 +52,8 @@ import { type RemovalResult, removalReady, removalTitle } from './step-form';
     .sd-rupture { margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
     /* T2 (Camille) : la question en couleur neutre, la rupture marquée par ↯ (R7 : le rouge n'accuse pas). */
     .sd-rupture legend { color: var(--ink); font-weight: 700; padding: 0 4px; }
-    .sr-bolt { color: var(--bad); }
+    /* Camille (T2) : l'éclair dessiné, le glyphe ↯ manque à la police. */
+    .sr-bolt { width: 11px; height: 16px; vertical-align: -2px; fill: var(--bad); }
     .sr-hint { margin: -2px 0 6px 24px; color: var(--muted); font-size: 13px; }
     .sd-rupture label { display: flex; gap: 6px; align-items: baseline; margin: 4px 0; }
     .sr-note { margin: 0 0 10px; color: var(--muted); }

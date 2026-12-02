@@ -63,6 +63,7 @@ public static class PlanEndpoints
     /// <summary>Ce que dit « Annuler : … » : l'étape ajoutée ou modifiée, ou le processus créé.</summary>
     private static string Label(PlanInput input, PlanResult r)
     {
+        if (!string.IsNullOrWhiteSpace(input.UndoLabel)) return input.UndoLabel.Trim().Length > 120 ? input.UndoLabel.Trim()[..120] : input.UndoLabel.Trim();
         if (input.Step is { } s)
             return s.StepId is null ? $"étape « {s.Name.Trim()} » ajoutée" : $"étape « {s.Name.Trim()} » modifiée";
         return $"processus « {input.NewProcessName?.Trim()} » créé";

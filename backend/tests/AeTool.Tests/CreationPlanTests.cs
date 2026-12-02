@@ -388,11 +388,12 @@ public static class CreationPlanTests
             plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "H" } });
             var direct = Link(repo, Seq("D", "G").TypeKey, Id("D"), Id("H"));
             direct.Properties.Add(new PropertyValue { Key = StepGrid.RuptureReasonProperty, Value = "ancienne raison" });
+            direct.Properties.Add(new PropertyValue { Key = StepGrid.RuptureProperty + ".vers", Value = "ancienne cible" });
             var kept = Seq("D", "G");
             Cut(kept, "Avant G");
             kept.Properties.Add(new PropertyValue { Key = StepGrid.RuptureReasonProperty, Value = "raison gardée" });
             True(plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("G"), Rupture = "garder" }, apply: true).Applied, "G retirée");
-            Equal("Avant G|raison gardée", string.Join("|", direct.Properties.Select(x => x.Value)), "remplacée, une seule raison");
+            Equal("Avant G|raison gardée", string.Join("|", direct.Properties.Select(x => x.Value)), "remplacée, une seule raison ; la rupture.vers que la gardée ne porte pas est partie");
         });
     }
 }

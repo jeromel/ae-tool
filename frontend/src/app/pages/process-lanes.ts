@@ -7,7 +7,7 @@ import { Picto } from '../picto';
 import { StepDrawer } from '../step-drawer';
 import { CellEditor, type CellSaved, type CellTarget } from '../cell-editor';
 import { StepRemoval } from '../step-removal';
-import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey, EMPTIABLE, autoChoices, cellForm, cellValues, emptiedNote, planInput, type PlanResult } from '../step-form';
+import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey, EMPTIABLE, autoChoices, cellForm, cellValues, emptiedNote, emptiedUndo, planInput, type PlanResult } from '../step-form';
 
 interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; relabels?: string[]; }
 
@@ -366,7 +366,7 @@ export class ProcessLanesPage {
         this.note(`Pas vidé : ${r.problems[0] ?? 'un nom de l’étape est à choisir ; ouvrez la case.'}`);
         return;
       }
-      await this.api.post('/plan/application', planInput({ processId: id }, form, choices));
+      await this.api.post('/plan/application', { ...planInput({ processId: id }, form, choices), undoLabel: emptiedUndo(field, s.number) });
       await this.load(id);
       this.refreshUndo();
       this.note(emptiedNote(field, s.number));

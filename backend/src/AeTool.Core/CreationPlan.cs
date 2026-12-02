@@ -41,6 +41,8 @@ public sealed class PlanInput
     public PlanStepInput? Step { get; set; }
     /// <summary>Réponse aux lignes « à choisir » : clé de ligne → identifiant choisi, ou « nouveau ».</summary>
     public Dictionary<string, string> Choices { get; set; } = new();
+    /// <summary>Ce que « Défaire » dira, quand l'interface le sait mieux que le plan (« outils de l'étape 6 vidés », Camille).</summary>
+    public string? UndoLabel { get; set; }
 }
 
 /// <summary>Un objet candidat ; <c>Where</c> dit où il sert (les étapes qui l'emploient), pour choisir entre homonymes.</summary>
@@ -479,12 +481,13 @@ public sealed class CreationPlan
                 outLink!.Archived = true;
                 var target = direct ?? Link("Triggering", prev!, next!);
                 if (keep is not null)
-                    // Revue de Colbert : remplacer, jamais ajouter (une sous-propriété rupture* déjà là serait en double, et lue l'ancienne).
+                {
+                    // Revue de Colbert : remplacer, jamais ajouter. Toutes les rupture* du direct partent, même celles que la
+                    // gardée ne porte pas, puis celles de la gardée sont copiées.
+                    target.Properties.RemoveAll(x => x.Key.StartsWith(StepGrid.RuptureProperty));
                     foreach (var p in keep.Properties.Where(p => p.Key.StartsWith(StepGrid.RuptureProperty)).ToList())
-                    {
-                        target.Properties.RemoveAll(x => x.Key == p.Key);
                         target.Properties.Add(new PropertyValue { Key = p.Key, Value = p.Value });
-                    }
+                }
             }
         }
         else
