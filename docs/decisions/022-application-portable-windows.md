@@ -1,9 +1,9 @@
 # 022 — Un exécutable portable Windows, en fichier unique, réservé au poste
 
-**État : Acceptée, sauf le point 3** (ratifiée par le PO le 02/12/2026 ; proposée et revue le même jour, EV-19).
-Le PO accepte l'exe non signé pour cette version, la republication à chaque correctif .NET et le conseil BitLocker To
-Go. Il **refuse le téléchargement du runtime depuis nuget.org par la publication** (point 3) : la source du runtime
-attend sa réponse à la question posée le 02/12/2026 (dépôt local alimenté à la main). EV-19 ne démarre pas avant.
+**État : Acceptée** (ratifiée par le PO le 02/12/2026 ; proposée et revue le même jour, EV-19). Le PO accepte :
+l'exe non signé pour cette version ; la republication à chaque correctif .NET ; le conseil BitLocker To Go ; le
+téléchargement du runtime Windows depuis nuget.org **par la construction**, rien n'y étant publié (point 3) ; la
+distribution par les Releases d'un dépôt GitHub public (point 10).
 
 ## Contexte
 
@@ -83,6 +83,16 @@ attend sa réponse à la question posée le 02/12/2026 (dépôt local alimenté 
    - Si l'essai sous Windows montre un blocage par la politique de l'entreprise (AppLocker, WDAC, exécution depuis un
      support amovible), ou un faux positif d'antivirus, la signature fera l'objet d'une décision à part (certificat,
      coût, service), à soumettre au PO.
+10. **Distribution : les Releases du dépôt GitHub, public** (PO, 02/12/2026). L'exe est téléchargeable par tous.
+   - Une Release par version, étiquette `v<version>` sur le commit publié, avec l'exe et son `.sha256` joints. Le texte
+     de la Release reprend la note de version : runtime embarqué, empreinte, « exe non signé ».
+   - L'exe est construit sur le poste de publication par `publier.sh`, après les contrôles de la 021. Ni GitHub
+     Packages, qui est un registre de paquets, ni construction par GitHub Actions, qui serait un service de construction
+     non accepté.
+   - Seul le PO déclenche une Release, ou Emmett sur son mot donné en session.
+   - L'exe ne contient aucune donnée : référentiel vide, Hydréane fictif, aucun secret. Un test de garde le vérifie.
+   - L'empreinte prouve que l'exe n'a pas été abîmé, pas qu'il n'a pas été remplacé depuis le compte. D'où la double
+     authentification sur le compte, et des Releases immuables si le dépôt l'offre.
 
 ## Conséquences
 

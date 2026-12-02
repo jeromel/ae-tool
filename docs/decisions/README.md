@@ -26,5 +26,5 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [019](019-destinations-des-sources-rest-fixees-par-le-serveur.md) | Sources REST : destinations fixées par le serveur, secret lié à sa destination, réponses bornées | Acceptée |
 | [020](020-https-obligatoire-http-sur-autorisation.md) | HTTPS obligatoire hors du poste ; HTTP local seulement sur autorisation explicite | Acceptée |
 | [021](021-publication-sur-outils-figes.md) | Publication sur outils figés, arrêtée par une faille élevée ; remplace un point de la 008 pour la publication | Acceptée |
-| [022](022-application-portable-windows.md) | Exécutable portable Windows en fichier unique : interface incorporée, rien d'extrait, 127.0.0.1, données à côté, clé USB, source du runtime en attente, sans signature | Acceptée, sauf le point 3 (source du runtime) |
+| [022](022-application-portable-windows.md) | Exécutable portable Windows en fichier unique : interface incorporée, rien d'extrait, 127.0.0.1, données à côté, clé USB, runtime téléchargé à la construction, Releases GitHub publiques, sans signature | Acceptée |
 | [023](023-points-d-acces-des-applications.md) | Points d'accès : interfaces applicatives pour les adresses, interfaces techniques pour les IP publiques (infrastructure) ; vues transverses fermées au périmètre « métier » | Acceptée |

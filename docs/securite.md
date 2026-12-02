@@ -99,6 +99,7 @@ Il n'y a ni base SQL ni interpréteur de commandes : les injections correspondan
 | Exposition en HTTP : mots de passe et sessions en clair | élevé si ignoré | **HTTPS obligatoire** hors du poste local ; l'outil avertit au démarrage s'il écoute en clair sur le réseau |
 | Pas de second facteur en mode `local` | moyen | préférer le mode `entra`, qui hérite de l'authentification forte de l'entreprise ; sinon réserver l'accès au réseau interne |
 | Mode `entra` jamais essayé sur un locataire réel | moyen | le valider en recette : connexion, rôle par défaut, administrateurs désignés, déconnexion |
+| Exécutable portable remplacé dans une Release (compte GitHub compromis) | faible | double authentification, Releases immuables si offertes, empreinte citée dans le texte de la Release ; seule une signature prouverait l'origine (décision à part, si l'essai Windows l'exige) |
 | Données au repos non chiffrées par l'outil | moyen | chiffrer le volume (BitLocker, LUKS) et limiter les droits du dossier de données au compte de service ; exécutable portable sur clé USB : chiffrer la clé (BitLocker To Go), conseil de la documentation, non imposé par l'outil (PO, 02/12/2026). DPAPI ne chiffre que les clés, pas le référentiel |
 | Sauvegardes de l'outil sur le même disque que les données | moyen | sauvegarde quotidienne du dossier entier par l'infrastructure, hors du serveur |
 | Cadre .NET 8 non maintenu depuis le 10 novembre 2026 | moyen si utilisé | construire et héberger sur .NET 10 (décision 008) ; appliquer les correctifs mensuels du runtime |
@@ -148,4 +149,5 @@ Constats faits sur la 0.15.49 (Colbert, 02/12/2026). **Aucun n'est corrigé à c
 - [ ] Mode Entra ID : affectation des utilisateurs obligatoire sur l'application, affectée à un groupe de personnes approuvées (décision 012).
 - [x] SEC-01 : les neuf constats corrigés, chacun avec son test, sorties réelles dans la note de livraison (02/12/2026, livré en 0.15.50).
 - [ ] Exécutable portable (022) : clé USB chiffrée (BitLocker To Go) ; runtime embarqué republié à chaque correctif .NET (accepté par le PO le 02/12/2026) ; exe non signé accepté pour la première version.
+- [ ] Distribution de l'exécutable portable (022, PO, 02/12/2026) : les Releases du dépôt GitHub sont **publiques et téléchargeables par tous** ; l'exe ne contient ni donnée ni secret (test de garde) ; chaque exe a son `.sha256` joint et cité dans la Release ; double authentification active sur le compte GitHub qui publie ; Releases immuables si le dépôt l'offre. Rappel : l'empreinte prouve l'intégrité du transfert, pas l'origine (pas de signature dans cette version).
 - [ ] SEC-01 : essais sous Windows (`publier.ps1`, `lancer.ps1`, IIS), sur un tenant Entra réel (S3) et contre la CMDB réelle.
