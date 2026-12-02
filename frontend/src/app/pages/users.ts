@@ -13,6 +13,8 @@ interface UserRow {
   lastLoginAt: string | null;
   lockedUntil: string | null;
   mustChangePassword: boolean;
+  /** Décision 018 : compte Entra rattaché à une personne (identifiant immuable connu). Faux : pas encore connecté depuis. */
+  bound: boolean;
   /** Accès en lecture appliqué (décision 012) : « metier » = sans l'infrastructure ; ne se règle que pour un lecteur. */
   readScope: 'tout' | 'metier';
 }
@@ -75,7 +77,9 @@ interface UserRow {
                   </select>
                 } @else { <span class="muted small">Tout le référentiel</span> }
               </td>
-              <td class="muted small">{{ u.origin === 'entra' ? 'Microsoft Entra ID' : 'Local' }}</td>
+              <td class="muted small">{{ u.origin === 'entra' ? 'Microsoft Entra ID' : 'Local' }}
+                @if (u.origin === 'entra' && !u.bound) { <br><span class="chip warn" title="Rattaché à la personne à sa prochaine connexion. Désactivez le compte d'une personne partie : son identifiant pourrait être donné à quelqu'un d'autre.">non rattaché</span> }
+              </td>
               <td>
                 @if (u.disabled) { <span class="chip bad">Désactivé</span> }
                 @else if (u.lockedUntil) { <span class="chip warn">Verrouillé</span> }

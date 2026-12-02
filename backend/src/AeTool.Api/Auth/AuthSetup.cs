@@ -63,6 +63,9 @@ public static class AuthSetup
         if (settings.IsLocal && users.Count == 0) app.Services.GetRequiredService<SetupCode>().Issue();
         if (settings.IsEntra && !settings.Entra!.Administrators.Any() && !users.All().Any(u => u.Role == Roles.Administrator))
             app.Logger.LogWarning("Mode Entra : aucun administrateur configuré (Auth:Entra:Administrators) ni existant ; personne ne pourra administrer l'outil.");
+        if (settings.IsEntra && settings.Entra!.AutoCreate)
+            app.Logger.LogWarning("Mode Entra : Auth:Entra:CreationAutomatique est activé : toute personne du locataire qui se connecte reçoit un compte "
+                + "au rôle « {Role} ». Le mode strict (réglage absent) n'admet que les comptes préparés par un administrateur (décision 018).", settings.Entra.DefaultRole);
 
         app.Use(SecurityHeaders);
         app.UseRateLimiter();
@@ -170,7 +173,14 @@ public static class AuthSetup
         };
         o.Events.OnRemoteFailure = context =>
         {
-            context.Response.Redirect("/connexion?erreur=1");
+            // Décision 018 : une personne sans compte (mode strict) ou un UPN réattribué a son propre message.
+            var reason = context.Failure?.Message switch
+            {
+                AuthService.NotAuthorized => "acces",
+                AuthService.UpnTaken => "rattache",
+                _ => "1",
+            };
+            context.Response.Redirect("/connexion?erreur=" + reason);
             context.HandleResponse();
             return Task.CompletedTask;
         };

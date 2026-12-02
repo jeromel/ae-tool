@@ -9,7 +9,12 @@ import { Session } from '../session';
       <h1>Référentiel d'architecture</h1>
       <p class="lead">Connexion</p>
       @if (installed) { <div class="note">Administrateur créé : vous pouvez maintenant vous connecter.</div> }
-      @if (failed) { <div class="error">La connexion Microsoft a échoué, ou le compte est désactivé. Réessayez ou contactez un administrateur.</div> }
+      @switch (failed) {
+        @case ('acces') { <div class="error">Vous n'avez pas encore de compte dans l'outil : demandez à un administrateur de le préparer.</div> }
+        @case ('rattache') { <div class="error">Cet identifiant Microsoft est déjà rattaché à une autre personne : demandez à un administrateur de vérifier votre compte.</div> }
+        @case (null) {}
+        @default { <div class="error">La connexion Microsoft a échoué, ou le compte est désactivé. Réessayez ou contactez un administrateur.</div> }
+      }
       @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
       @if (session.mode() === 'entra') {
         <p><a class="btn" href="/api/auth/entra/login">Se connecter avec Microsoft</a></p>
@@ -37,7 +42,7 @@ export class LoginPage {
   busy = signal(false);
   error = signal('');
   installed = this.route.snapshot.queryParamMap.has('installe');
-  failed = this.route.snapshot.queryParamMap.has('erreur');
+  failed = this.route.snapshot.queryParamMap.get('erreur');
 
   async submit(event: Event): Promise<void> {
     event.preventDefault();

@@ -26,6 +26,11 @@ public sealed class UserAccount
     public DateTime? LockedUntil { get; set; }
     public bool MustChangePassword { get; set; }
     public string Origin { get; set; } = AccountOrigin.Local;
+    /// <summary>Décision 018 : locataire et identifiant d'objet Entra de la personne. Absents : compte Entra pas encore rattaché.</summary>
+    public string? EntraTenantId { get; set; }
+    public string? EntraObjectId { get; set; }
+    /// <summary>Compte Entra rattaché à une personne (identifiant immuable connu).</summary>
+    public bool IsBound => EntraObjectId is not null;
     /// <summary>
     /// Périmètre de lecture choisi par l'administrateur (décision 012) : « tout » ou « metier ». Il ne vaut que pour un lecteur ;
     /// absent, un lecteur est au périmètre « métier ». Voir <see cref="EffectiveScope"/>.

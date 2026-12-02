@@ -332,6 +332,24 @@ public static class AuthTests
             True(Assert(() => Load(false, ("Auth:Mode", "entra"), ("Auth:Entra:TenantId", "t"), ("Auth:Entra:ClientId", "c"),
                 ("Auth:Entra:ClientSecret", "s"), ("Auth:Entra:DefaultRole", "roi"))).Contains("DefaultRole"), "rôle par défaut");
         });
+
+        Test("SEC-01 point 4 : le locataire doit être un GUID ; common, organizations, consumers et un domaine empêchent de démarrer", () =>
+        {
+            (string, string?)[] With(string tenant, params (string, string?)[] more) => new (string, string?)[]
+                { ("Auth:Mode", "entra"), ("Auth:Entra:TenantId", tenant), ("Auth:Entra:ClientId", "c"), ("Auth:Entra:ClientSecret", "s") }.Concat(more).ToArray();
+            foreach (var tenant in new[] { "common", "organizations", "consumers", "entreprise.onmicrosoft.com", "t" })
+            {
+                var failure = Assert(() => Load(false, With(tenant)));
+                True(failure.Contains($"« {tenant} »") && failure.Contains("GUID"), $"{tenant} : {failure}");
+            }
+            var ok = Load(false, With(" 11111111-2222-3333-4444-555555555555 "));
+            Equal("11111111-2222-3333-4444-555555555555", ok.Entra!.TenantId, "GUID accepté");
+            True(!ok.Entra.AutoCreate, "mode strict par défaut");
+            True(Load(false, With("11111111-2222-3333-4444-555555555555", ("Auth:Entra:CreationAutomatique", "true"))).Entra!.AutoCreate, "création automatique explicite");
+            True(Assert(() => Load(false, With("11111111-2222-3333-4444-555555555555", ("Auth:Entra:CreationAutomatique", "oui")))).Contains("CreationAutomatique"), "valeur inconnue refusée");
+            True(Assert(() => AppHost.Build(new[] { "--Auth:Mode=entra", "--Auth:Entra:TenantId=common", "--Auth:Entra:ClientId=c", "--Auth:Entra:ClientSecret=s",
+                "--DataPath", Path.Combine(Path.GetTempPath(), "ae-auth-" + Guid.NewGuid().ToString("N"), "referentiel.json") })).Contains("common"), "l'application refuse de démarrer");
+        });
     }
 
     /// <summary>Exécute l'action, attend une InvalidOperationException et renvoie son message.</summary>
@@ -344,14 +362,19 @@ public static class AuthTests
 
     private static void RunEntra()
     {
-        var settings = new EntraSettings("tenant", "client", "secret", Roles.Contributor, new[] { "chef@entreprise.example" });
+        const string tenant = "11111111-2222-3333-4444-555555555555";
+        const string oidAutre = "aaaaaaaa-0000-0000-0000-000000000001", oidChef = "aaaaaaaa-0000-0000-0000-000000000002", oidFutur = "aaaaaaaa-0000-0000-0000-000000000003";
+        // Les tests d'avant la décision 018 portent sur la création automatique, désormais explicite.
+        var settings = new EntraSettings(tenant, "client", "secret", Roles.Contributor, new[] { "chef@entreprise.example" }, AutoCreate: true);
+        var strict = settings with { AutoCreate = false };
 
         Test("Entra : la réponse Graph devient un profil (identifiant = userPrincipalName en minuscules)", () =>
         {
-            var profile = EntraDirectory.ParseGraph("""{"id":"1","displayName":"Chef SI","mail":"x@y.z","userPrincipalName":"Chef@Entreprise.example"}""");
+            var profile = EntraDirectory.ParseGraph("""{"id":"AAAAAAAA-0000-0000-0000-000000000002","displayName":"Chef SI","mail":"x@y.z","userPrincipalName":"Chef@Entreprise.example"}""");
             Equal("chef@entreprise.example", profile!.Login, "identifiant");
             Equal("Chef SI", profile.DisplayName, "nom");
-            Equal("a@b.c", EntraDirectory.ParseGraph("""{"userPrincipalName":"a@b.c"}""")!.DisplayName, "sans nom : l'identifiant");
+            Equal(oidChef, profile.ObjectId, "identifiant d'objet, normalisé");
+            Equal("a@b.c", EntraDirectory.ParseGraph("""{"id":"aaaaaaaa-0000-0000-0000-000000000009","userPrincipalName":"a@b.c"}""")!.DisplayName, "sans nom : l'identifiant");
         });
 
         Test("Entra : réponse Graph inexploitable refusée", () =>
@@ -360,13 +383,15 @@ public static class AuthTests
             True(EntraDirectory.ParseGraph("[]") is null, "tableau");
             True(EntraDirectory.ParseGraph("""{"displayName":"X"}""") is null, "sans userPrincipalName");
             True(EntraDirectory.ParseGraph("""{"userPrincipalName":"  "}""") is null, "identifiant vide");
+            True(EntraDirectory.ParseGraph("""{"userPrincipalName":"a@b.c"}""") is null, "sans identifiant d'objet (décision 018)");
+            True(EntraDirectory.ParseGraph("""{"id":"1","userPrincipalName":"a@b.c"}""") is null, "identifiant d'objet qui n'est pas un GUID");
         });
 
         Test("Entra : les administrateurs configurés sont promus à la création, les autres reçoivent le rôle par défaut", () =>
         {
             var now = DateTime.UtcNow;
-            var chef = EntraDirectory.NewAccount(new EntraProfile("chef@entreprise.example", "Chef"), settings, now);
-            var autre = EntraDirectory.NewAccount(new EntraProfile("autre@entreprise.example", "Autre"), settings, now);
+            var chef = EntraDirectory.NewAccount(new EntraProfile("chef@entreprise.example", "Chef", oidChef), settings, now);
+            var autre = EntraDirectory.NewAccount(new EntraProfile("autre@entreprise.example", "Autre", oidAutre), settings, now);
             Equal(Roles.Administrator, chef.Role, "administrateur configuré");
             Equal(Roles.Contributor, autre.Role, "rôle par défaut");
             Equal(AccountOrigin.Entra, autre.Origin, "origine");
@@ -376,7 +401,7 @@ public static class AuthTests
         Test("Entra : première connexion crée le compte, la suivante le retrouve, un compte désactivé est refusé", () =>
         {
             using var rig = new Rig(new AuthSettings(AuthMode.Entra, settings));
-            var profile = new EntraProfile("autre@entreprise.example", "Autre");
+            var profile = new EntraProfile("autre@entreprise.example", "Autre", oidAutre);
             var first = rig.Service.SignInEntra(profile);
             True(first.Ok && first.Value!.Role == Roles.Contributor, "création au rôle par défaut");
             rig.Service.Update("admin", first.Value!.Id, "Autre", Roles.Reader, false);
@@ -393,18 +418,70 @@ public static class AuthTests
             True(prepared.TemporaryPassword is null, "pas de mot de passe temporaire");
             True(!rig.Service.Login("futur@entreprise.example", "nimporte-quoi-12345").Ok, "connexion locale impossible");
             Equal(Failure.Invalid, rig.Service.ResetPassword("admin", prepared.User.Id).Failure, "réinitialisation refusée");
-            Equal(Roles.Validator, rig.Service.SignInEntra(new EntraProfile("futur@entreprise.example", "Futur")).Value!.Role, "le compte préparé garde son rôle");
+            Equal(Roles.Validator, rig.Service.SignInEntra(new EntraProfile("futur@entreprise.example", "Futur", oidFutur)).Value!.Role, "le compte préparé garde son rôle");
             True(!rig.Service.SetupRequired, "pas de premier lancement en mode Entra");
+        });
+
+        Test("SEC-01 point 4 : la personne est retrouvée par son identifiant d'objet ; l'UPN changé suit et se journalise", () =>
+        {
+            using var rig = new Rig(new AuthSettings(AuthMode.Entra, settings));
+            var first = rig.Service.SignInEntra(new EntraProfile("autre@entreprise.example", "Autre", oidAutre)).Value!;
+            Equal(oidAutre, first.EntraObjectId, "rattaché dès la création"); Equal(tenant, first.EntraTenantId, "locataire");
+            var renamed = rig.Service.SignInEntra(new EntraProfile("autre.nom@entreprise.example", "Autre Nom", oidAutre));
+            True(renamed.Ok && renamed.Value!.Id == first.Id, "même compte après changement d'UPN");
+            Equal("autre.nom@entreprise.example", renamed.Value!.Login, "UPN mis à jour");
+            True(rig.Audit.Entries.Any(e => e.Contains("|UPN mis à jour|") && e.Contains("autre@entreprise.example → autre.nom@entreprise.example")), "journalisé : " + string.Join(" / ", rig.Audit.Entries));
+            Equal(1, rig.Store.Count, "un seul compte");
+        });
+
+        Test("SEC-01 point 4 : un compte non rattaché l'est une seule fois ; un UPN réattribué ne reprend jamais le compte d'un autre", () =>
+        {
+            using var rig = new Rig(new AuthSettings(AuthMode.Entra, strict));
+            var prepared = rig.Service.Create("admin", "depart@entreprise.example", "Partie", Roles.Validator).Value!.User;
+            True(!prepared.IsBound, "préparé : non rattaché");
+            var bound = rig.Service.SignInEntra(new EntraProfile("depart@entreprise.example", "Partie", oidAutre));
+            True(bound.Ok && bound.Value!.Id == prepared.Id && bound.Value.Role == Roles.Validator, "rattaché, rôle conservé");
+            True(rig.Audit.Entries.Any(e => e.Contains("|Compte rattaché|") && e.Contains(oidAutre)), "rattachement journalisé");
+            // L'UPN de la personne partie est donné à une nouvelle recrue : autre identifiant d'objet.
+            var heir = rig.Service.SignInEntra(new EntraProfile("depart@entreprise.example", "Recrue", oidFutur));
+            Equal(Failure.Denied, heir.Failure, "UPN réattribué refusé");
+            Equal(AuthService.UpnTaken, heir.Error, "message");
+            True(rig.Audit.Entries.Any(e => e.Contains("|Connexion refusée|") && e.Contains("déjà rattaché") && e.Contains(oidFutur)), "refus journalisé avec l'identifiant");
+            Equal(Roles.Validator, rig.Store.Find(u => u.Id == prepared.Id)!.Role, "le compte n'a pas changé de mains");
+            Equal(oidAutre, rig.Store.Find(u => u.Id == prepared.Id)!.EntraObjectId, "toujours rattaché à la première personne");
+            Equal(1, rig.Store.Count, "aucun compte créé");
+        });
+
+        Test("SEC-01 point 5 : mode strict, une personne sans compte est refusée et journalisée ; l'administrateur désigné est créé", () =>
+        {
+            using var rig = new Rig(new AuthSettings(AuthMode.Entra, strict));
+            var stranger = rig.Service.SignInEntra(new EntraProfile("inconnu@entreprise.example", "Inconnu", oidFutur));
+            Equal(Failure.Denied, stranger.Failure, "inconnu refusé"); Equal(AuthService.NotAuthorized, stranger.Error, "message");
+            True(rig.Audit.Entries.Any(e => e.StartsWith("inconnu@entreprise.example|Connexion refusée|") && e.Contains(oidFutur)), "refus journalisé avec UPN et identifiant : " + string.Join(" / ", rig.Audit.Entries));
+            Equal(0, rig.Store.Count, "aucun compte créé");
+            var chef = rig.Service.SignInEntra(new EntraProfile("chef@entreprise.example", "Chef", oidChef));
+            True(chef.Ok && chef.Value!.Role == Roles.Administrator && chef.Value.IsBound, "administrateur désigné créé et rattaché");
+            using var open = new Rig(new AuthSettings(AuthMode.Entra, settings));
+            Equal(Roles.Contributor, open.Service.SignInEntra(new EntraProfile("inconnu@entreprise.example", "Inconnu", oidFutur)).Value!.Role, "création automatique explicite : rôle par défaut");
+        });
+
+        Test("SEC-01 point 4 : la liste des comptes dit « non rattaché » pour un compte Entra préparé", () =>
+        {
+            using var rig = new Rig(new AuthSettings(AuthMode.Entra, strict));
+            var prepared = rig.Service.Create("admin", "futur@entreprise.example", "Futur", Roles.Reader).Value!.User;
+            True(!UserView.Of(prepared, DateTime.UtcNow).Bound, "préparé : non rattaché");
+            rig.Service.SignInEntra(new EntraProfile("futur@entreprise.example", "Futur", oidFutur));
+            True(UserView.Of(rig.Store.Find(u => u.Id == prepared.Id)!, DateTime.UtcNow).Bound, "rattaché après la connexion");
         });
 
         Test("Entra : le défi OAuth redirige vers Microsoft avec PKCE, la portée et le chemin de retour", () =>
         {
-            using var server = new ApiTests.Server("--Auth:Mode=entra", "--Auth:Entra:TenantId=tenant-test", "--Auth:Entra:ClientId=client-test",
+            using var server = new ApiTests.Server("--Auth:Mode=entra", "--Auth:Entra:TenantId=11111111-2222-3333-4444-555555555555", "--Auth:Entra:ClientId=client-test",
                 "--Auth:Entra:ClientSecret=secret-test");
             var response = new Browser(server, followRedirects: false).Get("/api/auth/entra/login");
             Equal(HttpStatusCode.Redirect, response.StatusCode, "redirection");
             var target = response.Headers.Location!.ToString();
-            True(target.StartsWith("https://login.microsoftonline.com/tenant-test/oauth2/v2.0/authorize?"), "point d'autorisation : " + target);
+            True(target.StartsWith("https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/authorize?"), "point d'autorisation : " + target);
             True(target.Contains("response_type=code") && target.Contains("client_id=client-test"), "flux code : " + target);
             True(target.Contains("code_challenge=") && target.Contains("code_challenge_method=S256"), "PKCE : " + target);
             True(target.Contains("scope=openid profile User.Read") || target.Contains("scope=openid%20profile%20User.Read"), "portée : " + target);

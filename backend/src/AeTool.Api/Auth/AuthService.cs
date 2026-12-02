@@ -136,28 +136,75 @@ public sealed class AuthService
     private static (string? Reason, UserAccount? Account) Refused(string reason) => (reason, null);
 
     /// <summary>Connexion Entra ID réussie : crée le compte à la première fois, refuse un compte désactivé.</summary>
+    /// <summary>
+    /// Connexion Entra (décision 018). La personne est retrouvée par (locataire, identifiant d'objet), jamais par l'UPN seul :
+    /// <list type="number">
+    /// <item>compte rattaché à ce couple : connexion ; un UPN changé est mis à jour et journalisé ;</item>
+    /// <item>sinon, compte Entra <b>non rattaché</b> du même UPN (ancien compte, compte préparé) : rattaché, une seule fois ;</item>
+    /// <item>un compte du même UPN déjà rattaché à une autre personne n'est jamais repris (UPN réattribué) : refus ;</item>
+    /// <item>personne sans compte : créée si elle est désignée administrateur, ou en mode <c>CreationAutomatique</c> ;
+    /// sinon refusée (mode strict), avec son UPN et son identifiant au journal.</item>
+    /// </list>
+    /// </summary>
     public Result<UserAccount> SignInEntra(EntraProfile profile)
     {
         if (_settings.Entra is null) return Result<UserAccount>.Fail(Failure.Invalid, "Le mode Entra ID n'est pas activé.");
-        var created = false;
+        var entra = _settings.Entra;
+        var events = new List<(string Action, string? Detail)>();
         var result = _users.Write(list =>
         {
-            var account = list.FirstOrDefault(u => u.Login == profile.Login);
+            var account = list.FirstOrDefault(u => u.EntraObjectId == profile.ObjectId && u.EntraTenantId == entra.TenantId);
             if (account is null)
             {
-                account = EntraDirectory.NewAccount(profile, _settings.Entra, Now);
-                list.Add(account);
-                created = true;
+                var sameUpn = list.FirstOrDefault(u => u.Login == profile.Login);
+                if (sameUpn is { IsBound: true })
+                {
+                    events.Add(("Connexion refusée", $"UPN déjà rattaché à une autre personne ; identifiant Entra {profile.ObjectId}"));
+                    return Result<UserAccount>.Fail(Failure.Denied, UpnTaken);
+                }
+                if (sameUpn is { Origin: AccountOrigin.Entra })
+                {
+                    account = sameUpn;
+                    account.EntraTenantId = entra.TenantId;
+                    account.EntraObjectId = profile.ObjectId;
+                    events.Add(("Compte rattaché", $"à l'identifiant Entra {profile.ObjectId}"));
+                }
+                else if (sameUpn is null && (entra.Administrators.Contains(profile.Login) || entra.AutoCreate))
+                {
+                    account = EntraDirectory.NewAccount(profile, entra, Now);
+                    list.Add(account);
+                    events.Add(("Compte créé", $"origine entra, rôle {account.Role}, identifiant Entra {profile.ObjectId}"));
+                }
+                else
+                {
+                    events.Add(("Connexion refusée", $"aucun compte pour cette personne ; identifiant Entra {profile.ObjectId}"));
+                    return Result<UserAccount>.Fail(Failure.Denied, NotAuthorized);
+                }
             }
-            if (account.Disabled) return Result<UserAccount>.Fail(Failure.Denied, "Compte désactivé.");
+            else if (account.Login != profile.Login)
+            {
+                // L'UPN est un libellé : il suit l'annuaire, sauf s'il est encore porté par un autre compte.
+                if (list.Any(u => u != account && u.Login == profile.Login))
+                    events.Add(("UPN non mis à jour", $"{account.Login} → {profile.Login} : déjà porté par un autre compte"));
+                else
+                {
+                    events.Add(("UPN mis à jour", $"{account.Login} → {profile.Login}"));
+                    account.Login = profile.Login;
+                }
+            }
+            if (account.Disabled) { events.Add(("Connexion refusée", "compte désactivé")); return Result<UserAccount>.Fail(Failure.Denied, "Compte désactivé."); }
             account.DisplayName = profile.DisplayName;
             account.LastLoginAt = Now;
+            events.Add(("Connexion", null));
             return Result<UserAccount>.Success(account);
         });
-        if (created) _audit.Record(profile.Login, "Compte créé", result.Value?.Id, $"origine entra, rôle {result.Value?.Role}");
-        _audit.Record(profile.Login, result.Ok ? "Connexion" : "Connexion refusée", result.Value?.Id, result.Ok ? null : "compte désactivé");
+        foreach (var (action, detail) in events) _audit.Record(profile.Login, action, result.Value?.Id, detail);
         return result;
     }
+
+    /// <summary>Message montré à une personne du locataire qui n'a pas de compte dans l'outil (mode strict).</summary>
+    public const string NotAuthorized = "Vous n'avez pas encore de compte dans l'outil : demandez à un administrateur de le préparer.";
+    public const string UpnTaken = "Cet identifiant Microsoft est déjà rattaché à une autre personne : demandez à un administrateur de vérifier votre compte.";
 
     // ---- Mots de passe -----------------------------------------------------------------------------------------------
 

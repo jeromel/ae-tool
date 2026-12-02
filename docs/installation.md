@@ -105,9 +105,10 @@ La ligne de commande l'emporte. Préférer les variables d'environnement : une m
 |---|---|---|
 | `DataPath` | `data/referentiel.json` dans le dossier du programme | fichier du référentiel ; son dossier est le dossier de données. **À régler sur un serveur.** |
 | `Auth:Mode` | `local` | `local` (comptes de l'outil), `entra` (Microsoft Entra ID), `ouvert` (aucune connexion ; refusé hors environnement de développement) |
-| `Auth:Entra:TenantId`, `ClientId`, `ClientSecret` | | inscription d'application Entra ID (mode `entra`) |
-| `Auth:Entra:Administrators:0`, `:1`… | | identifiants (UPN) qui deviennent administrateurs à leur première connexion |
-| `Auth:Entra:DefaultRole` | `lecteur` | rôle des autres personnes à leur première connexion |
+| `Auth:Entra:TenantId`, `ClientId`, `ClientSecret` | | inscription d'application Entra ID (mode `entra`). `TenantId` est le **GUID** du locataire : `common`, `organizations` ou un nom de domaine empêchent de démarrer (décision 018) |
+| `Auth:Entra:Administrators:0`, `:1`… | | identifiants (UPN) qui reçoivent un compte administrateur à leur première connexion, s'ils n'en ont pas encore ; à vider ensuite |
+| `Auth:Entra:CreationAutomatique` | `false` | `false` : **mode strict**, seules les personnes dont un administrateur a préparé le compte entrent ; `true` : toute personne du locataire reçoit un compte au rôle `DefaultRole` (le démarrage avertit) |
+| `Auth:Entra:DefaultRole` | `lecteur` | rôle des comptes créés automatiquement (seulement avec `CreationAutomatique=true`) |
 | `Proxy:Trusted:0`, `:1`… | aucun | adresses IP des mandataires inverses dont les en-têtes `X-Forwarded-*` sont crus |
 | `Storage:BackupsToKeep` | 40 | sauvegardes manuelles et d'avant opération conservées |
 | `Storage:DailyBackupsToKeep` | 30 | sauvegardes quotidiennes conservées |
@@ -136,8 +137,20 @@ AETOOL_Kestrel__Certificates__Default__Password=…
 
 Les rôles restent gérés dans l'outil : Entra ID dit qui est la personne, l'administrateur de l'outil dit ce qu'elle peut faire.
 
-**Réserver l'accès à des personnes nommées (décision 012)**. Sans ce réglage, toute personne du locataire qui se connecte
-reçoit un compte lecteur, sans que personne l'ait approuvée.
+**Qui entre (décision 018)**. Par défaut, mode strict : une personne entre si un administrateur a préparé son compte
+(Administration › Utilisateurs › Ajouter, avec son UPN), ou si elle figure dans `Auth:Entra:Administrators`. Les autres
+voient « Vous n'avez pas encore de compte dans l'outil » ; leur tentative est inscrite au journal, avec leur UPN, pour
+que l'administrateur puisse préparer le compte.
+
+**Comptes rattachés**. L'outil reconnaît une personne par son identifiant Entra immuable, pas par son UPN, qui change et
+peut être redonné à quelqu'un d'autre. Un compte préparé, ou créé avant cette règle (décision 018), est « non rattaché » jusqu'à
+la première connexion de la personne : la liste des comptes le signale. **Désactivez le compte d'une personne partie
+tant qu'il est « non rattaché »** : son UPN pourrait être donné à une nouvelle recrue avant. Une fois rattaché, un
+compte ne passe jamais à une autre personne ; un changement d'UPN est suivi et inscrit au journal.
+
+**Réserver l'accès à des personnes nommées (décision 012)**. Recommandé en plus du mode strict : Entra ID refuse alors
+les personnes non approuvées avant qu'elles atteignent l'outil. Indispensable avec `CreationAutomatique=true`, sans quoi
+toute personne du locataire qui se connecte reçoit un compte.
 1. Dans Entra ID › Applications d'entreprise › l'application de l'outil › Propriétés : **« Affectation obligatoire ? » = Oui**
    (« Assignment required? » = Yes).
 2. Créer un groupe de sécurité des personnes approuvées (par exemple « Outil d'architecture – utilisateurs ») et l'affecter à

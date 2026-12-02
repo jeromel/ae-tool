@@ -9,8 +9,13 @@ public static class AuthMode
     public const string Open = "ouvert";
 }
 
-/// <summary>Paramètres de la connexion Microsoft Entra ID.</summary>
-public sealed record EntraSettings(string TenantId, string ClientId, string ClientSecret, string DefaultRole, IReadOnlyList<string> Administrators);
+/// <summary>
+/// Paramètres de la connexion Microsoft Entra ID. <see cref="TenantId"/> est un GUID (décision 018) ;
+/// <see cref="AutoCreate"/> (<c>Auth:Entra:CreationAutomatique</c>) rouvre l'ancien comportement : toute personne du
+/// locataire reçoit un compte au rôle <see cref="DefaultRole"/>. Par défaut, mode strict.
+/// </summary>
+public sealed record EntraSettings(string TenantId, string ClientId, string ClientSecret, string DefaultRole, IReadOnlyList<string> Administrators,
+    bool AutoCreate = false);
 
 /// <summary>Configuration d'authentification, validée une fois au démarrage : une configuration dangereuse empêche de démarrer.</summary>
 public sealed record AuthSettings(string Mode, EntraSettings? Entra)
@@ -49,6 +54,19 @@ public sealed record AuthSettings(string Mode, EntraSettings? Entra)
             throw new InvalidOperationException($"Auth:Entra:DefaultRole « {defaultRole} » inconnu : valeurs acceptées {string.Join(", ", Roles.All)}.");
         var administrators = section.GetSection("Administrators").GetChildren()
             .Select(c => (c.Value ?? "").Trim().ToLowerInvariant()).Where(v => v.Length > 0).Distinct().ToList();
-        return new EntraSettings(Required("TenantId"), Required("ClientId"), Required("ClientSecret"), defaultRole, administrators);
+        var (tenant, client, secret) = (Required("TenantId"), Required("ClientId"), Required("ClientSecret"));
+        // Décision 018 : « common », « organizations », « consumers » ou un nom de domaine ouvriraient la connexion à
+        // d'autres organisations, ou laisseraient l'identifiant d'objet ambigu. Seul l'identifiant du locataire est accepté.
+        if (!Guid.TryParse(tenant, out var tenantId))
+            throw new InvalidOperationException($"Auth:Entra:TenantId « {tenant} » n'est pas un identifiant de locataire : donnez le GUID de votre "
+                + "locataire (« ID de l'annuaire (locataire) » dans l'inscription d'application). « common », « organizations » et les noms de "
+                + "domaine sont refusés : ils ouvriraient la connexion à d'autres organisations.");
+        var autoCreate = (section["CreationAutomatique"] ?? "false").Trim().ToLowerInvariant() switch
+        {
+            "true" => true,
+            "false" or "" => false,
+            var v => throw new InvalidOperationException($"Auth:Entra:CreationAutomatique « {v} » : valeurs acceptées « true » et « false »."),
+        };
+        return new EntraSettings(tenantId.ToString("D"), client, secret, defaultRole, administrators, autoCreate);
     }
 }
