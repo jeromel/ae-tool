@@ -1,7 +1,7 @@
 // Tests de lanes-reading.ts (vue d'un processus en couloirs, EV-13), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, readData, proposedCount, anyProposed, ruptureLabel, toolNames, type LaneColumn } from '../src/app/lanes-reading.ts';
+import { AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, readData, proposedCount, anyProposed, ruptureLabel, toolNames, cutRanks, type LaneColumn } from '../src/app/lanes-reading.ts';
 
 const item = (name: string, via: string | null = null, viaKind: string | null = null) =>
   ({ id: name, name, typeLabel: '', via, viaKind, viaId: null, capability: null });
@@ -93,4 +93,11 @@ test('couloirs, R4 : les éléments « Proposé » comptés une fois, phases, é
   assert.equal(proposedCount(cols), 4, 'la phase, l\'étape a, l\'agent (une fois), l\'avis');
   assert.equal(anyProposed([item('GRC'), p('X')]), true);
   assert.equal(anyProposed([item('GRC')]), false);
+});
+
+test('T1 : deux ruptures sur des passages voisins, la seconde descend d’une ligne ; trois de suite alternent ; isolées, toutes en haut', () => {
+  const r = (x: boolean) => ({ rupture: x ? {} : null });
+  assert.deepEqual(cutRanks([r(true), r(false), r(true), r(false)]), [0, 0, 0, 0]);
+  assert.deepEqual(cutRanks([r(false), r(true), r(true), r(false)]), [0, 0, 1, 0]);
+  assert.deepEqual(cutRanks([r(true), r(true), r(true), r(false), r(true)]), [0, 1, 0, 0, 0]);
 });

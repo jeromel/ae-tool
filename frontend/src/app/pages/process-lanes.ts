@@ -2,12 +2,12 @@ import { Component, ElementRef, computed, effect, inject, input, signal } from '
 import { Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../api';
 import { Session } from '../session';
-import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, readData, proposedCount, anyProposed, ruptureLabel, tools, whoCell } from '../lanes-reading';
+import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, readData, proposedCount, anyProposed, ruptureLabel, tools, whoCell, cutRanks } from '../lanes-reading';
 import { Picto } from '../picto';
 import { StepDrawer } from '../step-drawer';
 import { CellEditor, type CellSaved, type CellTarget } from '../cell-editor';
 import { StepRemoval } from '../step-removal';
-import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey } from '../step-form';
+import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey, EMPTIABLE, autoChoices, cellForm, cellValues, emptiedNote, planInput, type PlanResult } from '../step-form';
 
 interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; relabels?: string[]; }
 
@@ -131,8 +131,10 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
             </div>
             @if (s.rupture; as r) {
               <!-- Le trait traverse toutes les bandes, jusqu'à l'éclair (fidélité à l'image). -->
-              <div class="ln-cut" aria-hidden="true" [style.grid-column]="s.number + 2" style="grid-row: 2 / 6"></div>
-              <div class="ln-cut-label" [style.grid-column]="(s.number + 1) + ' / span 2'" style="grid-row: 6" [title]="r.reason ?? ''">
+              <!-- T1 (Camille) : deux ruptures voisines, la seconde étiquette descend d'une ligne, son trait s'allonge jusqu'à elle. -->
+              @let row = 6 + ranks()[i];
+              <div class="ln-cut" aria-hidden="true" [style.grid-column]="s.number + 2" [style.grid-row]="'2 / ' + row"></div>
+              <div class="ln-cut-label" [class.low]="row === 7" [style.grid-column]="(s.number + 1) + ' / span 2'" [style.grid-row]="row" [title]="r.reason ?? ''">
                 <span class="ln-bolt" aria-hidden="true"></span><b>{{ rupture(r).title }}</b><span>{{ rupture(r).name }}</span>
               </div>
             }
@@ -293,6 +295,7 @@ export class ProcessLanesPage {
   proposed = computed(() => proposedCount(this.detail()?.columns ?? []));
   anyProposed = anyProposed;
   ruptures = computed(() => (this.layout()?.steps ?? []).filter((s) => s.rupture));
+  ranks = computed(() => cutRanks(this.layout()?.steps ?? []));
 
   constructor() {
     effect(() => {
@@ -346,6 +349,32 @@ export class ProcessLanesPage {
     this.removal.set(null);
     const i = id ? this.indexOf(id) : -1;
     if (i >= 0) this.select({ index: i, field: this.sel()?.field ?? 'name' });
+  }
+  /** Suppr sur une case Acteurs, Outils ou Flux : la case est vidée en un geste, par le plan ; « Défaire » la remet. */
+  async emptyCell(i: number, field: CellField) {
+    const s = this.realSteps()[i];
+    const id = this.detail()?.id;
+    if (!s || !id) return;
+    if (!cellValues(s.column, field).length) { this.note(`Rien à vider : la case est déjà vide.`); return; }
+    const { form, known } = cellForm(s.column, field, []);
+    try {
+      let choices: Record<string, string> = {};
+      let r: PlanResult = await this.api.post('/plan/simulation', planInput({ processId: id }, form, choices));
+      const auto = autoChoices(r, known, choices);
+      if (Object.keys(auto).length) { choices = auto; r = await this.api.post('/plan/simulation', planInput({ processId: id }, form, choices)); }
+      if (r.problems.length || r.lines.some((l) => l.state === 'a-choisir' && !choices[l.key])) {
+        this.note(`Pas vidé : ${r.problems[0] ?? 'un nom de l’étape est à choisir ; ouvrez la case.'}`);
+        return;
+      }
+      await this.api.post('/plan/application', planInput({ processId: id }, form, choices));
+      await this.load(id);
+      this.refreshUndo();
+      this.note(emptiedNote(field, s.number));
+      const j = this.indexOf(s.column.id);
+      if (j >= 0) this.select({ index: j, field });
+    } catch (e) {
+      this.note(`Pas vidé : ${(e as ApiError).problems?.[0] ?? (e as Error).message}`);
+    }
   }
   async removed(label: string) {
     const id = this.detail()?.id;
@@ -489,8 +518,9 @@ export class ProcessLanesPage {
     if (e.key.startsWith('Arrow')) { const to = arrowCell(n, c, e.key); if (to) { e.preventDefault(); this.select(to); } return; }
     if (e.key === 'Tab') { const to = nextCell(n, c, e.shiftKey ? -1 : 1); if (to) { e.preventDefault(); this.select(to); } return; }
     if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); this.openAt(c.index, c.field); return; }
-    // E3 (maquette §7) : Suppr retire l'étape de la case sélectionnée, après le tiroir des dépendances ; jamais pendant la saisie.
-    if (e.key === 'Delete') { e.preventDefault(); this.askRemove(x.stepId); return; }
+    // E3 (maquette §7 ; Camille et Haussman) : Suppr vide une case Acteurs, Outils ou Flux ; sur la case de l'étape (nom,
+    // tâches), il ouvre le tiroir de retrait. Jamais pendant la saisie.
+    if (e.key === 'Delete') { e.preventDefault(); if (EMPTIABLE.includes(c.field)) this.emptyCell(c.index, c.field); else this.askRemove(x.stepId); return; }
     if (typingKey(e)) { e.preventDefault(); this.openAt(c.index, c.field, e.key); }
   }
 

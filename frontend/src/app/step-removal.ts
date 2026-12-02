@@ -20,9 +20,11 @@ import { type RemovalResult, removalReady, removalTitle } from './step-form';
       } @else {
         @if (r.effects.length) { <ul class="sr-effects">@for (e of r.effects; track e) { <li>{{ e }}</li> }</ul> }
         @if (r.question) {
-          <fieldset class="sd-f sd-rupture"><legend>{{ r.question }}</legend>
+          <fieldset class="sd-f sd-rupture"><legend><span class="sr-bolt" aria-hidden="true">↯</span> {{ r.question }}</legend>
             @for (o of r.options; track o.value) {
               <label><input type="radio" name="sr-rupture" [value]="o.value" [checked]="answer() === o.value" (change)="answer.set(o.value)" /> {{ o.label }}</label>
+              <!-- Camille (rendu d'E3) : le titre de la rupture gardée ne change pas, dit en gris. -->
+              @if (o.hint) { <p class="sr-hint">{{ o.hint }}</p> }
             }
           </fieldset>
         }
@@ -48,7 +50,10 @@ import { type RemovalResult, removalReady, removalTitle } from './step-form';
     .sr-effects { margin: 0 0 10px; padding-left: 1.2em; }
     .sr-effects li { margin: 3px 0; }
     .sd-rupture { margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
-    .sd-rupture legend { color: var(--bad); font-weight: 700; padding: 0 4px; }
+    /* T2 (Camille) : la question en couleur neutre, la rupture marquée par ↯ (R7 : le rouge n'accuse pas). */
+    .sd-rupture legend { color: var(--ink); font-weight: 700; padding: 0 4px; }
+    .sr-bolt { color: var(--bad); }
+    .sr-hint { margin: -2px 0 6px 24px; color: var(--muted); font-size: 13px; }
     .sd-rupture label { display: flex; gap: 6px; align-items: baseline; margin: 4px 0; }
     .sr-note { margin: 0 0 10px; color: var(--muted); }
     .sd-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

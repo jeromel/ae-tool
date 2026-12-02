@@ -82,6 +82,20 @@ export function actorsText(items: StepItem[]): string {
 }
 
 /** Étiquette d'une rupture : « Rupture n°1 », puis son nom « de → vers ». */
+/**
+ * T1 (Camille, rendu d'E3) : rang de l'étiquette de chaque rupture, 0 ou 1. Une étiquette couvre deux colonnes, centrée sur
+ * son passage : deux ruptures sur des passages voisins se chevauchent. La seconde descend alors d'une ligne (rangs alternés),
+ * et son trait s'allonge jusqu'à elle. Le texte n'est jamais raccourci.
+ */
+export function cutRanks(steps: { rupture?: unknown | null }[]): number[] {
+  const ranks: number[] = [];
+  steps.forEach((s, i) => {
+    const prev = i > 0 && steps[i - 1].rupture ? ranks[i - 1] : 1;
+    ranks.push(s.rupture && prev === 0 ? 1 : 0);
+  });
+  return ranks;
+}
+
 export function ruptureLabel(p: Passage): { title: string; name: string } {
   // Fidélité à l'image : « potentielle » compte devant un métier, il ne l'accuse pas.
   return { title: p.number ? `Rupture potentielle n°${p.number}` : 'Rupture potentielle', name: p.rupture ?? '' };

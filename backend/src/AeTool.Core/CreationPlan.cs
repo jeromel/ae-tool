@@ -52,7 +52,8 @@ public sealed class RemovalInput
     public string? Rupture { get; set; }
 }
 
-public sealed record RemovalOption(string Value, string Label);
+/// <summary>Une réponse ; <c>Hint</c>, ligne grise dessous (Camille, rendu d'E3).</summary>
+public sealed record RemovalOption(string Value, string Label, string? Hint = null);
 
 /// <summary>Ce que le retrait fera, dit avant (<c>Effects</c>), et la question de la rupture, sans réponse d'avance.</summary>
 public sealed record RemovalResult(string? StepName, int? Number, List<string> Effects, string? Question, List<RemovalOption> Options, List<string> Problems, bool Applied, bool Shared)
@@ -394,6 +395,7 @@ public sealed class CreationPlan
         if (Rupture(inLink) is not null) ruptures.Add(("entree", inLink!, Named(i - 1, inLink!)));
         if (Rupture(outLink) is not null) ruptures.Add(("sortie", outLink!, Named(i, outLink!)));
         var movable = rejoin && Rupture(direct) is null;
+        string TitleKept(Relationship r) => $"Son titre « {Rupture(r)} » ne change pas : vous pourrez le modifier dans le texte des ruptures.";
         string? question = null;
         var options = new List<RemovalOption>();
         if (ruptures.Count > 0 && !movable)
@@ -402,14 +404,14 @@ public sealed class CreationPlan
         else if (ruptures.Count == 1)
         {
             question = $"La rupture {ruptures[0].Label} est sur un passage de l'étape. Où va-t-elle ?";
-            options.Add(new("garder", $"Sur le nouvel enchaînement {i} → {i + 2}"));
-            options.Add(new("retirer", "Elle est retirée"));
+            options.Add(new("garder", $"Sur le nouvel enchaînement {i} → {i + 2}", TitleKept(ruptures[0].Link)));
+            options.Add(new("retirer", "Retirer aussi la rupture"));
         }
         else if (ruptures.Count == 2)
         {
             question = $"Les ruptures {ruptures[0].Label} et {ruptures[1].Label} sont sur les passages de l'étape ; le nouvel enchaînement {i} → {i + 2} n'en porte qu'une. Laquelle garder ?";
-            options.Add(new("entree", $"Garder {ruptures[0].Label}"));
-            options.Add(new("sortie", $"Garder {ruptures[1].Label}"));
+            options.Add(new("entree", $"Garder {ruptures[0].Label}", TitleKept(ruptures[0].Link)));
+            options.Add(new("sortie", $"Garder {ruptures[1].Label}", TitleKept(ruptures[1].Link)));
             options.Add(new("retirer", "Retirer les deux"));
         }
 
@@ -477,8 +479,12 @@ public sealed class CreationPlan
                 outLink!.Archived = true;
                 var target = direct ?? Link("Triggering", prev!, next!);
                 if (keep is not null)
-                    foreach (var p in keep.Properties.Where(p => p.Key.StartsWith(StepGrid.RuptureProperty)))
+                    // Revue de Colbert : remplacer, jamais ajouter (une sous-propriété rupture* déjà là serait en double, et lue l'ancienne).
+                    foreach (var p in keep.Properties.Where(p => p.Key.StartsWith(StepGrid.RuptureProperty)).ToList())
+                    {
+                        target.Properties.RemoveAll(x => x.Key == p.Key);
                         target.Properties.Add(new PropertyValue { Key = p.Key, Value = p.Value });
+                    }
             }
         }
         else

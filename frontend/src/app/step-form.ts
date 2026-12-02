@@ -236,7 +236,7 @@ export function typingKey(e: { key: string; ctrlKey?: boolean; altKey?: boolean;
 
 // ---------------------------------------------------------------------------------------- EV-18 E3 : retirer une étape
 
-export interface RemovalOption { value: string; label: string; }
+export interface RemovalOption { value: string; label: string; hint?: string | null; }
 export interface RemovalResult {
   stepName: string | null; number: number | null; effects: string[]; question: string | null; options: RemovalOption[];
   problems: string[]; applied: boolean; shared: boolean;
@@ -252,3 +252,12 @@ export function removalReady(r: Pick<RemovalResult, 'question' | 'options' | 'pr
   if (r.problems.length) return false;
   return !r.question || r.options.some((o) => o.value === answer);
 }
+
+/**
+ * Suppr (Camille et Haussman, rendu d'E3) : sur une case Acteurs, Outils, Lu ou Écrit, il vide la case (les liens de l'étape
+ * sont archivés, les objets restent) ; sur la case de l'étape (nom, tâches), il ouvre le retrait de l'étape.
+ */
+export const EMPTIABLE: CellField[] = ['roles', 'tools', 'reads', 'writes'];
+const EMPTIED: Partial<Record<CellField, string>> = { roles: 'acteurs', tools: 'outils', reads: 'données lues', writes: 'données écrites' };
+/** « Vidé : outils de l'étape 6 ». */
+export function emptiedNote(field: CellField, number: number): string { return `Vidé : ${EMPTIED[field] ?? field} de l'étape ${number}`; }

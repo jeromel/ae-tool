@@ -32,6 +32,13 @@ public static class CreationPlanTests
         _ => c.Layers[StepGrid.Data].Select(i => i.Id),
     }).ToHashSet();
 
+    private static Relationship Link(Repository repo, string typeKey, string source, string target)
+    {
+        var r = new Relationship { Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = typeKey, SourceId = source, TargetId = target };
+        repo.Relationships[r.Id] = r;
+        return r;
+    }
+
     public static void Run()
     {
         Test("plan : sur un référentiel vide, créer un processus puis deux étapes ; reconnaissance à la seconde", () =>
@@ -295,6 +302,8 @@ public static class CreationPlanTests
             Equal(j + 1, sim.Number, "numéro de l'étape");
             True(sim.Question?.Contains($"n°{before[j - 1].Next!.Number} « {before[j - 1].Next!.Rupture} »") == true, $"la question nomme la rupture : {sim.Question}");
             Equal("garder,retirer", string.Join(",", sim.Options.Select(o => o.Value)), "deux réponses, aucune d'avance");
+            Equal("Retirer aussi la rupture", sim.Options[1].Label, "T3 (Camille)");
+            Equal($"Son titre « {before[j - 1].Next!.Rupture} » ne change pas : vous pourrez le modifier dans le texte des ruptures.", sim.Options[0].Hint, "ligne grise (Camille)");
             True(sim.Effects.Any(e => e.Contains("au référentiel : seuls leurs liens avec l'étape sont archivés")), "acteurs et outils : dit avant");
             Equal(false, plan.Remove(input, apply: true).Applied, "sans réponse, rien n'est écrit");
             Equal(before.Count, Leaves(repo, dict.Id).Count, "le DICT est intact");
@@ -373,6 +382,17 @@ public static class CreationPlanTests
             True(Leaves(repo, q).Any(c => c.Id == f && c.Layers[StepGrid.Who].Any(w => w.Name == "Agent")), "F reste dans Q, avec son acteur");
 
             Equal("Étape introuvable dans ce processus.", plan.Remove(new RemovalInput { ProcessId = p, StepId = f }, apply: false).Problems.Single(), "hors du processus");
+
+            // Revue de Colbert : un enchaînement direct existant reçoit la rupture gardée en remplaçant ses propriétés rupture*, sans double.
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "G" } });
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "H" } });
+            var direct = Link(repo, Seq("D", "G").TypeKey, Id("D"), Id("H"));
+            direct.Properties.Add(new PropertyValue { Key = StepGrid.RuptureReasonProperty, Value = "ancienne raison" });
+            var kept = Seq("D", "G");
+            Cut(kept, "Avant G");
+            kept.Properties.Add(new PropertyValue { Key = StepGrid.RuptureReasonProperty, Value = "raison gardée" });
+            True(plan.Remove(new RemovalInput { ProcessId = p, StepId = Id("G"), Rupture = "garder" }, apply: true).Applied, "G retirée");
+            Equal("Avant G|raison gardée", string.Join("|", direct.Properties.Select(x => x.Value)), "remplacée, une seule raison");
         });
     }
 }
