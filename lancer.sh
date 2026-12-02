@@ -23,6 +23,7 @@ empreinte="$("$root/build.sh" --empreinte)"
 temoin="$root/backend/src/AeTool.Api/wwwroot/version.txt"
 if [ "${CONSTRUIRE:-0}" = "1" ] || [ ! -f "$temoin" ] || [ "$(cat "$temoin")" != "$version $empreinte" ]; then "$root/build.sh"; fi
 
+# Décision 020 : hors développement, l'outil n'écoute en HTTP que sur autorisation explicite, et sur ce poste seulement.
 echo "Données : $donnees"
 echo "Adresse : http://localhost:$port  (Ctrl+C pour arrêter)"
-exec dotnet run -c Release --project "$root/backend/src/AeTool.Api" -- --urls "http://localhost:$port" --DataPath "$fichier"
+exec dotnet run -c Release --project "$root/backend/src/AeTool.Api" -- --urls "http://localhost:$port" --DataPath "$fichier" --Http:Autoriser=true

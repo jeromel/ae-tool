@@ -12,6 +12,65 @@ namespace AeTool.Api;
 public static class Hosting
 {
     private const string TrustedProxies = "Proxy:Trusted";
+    /// <summary>Décision 020 : HTTP permis sur la boucle locale seulement, par ce réglage explicite (lancer.sh, lancer.ps1).</summary>
+    public const string AllowHttpKey = "Http:Autoriser";
+    public const string HttpsOnly = "L'outil n'est servi qu'en HTTPS : le mandataire doit transmettre la requête d'origine en HTTPS (X-Forwarded-Proto).";
+
+    /// <summary>HTTP accepté : en Development, ou par <c>Http:Autoriser = true</c>. Les cookies suivent alors la requête ; sinon, toujours « Secure ».</summary>
+    public static bool HttpAllowed(IConfiguration configuration, IHostEnvironment environment) =>
+        environment.IsDevelopment() || ParseAllowHttp(configuration);
+
+    private static bool ParseAllowHttp(IConfiguration configuration) => (configuration[AllowHttpKey] ?? "false").Trim().ToLowerInvariant() switch
+    {
+        "true" => true,
+        "false" or "" => false,
+        var v => throw new InvalidOperationException($"{AllowHttpKey} « {v} » : valeurs acceptées « true » et « false »."),
+    };
+
+    /// <summary>
+    /// Adresses d'écoute annoncées par la configuration (« urls », « http_ports », « https_ports », points d'écoute
+    /// Kestrel), ou celle de Kestrel par défaut. Sous IIS, sans objet : IIS porte les liaisons.
+    /// </summary>
+    public static List<string> ListenUrls(IConfiguration configuration)
+    {
+        var urls = (configuration["urls"] ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        urls.AddRange(configuration.GetSection("Kestrel:Endpoints").GetChildren().Select(e => e["Url"]).Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u!.Trim()));
+        foreach (var (key, scheme) in new[] { ("http_ports", "http"), ("https_ports", "https") })
+            urls.AddRange((configuration[key] ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(p => $"{scheme}://*:{p}"));
+        return urls.Count > 0 ? urls : new List<string> { "http://localhost:5000" };
+    }
+
+    /// <summary>
+    /// Décision 020, points 1 et 3 : hors Development, une écoute en HTTP n'est acceptée que derrière un mandataire déclaré,
+    /// ou sur la boucle locale avec <c>Http:Autoriser = true</c>. Sous IIS, les liaisons d'IIS font foi (HTTPS exigé par la
+    /// procédure d'installation). Renvoie le problème à dire, ou null.
+    /// </summary>
+    public static string? StartupProblem(bool development, IReadOnlyList<string> urls, bool allowHttp, bool behindProxy, bool underIis)
+    {
+        if (development || underIis || behindProxy) return null;
+        var plain = urls.Where(u => u.StartsWith("http://", StringComparison.OrdinalIgnoreCase)).ToList();
+        var network = plain.Where(IsPlainHttpOnNetwork).ToList();
+        if (network.Count > 0)
+            return $"Écoute en HTTP sur le réseau refusée ({string.Join(", ", network)}) : mots de passe et sessions y circuleraient en clair. "
+                + "Placez l'outil derrière un mandataire HTTPS et déclarez-le (Proxy:Trusted), ou servez-le en HTTPS (voir docs/installation.md). "
+                + $"{AllowHttpKey} ne vaut que pour la boucle locale.";
+        if (plain.Count > 0 && !allowHttp)
+            return $"Écoute en HTTP refusée ({string.Join(", ", plain)}) hors développement. Sur ce poste seul, réglez {AllowHttpKey}=true "
+                + "(lancer.sh et lancer.ps1 le font) ; derrière un mandataire, déclarez-le (Proxy:Trusted).";
+        return null;
+    }
+
+    /// <summary>Lancé dans IIS (en processus ou hors processus) : le module ASP.NET Core pose ces variables.</summary>
+    public static bool UnderIis() =>
+        new[] { "ASPNETCORE_IIS_PHYSICAL_PATH", "ASPNETCORE_TOKEN", "APP_POOL_ID" }.Any(v => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v)));
+
+    /// <summary>Contrôle de démarrage (décision 020) : lève une exception au message explicite si l'écoute n'est pas acceptable.</summary>
+    public static void CheckTransport(this WebApplicationBuilder builder)
+    {
+        var problem = StartupProblem(builder.Environment.IsDevelopment(), ListenUrls(builder.Configuration), ParseAllowHttp(builder.Configuration),
+            ProxyAddresses(builder.Configuration).Count > 0, UnderIis());
+        if (problem is not null) throw new InvalidOperationException(problem);
+    }
 
     /// <summary>Préfixe des variables d'environnement propres à l'outil.</summary>
     public const string EnvironmentPrefix = "AETOOL_";
@@ -52,7 +111,23 @@ public static class Hosting
     public static void UseHosting(this WebApplication app, DataPaths paths)
     {
         var behindProxy = ProxyAddresses(app.Configuration).Count > 0;
-        if (behindProxy) app.UseForwardedHeaders();
+        if (behindProxy)
+        {
+            app.UseForwardedHeaders();
+            // Décision 020, point 5 : derrière un mandataire, la requête d'origine doit être en HTTPS. La sonde de
+            // disponibilité reste ouverte : la supervision l'appelle souvent en direct, et elle ne dit rien du contenu.
+            app.Use(async (context, next) =>
+            {
+                var path = context.Request.Path;
+                if (!context.Request.IsHttps && path.StartsWithSegments("/api") && !path.StartsWithSegments("/api/health"))
+                {
+                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    await context.Response.WriteAsJsonAsync(new { error = HttpsOnly });
+                    return;
+                }
+                await next();
+            });
+        }
         // L'en-tête HSTS n'est émis que sur une réponse HTTPS : sans effet sur un poste local en HTTP.
         if (!app.Environment.IsDevelopment()) app.UseHsts();
         app.Lifetime.ApplicationStarted.Register(() => Announce(app, paths, behindProxy));

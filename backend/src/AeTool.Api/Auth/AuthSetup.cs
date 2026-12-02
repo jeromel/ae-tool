@@ -31,6 +31,8 @@ public static class AuthSetup
         // La configuration est validée d'abord : un mode inacceptable (ouvert hors développement, Entra incomplet) empêche de démarrer.
         var settings = AuthSettings.Load(builder.Configuration, builder.Environment.IsDevelopment());
         var services = builder.Services;
+        // Décision 020, point 2 : cookies toujours « Secure », sauf HTTP autorisé (poste local, développement).
+        var cookies = Hosting.HttpAllowed(builder.Configuration, builder.Environment) ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         services.AddSingleton(settings);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IUserStore>(new JsonUserStore(paths.File("utilisateurs.json")));
@@ -48,10 +50,10 @@ public static class AuthSetup
             o.Cookie.Name = "ae.csrf";
             o.Cookie.HttpOnly = true;
             o.Cookie.SameSite = SameSiteMode.Strict;
-            o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            o.Cookie.SecurePolicy = cookies;
             o.SuppressXFrameOptionsHeader = true; // X-Frame-Options est posé par nos en-têtes de sécurité (DENY).
         });
-        AddAuthentication(services, settings);
+        AddAuthentication(services, settings, cookies);
         AddRateLimit(services);
     }
 
@@ -99,7 +101,7 @@ public static class AuthSetup
 
     // ---- Services ----------------------------------------------------------------------------------------------------
 
-    private static void AddAuthentication(IServiceCollection services, AuthSettings settings)
+    private static void AddAuthentication(IServiceCollection services, AuthSettings settings, CookieSecurePolicy cookies)
     {
         var auth = services.AddAuthentication(CookieScheme);
         auth.AddCookie(CookieScheme, o =>
@@ -107,7 +109,7 @@ public static class AuthSetup
             o.Cookie.Name = CookieName;
             o.Cookie.HttpOnly = true;
             o.Cookie.SameSite = SameSiteMode.Strict;
-            o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            o.Cookie.SecurePolicy = cookies;
             o.ExpireTimeSpan = TimeSpan.FromHours(8);
             o.SlidingExpiration = true;
             // L'API ne redirige jamais : 401 (non connecté) ou 403 (rôle insuffisant) en JSON.

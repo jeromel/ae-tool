@@ -110,12 +110,21 @@ La ligne de commande l'emporte. Préférer les variables d'environnement : une m
 | `Auth:Entra:CreationAutomatique` | `false` | `false` : **mode strict**, seules les personnes dont un administrateur a préparé le compte entrent ; `true` : toute personne du locataire reçoit un compte au rôle `DefaultRole` (le démarrage avertit) |
 | `Auth:Entra:DefaultRole` | `lecteur` | rôle des comptes créés automatiquement (seulement avec `CreationAutomatique=true`) |
 | `Proxy:Trusted:0`, `:1`… | aucun | adresses IP des mandataires inverses dont les en-têtes `X-Forwarded-*` sont crus |
+| `Http:Autoriser` | `false` | `true` : accepte une écoute en HTTP **sur ce poste seulement** (`localhost`, `127.0.0.1`) ; `lancer.sh` et `lancer.ps1` le passent. Sans objet sur un serveur (décision 020) |
 | `Storage:BackupsToKeep` | 40 | sauvegardes manuelles et d'avant opération conservées |
 | `Storage:DailyBackupsToKeep` | 30 | sauvegardes quotidiennes conservées |
 | `urls` | `http://localhost:5000` | adresse d'écoute de Kestrel (sans objet sous IIS) |
 
-Au démarrage, l'outil journalise sa version et son dossier de données, et **avertit** dans deux cas : le dossier de
-données est dans le dossier du programme ; l'écoute est en HTTP sur une adresse du réseau sans mandataire déclaré.
+Au démarrage, l'outil journalise sa version et son dossier de données, et **avertit** si le dossier de données est dans
+le dossier du programme.
+
+**HTTPS obligatoire (décision 020)**. Hors environnement de développement, l'outil **refuse de démarrer** s'il écoute en
+HTTP, sauf dans deux cas : un mandataire déclaré dans `Proxy:Trusted` (qui porte HTTPS), ou `Http:Autoriser=true` pour
+une écoute sur le poste lui-même (`localhost`). Une écoute en HTTP sur une adresse du réseau est refusée dans tous les
+cas. Les cookies de session sont toujours marqués « Secure », sauf avec `Http:Autoriser=true`. Derrière un mandataire
+déclaré, une requête d'origine en `http` (`X-Forwarded-Proto: http`) reçoit une erreur 400 sur `/api` (sauf la sonde
+`/api/health`). Sous IIS, les liaisons d'IIS font foi : la liaison **HTTPS** de l'étape 5 est indispensable, car sans
+elle la connexion ne tient pas (cookie « Secure »).
 
 ### HTTPS sans IIS ni mandataire
 

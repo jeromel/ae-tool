@@ -27,6 +27,7 @@ public static class AppHost
         builder.Services.AddSources(paths);
         builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 100 * 1024 * 1024);
         builder.AddProxySupport();
+        builder.CheckTransport();
 
         var app = builder.Build();
         // En premier : le reste de la chaîne doit voir l'adresse et le protocole d'origine quand un mandataire est devant.

@@ -31,4 +31,4 @@ if ($Construire -or -not $aJour) { & "$root\build.ps1" }
 
 Write-Host "Données : $donnees"
 Write-Host "Adresse : http://localhost:$Port  (Ctrl+C pour arrêter)"
-dotnet run --project "$root\backend\src\AeTool.Api" -- --urls "http://localhost:$Port" --DataPath $fichier
+dotnet run --project "$root\backend\src\AeTool.Api" -- --urls "http://localhost:$Port" --DataPath $fichier --Http:Autoriser=true

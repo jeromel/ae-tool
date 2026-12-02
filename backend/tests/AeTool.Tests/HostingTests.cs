@@ -2,6 +2,12 @@ using System.Net;
 using System.Text.Json;
 using AeTool.Api;
 using AeTool.Api.Auth;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using static AeTool.Tests.Harness;
 
 namespace AeTool.Tests;
@@ -78,6 +84,76 @@ public static class HostingTests
             {
                 var cookie = SessionCookieAfterSetup(proxied, forwardedProto: "https");
                 True(cookie.Contains("secure", StringComparison.OrdinalIgnoreCase), "protocole d'origine repris : " + cookie);
+            }
+        });
+
+        Test("SEC-01 point 6 : démarrage hors développement, HTTP réseau refusé, HTTP local seulement autorisé, mandataire déclaré ou IIS acceptés", () =>
+        {
+            string? P(string url, bool allow = false, bool proxy = false, bool iis = false, bool dev = false) => Hosting.StartupProblem(dev, new[] { url }, allow, proxy, iis);
+            True(P("http://0.0.0.0:5080")?.Contains("réseau") == true, "HTTP réseau refusé");
+            True(P("http://0.0.0.0:5080", allow: true)?.Contains("boucle locale") == true, "HTTP réseau refusé même autorisé");
+            True(P("http://localhost:5080")?.Contains("Http:Autoriser=true") == true, "HTTP local sans autorisation refusé");
+            Equal(null, P("http://localhost:5080", allow: true), "HTTP local autorisé");
+            Equal(null, P("http://127.0.0.1:5080", proxy: true), "derrière un mandataire déclaré");
+            Equal(null, P("https://0.0.0.0:5443"), "HTTPS");
+            Equal(null, P("http://0.0.0.0:5080", iis: true), "sous IIS, les liaisons d'IIS font foi");
+            Equal(null, P("http://0.0.0.0:5080", dev: true), "développement");
+            Equal("http://localhost:5000", Hosting.ListenUrls(new ConfigurationBuilder().Build()).Single(), "défaut de Kestrel");
+            var listed = Hosting.ListenUrls(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                { ["urls"] = "https://*:5443;http://localhost:5080", ["Kestrel:Endpoints:A:Url"] = "http://0.0.0.0:81", ["http_ports"] = "82" }).Build());
+            Equal("https://*:5443 | http://localhost:5080 | http://0.0.0.0:81 | http://*:82", string.Join(" | ", listed), "adresses lues");
+            // Par l'application elle-même :
+            var data = Path.Combine(Path.GetTempPath(), "ae-https-" + Guid.NewGuid().ToString("N"), "referentiel.json");
+            string Refused(params string[] args)
+            {
+                try { AppHost.Build(new[] { "--environment", "Production", "--DataPath", data }.Concat(args).ToArray()); }
+                catch (InvalidOperationException e) { return e.Message; }
+                throw new Exception("le démarrage aurait dû être refusé : " + string.Join(" ", args));
+            }
+            True(Refused("--urls", "http://0.0.0.0:5080").Contains("réseau"), "application : HTTP réseau");
+            True(Refused("--urls", "http://localhost:5080").Contains("Http:Autoriser"), "application : HTTP local sans autorisation");
+            True(Refused("--urls", "http://0.0.0.0:5080", "--Http:Autoriser=true").Contains("boucle locale"), "application : HTTP réseau autorisé");
+            True(Refused().Contains("localhost:5000"), "application : défaut de Kestrel, en HTTP");
+            True(Refused("--urls", "http://localhost:5080", "--Http:Autoriser=oui").Contains("« oui »"), "valeur inconnue");
+            AppHost.Build(new[] { "--environment", "Production", "--DataPath", data, "--urls", "http://localhost:5080", "--Http:Autoriser=true" });
+            AppHost.Build(new[] { "--environment", "Production", "--DataPath", data, "--urls", "http://127.0.0.1:5080", "--Proxy:Trusted:0=127.0.0.1" });
+        });
+
+        Test("SEC-01 point 6 : cookies « Secure » toujours en production, selon la requête avec l'autorisation ; mandataire en http refusé", () =>
+        {
+            CookieSecurePolicy Policy(ApiTests.Server s) => s.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(AuthSetup.CookieScheme).Cookie.SecurePolicy;
+            CookieSecurePolicy Csrf(ApiTests.Server s) => s.Services.GetRequiredService<IOptions<AntiforgeryOptions>>().Value.Cookie.SecurePolicy;
+            using (var production = new ApiTests.Server("--environment", "Production", "--Auth:Mode=local", "--Proxy:Trusted:0=127.0.0.1"))
+            {
+                Equal(CookieSecurePolicy.Always, Policy(production), "session, production");
+                Equal(CookieSecurePolicy.Always, Csrf(production), "protection CSRF, production");
+                var cookie = SessionCookieAfterSetup(production, forwardedProto: "https");
+                True(cookie.Contains("secure", StringComparison.OrdinalIgnoreCase), "cookie de session reçu « Secure » : " + cookie);
+                var http = new HttpRequestMessage(HttpMethod.Get, "/api/auth/session");
+                http.Headers.Add("X-Forwarded-Proto", "http");
+                var refused = production.Client.SendAsync(http).GetAwaiter().GetResult();
+                Equal(HttpStatusCode.BadRequest, refused.StatusCode, "requête d'origine en http refusée");
+                True(refused.Content.ReadAsStringAsync().GetAwaiter().GetResult().Contains("HTTPS"), "message");
+                var health = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+                Equal(HttpStatusCode.OK, production.Client.SendAsync(health).GetAwaiter().GetResult().StatusCode, "la sonde de disponibilité reste joignable en direct");
+            }
+            using (var local = new ApiTests.Server("--environment", "Production", "--Auth:Mode=local", "--Http:Autoriser=true"))
+            {
+                Equal(CookieSecurePolicy.SameAsRequest, Policy(local), "poste local autorisé : selon la requête");
+                var cookie = SessionCookieAfterSetup(local, forwardedProto: "https");
+                True(!cookie.Contains("secure", StringComparison.OrdinalIgnoreCase), "en HTTP local, pas « Secure » (sans quoi le navigateur ne le renverrait pas) : " + cookie);
+            }
+        });
+
+        Test("SEC-01 point 6 : lancer.sh et lancer.ps1 écoutent sur la boucle locale avec l'autorisation explicite", () =>
+        {
+            DirectoryInfo? d = new(AppContext.BaseDirectory);
+            while (d is not null && !File.Exists(Path.Combine(d.FullName, "lancer.sh"))) d = d.Parent;
+            if (d is null) { Console.WriteLine("        (scripts de lancement introuvables : contrôle ignoré)"); return; }
+            foreach (var script in new[] { "lancer.sh", "lancer.ps1" })
+            {
+                var text = File.ReadAllText(Path.Combine(d.FullName, script));
+                True(text.Contains("--urls \"http://localhost:") && text.Contains("--Http:Autoriser=true"), script);
             }
         });
 
