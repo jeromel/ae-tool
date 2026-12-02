@@ -100,16 +100,19 @@ public sealed class Workspace
 
     /// <summary>
     /// Lecture qui ignore l'état projeté demandé : la gestion des scénarios porte toujours sur l'existant. Elle ignore aussi
-    /// le périmètre de lecture : les routes qui l'emploient sont fermées au périmètre « métier » (<see cref="ScopeContext"/>).
+    /// le périmètre de lecture : SEC-01 point 9, elle est donc fermée à la source pendant une requête au périmètre « métier »
+    /// (<see cref="ScopeClosedException"/>, rendue en 403), quelle que soit la route qui l'appelle.
     /// </summary>
     public T ReadCurrent<T>(Func<Repository, Analyzer, T> query)
     {
+        ScopeClosedException.ThrowIfBusiness();
         lock (_gate) return query(_repo, _analyzer ??= new Analyzer(_repo));
     }
 
-    /// <summary>SI à une étape d'un scénario (calculé une fois par version du référentiel).</summary>
+    /// <summary>SI à une étape d'un scénario (calculé une fois par version du référentiel), non filtré : fermé au périmètre « métier ».</summary>
     public Projected Project(string scenarioId, string stepId)
     {
+        ScopeClosedException.ThrowIfBusiness();
         lock (_gate) return ProjectedState(scenarioId, stepId).Projected;
     }
 

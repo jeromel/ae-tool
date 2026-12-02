@@ -9,6 +9,15 @@ namespace AeTool.Api;
 /// au périmètre « métier », <see cref="Workspace.Read{T}"/> sert le référentiel sans l'infrastructure, et les routes qui
 /// ne passent pas par cette lecture filtrée sont fermées ici.
 /// </summary>
+/// <summary>
+/// SEC-01 point 9 : une lecture non filtrée demandée pendant une requête au périmètre « métier ». Le middleware la rend en
+/// 403, comme une route fermée : une route qui mêlerait lecture filtrée et non filtrée ne peut plus rien laisser sortir.
+/// </summary>
+public sealed class ScopeClosedException() : InvalidOperationException(ScopeContext.Closed)
+{
+    public static void ThrowIfBusiness() { if (ScopeContext.IsBusiness) throw new ScopeClosedException(); }
+}
+
 public static class ScopeContext
 {
     /// <summary>État de la requête en cours. Un objet, et non une valeur : la lecture filtrée le marque, et le middleware le voit.</summary>
@@ -70,7 +79,14 @@ public static class ScopeContext
                 await context.Response.WriteAsJsonAsync(new { error = Closed });
                 return;
             }
-            await next(context);
+            try { await next(context); }
+            catch (ScopeClosedException) when (!context.Response.HasStarted)
+            {
+                context.Response.Clear();
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(new { error = Closed });
+                return;
+            }
             var path = context.Request.Path.Value ?? "";
             if (request.Scope == ReadScope.Business && !request.Filtered && HttpMethods.IsGet(context.Request.Method)
                 && context.Response.StatusCode == StatusCodes.Status200OK && path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))

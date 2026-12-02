@@ -338,5 +338,76 @@ public static class ScopeTests
                 }
             Equal("", string.Join(" | ", differ), "réponses différentes");
         });
+
+        // ---- SEC-01, point 9 : fermer à la source ---------------------------------------------------------------------
+
+        var ws = server.Services.GetRequiredService<AeTool.Api.Workspace>();
+        Test("SEC-01 point 9 : une route qui mêlerait lecture filtrée et lecture de l'existant répond 403 au lecteur « métier », sans rien écrire", () =>
+        {
+            int Run(string scope, out string body)
+            {
+                var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                        new[] { new System.Security.Claims.Claim(AeTool.Api.Auth.AuthSetup.ReadScopeClaim, scope) }, "essai")),
+                    RequestServices = server.Services,
+                };
+                ctx.Request.Path = "/api/essai-melange"; ctx.Request.Method = "GET";
+                ctx.Response.Body = new MemoryStream();
+                AeTool.Api.ScopeContext.Middleware(ctx, c =>
+                {
+                    var filtered = ws.Read((r, _) => r.ActiveObjects.Count());
+                    var all = ws.ReadCurrent((r, _) => r.ActiveObjects.Count());
+                    return Microsoft.AspNetCore.Http.HttpResponseWritingExtensions.WriteAsync(c.Response, $"fuite : {filtered} / {all}");
+                }).GetAwaiter().GetResult();
+                ctx.Response.Body.Position = 0;
+                body = new StreamReader(ctx.Response.Body).ReadToEnd();
+                return ctx.Response.StatusCode;
+            }
+            Equal(403, Run(ReadScope.Business, out var closed), "périmètre « métier »");
+            True(closed.Contains(AeTool.Api.ScopeContext.Closed) && !closed.Contains("fuite"), "rien de lu ne sort : " + closed);
+            Equal(200, Run(ReadScope.All, out var open), "périmètre « tout »");
+            True(open.StartsWith("fuite : "), open);
+            // Hors requête, ou au périmètre « tout », la lecture de l'existant et la projection restent permises.
+            True(ws.ReadCurrent((r, _) => r.ActiveObjects.Count()) > 0, "hors requête");
+        });
+
+        Test("SEC-01 point 9 : la complétion du plan passe par la lecture filtrée ; un contributeur « métier » simule toujours ; le lecteur ne modifie pas (S6)", () =>
+        {
+            AeTool.Api.ScopeContext.Unfiltered.Clear();
+            foreach (var champ in new[] { "processus", "role", "outil", "lu", "capacite" })
+            {
+                var r = lea.Get($"/api/plan/completion?champ={champ}&q=");
+                Equal(HttpStatusCode.OK, r.StatusCode, "complétion " + champ);
+                var text = Text(r);
+                True(infra.All(i => !text.Contains(i)) && names.All(n => !text.Contains(n, StringComparison.OrdinalIgnoreCase)), "aucun objet d'infrastructure proposé : " + champ);
+            }
+            Equal(0, AeTool.Api.ScopeContext.Unfiltered.Count, "aucune lecture hors filtre : " + string.Join(", ", AeTool.Api.ScopeContext.Unfiltered.Keys));
+            var input = new { newProcessName = "Traiter une demande", step = new { name = "Recevoir", roles = new[] { "Accueil" } } };
+            Equal(HttpStatusCode.OK, cora.Post("/api/plan/simulation", input).StatusCode, "contributeur « métier » : simulation");
+            Equal(HttpStatusCode.Forbidden, lea.Post("/api/plan/simulation", input).StatusCode, "lecteur : simulation refusée");
+            Equal(HttpStatusCode.Forbidden, lea.Post("/api/plan/application", input).StatusCode, "lecteur : application refusée");
+            Equal(HttpStatusCode.Forbidden, lea.Post("/api/plan/annulation").StatusCode, "lecteur : annulation refusée");
+            Equal(HttpStatusCode.OK, lea.Get("/api/chaines?etat=scn-infra:e1").StatusCode, "l'état projeté reste lisible au lecteur « métier »");
+            Equal(HttpStatusCode.Forbidden, lea.Get("/api/trajectoires/etats").StatusCode, "trajectoires toujours fermées");
+        });
+
+        Test("SEC-01 point 9 : toute route ouverte au lecteur est une lecture balayée, ou figure dans la liste nommée", () =>
+        {
+            // Liste fermée : une route d'écriture nouvelle, ouverte au lecteur, fait échouer ce test jusqu'à ce qu'on l'y ajoute
+            // en connaissance de cause (elle ne lit pas le référentiel, ou elle passe par la lecture filtrée).
+            var namedWrites = new[]
+            {
+                "POST /api/auth/login", "POST /api/auth/setup", "POST /api/auth/logout", "POST /api/auth/password",
+            };
+            var all = OpenApiEndpoints.Routes(server.Services.GetRequiredService<EndpointDataSource>()).Select(r => (r.Method, r.Path)).Distinct().ToList();
+            string Concrete(string path) => System.Text.RegularExpressions.Regex.Replace(path, @"\{[^}]+\}", "x");
+            bool OpenToReader(string method, string path) => AeTool.Api.Auth.AccessRules.MinimumRole(method, Concrete(path)) is null or AeTool.Api.Auth.Roles.Reader;
+            var unswept = all.Where(r => OpenToReader(r.Method, r.Path))
+                .Where(r => !(r.Method == "GET" && (routes.Contains(r.Path) || r.Path.StartsWith("/api/auth/entra"))))
+                .Select(r => $"{r.Method} {r.Path}").Where(r => !namedWrites.Contains(r)).OrderBy(r => r).ToList();
+            Equal("", string.Join(", ", unswept), "routes ouvertes au lecteur, ni balayées ni nommées");
+            True(namedWrites.All(w => all.Any(r => $"{r.Method} {r.Path}" == w)), "chaque route nommée existe encore");
+        });
     }
 }

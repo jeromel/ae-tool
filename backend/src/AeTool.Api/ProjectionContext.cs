@@ -41,6 +41,7 @@ public static class ProjectionContext
         if (parts.Length != 2) { await Reply(context, StatusCodes.Status400BadRequest, "État demandé illisible."); return; }
         var ws = context.RequestServices.GetRequiredService<Workspace>();
         var role = context.User.FindFirstValue(ClaimTypes.Role);
+        // Ce middleware passe avant celui du périmètre : la lecture de l'existant ne sert ici qu'à dire oui ou non.
         var visible = ws.ReadCurrent((repo, _) =>
             repo.Scenarios.TryGetValue(parts[0], out var s) && s.Steps.Any(x => x.Id == parts[1])
             && (s.Status != ScenarioStatus.Draft || AeTool.Api.Auth.Roles.AtLeast(role, AeTool.Api.Auth.Roles.Contributor)));
