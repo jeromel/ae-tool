@@ -27,3 +27,4 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [020](020-https-obligatoire-http-sur-autorisation.md) | HTTPS obligatoire hors du poste ; HTTP local seulement sur autorisation explicite | Acceptée |
 | [021](021-publication-sur-outils-figes.md) | Publication sur outils figés, arrêtée par une faille élevée ; remplace un point de la 008 pour la publication | Acceptée |
 | [022](022-application-portable-windows.md) | Exécutable portable Windows en fichier unique : interface incorporée, rien d'extrait, 127.0.0.1, données à côté, clé USB, runtime téléchargé à la publication, sans signature | Proposée |
+| [023](023-points-d-acces-des-applications.md) | Points d'accès : interfaces applicatives pour les adresses, interfaces techniques pour les IP publiques (infrastructure) ; vues transverses fermées au périmètre « métier » | Proposée |
