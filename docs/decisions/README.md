@@ -22,3 +22,7 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [015](015-relation-revenue-d-archi.md) | Une relation revenue d'Archi devient une relation d'Archi ; nom et description au compte rendu du premier retour | Point 1 remplacé par la 017 |
 | [016](016-derogation-police-nunito.md) | Dérogation à la 006 : la police Nunito, un fichier OFL servi par l'outil, aucun appel externe | Acceptée |
 | [017](017-outil-maitre-transpositions.md) | L'outil est maître de son référentiel ; Archi devient une transposition parmi d'autres ; remplace la 001 et la 014 | Acceptée sur le principe |
+| [018](018-identite-entra-immuable-et-mode-strict.md) | Identité Entra ID par l'identifiant immuable dans un locataire fixé ; refus des personnes non habilitées par défaut | Proposée |
+| [019](019-destinations-des-sources-rest-fixees-par-le-serveur.md) | Sources REST : destinations fixées par le serveur, secret lié à sa destination, réponses bornées | Proposée |
+| [020](020-https-obligatoire-http-sur-autorisation.md) | HTTPS obligatoire hors du poste ; HTTP local seulement sur autorisation explicite | Proposée |
+| [021](021-publication-sur-outils-figes.md) | Publication sur outils figés, arrêtée par une faille élevée ; remplace un point de la 008 pour la publication | Proposée |

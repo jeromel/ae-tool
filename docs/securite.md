@@ -107,12 +107,29 @@ Il n'y a ni base SQL ni interpréteur de commandes : les injections correspondan
 | Journal modifiable par qui a la main sur le serveur | accepté | droits du dossier ; copie quotidienne hors du serveur |
 | Décompression sans plafond (draw.io, xlsx) : un fichier piégé de quelques Mo pouvait saturer la mémoire ; l'import draw.io est ouvert au contributeur | **corrigé en 0.15.4** | `DecompressionBudget` : 50 Mo décompressés par fichier, cumulés sur toutes ses parties (pages, fichiers du classeur) ; 7 tests sur fichiers piégés (`DecompressionTests`) ; vérifié le 26/11/2026 |
 | XML non compressé chargé en mémoire en entier (export Archi, dessin draw.io en clair) : jusqu'à 100 Mo reçus, plusieurs fois cette taille en mémoire | moyen, à mesurer | limite de 100 Mo par requête (`AppHost.cs`) ; mesurer la mémoire sur un fichier de 100 Mo avant ouverture hors de l'équipe d'architecture |
-| Mode Entra ID : toute personne du locataire qui se connecte reçoit un compte lecteur et voit tout le référentiel, OT compris | **élevé tant que le réglage n'est pas fait** | affectation des utilisateurs obligatoire sur l'application Entra ID, groupe nommé (décision 012) ; constaté le 26/11/2026 |
+| Mode Entra ID : toute personne du locataire qui se connecte reçoit un compte lecteur et voit tout le référentiel, OT compris | **élevé tant que le réglage n'est pas fait** | affectation des utilisateurs obligatoire sur l'application Entra ID, groupe nommé (décision 012) ; constaté le 26/11/2026  mode strict par défaut proposé (décision 018, SEC-01) |
 | Tout lecteur voit tout le référentiel, infrastructure et OT compris | élevé jusqu'à la livraison du périmètre « métier » | périmètre de lecture par compte, filtré par le serveur (décision 012) ; le cloisonnement entre métiers est différé |
 | Noms de serveurs montrés à un tiers (séance projetée, ligne Serveurs de `/processus/:id`, 0.15.43) : un nom de serveur suffit à orienter une reconnaissance | accepté par le PO le 28/11/2026 | l'API de l'écran ne sert que l'identifiant, le nom et l'application « via » (`StepGrid.ProcessServers`) : aucune version, vérifié le 28/11/2026 sur `45d3617`. Les versions logicielles restent sur la carte du serveur, **à un clic** : chaque nom est un lien vers `/objets/{id}`. Ne pas cliquer un serveur pendant une projection ; un lecteur « métier » ne reçoit pas la ligne (C9). Toute version ajoutée plus tard à cet écran ou à `/chaines` repasse par une décision de sécurité |
 | Code produit par une IA, jamais relu par un humain (ET-13) | élevé | revue humaine des lots 1 à 3 (authentification, entrées hostiles, stockage) avant toute ouverture |
 | Stockage par fichier, une seule instance | accepté pour le pilote | pas de haute disponibilité ; base SQL avant généralisation (décision 004) |
 | Chaîne de construction npm | faible | les paquets de construction ne sont pas livrés ; construire sur un poste maîtrisé, avec `npm ci` (versions figées par `package-lock.json`) |
+
+### Durcissement SEC-01 (revue indépendante, demande du PO du 02/12/2026)
+
+Constats faits sur la 0.15.49 (Colbert, 02/12/2026). **Aucun n'est corrigé à cette date.** Un constat ne passe à
+« corrigé » qu'avec la version, le test de non-régression qui le vérifie et la date de vérification.
+
+| # | Risque et cause | Niveau | Décision | État |
+|---|---|---|---|---|
+| 1 | SSRF : un profil REST peut viser toute adresse HTTPS, boucle locale, métadonnées d'hébergeur ou service interne compris ; un nom permis peut se résoudre vers une adresse interne (`RestSourceClient.Validate` ne contrôle que le schéma) | moyen (administrateur seulement) | 019 | ouvert |
+| 2 | Secret envoyé à une nouvelle destination : changer l'adresse d'une source garde le secret (`SourceStore.Put`, secret `null` = inchangé) | moyen | 019 | ouvert |
+| 3 | Réponse REST lue entière en mémoire, sans plafond, avec ou sans `Content-Length` (`GetPageAsync`) | moyen | 019 | ouvert |
+| 4 | Compte Entra reconnu par l'UPN, qui change et se réattribue : un UPN réattribué hérite du compte ; locataire non contrôlé (`common` accepté) | élevé en mode Entra | 018 | ouvert |
+| 5 | Toute personne du locataire reçoit un compte (`SignInEntra`) ; seule barrière : un réglage d'Entra ID que l'outil ne vérifie pas | élevé en mode Entra | 018 | ouvert |
+| 6 | Cookies `Secure` seulement si la requête arrive en HTTPS vue du processus (`SameAsRequest`) ; HTTP sur le réseau seulement averti | élevé si mal installé | 020 | ouvert |
+| 7 | XML reçu sans plafond de taille, de profondeur ni de nombre d'éléments (`SafeXml`) ; les parcours de dessins sont récursifs (`Model.Flatten`) : un dépassement de pile arrête le processus | moyen (import draw.io ouvert au contributeur) | pas d'ADR | ouvert |
+| 8 | Publication : seules les failles critiques des paquets livrés bloquent ; outils de construction non examinés ; SDK non figé (`rollForward = latestMajor`) | faible (0 faille mesurée le 02/12/2026) | 021 | ouvert |
+| 9 | Périmètre « métier » : le garde vérifie qu'une requête est passée **une fois** par la lecture filtrée, pas qu'elle n'a lu **que** par elle ; le balayage de test ne couvre que les GET | faible (balayage en place, routes d'écriture fermées au lecteur) | pas d'ADR | ouvert |
 
 ## 4. Avant la mise en service
 
@@ -129,3 +146,4 @@ Il n'y a ni base SQL ni interpréteur de commandes : les injections correspondan
 - [ ] Revue humaine faite (ET-13) sur l'authentification, la lecture des fichiers reçus et le stockage.
 - [ ] Avis du RSSI sur la sensibilité du référentiel et sur le compte de lecture de la CMDB, et confirmation du chiffrement : le chiffrement du volume suffit pour l'instant (arbitrage du 26/11/2026) ; un chiffrement des fichiers par l'outil serait une décision à part.
 - [ ] Mode Entra ID : affectation des utilisateurs obligatoire sur l'application, affectée à un groupe de personnes approuvées (décision 012).
+- [ ] SEC-01 : les neuf constats corrigés, chacun avec son test, sorties réelles dans la note de livraison.
