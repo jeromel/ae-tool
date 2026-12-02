@@ -8,7 +8,7 @@ Chaque mesure citée renvoie au code qui la porte et, quand il existe, au test q
 
 | Bien | Pourquoi il compte |
 |---|---|
-| Le référentiel | c'est la cartographie du SI, informatique et industriel : applications, flux, protocoles, serveurs, réseaux, zones. Entre de mauvaises mains, c'est un plan d'attaque. À traiter comme une information à diffusion restreinte. |
+| Le référentiel | c'est la cartographie du SI, informatique et industriel : applications, flux, protocoles, serveurs, réseaux, zones. Entre de mauvaises mains, c'est un plan d'attaque. **Classé en diffusion restreinte** (PO, 02/12/2026). Avec EV-20 (décision 023), il porte aussi la carte d'exposition : adresses publiques, IP, protocole. Les sauvegardes, les exports complets et le dossier de données de l'exécutable portable (décision 022) ont le même classement. |
 | Les comptes | un compte administrateur donne tout le référentiel et le droit de le modifier |
 | Les secrets des sources externes | le compte de lecture de la CMDB |
 | Le journal | il fonde la confiance dans le référentiel : qui a changé quoi |
@@ -99,7 +99,7 @@ Il n'y a ni base SQL ni interpréteur de commandes : les injections correspondan
 | Exposition en HTTP : mots de passe et sessions en clair | élevé si ignoré | **HTTPS obligatoire** hors du poste local ; l'outil avertit au démarrage s'il écoute en clair sur le réseau |
 | Pas de second facteur en mode `local` | moyen | préférer le mode `entra`, qui hérite de l'authentification forte de l'entreprise ; sinon réserver l'accès au réseau interne |
 | Mode `entra` jamais essayé sur un locataire réel | moyen | le valider en recette : connexion, rôle par défaut, administrateurs désignés, déconnexion |
-| Données au repos non chiffrées par l'outil | moyen | chiffrer le volume (BitLocker, LUKS) et limiter les droits du dossier de données au compte de service |
+| Données au repos non chiffrées par l'outil | moyen | chiffrer le volume (BitLocker, LUKS) et limiter les droits du dossier de données au compte de service ; exécutable portable sur clé USB : chiffrer la clé (BitLocker To Go), conseil de la documentation, non imposé par l'outil (PO, 02/12/2026). DPAPI ne chiffre que les clés, pas le référentiel |
 | Sauvegardes de l'outil sur le même disque que les données | moyen | sauvegarde quotidienne du dossier entier par l'infrastructure, hors du serveur |
 | Cadre .NET 8 non maintenu depuis le 10 novembre 2026 | moyen si utilisé | construire et héberger sur .NET 10 (décision 008) ; appliquer les correctifs mensuels du runtime |
 | Pas de test d'intrusion ni de revue externe du code | moyen | à prévoir avant d'ouvrir l'outil au-delà de l'équipe d'architecture |
@@ -147,4 +147,5 @@ Constats faits sur la 0.15.49 (Colbert, 02/12/2026). **Aucun n'est corrigé à c
 - [ ] Avis du RSSI sur la sensibilité du référentiel et sur le compte de lecture de la CMDB, et confirmation du chiffrement : le chiffrement du volume suffit pour l'instant (arbitrage du 26/11/2026) ; un chiffrement des fichiers par l'outil serait une décision à part.
 - [ ] Mode Entra ID : affectation des utilisateurs obligatoire sur l'application, affectée à un groupe de personnes approuvées (décision 012).
 - [x] SEC-01 : les neuf constats corrigés, chacun avec son test, sorties réelles dans la note de livraison (02/12/2026, livré en 0.15.50).
+- [ ] Exécutable portable (022) : clé USB chiffrée (BitLocker To Go) ; runtime embarqué republié à chaque correctif .NET (accepté par le PO le 02/12/2026) ; exe non signé accepté pour la première version.
 - [ ] SEC-01 : essais sous Windows (`publier.ps1`, `lancer.ps1`, IIS), sur un tenant Entra réel (S3) et contre la CMDB réelle.

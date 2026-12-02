@@ -1,8 +1,9 @@
 # 022 — Un exécutable portable Windows, en fichier unique, réservé au poste
 
-**État : Proposée** (02/12/2026, EV-19, demande du PO ; revue le même jour : le PO veut un seul `.exe`, pas un zip).
-Points soumis au PO : le téléchargement du runtime Windows depuis nuget.org à la publication (point 3), l'absence de
-signature (point 9) et la republication à chaque correctif .NET (Conséquences).
+**État : Acceptée, sauf le point 3** (ratifiée par le PO le 02/12/2026 ; proposée et revue le même jour, EV-19).
+Le PO accepte l'exe non signé pour cette version, la republication à chaque correctif .NET et le conseil BitLocker To
+Go. Il **refuse le téléchargement du runtime depuis nuget.org par la publication** (point 3) : la source du runtime
+attend sa réponse à la question posée le 02/12/2026 (dépôt local alimenté à la main). EV-19 ne démarre pas avant.
 
 ## Contexte
 

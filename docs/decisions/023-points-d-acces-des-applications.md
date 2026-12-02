@@ -1,6 +1,6 @@
 # 023 — Points d'accès des applications : interfaces applicatives pour les adresses, interfaces techniques pour les IP publiques
 
-**État : Proposée** (02/12/2026, EV-20, demande du PO).
+**État : Acceptée** (ratifiée par le PO le 02/12/2026 ; proposée le même jour, EV-20).
 
 ## Contexte
 
