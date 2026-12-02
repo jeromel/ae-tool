@@ -120,7 +120,7 @@ export class ProcessNewPage {
     try {
       if (this.list().trim()) {
         const r: { plan: PlanResult } = await this.api.post('/plan/collage/application', this.pasted());
-        this.router.navigate(['/processus', r.plan.processId, 'couloirs']);
+        this.router.navigate(['/processus', r.plan.processId, 'couloirs'], { queryParams: { modifier: 1 } });
         return;
       }
       const r: PlanResult = await this.api.post('/plan/application', this.body());

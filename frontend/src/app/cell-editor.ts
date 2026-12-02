@@ -1,0 +1,213 @@
+import { Component, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { Api, ApiError } from './api';
+import type { LaneColumn } from './lanes-reading';
+import {
+  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, stateMark,
+} from './step-form';
+
+/** Ce que la vue ouvre : une case d'une étape existante, ou le nom d'une étape à insérer (column null). */
+export interface CellTarget {
+  column: LaneColumn | null;
+  field: CellField;
+  number: number;
+  insert: { after: string; phase: string; rupture: string | null } | null;
+  /** Caractère tapé pour ouvrir la saisie (frappe directe) : il remplace le nom, ou commence une valeur. */
+  typed: string;
+}
+
+/** Résultat d'un enregistrement : l'étape (créée ou modifiée) et le déplacement demandé (Entrée 0, Tab 1, Maj+Tab -1). */
+export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean; summary: string; }
+
+/**
+ * Saisie dans la case (EV-18 « le mieux », E1 ; maquette de Camille §4 et §13). Un cadre d'au moins 240 px, posé par-dessus
+ * les voisines (la grille ne bouge pas) ; sous lui, les marques, les propositions, « Lequel ? » et, pour une étape insérée
+ * sur un passage qui porte une rupture, la question de la rupture. Entrée enregistre et garde la case ; Tab enregistre et
+ * passe à la suivante ; Échap annule. La case s'enregistre seule, par le plan de création (simulé, puis appliqué).
+ */
+@Component({
+  selector: 'app-cell-editor',
+  host: { class: 'ce no-print', role: 'dialog', '[attr.aria-label]': 'heading()' },
+  template: `
+    <p class="ce-head">{{ heading() }}</p>
+    @if (info().multi) {
+      <ul class="ce-values">
+        @for (v of values(); track v) {
+          @let m = markOf(v);
+          <li><b>{{ v }}</b><button type="button" class="ce-x" (click)="remove(v)" [attr.aria-label]="'Retirer ' + v">×</button>
+            @if (m.word) { <i class="chip" [class]="tone(m.tone)">{{ m.word }}</i> }</li>
+        }
+      </ul>
+      <input #box type="text" class="ce-input" [value]="text()" [attr.list]="'ce-c'" autocomplete="off" [attr.aria-label]="'Ajouter : ' + info().label"
+        [placeholder]="values().length ? 'Entrée ajoute, Tab passe' : info().label" (input)="typing($any($event.target).value)" (keydown)="key($event)" />
+      <datalist id="ce-c">@for (c of suggestions(); track c.id) { <option [value]="c.name">{{ c.typeLabel }}</option> }</datalist>
+    } @else if (target().field === 'tasks') {
+      <textarea #box class="ce-input" rows="4" [value]="text()" aria-label="Tâches, une par ligne" (input)="typing($any($event.target).value)" (keydown)="key($event)"></textarea>
+    } @else {
+      <input #box type="text" class="ce-input" [value]="text()" autocomplete="off" [attr.aria-label]="heading()" (input)="typing($any($event.target).value)" (keydown)="key($event)" />
+    }
+    @for (l of choose(); track l.key) {
+      <fieldset class="ce-choose"><legend>Plusieurs « {{ l.typed }} » : lequel ?</legend>
+        @for (c of l.candidates; track c.id) {
+          <label><input type="radio" [name]="'ce-' + l.key" [checked]="choices()[l.key] === c.id" (change)="pick(l.key, c.id)" /> {{ candidateLabel(c) }}</label>
+        }
+        <label><input type="radio" [name]="'ce-' + l.key" [checked]="choices()[l.key] === 'nouveau'" (change)="pick(l.key, 'nouveau')" /> Un nouveau « {{ l.typed }} »</label>
+      </fieldset>
+    }
+    @if (target().insert?.rupture; as r) {
+      <fieldset class="ce-choose"><legend>Le passage porte la rupture « {{ r }} » : où va-t-elle ?</legend>
+        <label><input type="radio" name="ce-rupture" [checked]="rupture() === 'avant'" (change)="setRupture('avant')" /> avant la nouvelle étape</label>
+        <label><input type="radio" name="ce-rupture" [checked]="rupture() === 'apres'" (change)="setRupture('apres')" /> après la nouvelle étape</label>
+      </fieldset>
+    }
+    <p class="ce-foot" aria-live="polite">
+      @if (saving()) { enregistrement… }
+      @else if (errors().length) { <span class="ce-bad">Pas enregistré : {{ errors().join(' ; ') }}</span> <button type="button" class="ce-retry" (click)="save(0)">Réessayer</button> }
+      @else if (blocked()) { <span class="ce-warn">{{ blocked() }}</span> }
+      @else { Entrée enregistre · Tab case suivante · Échap annule }
+    </p>
+  `,
+})
+export class CellEditor {
+  private api = inject(Api);
+  private host = inject(ElementRef<HTMLElement>);
+  processId = input.required<string>();
+  target = input.required<CellTarget>();
+  saved = output<CellSaved>();
+  cancelled = output<void>();
+
+  info = computed(() => CELL_INFO[this.target().field]);
+  heading = computed(() => {
+    const t = this.target();
+    return t.column ? `Étape ${t.number} · ${t.column.name} · ${this.info().label}` : `Nouvelle étape ${t.number} · Nom`;
+  });
+  values = signal<string[]>([]);
+  text = signal('');
+  choices = signal<Record<string, string>>({});
+  rupture = signal<'' | 'avant' | 'apres'>('');
+  result = signal<PlanResult | null>(null);
+  errors = signal<string[]>([]);
+  saving = signal(false);
+  suggestions = signal<{ id: string; name: string; typeLabel: string }[]>([]);
+  private initial: string[] = [];
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private seq = 0;
+
+  candidateLabel = candidateLabel;
+  choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir' && l.field !== 'rupture'));
+  blocked = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (this.choose().some((l) => !this.choices()[l.key])) return 'Choisissez d\'abord lequel.';
+    if (this.target().insert?.rupture && !this.rupture()) return 'Dites où va la rupture.';
+    return r.problems.filter((p) => !p.startsWith('Nommez')).join(' ; ');
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      const t = this.target();
+      const multi = CELL_INFO[t.field].multi;
+      this.initial = t.column ? cellValues(t.column, t.field) : [];
+      if (multi) { this.values.set([...this.initial]); this.text.set(t.typed); }
+      else if (t.field === 'tasks') this.text.set(t.typed ? [...this.initial, t.typed].join('\n') : this.initial.join('\n'));
+      else this.text.set(t.typed || this.initial[0] || '');
+      const box = this.host.nativeElement.querySelector('.ce-input') as HTMLInputElement | HTMLTextAreaElement | null;
+      if (box) { box.value = this.text(); box.focus(); const n = box.value.length; box.setSelectionRange(t.typed ? n : 0, n); }
+      if (t.typed && multi) this.complete(t.typed);
+      this.simulate();
+    });
+  }
+
+  markOf(v: string) { const f = this.info().plan; return f ? stateMark(lineFor(this.result(), f, v)) : { word: '', tone: 'none' as const }; }
+  tone(t: string): string { return 'chip ' + ({ ok: 'ok', new: 'info', choose: 'warn', auto: '', none: '' } as Record<string, string>)[t]; }
+
+  /** Valeurs de la case telles qu'elles seraient enregistrées (la frappe en cours comprise). */
+  private current(): string[] {
+    if (this.info().multi) return this.text().trim() ? [...this.values(), this.text().trim()] : this.values();
+    if (this.target().field === 'tasks') return this.text().split('\n');
+    return [this.text()];
+  }
+  private changed(): boolean {
+    const norm = (xs: string[]) => xs.map((x) => x.trim()).filter((x) => x).join('\n');
+    return !this.target().column || norm(this.current()) !== norm(this.initial);
+  }
+  private body() {
+    const t = this.target();
+    const { form } = cellForm(t.column, t.field, this.current(), t.insert ? { after: t.insert.after, phase: t.insert.phase, ruptureGoes: this.rupture() } : null);
+    return planInput({ processId: this.processId() }, form, this.choices());
+  }
+
+  typing(v: string) { this.text.set(v); this.errors.set([]); if (this.info().multi) this.complete(v); this.simulate(); }
+  remove(v: string) { this.values.update((xs) => xs.filter((x) => x !== v)); this.simulate(); this.focus(); }
+  pick(key: string, id: string) { this.choices.update((c) => ({ ...c, [key]: id })); this.simulate(); }
+  setRupture(r: 'avant' | 'apres') { this.rupture.set(r); this.simulate(); }
+  private focus() { (this.host.nativeElement.querySelector('.ce-input') as HTMLElement | null)?.focus(); }
+
+  private add(): boolean {
+    const v = this.text().trim();
+    if (!v) return false;
+    if (!this.values().some((x) => x.toLowerCase() === v.toLowerCase())) this.values.update((xs) => [...xs, v]);
+    this.text.set('');
+    const box = this.host.nativeElement.querySelector('.ce-input') as HTMLInputElement | null;
+    if (box) box.value = '';
+    this.simulate();
+    return true;
+  }
+
+  key(e: KeyboardEvent) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.cancelled.emit(); return; }
+    if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); this.save(e.shiftKey ? -1 : 1); return; }
+    if (e.key !== 'Enter') return;
+    const tasks = this.target().field === 'tasks';
+    if (tasks && !(e.ctrlKey || e.metaKey)) return; // Entrée passe à la ligne ; Ctrl+Entrée enregistre.
+    e.preventDefault();
+    e.stopPropagation();
+    if (this.info().multi && this.add()) return; // Entrée ajoute la valeur tapée ; sur un champ vide, elle enregistre.
+    this.save(0);
+  }
+
+  complete(q: string) {
+    const f = this.info().plan;
+    if (!f || !q.trim()) return;
+    this.api.get(`/plan/completion?champ=${f}&q=${encodeURIComponent(q)}`).then((l) => this.suggestions.set(l)).catch(() => undefined);
+  }
+
+  private async run(): Promise<PlanResult | null> {
+    const n = ++this.seq;
+    let r: PlanResult = await this.api.post('/plan/simulation', this.body());
+    const t = this.target();
+    const known = t.column ? cellForm(t.column, t.field, []).known : {};
+    const auto = autoChoices(r, known, this.choices());
+    if (Object.keys(auto).length !== Object.keys(this.choices()).length) { this.choices.set(auto); r = await this.api.post('/plan/simulation', this.body()); }
+    if (n === this.seq) this.result.set(r);
+    return n === this.seq ? r : null;
+  }
+
+  private simulate() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { this.run().catch((e) => this.errors.set([(e as Error).message])); }, 200);
+  }
+
+  /** Enregistre la case, puis rend la main à la vue. Une case inchangée ne s'écrit pas (Tab qui parcourt la vue). */
+  async save(move: 0 | 1 | -1) {
+    if (this.saving()) return;
+    const t = this.target();
+    if (!t.column && !this.text().trim()) { this.cancelled.emit(); return; }
+    if (!this.changed()) { this.saved.emit({ stepId: t.column!.id, move, changed: false, summary: '' }); return; }
+    clearTimeout(this.timer);
+    this.saving.set(true);
+    this.errors.set([]);
+    try {
+      const r = await this.run();
+      if (!r || this.blocked()) return;
+      const applied: PlanResult = await this.api.post('/plan/application', this.body());
+      const what = t.column ? `${this.info().label.toLowerCase()} de l'étape ${t.number} modifié` : `étape « ${this.text().trim()} » ajoutée`;
+      this.saved.emit({ stepId: applied.stepId ?? t.column?.id ?? '', move, changed: true, summary: what });
+    } catch (e) {
+      this.errors.set(e instanceof ApiError && e.problems.length ? e.problems : [(e as Error).message]);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}
+
+export type { PlanLine };

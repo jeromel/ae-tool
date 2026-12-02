@@ -156,3 +156,80 @@ export function ruptureAt(steps: LaneStep[], after: string): string | null {
 export function candidateLabel(c: PlanCandidate): string {
   return c.where ? `${c.name} — ${c.where}` : c.name;
 }
+
+// ------------------------------------------------------------------------------------------------------------------------
+// Saisie dans la case (EV-18 « le mieux », incrément E1 ; maquette de Camille §4.1 à §4.4 et §13) : l'ordre des cases (Tab),
+// les valeurs qu'une case montre à la saisie, et le formulaire d'une seule case, construit sur le formulaire prérempli de
+// l'étape : le serveur reçoit l'étape entière, dont une case a changé. Enregistrer sans rien changer ne change rien.
+
+export type CellField = 'name' | ListField | 'tasks';
+
+/** Ordre de Tab dans une colonne : Nom → Acteurs → Outil → Lu → Écrit → Tâches, puis le Nom de la colonne suivante. */
+export const CELL_ORDER: CellField[] = ['name', 'roles', 'tools', 'reads', 'writes', 'tasks'];
+
+export const CELL_INFO: Record<CellField, { label: string; empty: string; plan: PlanField | null; multi: boolean }> = {
+  name: { label: 'Nom', empty: '+ nom', plan: null, multi: false },
+  roles: { label: 'Acteurs', empty: '+ acteur', plan: 'role', multi: true },
+  tools: { label: 'Outil', empty: '+ outil', plan: 'outil', multi: true },
+  reads: { label: 'Lu', empty: '+ lu', plan: 'lu', multi: true },
+  writes: { label: 'Écrit', empty: '+ écrit', plan: 'ecrit', multi: true },
+  tasks: { label: 'Tâches', empty: '+ tâche', plan: null, multi: false },
+};
+
+export interface Cell { index: number; field: CellField; }
+
+/** Case suivante (dir 1) ou précédente (dir -1) ; null au bout de la vue. */
+export function nextCell(count: number, c: Cell, dir: 1 | -1): Cell | null {
+  const k = CELL_ORDER.indexOf(c.field) + dir;
+  if (k >= 0 && k < CELL_ORDER.length) return { index: c.index, field: CELL_ORDER[k] };
+  const index = c.index + dir;
+  if (index < 0 || index >= count) return null;
+  return { index, field: dir === 1 ? CELL_ORDER[0] : CELL_ORDER[CELL_ORDER.length - 1] };
+}
+
+/** Case voisine aux flèches : gauche et droite changent de colonne, haut et bas de case. */
+export function arrowCell(count: number, c: Cell, key: string): Cell | null {
+  const k = CELL_ORDER.indexOf(c.field);
+  switch (key) {
+    case 'ArrowLeft': return c.index > 0 ? { ...c, index: c.index - 1 } : null;
+    case 'ArrowRight': return c.index < count - 1 ? { ...c, index: c.index + 1 } : null;
+    case 'ArrowUp': return k > 0 ? { ...c, field: CELL_ORDER[k - 1] } : null;
+    case 'ArrowDown': return k < CELL_ORDER.length - 1 ? { ...c, field: CELL_ORDER[k + 1] } : null;
+    default: return null;
+  }
+}
+
+/** Valeurs qu'une case montre à l'ouverture de la saisie (celles du formulaire prérempli : l'outil par son service). */
+export function cellValues(column: LaneColumn, field: CellField): string[] {
+  const f = prefill(column).form;
+  if (field === 'name') return [f.name];
+  if (field === 'tasks') return f.tasks ? f.tasks.split('\n') : [];
+  return f[field];
+}
+
+/**
+ * Formulaire envoyé au plan pour une case : l'étape préremplie, dont seule cette case change. Pour une étape nouvelle
+ * (column null), seul le nom existe, avec la position, la phase et la place de la rupture du passage.
+ */
+export function cellForm(column: LaneColumn | null, field: CellField, values: string[],
+  insert: { after: string; phase: string; ruptureGoes?: '' | 'avant' | 'apres' } | null = null): { form: StepForm; known: Known } {
+  if (!column) {
+    const form = { ...emptyForm(insert?.after ?? '', insert?.phase ?? ''), name: (values[0] ?? '').trim(), ruptureGoes: insert?.ruptureGoes ?? '' };
+    return { form, known: {} };
+  }
+  const base = prefill(column);
+  const clean = values.map((v) => v.trim()).filter((v) => v.length > 0);
+  const form: StepForm = { ...base.form };
+  if (field === 'name') form.name = clean[0] ?? '';
+  else if (field === 'tasks') form.tasks = clean.join('\n');
+  else form[field] = clean.filter((v, i) => clean.findIndex((w) => w.toLowerCase() === v.toLowerCase()) === i);
+  return { form, known: base.known };
+}
+
+/** La saisie part du bord droit de la case pour les trois dernières colonnes (elle ne sort pas de la grille). */
+export function anchorRight(index: number, count: number): boolean { return count > 3 && index >= count - 3; }
+
+/** Une touche qui ouvre la saisie en tapant directement : un caractère imprimable, sans Ctrl, Alt ni Méta. */
+export function typingKey(e: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }): boolean {
+  return e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && e.key !== ' ';
+}

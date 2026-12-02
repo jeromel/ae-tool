@@ -1,11 +1,12 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, readData, proposedCount, anyProposed, ruptureLabel, tools, whoCell } from '../lanes-reading';
 import { Picto } from '../picto';
 import { StepDrawer } from '../step-drawer';
-import { type Known, type StepForm, afterValue, emptyForm, phaseFor, prefill } from '../step-form';
+import { CellEditor, type CellSaved, type CellTarget } from '../cell-editor';
+import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey } from '../step-form';
 
 interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; relabels?: string[]; }
 
@@ -18,7 +19,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
  * Rien n'est fermé à la création depuis la vue (EV-14) : chaque cellule mène à l'objet qu'elle montre.
  */
 @Component({
-  imports: [RouterLink, Picto, StepDrawer],
+  imports: [RouterLink, Picto, StepDrawer, CellEditor],
   host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'escape()' },
   template: `
     @if (detail(); as d) {
@@ -49,7 +50,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       } @else if (layout(); as l) {
         <!-- P8 : la vue se resserre jusqu'au corps minimal lisible ; au-delà, elle défile, les noms des bandes restant fixes. -->
         <div class="ln-scroll" tabindex="0" role="region" [attr.aria-label]="'Couloirs du processus ' + d.name + ', défilement horizontal'">
-        <div class="ln-grid" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'">
+        <div class="ln-grid" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'" (keydown)="gridKey($event)">
           @if (l.phases.length) {
             <div class="ln-lab ln-lab-ph" style="grid-row: 1" aria-hidden="true"></div>
             @for (p of l.phases; track p.id) {
@@ -64,35 +65,50 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           @for (s of l.steps; track s.column.id; let i = $index, last = $last) {
             <!-- Lot 3 (forme de Camille, 01/12) : un clic sur une colonne la modifie ; un « + » entre deux colonnes insère. -->
             <div class="ln-step" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 2" [style.--trait]="trait(s.phase)" [style.--fond]="fond(s.phase)"
-              [class.editable]="editable()" [class.on]="editing() === s.column.id" [class.ln-proposed]="s.column.proposed" (click)="editable() && !$any($event.target).closest('a,button') && edit(s)">
+              [class.editable]="editable()" [class.on]="editing() === s.column.id" [class.ln-proposed]="s.column.proposed">
               @if (editable()) {
-                <button type="button" class="ln-plus before no-print" (click)="insertAt(i)" [attr.aria-label]="i === 0 ? 'Insérer une étape en tête' : 'Insérer une étape entre ' + (i) + ' et ' + (i + 1)">+</button>
-                @if (last) { <button type="button" class="ln-plus after no-print" (click)="insertAt(i + 1)" aria-label="Ajouter une étape à la fin">+</button> }
+                <button type="button" class="ln-plus before no-print" (click)="insertCell(i)" [attr.aria-label]="i === 0 ? 'Insérer une étape en tête' : 'Insérer une étape entre ' + (i) + ' et ' + (i + 1)">+</button>
+                @if (last) { <button type="button" class="ln-plus after no-print" (click)="insertCell(i + 1)" aria-label="Ajouter une étape à la fin">+</button> }
               }
-              @if (editable()) { <button type="button" class="ln-num" (click)="edit(s)" [attr.aria-label]="'Modifier l’étape ' + s.number">{{ s.number }}</button> }
+              <!-- E1 : le numéro ouvre « Tout modifier » (le formulaire de la tranche 1a, dans le tiroir). -->
+              @if (editable()) { <button type="button" class="ln-num" (click)="edit(s)" [attr.aria-label]="'Tout modifier l’étape ' + s.number" [title]="'Tout modifier l’étape ' + s.number">{{ s.number }}</button> }
               @else { <span class="ln-num">{{ s.number }}</span> }
               @if (s.column.icon) { <app-picto class="ln-icon" [name]="s.column.icon" /> }
-              <a class="ln-name" [routerLink]="['/objets', s.column.id]">{{ s.column.name }}</a>
-              @if (s.column.tasks?.length) { <ul class="ln-tasks">@for (t of s.column.tasks; track $index) { <li>{{ t }}</li> }</ul> }
+              <!-- E1 : en mode « Modifier », chaque case se sélectionne (clic), s'ouvre (double clic, F2, Entrée, frappe directe). -->
+              <a class="ln-name" [routerLink]="editable() ? null : ['/objets', s.column.id]" [attr.data-cell]="i + ':name'" [class.ln-sel]="isSel(i, 'name')"
+                [attr.tabindex]="editable() ? -1 : null" (click)="pick($event, i, 'name')" (dblclick)="openAt(i, 'name')">{{ s.column.name }}</a>
+              @if (s.column.tasks?.length) { <ul class="ln-tasks" [attr.data-cell]="i + ':tasks'" [class.ln-sel]="isSel(i, 'tasks')" [attr.tabindex]="editable() ? -1 : null"
+                (click)="pick($event, i, 'tasks')" (dblclick)="openAt(i, 'tasks')">@for (t of s.column.tasks; track $index) { <li>{{ t }}</li> }</ul> }
+              @else if (editable()) { <span class="ln-plus-cell" [attr.data-cell]="i + ':tasks'" [class.ln-sel]="isSel(i, 'tasks')" tabindex="-1" (click)="pick($event, i, 'tasks')" (dblclick)="openAt(i, 'tasks')">+ tâche</span> }
             </div>
             @let who = whoOf(s);
-            <div class="ln-cell" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 3" [class.empty]="who.empty" [class.ln-proposed]="anyProposed(who.actors)">
+            <div class="ln-cell" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 3" [class.empty]="who.empty" [class.ln-proposed]="anyProposed(who.actors)"
+              [attr.data-cell]="i + ':roles'" [class.ln-sel]="isSel(i, 'roles')" [attr.tabindex]="editable() ? -1 : null" (click)="pick($event, i, 'roles')" (dblclick)="openAt(i, 'roles')">
               @if (who.actors.length) { <app-picto class="ln-who-icon" name="personne" /> }
-              @for (w of who.actors; track w.id; let last = $last) { <span><a [routerLink]="['/objets', w.id]" [title]="w.name">{{ label(w) }}</a>@if (!last) { + }</span> }
+              @for (w of who.actors; track w.id; let last = $last) { <span><a [routerLink]="editable() ? null : ['/objets', w.id]" [title]="w.name">{{ label(w) }}</a>@if (!last) { + }</span> }
               @if (who.automatic) { <app-picto class="ln-who-icon auto" name="systeme" /><span class="ln-auto">{{ autoText(s.column.automaticLabel) }}</span> }
               <!-- Acteur non renseigné : case vide, comme sur l'image du PO (01/12) ; le lecteur d'écran l'entend quand même. -->
-              @if (who.empty) { <span class="ln-hidden">Acteur non renseigné</span> }
+              @if (who.empty) { @if (editable()) { <span class="ln-plus-cell">+ acteur</span> } @else { <span class="ln-hidden">Acteur non renseigné</span> } }
             </div>
             @let ts = toolsOf(s);
             <!-- Famille d'outil (décision de Colbert) : bureau ou mobile ; l'outil mobile se distingue, comme sur l'image. -->
-            <div class="ln-cell ln-tool" role="cell" [class.mobile]="ts.length && ts[0].family === 'mobile'" [style.grid-column]="s.number + 1" style="grid-row: 4" [class.empty]="!ts.length" [class.ln-proposed]="anyProposed(s.column.layers['applications'] ?? [])">
-              @for (t of ts; track t.name) { <app-picto class="ln-tool-icon" [name]="t.family === 'mobile' ? 'mobile' : 'ecran'" /><b>{{ t.name }}</b> } @empty { <span class="ln-gap">—</span> }
+            <div class="ln-cell ln-tool" role="cell" [class.mobile]="ts.length && ts[0].family === 'mobile'" [style.grid-column]="s.number + 1" style="grid-row: 4" [class.empty]="!ts.length" [class.ln-proposed]="anyProposed(s.column.layers['applications'] ?? [])"
+              [attr.data-cell]="i + ':tools'" [class.ln-sel]="isSel(i, 'tools')" [attr.tabindex]="editable() ? -1 : null" (click)="pick($event, i, 'tools')" (dblclick)="openAt(i, 'tools')">
+              @for (t of ts; track t.name) { <app-picto class="ln-tool-icon" [name]="t.family === 'mobile' ? 'mobile' : 'ecran'" /><b>{{ t.name }}</b> } @empty { @if (editable()) { <span class="ln-plus-cell">+ outil</span> } @else { <span class="ln-gap">—</span> } }
             </div>
             @let rd = readOf(s, i);
             <div class="ln-cell ln-flow" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 5" [class.empty]="!produced(s).length && !rd.length" [class.ln-proposed]="anyProposed(produced(s)) || anyProposed(rd)">
               <!-- Lot 3 (Colbert) : une donnée lue qui n'arrive pas par la flèche entrante, « lu : » ; la flèche garde l'écrit. -->
+              @if (editable()) {
+                <!-- E1 (Camille §13, 6) : en mode « Modifier », deux lignes, « lu » et « écrit », chacune sa case. -->
+                <span class="ln-sub" [attr.data-cell]="i + ':reads'" [class.ln-sel]="isSel(i, 'reads')" tabindex="-1" (click)="pick($event, i, 'reads')" (dblclick)="openAt(i, 'reads')">
+                  @for (x of readsOf(s); track x.id) { <span class="ln-read">lu : {{ label(x) }}</span> } @empty { <span class="ln-plus-cell">+ lu</span> }</span>
+                <span class="ln-sub" [attr.data-cell]="i + ':writes'" [class.ln-sel]="isSel(i, 'writes')" tabindex="-1" (click)="pick($event, i, 'writes')" (dblclick)="openAt(i, 'writes')">
+                  @for (x of produced(s); track x.id) { <span>{{ label(x) }}</span> } @empty { <span class="ln-plus-cell">+ écrit</span> }</span>
+              } @else {
               @for (x of rd; track x.id) { <span class="ln-read">lu : <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a></span> }
               @for (x of produced(s); track x.id) { <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a> } @empty { @if (!rd.length) { <span class="ln-gap">—</span> } }
+              }
             </div>
             @if (s.rupture; as r) {
               <!-- Le trait traverse toutes les bandes, jusqu'à l'éclair (fidélité à l'image). -->
@@ -101,6 +117,10 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
                 <span class="ln-bolt" aria-hidden="true"></span><b>{{ rupture(r).title }}</b><span>{{ rupture(r).name }}</span>
               </div>
             }
+          }
+          @if (cell(); as c) {
+            <app-cell-editor [processId]="d.id" [target]="c" [style.left.px]="pos().left" [style.top.px]="pos().top" [style.width.px]="pos().width"
+              (saved)="cellSaved($event)" (cancelled)="cellCancelled()" />
           }
         </div>
         </div>
@@ -262,8 +282,14 @@ export class ProcessLanesPage {
       this.drawer.set(null);
       this.editMode.set(false);
       // R10 : en arrivant de « Nouveau processus », le mode est ouvert et le tiroir attend l'étape 1.
-      const first = new URLSearchParams(location.search).get('premiere') === '1';
-      this.load(id).then(() => { if (first && this.editor() && !this.detail()?.hasSteps) { this.enter(); this.insertAt(0); } });
+      const q = new URLSearchParams(location.search);
+      const first = q.get('premiere') === '1';
+      // C1 (Camille, rendu 1b) : après un collage, la vue s'ouvre en mode « Modifier » : il reste à remplir les colonnes.
+      const modify = q.get('modifier') === '1';
+      this.load(id).then(() => {
+        if (first && this.editor() && !this.detail()?.hasSteps) { this.enter(); this.insertAt(0); }
+        else if (modify && this.editor()) { this.enter(); this.select({ index: 0, field: 'roles' }); }
+      });
     });
     this.api.get('/summary').then((x) => this.model.set(x?.modelName ?? '')).catch(() => undefined);
   }
@@ -279,13 +305,122 @@ export class ProcessLanesPage {
     this.drawer.set({ form: emptyForm(after, phaseFor(steps, this.layout()?.phases ?? [], after)), known: {} });
   }
 
-  edit(s: LaneStep) { this.drawer.set(prefill(s.column)); }
+  edit(s: LaneStep) { this.cell.set(null); this.drawer.set(prefill(s.column)); }
   close() { this.drawer.set(null); }
   enter() { this.editMode.set(true); }
   /** « Terminer » : tout est déjà enregistré ; le tiroir se ferme avec le mode. */
-  leave() { this.drawer.set(null); this.editMode.set(false); }
-  /** Échap : ferme d'abord le tiroir, puis le mode (EV-18 §1). */
-  escape() { if (this.drawer()) this.close(); else if (this.editMode()) this.leave(); }
+  leave() { this.drawer.set(null); this.cell.set(null); this.sel.set(null); this.editMode.set(false); }
+  /** Échap : la saisie d'une case l'arrête elle-même ; puis le tiroir, la sélection, enfin le mode (EV-18 §1). */
+  escape() {
+    if (this.cell()) this.cellCancelled();
+    else if (this.drawer()) this.close();
+    else if (this.sel()) this.sel.set(null);
+    else if (this.editMode()) this.leave();
+  }
+
+  // ---------------------------------------------------------------------------------------- E1 : saisie dans la case
+  /** Case sélectionnée (étape et champ) ; elle suit l'étape quand la vue se relit. */
+  sel = signal<{ stepId: string; field: CellField } | null>(null);
+  /** Case en saisie, et où poser le cadre (au moins 240 px, par-dessus les voisines ; la grille ne bouge pas). */
+  cell = signal<CellTarget | null>(null);
+  pos = signal({ left: 0, top: 0, width: 240 });
+  /** Dernière modification enregistrée (E2 : « Annuler : … »). */
+  lastChange = signal('');
+  private host = inject(ElementRef<HTMLElement>);
+
+  isSel(i: number, field: CellField): boolean {
+    const x = this.sel();
+    return !!x && x.field === field && this.realSteps()[i]?.column.id === x.stepId;
+  }
+  private indexOf(stepId: string): number { return this.realSteps().findIndex((s) => s.column.id === stepId); }
+  private el(i: number, field: CellField): HTMLElement | null { return this.host.nativeElement.querySelector(`[data-cell="${i}:${field}"]`); }
+
+  select(c: Cell | null) {
+    const s = c && this.realSteps()[c.index];
+    if (!c || !s) return;
+    this.sel.set({ stepId: s.column.id, field: c.field });
+    setTimeout(() => this.el(c.index, c.field)?.focus({ preventScroll: false }));
+  }
+
+  /** Clic : sélectionne la case (en mode « Modifier » seulement ; en lecture, les liens mènent aux fiches). */
+  pick(e: Event, i: number, field: CellField) {
+    if (!this.editable()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.select({ index: i, field });
+  }
+
+  openAt(i: number, field: CellField, typed = '') {
+    if (!this.editable()) return;
+    const s = this.realSteps()[i];
+    if (!s) return;
+    this.drawer.set(null);
+    this.sel.set({ stepId: s.column.id, field });
+    this.place(i, field);
+    this.cell.set({ column: s.column, field, number: s.number, insert: null, typed });
+  }
+
+  /** « + » avant l'étape d'indice i (n : à la fin) : le cadre du nom de l'étape nouvelle, posé à cet endroit. */
+  insertCell(i: number) {
+    const steps = this.realSteps();
+    if (!steps.length) { this.insertAt(0); return; }
+    const after = afterValue(steps, i);
+    this.drawer.set(null);
+    this.sel.set(null);
+    this.place(Math.min(i, steps.length - 1), 'name', i >= steps.length);
+    this.cell.set({ column: null, field: 'name', number: i + 1, typed: '',
+      insert: { after, phase: phaseFor(steps, this.layout()?.phases ?? [], after), rupture: ruptureAt(steps, after) } });
+  }
+
+  private place(i: number, field: CellField, end = false) {
+    const grid = this.host.nativeElement.querySelector('.ln-grid') as HTMLElement | null;
+    const target = this.el(i, field) ?? (this.host.nativeElement.querySelectorAll('.ln-step')[i] as HTMLElement | undefined) ?? null;
+    if (!grid || !target) return;
+    const g = grid.getBoundingClientRect();
+    const r = target.getBoundingClientRect();
+    const col = (this.host.nativeElement.querySelectorAll('.ln-step')[i] as HTMLElement).getBoundingClientRect();
+    const width = Math.max(240, col.width);
+    const right = end || anchorRight(i, this.realSteps().length);
+    this.pos.set({ left: (right ? col.right - width : col.left) - g.left, top: r.top - g.top, width });
+  }
+
+  /** Touches sur la grille, hors saisie : flèches, Tab, Entrée ou F2, frappe directe. */
+  gridKey(e: KeyboardEvent) {
+    const x = this.sel();
+    if (!this.editable() || !x || this.cell() || (e.target as HTMLElement).closest('app-cell-editor')) return;
+    const c: Cell = { index: this.indexOf(x.stepId), field: x.field };
+    if (c.index < 0) return;
+    const n = this.realSteps().length;
+    if (e.key.startsWith('Arrow')) { const to = arrowCell(n, c, e.key); if (to) { e.preventDefault(); this.select(to); } return; }
+    if (e.key === 'Tab') { const to = nextCell(n, c, e.shiftKey ? -1 : 1); if (to) { e.preventDefault(); this.select(to); } return; }
+    if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); this.openAt(c.index, c.field); return; }
+    if (typingKey(e)) { e.preventDefault(); this.openAt(c.index, c.field, e.key); }
+  }
+
+  cellCancelled() {
+    const x = this.sel();
+    this.cell.set(null);
+    if (x) this.select({ index: this.indexOf(x.stepId), field: x.field });
+  }
+
+  /** Case enregistrée : la vue se relit ; Entrée garde la case, Tab ouvre la suivante (au bout, une étape nouvelle). */
+  async cellSaved(r: CellSaved) {
+    const t = this.cell();
+    const id = this.detail()?.id;
+    if (!t || !id) return;
+    if (r.changed) { this.lastChange.set(r.summary); await this.load(id); }
+    this.cell.set(null);
+    const i = this.indexOf(r.stepId);
+    if (i < 0) return;
+    const field: CellField = t.column ? t.field : 'name';
+    if (r.move === 0) { this.select({ index: i, field }); return; }
+    const to = nextCell(this.realSteps().length, { index: i, field }, r.move);
+    if (to) { this.select(to); setTimeout(() => this.openAt(to.index, to.field)); }
+    else if (r.move === 1) setTimeout(() => this.insertCell(this.realSteps().length));
+    else this.select({ index: i, field });
+  }
+  readsOf(s: LaneStep) { return (s.column.layers['donnees'] ?? []).filter((d) => d.via === 'lu' || d.via === 'lu et écrit'); }
+  cellInfo = CELL_INFO;
 
   /** Enregistré : la vue se relit ; après un ajout, le tiroir se rouvre pour l'étape suivante, à la suite de la nouvelle. */
   async saved(stepId: string) {
