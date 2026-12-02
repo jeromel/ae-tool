@@ -21,6 +21,7 @@ public static class ArchimateExchange
         var report = new ImportReport { Source = "Archi (format d'échange ArchiMate)" };
         XDocument doc;
         try { doc = SafeXml.Load(xml); }
+        catch (Exception e) when (DecompressionBudget.IsLimit(e)) { report.Error("fichier-trop-grand", e.Message); return report; }
         catch (Exception e) { report.Error("xml-invalide", $"Fichier XML illisible : {e.Message}"); return report; }
 
         var model = doc.Root;

@@ -44,7 +44,7 @@ public static class TabularReader
         }
         catch (Exception e) when (e is InvalidDataException or System.Xml.XmlException or NullReferenceException or FormatException)
         {
-            error = "Classeur Excel illisible : le fichier est corrompu ou n'est pas un classeur .xlsx.";
+            error = DecompressionBudget.IsLimit(e) ? e.Message : "Classeur Excel illisible : le fichier est corrompu ou n'est pas un classeur .xlsx.";
         }
         return null;
     }

@@ -24,13 +24,19 @@ public sealed class DecompressionBudget
         _used += count;
         if (_used > Limit)
         {
-            var e = new InvalidDataException($"Fichier refusé : son contenu décompressé dépasse {Limit / (1024 * 1024)} Mo.");
-            e.Data[LimitMarker] = true;
-            throw e;
+            throw LimitError($"Fichier refusé : son contenu décompressé dépasse {Limit / (1024 * 1024)} Mo.");
         }
     }
 
     private const string LimitMarker = "ae.plafond-decompression";
+
+    /// <summary>Un refus de plafond (décompression, ou limites du XML : SEC-01 point 7), marqué comme tel.</summary>
+    public static InvalidDataException LimitError(string message)
+    {
+        var e = new InvalidDataException(message);
+        e.Data[LimitMarker] = true;
+        return e;
+    }
 
     /// <summary>Vrai pour un refus de plafond : distinct d'un fichier simplement corrompu, son message doit parvenir tel quel.</summary>
     public static bool IsLimit(Exception e) => e.Data.Contains(LimitMarker);

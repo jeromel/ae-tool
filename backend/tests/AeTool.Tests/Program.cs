@@ -25,6 +25,7 @@ UrbaTests.Run();
 ReconciliationTests.Run();
 TabularTests.Run();
 DecompressionTests.Run();
+XmlLimitsTests.Run();
 RestSourceClientTests.Run();
 SourcesApiTests.Run();
 HostingTests.Run();

@@ -105,6 +105,31 @@ public static class DrawioReader
 
     private static DrawioPage Model(XElement model, string id, string name)
     {
+        var page = Cells(model, id, name);
+        CheckNesting(page);
+        return page;
+    }
+
+    /// <summary>
+    /// SEC-01, point 7 : draw.io imbrique les formes par l'attribut « parent », pas par le XML. Une chaîne de parents
+    /// démesurée donnerait une vue aussi profonde, et le parcours récursif des nœuds déborderait la pile. Même limite
+    /// que pour le XML ; une boucle de parents est refusée aussi.
+    /// </summary>
+    private static void CheckNesting(DrawioPage page)
+    {
+        var parentOf = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var c in page.Cells) parentOf.TryAdd(c.Id, c.Parent);
+        foreach (var c in page.Cells)
+        {
+            var depth = 0;
+            for (var p = c.Parent; p is not null && parentOf.TryGetValue(p, out var next); p = next)
+                if (++depth > SafeXml.MaxDepth)
+                    throw SafeXml.Refusal($"Dessin refusé : la page « {page.Name} » imbrique des formes sur plus de {SafeXml.MaxDepth} niveaux, ou en boucle.");
+        }
+    }
+
+    private static DrawioPage Cells(XElement model, string id, string name)
+    {
         var page = new DrawioPage { Id = id, Name = name };
         var rootElement = model.Element("root");
         if (rootElement is null) return page;
