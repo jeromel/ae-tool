@@ -1,7 +1,7 @@
 # 022 — Une application portable Windows, autonome, réservée au poste
 
 **État : Proposée** (02/12/2026, EV-19, demande du PO). Points soumis au PO : le téléchargement du runtime Windows
-depuis nuget.org à la publication (point 3) et l'absence de signature (point 6).
+depuis nuget.org à la publication (point 3) et l'absence de signature (point 7).
 
 ## Contexte
 
@@ -28,7 +28,7 @@ depuis nuget.org à la publication (point 3) et l'absence de signature (point 6)
    ae-tool-<version>-win-x64\
      ae-tool.cmd        lanceur : c'est lui qu'on double-clique
      LISEZMOI.txt       lancer, arrêter, où sont les données, mettre à jour, effacer
-     exemples\          hydreane-referentiel.xml
+     exemples\          hydreane-referentiel.xml, chargé à la demande (le référentiel est vide au premier lancement)
      app\               AeTool.Api.exe, runtime .NET, wwwroot
      donnees\           créé au premier lancement
    ```
@@ -48,7 +48,13 @@ depuis nuget.org à la publication (point 3) et l'absence de signature (point 6)
    le référentiel, les comptes et les vues suivent ; les **secrets des sources** ne se déchiffrent plus et sont à
    ressaisir, et les sessions sont à rouvrir. C'est voulu : un dossier copié ou une clé USB perdue ne livrent pas les
    mots de passe des sources.
-6. **Pas de signature de code** pour cette version. Le SHA-256 du zip figure dans la note de version. `LISEZMOI.txt`
+6. **Clé USB (W8)** : rien ne dépend de la lettre du lecteur. Le lanceur résout ses chemins à chaque lancement
+   (`%~dp0`). Les chemins absolus ne sont calculés qu'au démarrage, jamais enregistrés dans les données. DPAPI est liée
+   au compte Windows, pas au chemin : même poste et même compte, une autre lettre ne change rien. Sur un autre poste,
+   c'est le cas de la copie (point 5). Toutes les écritures du dossier de données vident le fichier sur le disque avant
+   le remplacement (`Storage.AtomicFile`). Les comptes et les sources passent aussi par là : aujourd'hui, ils ne le
+   vident pas. `LISEZMOI.txt` dit d'arrêter l'outil avant de retirer la clé.
+7. **Pas de signature de code** pour cette version. Le SHA-256 du zip figure dans la note de version. `LISEZMOI.txt`
    dit comment débloquer le zip (Propriétés, « Débloquer ») avant de l'extraire. Si l'essai sous Windows montre un
    blocage par la politique de l'entreprise (AppLocker, WDAC), la signature fera l'objet d'une décision à part (certificat,
    coût, service), à soumettre au PO.
@@ -68,6 +74,10 @@ depuis nuget.org à la publication (point 3) et l'absence de signature (point 6)
   autonome, si le lanceur écoute ailleurs que sur `127.0.0.1`, si `Http:Autoriser` ou `DataPath` disparaissent, ou si le
   package échappe aux contrôles de la 021. Un test unitaire vérifie que le navigateur ne s'ouvre que sur le réglage
   explicite. W1 à W7 ne se prouvent que sous Windows, en recette.
+- Clé formatée en FAT32 ou exFAT : sans journal, le remplacement n'y est pas atomique. Retirer la clé pendant une
+  écriture peut abîmer le fichier. La parade, c'est l'arrêt avant le retrait. NTFS est conseillé, sans être exigé.
+- Une politique d'entreprise peut interdire d'exécuter depuis un support amovible. Comme pour la signature, rien ne la
+  contourne : à essayer sur le poste du PO.
 - `docs/installation.md` et `docs/securite.md` gagnent une section « application portable ».
 
 ## Écarté
