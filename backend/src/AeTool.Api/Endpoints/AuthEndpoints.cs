@@ -48,8 +48,12 @@ public static class AuthEndpoints
         });
 
         // Déclenche le défi OAuth vers Microsoft ; le retour est traité par le gestionnaire sur /signin-entra.
-        api.MapGet("/auth/entra/login", (AuthSettings settings) => settings.IsEntra
-            ? Results.Challenge(new AuthenticationProperties { RedirectUri = "/" }, new[] { AuthSetup.EntraScheme })
+        // « ?compte=autre » : après un refus, Microsoft propose de choisir le compte, au lieu de reprendre en silence celui
+        // qui vient d'être refusé (revue de Camille, validée par Haussman).
+        api.MapGet("/auth/entra/login", (AuthSettings settings, string? compte) => settings.IsEntra
+            ? Results.Challenge(compte == "autre"
+                ? new AuthenticationProperties(new Dictionary<string, string?> { [AuthSetup.SelectAccountItem] = "1" }) { RedirectUri = "/" }
+                : new AuthenticationProperties { RedirectUri = "/" }, new[] { AuthSetup.EntraScheme })
             : Results.NotFound(new { error = "La connexion Microsoft n'est pas activée." }));
     }
 

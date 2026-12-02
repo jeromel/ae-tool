@@ -17,7 +17,12 @@ import { Session } from '../session';
       }
       @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
       @if (session.mode() === 'entra') {
-        <p><a class="btn" href="/api/auth/entra/login">Se connecter avec Microsoft</a></p>
+        @if (failed) {
+          <!-- Après un refus, refaire la même connexion mène au même refus : Microsoft propose de choisir le compte. -->
+          <p><a class="btn" href="/api/auth/entra/login?compte=autre">Se connecter avec un autre compte Microsoft</a></p>
+        } @else {
+          <p><a class="btn" href="/api/auth/entra/login">Se connecter avec Microsoft</a></p>
+        }
       } @else {
         <form class="card form" (submit)="submit($event)">
           <label>Identifiant

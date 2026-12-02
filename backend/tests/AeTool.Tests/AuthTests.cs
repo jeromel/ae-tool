@@ -516,6 +516,16 @@ public static class AuthTests
             Equal(HttpStatusCode.BadRequest, new Browser(server).Login("a", "b").StatusCode, "pas de connexion locale en mode Entra");
         });
 
+        Test("Entra : après un refus, « un autre compte Microsoft » fait choisir le compte ; le défi ordinaire ne le demande pas", () =>
+        {
+            using var server = new ApiTests.Server("--Auth:Mode=entra", "--Auth:Entra:TenantId=11111111-2222-3333-4444-555555555555", "--Auth:Entra:ClientId=client-test",
+                "--Auth:Entra:ClientSecret=secret-test");
+            var other = new Browser(server, followRedirects: false).Get("/api/auth/entra/login?compte=autre").Headers.Location!.ToString();
+            True(other.Contains("prompt=select_account") && other.Contains("code_challenge="), "choix du compte : " + other);
+            var plain = new Browser(server, followRedirects: false).Get("/api/auth/entra/login").Headers.Location!.ToString();
+            True(!plain.Contains("prompt="), "défi ordinaire : " + plain);
+        });
+
         Test("Entra : le défi n'existe pas hors du mode Entra", () =>
         {
             using var server = new ApiTests.Server("--Auth:Mode=local");

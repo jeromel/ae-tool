@@ -174,6 +174,14 @@ public static class AuthSetup
             context.Properties.IsPersistent = false;
             return Task.CompletedTask;
         };
+        o.Events.OnRedirectToAuthorizationEndpoint = context =>
+        {
+            var target = context.Properties.Items.ContainsKey(SelectAccountItem)
+                ? Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(context.RedirectUri, "prompt", "select_account")
+                : context.RedirectUri;
+            context.Response.Redirect(target);
+            return Task.CompletedTask;
+        };
         o.Events.OnRemoteFailure = context =>
         {
             context.Response.Redirect("/connexion?erreur=" + Uri.EscapeDataString(FailureCode(context.Failure)));
@@ -186,6 +194,9 @@ public static class AuthSetup
     /// Décision 018 : une personne sans compte (mode strict) ou un UPN réattribué a son propre message, aiguillé par le
     /// code porté par l'exception (cherché aussi dans les exceptions enveloppées), jamais par son texte. Sinon « 1 ».
     /// </summary>
+    /// <summary>Marque du défi « avec un autre compte » : Microsoft demande de choisir le compte (prompt=select_account).</summary>
+    public const string SelectAccountItem = "ae.choisir-compte";
+
     public static string FailureCode(Exception? failure)
     {
         for (var e = failure; e is not null; e = e.InnerException)
