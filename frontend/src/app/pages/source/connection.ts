@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Api } from '../../api';
 import { SourceState } from './model';
 
@@ -78,7 +78,7 @@ import { SourceState } from './model';
         <div class="tools">
           <button type="submit" [disabled]="busy() || !canSave()">Enregistrer la connexion</button>
           @if (state.connectionDirty() || secretAction() !== 'keep' || secret()) { <span class="chip warn">Modifications non enregistrées</span> }
-          @else if (saved() && notice()) { <span class="chip warn">Enregistré, sans {{ mode() === 'basic' ? 'mot de passe' : 'jeton' }}</span> }
+          @else if (saved() && notice()) { <span class="chip warn">Enregistré, sans {{ missingSecret() }}</span> }
           @else if (saved()) { <span class="chip ok">Enregistré</span> }
         </div>
         @if (notice()) { <div class="error" role="alert">{{ notice() }}</div> }
@@ -117,6 +117,8 @@ export class ConnectionTab {
   secret = signal('');
   /** S4 : le secret a été effacé parce que l'adresse a changé d'origine. */
   notice = signal<string | null>(null);
+  /** Ce qui manque après l'avis S4, avec le mot de l'avis (Camille). */
+  missingSecret = computed(() => (this.mode() === 'basic' ? 'mot de passe' : "jeton d'accès"));
   busy = signal(false);
   testing = signal(false);
   saved = signal(false);
