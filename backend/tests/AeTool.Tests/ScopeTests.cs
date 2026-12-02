@@ -51,9 +51,12 @@ public static class ScopeTests
         var host = repo.ActiveRelationships.First(r => r.SourceId == server.Id && r.TargetId == ondine);
         var scenario = new Scenario { Id = "scn-infra", ProjectId = repo.ActiveObjects.First(o => repo.Metamodel.IsA(o.TypeKey, Roles.Project)).Id, Name = "Nouvel hébergement", Status = "Validé" };
         scenario.Envisioned["env-vm"] = new ArchObject { Id = "env-vm", Name = "VM-CIBLE-SAAS-77", TypeKey = server.TypeKey };
+        // SEC-01 point 9 : une application envisagée, que la complétion du plan (sur l'existant) ne doit jamais proposer.
+        scenario.Envisioned["env-app"] = new ArchObject { Id = "env-app", Name = "APPLI-ENVISAGEE-42", TypeKey = repo.Objects[ondine].TypeKey };
         scenario.Steps.Add(new TrajectoryStep { Id = "e1", Name = "Bascule", Order = 1, Changes =
         {
             new TrajectoryChange { Id = "c1", Op = ChangeOps.Add, ElementId = "env-vm" },
+            new TrajectoryChange { Id = "c3", Op = ChangeOps.Add, ElementId = "env-app" },
             new TrajectoryChange { Id = "c2", Op = ChangeOps.Add, Target = "relation", Relation = new PlannedRelation { TypeKey = host.TypeKey, SourceId = "env-vm", TargetId = ondine, Name = "héberge" } },
         } });
         repo.Scenarios[scenario.Id] = scenario;
@@ -372,22 +375,20 @@ public static class ScopeTests
             True(ws.ReadCurrent((r, _) => r.ActiveObjects.Count()) > 0, "hors requête");
         });
 
-        Test("SEC-01 point 9 : la complétion du plan passe par la lecture filtrée ; un contributeur « métier » simule toujours ; le lecteur ne modifie pas (S6)", () =>
+        Test("SEC-01 point 9 : le plan est fermé au lecteur « métier » ; le contributeur simule ; la complétion lit l'existant, jamais l'état projeté", () =>
         {
-            AeTool.Api.ScopeContext.Unfiltered.Clear();
-            foreach (var champ in new[] { "processus", "role", "outil", "lu", "capacite" })
-            {
-                var r = lea.Get($"/api/plan/completion?champ={champ}&q=");
-                Equal(HttpStatusCode.OK, r.StatusCode, "complétion " + champ);
-                var text = Text(r);
-                True(infra.All(i => !text.Contains(i)) && names.All(n => !text.Contains(n, StringComparison.OrdinalIgnoreCase)), "aucun objet d'infrastructure proposé : " + champ);
-            }
-            Equal(0, AeTool.Api.ScopeContext.Unfiltered.Count, "aucune lecture hors filtre : " + string.Join(", ", AeTool.Api.ScopeContext.Unfiltered.Keys));
+            Equal(HttpStatusCode.Forbidden, lea.Get("/api/plan/completion?champ=outil&q=").StatusCode, "lecteur « métier » : complétion");
+            Equal(HttpStatusCode.Forbidden, lea.Get("/api/plan/annulation").StatusCode, "lecteur « métier » : ce qu'annuler");
             var input = new { newProcessName = "Traiter une demande", step = new { name = "Recevoir", roles = new[] { "Accueil" } } };
-            Equal(HttpStatusCode.OK, cora.Post("/api/plan/simulation", input).StatusCode, "contributeur « métier » : simulation");
+            Equal(HttpStatusCode.OK, cora.Post("/api/plan/simulation", input).StatusCode, "contributeur : simulation");
             Equal(HttpStatusCode.Forbidden, lea.Post("/api/plan/simulation", input).StatusCode, "lecteur : simulation refusée");
             Equal(HttpStatusCode.Forbidden, lea.Post("/api/plan/application", input).StatusCode, "lecteur : application refusée");
-            Equal(HttpStatusCode.Forbidden, lea.Post("/api/plan/annulation").StatusCode, "lecteur : annulation refusée");
+            // L'interface ajoute « etat » à tout GET : la complétion doit l'ignorer, l'application écrit sur l'existant.
+            True(Text(cora.Get("/api/chaines?etat=scn-infra:e1")).Length > 0, "l'état projeté se lit");
+            var current = Text(cora.Get("/api/plan/completion?champ=outil&q=APPLI-ENVISAGEE"));
+            var projected = Text(cora.Get("/api/plan/completion?champ=outil&q=APPLI-ENVISAGEE&etat=scn-infra:e1"));
+            True(!projected.Contains("APPLI-ENVISAGEE-42"), "application envisagée proposée pendant la consultation d'un scénario : " + projected);
+            Equal(current, projected, "même complétion, état projeté ou non");
             Equal(HttpStatusCode.OK, lea.Get("/api/chaines?etat=scn-infra:e1").StatusCode, "l'état projeté reste lisible au lecteur « métier »");
             Equal(HttpStatusCode.Forbidden, lea.Get("/api/trajectoires/etats").StatusCode, "trajectoires toujours fermées");
         });

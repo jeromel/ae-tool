@@ -6,21 +6,22 @@ namespace AeTool.Api.Endpoints;
 /// <summary>
 /// Plan de création (lot 3, EV-14) : simuler, puis appliquer en une écriture, l'ajout ou la modification d'une étape et la
 /// création d'un processus. La simulation n'écrit rien ; l'application refuse tant qu'une ligne est « à choisir ».
-/// SEC-01 point 9 : les simulations et la complétion lisent par la lecture filtrée (<c>Workspace.Read</c>) ;
-/// un contributeur au périmètre « métier » garde la vue en couloirs, et rien de ce que son périmètre cache ne lui est proposé.
+/// Complétion et simulations lisent l'existant (<c>ReadCurrent</c>) : l'application écrit sur l'existant, même quand l'interface
+/// regarde un état projeté. SEC-01 point 9 : tout <c>/api/plan</c> est fermé au périmètre « métier », qui n'est que celui d'un
+/// lecteur (<c>ScopeContext.IsClosed</c>).
 /// </summary>
 public static class PlanEndpoints
 {
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/plan/completion", (Workspace ws, string champ, string? q) =>
-            ws.Read((repo, _) => Results.Ok(new CreationPlan(repo).Suggest(champ, q).Select(c => new
+            ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo).Suggest(champ, q).Select(c => new
             {
                 c.Id, c.Name, c.TypeKey, TypeLabel = repo.Metamodel.Type(c.TypeKey)?.Label ?? c.TypeKey,
             }))));
 
         api.MapPost("/plan/simulation", (Workspace ws, PlanInput input, HttpRequest req) =>
-            ws.Read((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).Simulate(input))));
+            ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).Simulate(input))));
 
         // E2 : chaque application est annulable par son auteur, tant que personne n'a écrit depuis.
         api.MapPost("/plan/application", (Workspace ws, PlanInput input, HttpRequest req) =>
@@ -31,7 +32,7 @@ public static class PlanEndpoints
 
         // Tranche 1b : « Nouveau processus » par collage d'une liste (« # Phase » ouvre une phase, chaque ligne est une étape).
         api.MapPost("/plan/collage/simulation", (Workspace ws, PasteInput input, HttpRequest req) =>
-            ws.Read((repo, _) => Results.Ok(Paste(new CreationPlan(repo, User(req)), input, apply: false))));
+            ws.ReadCurrent((repo, _) => Results.Ok(Paste(new CreationPlan(repo, User(req)), input, apply: false))));
 
         api.MapPost("/plan/collage/application", (Workspace ws, PasteInput input, HttpRequest req) =>
         {
