@@ -46,6 +46,10 @@ Constats sur le code de la 0.15.49 :
 
 ## Conséquences
 
+- **Le mode `local` n'est pas touché** (question du PO, 02/12/2026) : `Auth:Mode` choisit un seul mode par installation ;
+  en `local`, identifiant et mot de passe comme avant, sans inscription libre (premier compte par code à usage unique,
+  les suivants par un administrateur). C'est le mode d'un poste ou d'un utilisateur seul. En `entra`, la connexion par
+  mot de passe reste fermée, comptes locaux compris (`AuthService.Login`).
 - Contrôle d'usage S3 : une personne qui avait un compte se reconnecte avec les mêmes droits ; seul le premier passage
   écrit le rattachement.
 - Risque résiduel accepté : **entre la mise à jour et la première connexion d'une personne**, son UPN reste la clé de
