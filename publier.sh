@@ -5,10 +5,14 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
 
+# Décision 021 : outils figés (outils/versions-publication), vérifiés avant toute chose.
+"$root/outils/verifier-versions.sh"
+
 "$root/build.sh"
 
-# Failles connues des paquets livrés avec l'interface : une faille critique bloque la livraison (exigence ET-23).
-(cd "$root/frontend" && npm audit --omit=dev --audit-level=critical)
+# Failles connues de tous les paquets npm, construction comprise : une faille élevée ou critique, ou un registre
+# injoignable, arrête la livraison (exigence ET-23, décision 021).
+(cd "$root/frontend" && npm audit --audit-level=high)
 
 sortie="$root/livraison/ae-tool"
 rm -rf "$sortie"

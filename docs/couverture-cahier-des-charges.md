@@ -89,7 +89,7 @@
 | ET-20 Registre des dépendances | Couvert | aucune dépendance tierce côté serveur (décision 006) |
 | ET-21 Bibliothèque tierce isolée | Sans objet | aucune bibliothèque de diagrammes : le rendu est écrit dans l'outil |
 | ET-22 Versions verrouillées, SBOM | Couvert | `package-lock.json` ; nomenclature CycloneDX régénérable |
-| ET-23 Recherche de vulnérabilités | Partiel | faite à chaque livraison par le script, une faille critique la bloque ; le contrôle hebdomadaire est un geste d'exploitation. Au 14 novembre 2026 : aucune faille connue |
+| ET-23 Recherche de vulnérabilités | Partiel | faite à chaque livraison par le script, sur tous les paquets npm (construction comprise) : une faille élevée ou critique la bloque (décision 021) ; le contrôle hebdomadaire est un geste d'exploitation. Au 14 novembre 2026 : aucune faille connue |
 | ET-24 Mises à jour planifiées | À la DSI | une montée de version .NET ne demande aucune modification du code (décision 008) |
 | ET-30 Hébergement interne | Couvert | aucune donnée ne sort |
 | ET-31 Aucun flux vers l'OT | Couvert | |

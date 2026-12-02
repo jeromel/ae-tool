@@ -1,0 +1,70 @@
+using System.Diagnostics;
+using static AeTool.Tests.Harness;
+
+namespace AeTool.Tests;
+
+/// <summary>
+/// SEC-01, point 8, décision 021 : la publication part d'outils figés et s'arrête sur une faille élevée. Garde contre la
+/// régression des scripts (pas une preuve de l'audit : la note de livraison donne la sortie réelle de la publication).
+/// </summary>
+public static class PublicationTests
+{
+    private static string? Root()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "publier.sh")) && File.Exists(Path.Combine(d.FullName, "publier.ps1"))) return d.FullName;
+        return null;
+    }
+
+    public static void Run()
+    {
+        Console.WriteLine("SEC-01 point 8 : publication sur outils figés");
+        var root = Root();
+        if (root is null) { Console.WriteLine("  (scripts de publication introuvables, contrôles ignorés)"); return; }
+
+        Test("versions-publication : une bande de SDK et une version majeure de Node, rien d'autre à deviner", () =>
+        {
+            var lines = File.ReadAllLines(Path.Combine(root, "outils", "versions-publication")).Where(l => !l.StartsWith('#') && l.Trim().Length > 0).ToList();
+            True(lines.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^sdk=\d+\.\d+\.\dxx$")), "ligne sdk=N.N.Nxx : " + string.Join(" | ", lines));
+            True(lines.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^node=\d+$")), "ligne node=N : " + string.Join(" | ", lines));
+        });
+
+        foreach (var (script, check, build) in new[] { ("publier.sh", "outils/verifier-versions.sh", "build.sh\""), ("publier.ps1", "outils\\verifier-versions.ps1", "build.ps1\"") })
+            Test($"{script} : versions vérifiées avant la construction ; audit au niveau « high » sur tous les paquets", () =>
+            {
+                var text = File.ReadAllText(Path.Combine(root, script));
+                var code = string.Join('\n', text.Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
+                True(code.Contains("npm audit --audit-level=high"), "audit au niveau « high »");
+                True(!code.Contains("--omit=dev"), "« --omit=dev » ne doit pas revenir : les outils de construction produisent le code livré");
+                True(!code.Contains("--audit-level=critical"), "pas d'autre niveau d'audit");
+                var at = code.IndexOf(check, StringComparison.Ordinal);
+                True(at >= 0, "vérification des versions appelée : " + check);
+                True(at < code.IndexOf(build, StringComparison.Ordinal), "vérification des versions avant la construction");
+            });
+
+        Test("verifier-versions.sh : bande et version majeure respectées, sinon arrêt avec ce qu'il faut installer", () =>
+        {
+            var bash = new[] { "/bin/bash", "/usr/bin/bash" }.FirstOrDefault(File.Exists);
+            if (bash is null) { Console.WriteLine("        (bash absent : contrôle ignoré)"); return; }
+            (int Code, string Text) Check(string sdk, string node)
+            {
+                var p = Process.Start(new ProcessStartInfo(bash, $"\"{Path.Combine(root, "outils", "verifier-versions.sh")}\" {sdk} {node}")
+                    { RedirectStandardOutput = true, RedirectStandardError = true })!;
+                var text = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                return (p.ExitCode, text);
+            }
+            var file = File.ReadAllText(Path.Combine(root, "outils", "versions-publication"));
+            var band = System.Text.RegularExpressions.Regex.Match(file, @"(?m)^sdk=(\d+\.\d+\.\d)xx").Groups[1].Value;
+            var major = System.Text.RegularExpressions.Regex.Match(file, @"(?m)^node=(\d+)").Groups[1].Value;
+            Equal(0, Check(band + "04", $"v{major}.1.0").Code, "bande et version attendues");
+            Equal(0, Check(band + "99", $"{major}.0.0").Code, "dernier correctif de la bande");
+            var sdk = Check(band[..^1] + (int.Parse(band[^1..]) + 1) + "00", $"{major}.1.0");
+            Equal(1, sdk.Code, "bande suivante refusée"); True(sdk.Text.Contains("Installez un SDK " + band + "xx"), sdk.Text);
+            Equal(1, Check(band + "04-preview.1", $"{major}.1.0").Code, "préversion refusée");
+            Equal(1, Check(band, $"{major}.1.0").Code, "numéro tronqué refusé");
+            var node = Check(band + "04", $"v{int.Parse(major) - 2}.3.0");
+            Equal(1, node.Code, "autre Node refusé"); True(node.Text.Contains($"Installez Node {major}"), node.Text);
+        });
+    }
+}

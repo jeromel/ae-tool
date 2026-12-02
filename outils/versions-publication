@@ -1,0 +1,6 @@
+# Versions des outils de publication (décision 021). Se change par un commit qui cite la raison ;
+# un changement de version majeure du SDK repasse par la décision 008 (validation sur le nouveau SDK).
+# sdk : bande du SDK .NET (les correctifs de sécurité de la bande passent sans changer ce fichier).
+# node : version majeure de Node.
+sdk=10.0.4xx
+node=24

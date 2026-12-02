@@ -18,6 +18,11 @@ Le cadre .NET visé suit le SDK utilisé : SDK 8 donne `net8.0`, SDK 10 donne `n
 versions. Avec un SDK plus récent, la construction avertit que la version n'a pas été validée ; les tests lancés par le
 script font foi. Pour forcer le SDK 8 s'il est installé : dans `global.json`, remplacer `latestMajor` par `latestFeature`.
 
+**Publication** (`publier.sh`, `publier.ps1`) : elle ne part que des versions figées dans `outils/versions-publication`
+(aujourd'hui SDK `10.0.4xx` et Node `24`), et s'arrête sinon, en disant quoi installer. Elle s'arrête aussi sur une
+faille élevée ou critique dans un paquet npm, outils de construction compris, ou si le registre npm est injoignable
+([décision 021](decisions/021-publication-sur-outils-figes.md)).
+
 ## 1. Sur le poste de l'architecte (pilote)
 
 ```powershell

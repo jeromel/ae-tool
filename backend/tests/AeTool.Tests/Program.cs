@@ -29,6 +29,7 @@ XmlLimitsTests.Run();
 RestSourceClientTests.Run();
 SourcesApiTests.Run();
 HostingTests.Run();
+PublicationTests.Run();
 AccessRulesTests.Run();
 OpenApiTests.Run();
 ScopeTests.Run();

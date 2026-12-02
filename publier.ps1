@@ -4,14 +4,18 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
+# Décision 021 : outils figés (outils\versions-publication), vérifiés avant toute chose.
+& "$root\outils\verifier-versions.ps1"
+
 & "$root\build.ps1"
 
-# Failles connues des paquets livrés avec l'interface : une faille critique bloque la livraison (exigence ET-23).
+# Failles connues de tous les paquets npm, construction comprise : une faille élevée ou critique, ou un registre
+# injoignable, arrête la livraison (exigence ET-23, décision 021).
 Push-Location "$root\frontend"
-npm audit --omit=dev --audit-level=critical
+npm audit --audit-level=high
 $audit = $LASTEXITCODE
 Pop-Location
-if ($audit) { throw "npm audit signale une faille critique dans un paquet livré, ou le registre npm est injoignable" }
+if ($audit) { throw "npm audit signale une faille élevée ou critique dans un paquet (construction comprise), ou le registre npm est injoignable" }
 
 $sortie = "$root\livraison\ae-tool"
 if (Test-Path $sortie) { Remove-Item $sortie -Recurse -Force }
