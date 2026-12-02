@@ -163,6 +163,52 @@ public static class SourcesApiTests
             Equal(false, Ok(server, HttpMethod.Get, "/api/sources/cmdb-api").GetProperty("hasSecret").GetBoolean(), "chaîne vide : effacé");
         });
 
+        Test("SEC-01 point 2 : le secret est lié à l'origine ; origine changée l'efface et le dit, chemin changé ou ressaisie le gardent", () =>
+        {
+            using var server = ServerWithModel();
+            var node = TypeOf(server, "id-srv");
+            JsonElement Put(string baseUrl, string? secret) => Ok(server, HttpMethod.Put, "/api/sources/cmdb-api", ProfileJson(node, baseUrl, secret));
+            Put("https://cmdb.example", Secret);
+            var path = Put("https://cmdb.example/autre-chemin", null);
+            True(path.GetProperty("hasSecret").GetBoolean(), "chemin changé : secret gardé");
+            True(path.GetProperty("notice").ValueKind == JsonValueKind.Null, "chemin changé : rien à dire");
+            foreach (var (other, what) in new[] { ("https://autre.example", "hôte"), ("https://cmdb.example:8443", "port"), ("http://localhost", "schéma") })
+            {
+                Put("https://cmdb.example", Secret);
+                var moved = Put(other, null);
+                Equal(false, moved.GetProperty("hasSecret").GetBoolean(), what + " changé : secret effacé");
+                Equal(AeTool.Api.Sources.SourceStore.SecretClearedNotice, moved.GetProperty("notice").GetString(), what + " changé : la réponse le dit");
+            }
+            Put("https://cmdb.example", Secret);
+            var retyped = Put("https://autre.example", "nouveau-secret-saisi");
+            True(retyped.GetProperty("hasSecret").GetBoolean() && retyped.GetProperty("notice").ValueKind == JsonValueKind.Null, "origine changée avec ressaisie : gardé");
+            True(Send(server, HttpMethod.Get, "/api/journal").Body.Contains("secret effacé"), "journalisé");
+        });
+
+        Test("SEC-01 point 2 : un secret n'est jamais rendu pour une autre origine que la sienne, même enregistré avant la règle", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "ae-src-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            var paths = new AeTool.Api.DataPaths(Path.Combine(dir, "referentiel.json"));
+            var protection = Microsoft.AspNetCore.DataProtection.DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(dir, "cles")));
+            AeTool.Core.SourceProfile Profile(string url) => new() { Key = "cmdb", Label = "CMDB", Kind = AeTool.Core.SourceProfile.KindApi,
+                Connection = new Dictionary<string, string> { ["url"] = url, ["login"] = "svc" } };
+            var store = new AeTool.Api.Sources.SourceStore(paths, protection);
+            store.Put(Profile("https://cmdb.example/api/items"), "le-secret");
+            Equal("le-secret", store.Secret("cmdb"), "même origine");
+            True(store.Put(Profile("https://ailleurs.example/api/items"), null), "origine changée : effacé");
+            Equal(null, store.Secret("cmdb"), "rien pour la nouvelle origine");
+            // Fichier d'avant la règle : secret sans origine, lié à l'origine qu'il sert au chargement.
+            store.Put(Profile("https://cmdb.example/api/items"), "le-secret");
+            var file = Path.Combine(dir, "sources.json");
+            File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "\"secretOrigin\":\\s*\"[^\"]*\"", "\"secretOrigin\": null"));
+            True(File.ReadAllText(file).Contains("\"secretOrigin\": null"), "origine retirée du fichier");
+            var reloaded = new AeTool.Api.Sources.SourceStore(paths, protection);
+            Equal("le-secret", reloaded.Secret("cmdb"), "ancien secret toujours servi à son origine");
+            True(reloaded.Put(Profile("https://ailleurs.example/api/items"), null), "puis effacé si l'origine change");
+            try { Directory.Delete(dir, true); } catch (IOException) { }
+        });
+
         Test("secret : adresse http distante refusée à l'enregistrement, réglage inconnu non conservé", () =>
         {
             using var server = ServerWithModel();

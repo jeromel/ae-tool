@@ -33,9 +33,15 @@ public static class SourceEndpoints
             var existing = store.Get(key);
             var (profile, error) = ws.Read((repo, _) => SourceValidator.Build(key, input, existing, repo.Metamodel));
             if (profile is null) return Results.BadRequest(new { error });
-            store.Put(profile, input.Secret);
-            ws.Write(repo => { repo.Log(User(req), existing is null ? "Source externe créée" : "Source externe modifiée", null, $"{profile.Label} ({profile.Key})"); return 0; });
-            return Results.Ok(SourceView.Of(profile, store.HasSecret(key), runs.Get(key) is not null, withIgnored: true));
+            var cleared = store.Put(profile, input.Secret);
+            ws.Write(repo =>
+            {
+                repo.Log(User(req), existing is null ? "Source externe créée" : "Source externe modifiée", null,
+                    $"{profile.Label} ({profile.Key})" + (cleared ? " ; secret effacé : l'origine de l'adresse a changé" : ""));
+                return 0;
+            });
+            return Results.Ok(SourceView.Of(profile, store.HasSecret(key), runs.Get(key) is not null, withIgnored: true)
+                with { Notice = cleared ? SourceStore.SecretClearedNotice : null });
         });
 
         g.MapDelete("/{key}", (string key, SourceStore store, SourceRuns runs, Workspace ws, HttpRequest req) =>

@@ -23,6 +23,10 @@ public sealed class SourceAccessException : Exception
 public sealed partial class RestSourceClient
 {
     public const int MaxPages = 500;
+    /// <summary>Décision 019, point 4 : octets au plus par page lue, comptés sur ce qui arrive réellement.</summary>
+    public const int MaxPageBytes = 20 * 1024 * 1024;
+    /// <summary>Message S5 (taille), libellé de Colbert revu par Camille.</summary>
+    public const string PageTooLarge = "La source a renvoyé une page de plus de 20 Mo. Réduisez la taille de page dans les réglages de la source.";
     public const string IdColumn = "@id";
     /// <summary>Réglages reconnus dans Connection ; tout autre réglage est ignoré à l'enregistrement.</summary>
     public static readonly string[] ConnectionKeys =
@@ -172,9 +176,11 @@ public sealed partial class RestSourceClient
         timeout.CancelAfter(CallTimeout);
         try
         {
-            using var response = await _http.SendAsync(request, timeout.Token);
+            // En flux : l'en-tête d'abord, puis le corps compté au fil de la lecture (Content-Length absent ou mensonger compris).
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             ThrowIfRefused(response.StatusCode);
-            var json = await response.Content.ReadAsStringAsync(timeout.Token);
+            if (response.Content.Headers.ContentLength > MaxPageBytes) throw new SourceAccessException(PageTooLarge);
+            var json = await ReadBounded(response.Content, timeout.Token);
             return Parse(json, connection);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -185,6 +191,25 @@ public sealed partial class RestSourceClient
         {
             throw new SourceAccessException("La source est injoignable : vérifiez l'adresse et le réseau.");
         }
+    }
+
+    /// <summary>Lit le corps sans dépasser <see cref="MaxPageBytes"/> : au-delà, la lecture s'arrête et la page est refusée.</summary>
+    private static async Task<string> ReadBounded(HttpContent content, CancellationToken ct)
+    {
+        await using var stream = await content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int n;
+        while ((n = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + n > MaxPageBytes) throw new SourceAccessException(PageTooLarge);
+            buffer.Write(chunk, 0, n);
+        }
+        var charset = content.Headers.ContentType?.CharSet;
+        Encoding encoding;
+        try { encoding = string.IsNullOrEmpty(charset) ? Encoding.UTF8 : Encoding.GetEncoding(charset.Trim('"')); }
+        catch (ArgumentException) { encoding = Encoding.UTF8; }
+        return encoding.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
 
     private static void ThrowIfRefused(HttpStatusCode status)

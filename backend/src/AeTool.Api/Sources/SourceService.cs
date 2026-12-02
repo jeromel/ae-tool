@@ -14,8 +14,9 @@ public static class SourceServices
         services.AddSingleton<SourceStore>();
         services.AddSingleton<SourceRuns>();
         // Pas de redirection suivie : les identifiants ne doivent jamais partir vers un autre serveur que celui configuré.
+        // Décision 019, point 4 : MaxResponseContentBufferSize en second rempart de la lecture bornée du client.
         services.AddSingleton(new RestSourceClient(new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
-        { Timeout = Timeout.InfiniteTimeSpan }));
+        { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = RestSourceClient.MaxPageBytes }));
         services.AddSingleton<SourceService>();
         return services;
     }

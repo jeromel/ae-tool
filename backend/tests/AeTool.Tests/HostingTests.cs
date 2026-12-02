@@ -145,6 +145,24 @@ public static class HostingTests
             }
         });
 
+        Test("SEC-01 point 6 (revue de Colbert) : sous IIS, /api hors HTTPS répond 400, la sonde de disponibilité reste joignable", () =>
+        {
+            // Le module ASP.NET Core d'IIS pose APP_POOL_ID : on le simule le temps du démarrage.
+            var before = Environment.GetEnvironmentVariable("APP_POOL_ID");
+            Environment.SetEnvironmentVariable("APP_POOL_ID", "ae-tool-essai");
+            try
+            {
+                True(Hosting.UnderIis(), "IIS détecté");
+                using var iis = new ApiTests.Server("--Auth:Mode=local");
+                var session = iis.Client.GetAsync("/api/auth/session").GetAwaiter().GetResult();
+                Equal(HttpStatusCode.BadRequest, session.StatusCode, "liaison HTTP : 400 dès le premier appel");
+                True(session.Content.ReadAsStringAsync().GetAwaiter().GetResult().Contains("HTTPS"), "message");
+                Equal(HttpStatusCode.OK, iis.Client.GetAsync("/api/health").GetAwaiter().GetResult().StatusCode, "sonde");
+            }
+            finally { Environment.SetEnvironmentVariable("APP_POOL_ID", before); }
+            True(!Hosting.UnderIis() || before is not null, "hors IIS après l'essai");
+        });
+
         Test("SEC-01 point 6 : lancer.sh et lancer.ps1 écoutent sur la boucle locale avec l'autorisation explicite", () =>
         {
             DirectoryInfo? d = new(AppContext.BaseDirectory);

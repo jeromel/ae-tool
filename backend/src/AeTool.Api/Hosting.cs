@@ -111,11 +111,13 @@ public static class Hosting
     public static void UseHosting(this WebApplication app, DataPaths paths)
     {
         var behindProxy = ProxyAddresses(app.Configuration).Count > 0;
-        if (behindProxy)
+        if (behindProxy) app.UseForwardedHeaders();
+        // Décision 020, point 5 : derrière un mandataire, la requête d'origine doit être en HTTPS. Sous IIS aussi (revue de
+        // Colbert) : sur une liaison HTTP seule, le 400 rend la panne explicite dès le premier appel de l'interface, avant
+        // qu'un mot de passe parte en clair. La sonde de disponibilité reste ouverte : la supervision l'appelle souvent en
+        // direct, et elle ne dit rien du contenu.
+        if (behindProxy || UnderIis())
         {
-            app.UseForwardedHeaders();
-            // Décision 020, point 5 : derrière un mandataire, la requête d'origine doit être en HTTPS. La sonde de
-            // disponibilité reste ouverte : la supervision l'appelle souvent en direct, et elle ne dit rien du contenu.
             app.Use(async (context, next) =>
             {
                 var path = context.Request.Path;

@@ -16,7 +16,21 @@ public sealed class SourceStore
     {
         public SourceProfile Profile { get; set; } = new();
         public string? ProtectedSecret { get; set; }
+        /// <summary>Décision 019, point 3 : origine (schéma, hôte, port) pour laquelle le secret a été saisi.</summary>
+        public string? SecretOrigin { get; set; }
     }
+
+    /// <summary>
+    /// Origine d'un profil d'API : schéma, hôte (minuscules, IDN en ASCII) et port, sans le chemin. Null pour un profil sans
+    /// adresse lisible (fichier, ou adresse invalide).
+    /// </summary>
+    public static string? Origin(SourceProfile p) =>
+        p.Connection.TryGetValue("url", out var url) && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) && u.Host.Length > 0
+            ? $"{u.Scheme.ToLowerInvariant()}://{u.IdnHost.ToLowerInvariant()}:{u.Port}"
+            : null;
+
+    /// <summary>Message rendu quand l'enregistrement a effacé le secret (S4, libellé de Colbert revu par Camille).</summary>
+    public const string SecretClearedNotice = "L'adresse de la source a changé : le mot de passe ou le jeton d'accès enregistré a été effacé, pour ne pas l'envoyer à un autre serveur. Saisissez-le à nouveau.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly object _gate = new();
@@ -31,7 +45,12 @@ public sealed class SourceStore
         _sources = File.Exists(_path)
             ? (JsonSerializer.Deserialize<List<StoredSource>>(File.ReadAllText(_path), Json) ?? new()).ToDictionary(s => s.Profile.Key)
             : new();
-        foreach (var s in _sources.Values) UpgradeApiProfile(s.Profile);
+        foreach (var s in _sources.Values)
+        {
+            UpgradeApiProfile(s.Profile);
+            // Secret enregistré avant la décision 019 : il est lié à l'origine qu'il sert aujourd'hui.
+            if (s.ProtectedSecret is not null && s.SecretOrigin is null) s.SecretOrigin = Origin(s.Profile);
+        }
     }
 
     /// <summary>
@@ -71,12 +90,16 @@ public sealed class SourceStore
         lock (_gate) return _sources.TryGetValue(key, out var s) && s.ProtectedSecret is not null;
     }
 
-    /// <summary>Secret en clair, pour un appel à la source uniquement. Null si aucun n'est enregistré.</summary>
+    /// <summary>
+    /// Secret en clair, pour un appel à la source uniquement. Null si aucun n'est enregistré, ou s'il a été saisi pour une
+    /// autre origine que celle du profil (décision 019 : il ne part jamais vers un autre serveur).
+    /// </summary>
     public string? Secret(string key)
     {
         lock (_gate)
         {
             if (!_sources.TryGetValue(key, out var s) || s.ProtectedSecret is null) return null;
+            if (s.SecretOrigin != Origin(s.Profile)) return null;
             try { return _protector.Unprotect(s.ProtectedSecret); }
             catch (System.Security.Cryptography.CryptographicException)
             {
@@ -86,16 +109,33 @@ public sealed class SourceStore
         }
     }
 
-    /// <summary>Crée ou remplace un profil. Secret : null = inchangé, chaîne vide = effacé, sinon remplacé (chiffré).</summary>
-    public void Put(SourceProfile profile, string? secret)
+    /// <summary>
+    /// Crée ou remplace un profil. Secret : null = inchangé, chaîne vide = effacé, sinon remplacé (chiffré) et lié à
+    /// l'origine du profil. Décision 019, point 3 : si l'origine change sans que le secret soit ressaisi, il est effacé.
+    /// Renvoie vrai dans ce cas, pour que la réponse le dise.
+    /// </summary>
+    public bool Put(SourceProfile profile, string? secret)
     {
         lock (_gate)
         {
             var stored = _sources.GetValueOrDefault(profile.Key) ?? new StoredSource();
             stored.Profile = Copy(profile);
-            if (secret is not null) stored.ProtectedSecret = secret.Length == 0 ? null : _protector.Protect(secret);
+            var origin = Origin(profile);
+            var cleared = false;
+            if (secret is not null)
+            {
+                stored.ProtectedSecret = secret.Length == 0 ? null : _protector.Protect(secret);
+                stored.SecretOrigin = secret.Length == 0 ? null : origin;
+            }
+            else if (stored.ProtectedSecret is not null && stored.SecretOrigin != origin)
+            {
+                stored.ProtectedSecret = null;
+                stored.SecretOrigin = null;
+                cleared = true;
+            }
             _sources[profile.Key] = stored;
             Persist();
+            return cleared;
         }
     }
 

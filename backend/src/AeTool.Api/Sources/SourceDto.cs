@@ -15,6 +15,8 @@ public sealed record SourceView(string Key, string Label, string Kind, Dictionar
     bool SourceIsMaster, List<string>? IgnoredIds, int IgnoredCount, DateTime? LastRunAt, string? LastRunBy, bool HasSecret, bool HasReport,
     WorkstationSettings? Workstations)
 {
+    /// <summary>Ce que l'enregistrement a fait sans qu'on le demande (secret effacé, décision 019) ; absent sinon.</summary>
+    public string? Notice { get; init; }
     public static SourceView Of(SourceProfile p, bool hasSecret, bool hasReport, bool withIgnored) =>
         new(p.Key, p.Label, p.Kind, p.Connection, p.Mapping, p.SourceIsMaster, withIgnored ? p.IgnoredIds : null, p.IgnoredIds.Count,
             p.LastRunAt, p.LastRunBy, hasSecret, hasReport, p.Workstations);

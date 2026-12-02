@@ -12,6 +12,30 @@ namespace AeTool.Tests;
 /// </summary>
 public static class RestSourceClientTests
 {
+    /// <summary>Flux de <c>head</c>, puis <c>size</c> octets « a », puis <c>tail</c>, sans longueur connue.</summary>
+    private sealed class PaddingStream(string head, long size, string tail) : Stream
+    {
+        private readonly byte[] _head = Encoding.UTF8.GetBytes(head), _tail = Encoding.UTF8.GetBytes(tail);
+        private long _pos;
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var total = _head.Length + size + _tail.Length;
+            var n = 0;
+            for (; n < count && _pos < total; n++, _pos++)
+                buffer[offset + n] = _pos < _head.Length ? _head[_pos] : _pos < _head.Length + size ? (byte)'a' : _tail[_pos - _head.Length - size];
+            return n;
+        }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => _pos; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long o, SeekOrigin s) => throw new NotSupportedException();
+        public override void SetLength(long v) => throw new NotSupportedException();
+        public override void Write(byte[] b, int o, int c) => throw new NotSupportedException();
+    }
+
     private sealed class FakeHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _reply;
@@ -149,6 +173,29 @@ public static class RestSourceClientTests
             True(Message(HttpStatusCode.OK, "{\"autre\": 1}").Contains("liste d'éléments introuvable"), "réponse sans le champ des éléments");
             var down = Failure(() => Client(new FakeHandler(_ => throw new HttpRequestException("tls: certificat rejeté"))).FetchAsync(Settings(), "mdp", 10, default));
             True(down.Contains("injoignable") && !down.Contains("certificat"), "injoignable sans détail technique");
+        });
+
+        Test("SEC-01 point 3 : une page de plus de 20 Mo est refusée, Content-Length annoncé, absent ou mensonger ; 1 Mo passe", () =>
+        {
+            // Corps produit à la demande : les 25 Mo ne sont jamais tenus en mémoire par le test.
+            static HttpResponseMessage Big(long size, bool announce, long? lie = null)
+            {
+                var content = new StreamContent(new PaddingStream("{\"records\":[],\"pad\":\"", size, "\"}"));
+                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+                content.Headers.ContentLength = lie ?? (announce ? size + 25 : null);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+            }
+            const long Mo = 1024 * 1024;
+            foreach (var (what, reply) in new (string, Func<HttpResponseMessage>)[]
+            {
+                ("annoncé", () => Big(25 * Mo, true)), ("absent", () => Big(25 * Mo, false)), ("mensonger (1 ko annoncé)", () => Big(25 * Mo, false, 1024)),
+            })
+            {
+                var client = Client(new FakeHandler(_ => reply()));
+                Equal(RestSourceClient.PageTooLarge, Failure(() => client.ProbeAsync(Settings(), "secret", default)), "25 Mo, Content-Length " + what);
+            }
+            var small = Client(new FakeHandler(_ => Big(1 * Mo, false)));
+            Equal(0L, Wait(small.FetchAsync(Settings(), "secret", 10, default)).Rows.Count, "1 Mo lu");
         });
 
         Test("délai dépassé : message dédié", () =>

@@ -79,6 +79,7 @@ import { SourceState } from './model';
           @if (state.connectionDirty() || secretAction() !== 'keep' || secret()) { <span class="chip warn">Modifications non enregistrées</span> }
           @else if (saved()) { <span class="chip ok">Enregistré</span> }
         </div>
+        @if (notice()) { <div class="error" role="alert">{{ notice() }}</div> }
       </form>
 
       <div class="card">
@@ -112,6 +113,8 @@ export class ConnectionTab {
   private api = inject(Api);
   secretAction = signal<'keep' | 'replace' | 'clear'>('keep');
   secret = signal('');
+  /** S4 : le secret a été effacé parce que l'adresse a changé d'origine. */
+  notice = signal<string | null>(null);
   busy = signal(false);
   testing = signal(false);
   saved = signal(false);
@@ -145,7 +148,7 @@ export class ConnectionTab {
     try {
       const action = this.secretAction();
       const secret = action === 'clear' ? '' : this.secret() ? this.secret() : undefined;
-      await this.state.save('connection', secret);
+      this.notice.set(await this.state.save('connection', secret));
       this.secret.set('');
       this.secretAction.set('keep');
       this.saved.set(true);

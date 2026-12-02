@@ -116,7 +116,8 @@ export class SourceState {
   }
 
   /** Enregistre la partie demandée ; l'autre partie du profil reste telle qu'elle est enregistrée. */
-  async save(part: 'mapping' | 'connection', secret?: string): Promise<void> {
+  /** Enregistre ; renvoie ce que le serveur a fait de lui-même (secret effacé quand l'adresse change d'origine), ou null. */
+  async save(part: 'mapping' | 'connection', secret?: string): Promise<string | null> {
     const p = this.profile()!;
     const body: any = {
       label: p.label, kind: p.kind,
@@ -125,8 +126,9 @@ export class SourceState {
       sourceIsMaster: part === 'mapping' ? this.master() : p.sourceIsMaster,
     };
     if (secret !== undefined) body.secret = secret;
-    const saved = await this.api.put<Profile>(`/sources/${p.key}`, body);
+    const saved = await this.api.put<Profile & { notice?: string | null }>(`/sources/${p.key}`, body);
     this.adopt(saved, { mapping: part !== 'mapping' && this.mappingDirty(), connection: part !== 'connection' && this.connectionDirty() });
+    return saved.notice ?? null;
   }
 
   async refreshProfile(): Promise<void> {
