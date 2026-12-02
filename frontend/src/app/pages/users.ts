@@ -78,7 +78,7 @@ interface UserRow {
                 } @else { <span class="muted small">Tout le référentiel</span> }
               </td>
               <td class="muted small">{{ u.origin === 'entra' ? 'Microsoft Entra ID' : 'Local' }}
-                @if (u.origin === 'entra' && !u.bound) { <br><span class="chip warn" title="Rattaché à la personne à sa prochaine connexion. Désactivez le compte d'une personne partie : son identifiant pourrait être donné à quelqu'un d'autre.">non rattaché</span> }
+                @if (u.origin === 'entra' && !u.bound) { <br><span class="chip warn" title="Pas encore lié à une personne : il le sera à sa prochaine connexion Microsoft. Si cette personne a quitté l'organisation, désactivez ce compte : sinon, celle qui recevra son adresse y entrera.">non rattaché</span> }
               </td>
               <td>
                 @if (u.disabled) { <span class="chip bad">Désactivé</span> }

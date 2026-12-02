@@ -10,8 +10,21 @@ public enum Failure { None, Invalid, Denied, NotFound, Conflict }
 public sealed record Result<T>(T? Value, Failure Failure = Failure.None, string? Error = null)
 {
     public bool Ok => Failure == Failure.None;
+    /// <summary>Motif d'un refus, quand l'appelant doit le distinguer sans lire le texte (connexion Entra : « acces », « rattache »).</summary>
+    public string? Code { get; init; }
     public static Result<T> Success(T value) => new(value);
-    public static Result<T> Fail(Failure failure, string error) => new(default, failure, error);
+    public static Result<T> Fail(Failure failure, string error, string? code = null) => new(default, failure, error) { Code = code };
+}
+
+/// <summary>
+/// Connexion Entra refusée par l'outil (décision 018). Le motif voyage dans <see cref="Code"/>, que la page de connexion
+/// reçoit tel quel (<c>/connexion?erreur=acces</c> ou <c>rattache</c>) : le texte peut changer sans casser l'aiguillage.
+/// </summary>
+public sealed class EntraSignInException(string code, string message) : InvalidOperationException(message)
+{
+    public string Code { get; } = code;
+    public const string NoAccount = "acces";
+    public const string UpnTaken = "rattache";
 }
 
 /// <summary>Un compte créé et, en mode local, son mot de passe temporaire (montré une seule fois).</summary>
@@ -160,7 +173,7 @@ public sealed class AuthService
                 if (sameUpn is { IsBound: true })
                 {
                     events.Add(("Connexion refusée", $"UPN déjà rattaché à une autre personne ; identifiant Entra {profile.ObjectId}"));
-                    return Result<UserAccount>.Fail(Failure.Denied, UpnTaken);
+                    return Result<UserAccount>.Fail(Failure.Denied, UpnTaken, EntraSignInException.UpnTaken);
                 }
                 if (sameUpn is { Origin: AccountOrigin.Entra })
                 {
@@ -178,7 +191,7 @@ public sealed class AuthService
                 else
                 {
                     events.Add(("Connexion refusée", $"aucun compte pour cette personne ; identifiant Entra {profile.ObjectId}"));
-                    return Result<UserAccount>.Fail(Failure.Denied, NotAuthorized);
+                    return Result<UserAccount>.Fail(Failure.Denied, NotAuthorized, EntraSignInException.NoAccount);
                 }
             }
             else if (account.Login != profile.Login)
@@ -202,9 +215,10 @@ public sealed class AuthService
         return result;
     }
 
-    /// <summary>Message montré à une personne du locataire qui n'a pas de compte dans l'outil (mode strict).</summary>
-    public const string NotAuthorized = "Vous n'avez pas encore de compte dans l'outil : demandez à un administrateur de le préparer.";
-    public const string UpnTaken = "Cet identifiant Microsoft est déjà rattaché à une autre personne : demandez à un administrateur de vérifier votre compte.";
+    /// <summary>Refus en mode strict : la personne n'a pas de compte dans l'outil (libellé L1 de Camille ; même texte dans login.ts).</summary>
+    public const string NotAuthorized = "Votre connexion Microsoft a réussi, mais vous n'avez pas encore de compte dans l'outil. Demandez à un administrateur de le créer.";
+    /// <summary>Refus d'un UPN réattribué (libellé L2 de Camille ; même texte dans login.ts).</summary>
+    public const string UpnTaken = "Votre adresse Microsoft est déjà associée au compte d'une autre personne. Par sécurité, l'accès est bloqué. Demandez à un administrateur de vérifier votre compte.";
 
     // ---- Mots de passe -----------------------------------------------------------------------------------------------
 

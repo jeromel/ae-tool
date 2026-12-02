@@ -434,7 +434,7 @@ public static class AuthTests
             Equal(1, rig.Store.Count, "un seul compte");
         });
 
-        Test("SEC-01 point 4 : un compte non rattaché l'est une seule fois ; un UPN réattribué ne reprend jamais le compte d'un autre", () =>
+        Test("SEC-01 point 4 : un compte non rattaché l'est une seule fois, à la personne qui se connecte", () =>
         {
             using var rig = new Rig(new AuthSettings(AuthMode.Entra, strict));
             var prepared = rig.Service.Create("admin", "depart@entreprise.example", "Partie", Roles.Validator).Value!.User;
@@ -442,14 +442,38 @@ public static class AuthTests
             var bound = rig.Service.SignInEntra(new EntraProfile("depart@entreprise.example", "Partie", oidAutre));
             True(bound.Ok && bound.Value!.Id == prepared.Id && bound.Value.Role == Roles.Validator, "rattaché, rôle conservé");
             True(rig.Audit.Entries.Any(e => e.Contains("|Compte rattaché|") && e.Contains(oidAutre)), "rattachement journalisé");
-            // L'UPN de la personne partie est donné à une nouvelle recrue : autre identifiant d'objet.
+            Equal(oidAutre, rig.Store.Find(u => u.Id == prepared.Id)!.EntraObjectId, "identifiant enregistré");
+        });
+
+        Test("SEC-01 point 4 : un UPN réattribué ne reprend jamais le compte déjà rattaché à une autre personne", () =>
+        {
+            // Compte déjà rattaché, posé directement dans le magasin : seule la connexion de l'héritier est éprouvée.
+            using var rig = new Rig(new AuthSettings(AuthMode.Entra, settings));
+            rig.Store.Write(list =>
+            {
+                list.Add(new UserAccount { Id = "u-partie", Login = "depart@entreprise.example", DisplayName = "Partie", Role = Roles.Validator,
+                    Origin = AccountOrigin.Entra, EntraTenantId = tenant, EntraObjectId = oidAutre, CreatedAt = DateTime.UtcNow });
+                return 0;
+            });
+            // L'UPN de la personne partie est donné à une nouvelle recrue : autre identifiant d'objet. Même en création automatique.
             var heir = rig.Service.SignInEntra(new EntraProfile("depart@entreprise.example", "Recrue", oidFutur));
             Equal(Failure.Denied, heir.Failure, "UPN réattribué refusé");
-            Equal(AuthService.UpnTaken, heir.Error, "message");
-            True(rig.Audit.Entries.Any(e => e.Contains("|Connexion refusée|") && e.Contains("déjà rattaché") && e.Contains(oidFutur)), "refus journalisé avec l'identifiant");
-            Equal(Roles.Validator, rig.Store.Find(u => u.Id == prepared.Id)!.Role, "le compte n'a pas changé de mains");
-            Equal(oidAutre, rig.Store.Find(u => u.Id == prepared.Id)!.EntraObjectId, "toujours rattaché à la première personne");
-            Equal(1, rig.Store.Count, "aucun compte créé");
+            Equal(EntraSignInException.UpnTaken, heir.Code, "motif « rattache »");
+            var kept = rig.Store.Find(u => u.Id == "u-partie")!;
+            Equal($"Partie|{Roles.Validator}|{oidAutre}", $"{kept.DisplayName}|{kept.Role}|{kept.EntraObjectId}", "le compte n'a pas changé de mains");
+            Equal(1, rig.Store.Count, "aucun compte créé pour l'héritier");
+            True(rig.Audit.Entries.Any(e => e.Contains("|Connexion refusée|") && e.Contains("déjà rattaché") && e.Contains(oidFutur)), "refus journalisé avec l'identifiant de l'héritier");
+        });
+
+        Test("SEC-01 point 4 : la page de connexion est aiguillée par le code porté par l'exception, jamais par son texte", () =>
+        {
+            Equal("acces", AuthSetup.FailureCode(new EntraSignInException(EntraSignInException.NoAccount, "texte libre")), "sans compte");
+            Equal("rattache", AuthSetup.FailureCode(new AggregateException(new EntraSignInException(EntraSignInException.UpnTaken, "autre texte"))), "enveloppée");
+            Equal("1", AuthSetup.FailureCode(new InvalidOperationException(AuthService.NotAuthorized)), "le seul texte ne suffit pas");
+            Equal("1", AuthSetup.FailureCode(new EntraSignInException("<script>", "x")), "code inconnu : message générique");
+            Equal("1", AuthSetup.FailureCode(null), "sans exception");
+            using var rig = new Rig(new AuthSettings(AuthMode.Entra, strict));
+            Equal(EntraSignInException.NoAccount, rig.Service.SignInEntra(new EntraProfile("inconnu@entreprise.example", "Inconnu", oidFutur)).Code, "motif posé par le service");
         });
 
         Test("SEC-01 point 5 : mode strict, une personne sans compte est refusée et journalisée ; l'administrateur désigné est créé", () =>

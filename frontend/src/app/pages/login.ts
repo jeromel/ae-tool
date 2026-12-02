@@ -10,8 +10,8 @@ import { Session } from '../session';
       <p class="lead">Connexion</p>
       @if (installed) { <div class="note">Administrateur créé : vous pouvez maintenant vous connecter.</div> }
       @switch (failed) {
-        @case ('acces') { <div class="error">Vous n'avez pas encore de compte dans l'outil : demandez à un administrateur de le préparer.</div> }
-        @case ('rattache') { <div class="error">Cet identifiant Microsoft est déjà rattaché à une autre personne : demandez à un administrateur de vérifier votre compte.</div> }
+        @case ('acces') { <div class="error" role="alert">Votre connexion Microsoft a réussi, mais vous n'avez pas encore de compte dans l'outil. Demandez à un administrateur de le créer.</div> }
+        @case ('rattache') { <div class="error" role="alert">Votre adresse Microsoft est déjà associée au compte d'une autre personne. Par sécurité, l'accès est bloqué. Demandez à un administrateur de vérifier votre compte.</div> }
         @case (null) {}
         @default { <div class="error">La connexion Microsoft a échoué, ou le compte est désactivé. Réessayez ou contactez un administrateur.</div> }
       }

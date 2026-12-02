@@ -164,7 +164,8 @@ public static class AuthSetup
             var profile = EntraDirectory.ParseGraph(await response.Content.ReadAsStringAsync(context.HttpContext.RequestAborted))
                 ?? throw new InvalidOperationException("Profil Microsoft Graph inexploitable.");
             var signedIn = context.HttpContext.RequestServices.GetRequiredService<AuthService>().SignInEntra(profile);
-            context.Principal = signedIn.Ok ? Principal(signedIn.Value!) : throw new InvalidOperationException(signedIn.Error);
+            context.Principal = signedIn.Ok ? Principal(signedIn.Value!)
+                : signedIn.Code is { } code ? throw new EntraSignInException(code, signedIn.Error!) : throw new InvalidOperationException(signedIn.Error);
         };
         // La durée de vie de la session est celle du cookie (8 h glissantes), pas celle du jeton Microsoft.
         o.Events.OnTicketReceived = context =>
@@ -175,17 +176,21 @@ public static class AuthSetup
         };
         o.Events.OnRemoteFailure = context =>
         {
-            // Décision 018 : une personne sans compte (mode strict) ou un UPN réattribué a son propre message.
-            var reason = context.Failure?.Message switch
-            {
-                AuthService.NotAuthorized => "acces",
-                AuthService.UpnTaken => "rattache",
-                _ => "1",
-            };
-            context.Response.Redirect("/connexion?erreur=" + reason);
+            context.Response.Redirect("/connexion?erreur=" + Uri.EscapeDataString(FailureCode(context.Failure)));
             context.HandleResponse();
             return Task.CompletedTask;
         };
+    }
+
+    /// <summary>
+    /// Décision 018 : une personne sans compte (mode strict) ou un UPN réattribué a son propre message, aiguillé par le
+    /// code porté par l'exception (cherché aussi dans les exceptions enveloppées), jamais par son texte. Sinon « 1 ».
+    /// </summary>
+    public static string FailureCode(Exception? failure)
+    {
+        for (var e = failure; e is not null; e = e.InnerException)
+            if (e is EntraSignInException { Code: EntraSignInException.NoAccount or EntraSignInException.UpnTaken } denied) return denied.Code;
+        return "1";
     }
 
     /// <summary>10 tentatives par minute et par adresse sur la connexion et le premier lancement ; le reste n'est pas limité.</summary>
