@@ -12,7 +12,7 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [005](005-sources-externes.md) | Sources externes : un moteur de rapprochement, des adaptateurs en lecture seule | Acceptée |
 | [006](006-aucune-dependance-tierce.md) | Aucune dépendance tierce côté serveur | Acceptée |
 | [007](007-vues-par-cas-d-usage.md) | Des vues générées par cas d'usage plutôt que des dessins importés | Acceptée |
-| [008](008-cadre-dotnet-suit-le-sdk.md) | Le cadre .NET visé suit le SDK de construction ; .NET 10 pour un serveur | Acceptée |
+| [008](008-cadre-dotnet-suit-le-sdk.md) | Le cadre .NET visé suit le SDK de construction ; .NET 10 pour un serveur | Acceptée ; pour la publication, choix du SDK remplacé par la 021 |
 | [009](009-catalogue-donnees-flux.md) | Catalogue des données et des flux : deux niveaux de flux, sous-types par propriété, postes comptés par profil | Acceptée |
 | [010](010-rapprochement-dessins-par-proprietes.md) | Rapprochement des dessins : les autres noms et l'identifiant de l'outil sont des propriétés | Acceptée |
 | [011](011-stockage-fichier-generalisation.md) | Le stockage par fichier est conservé pour la généralisation ; remplace la 004 | Acceptée |
