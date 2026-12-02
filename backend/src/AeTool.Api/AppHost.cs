@@ -30,6 +30,7 @@ public static class AppHost
         builder.CheckTransport();
 
         var app = builder.Build();
+        app.Services.GetRequiredService<AeTool.Connectors.SourceDestinations>().Warn = message => app.Logger.LogWarning("{Message}", message);
         // En premier : le reste de la chaîne doit voir l'adresse et le protocole d'origine quand un mandataire est devant.
         app.UseHosting(paths);
         // Avant les fichiers statiques : les en-têtes de sécurité couvrent aussi l'interface ; les habilitations ne visent que /api.

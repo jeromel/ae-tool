@@ -239,22 +239,24 @@ public static class RestSourceClientTests
                 { MinInterval = TimeSpan.Zero };
                 var settings = Settings($"https://cmdb.example:{port}");
                 var message = Failure(() => client.ProbeAsync(settings, "secret", default));
-                Equal(SourceDestinations.Refused, message, ip + " refusé");
+                Equal(SourceDestinations.ForbiddenNetwork, message, ip + " refusé (S5 bis)");
                 True(!message.Contains(ip) && !message.Contains(port.ToString()), ip + " absent du message");
             }
             True(!listener.Pending(), "aucune connexion reçue par le service de la boucle locale");
             listener.Stop();
-            Equal(SourceDestinations.Refused, Failure(() => Task.FromResult(destinations.Reachable("cmdb.example", 443,
+            Equal(SourceDestinations.ForbiddenNetwork, Failure(() => Task.FromResult(destinations.Reachable("cmdb.example", 443,
                 new[] { IPAddress.Loopback, IPAddress.Parse("169.254.169.254") }))), "aucune adresse permise : refus");
         });
 
         Test("SEC-01 point 1 : réseau privé permis pour un hôte listé ; la boucle locale seulement pour localhost listé ; seules les adresses permises sont jointes", () =>
         {
-            var destinations = new SourceDestinations(new[] { "cmdb.interne", "localhost" });
+            var warnings = new List<string>();
+            var destinations = new SourceDestinations(new[] { "cmdb.interne", "localhost" }) { Warn = warnings.Add };
             foreach (var ip in new[] { "10.0.0.5", "172.16.3.4", "192.168.1.10", "fd00::5", "203.0.113.7" })
                 Equal(ip, destinations.Reachable("cmdb.interne", 443, new[] { IPAddress.Parse(ip) }).Single().ToString(), ip + " permis");
             Equal("10.0.0.5", string.Join(",", destinations.Reachable("cmdb.interne", 443, new[] { IPAddress.Loopback, IPAddress.Parse("10.0.0.5") })),
                 "nom résolu vers une adresse interdite et une permise : seule la permise est jointe");
+            True(warnings.Count == 1 && warnings[0].Contains("cmdb.interne") && !warnings[0].Contains("127.0.0.1"), "journalisé pour l'exploitant, sans l'adresse : " + string.Join(" | ", warnings));
             Equal("127.0.0.1", string.Join(",", destinations.Reachable("localhost", 80, new[] { IPAddress.Loopback, IPAddress.Parse("10.0.0.5") })),
                 "localhost : la boucle locale seulement");
         });

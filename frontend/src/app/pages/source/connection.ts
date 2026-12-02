@@ -58,6 +58,7 @@ import { SourceState } from './model';
           <div class="tools">
             @if (secretAction() === 'clear') { <span class="chip warn">Sera effacé à l'enregistrement</span> }
             @else if (p.hasSecret && secretAction() === 'keep') { <span class="chip ok">Défini</span> }
+            @else if (!p.hasSecret && secretAction() === 'keep' && notice()) { <span class="chip bad">Effacé : à saisir</span> }
             @else if (!p.hasSecret && secretAction() === 'keep') { <span class="chip">Non défini</span> }
             @if (p.hasSecret && secretAction() === 'keep') {
               <button type="button" class="ghost" (click)="secretAction.set('replace')">Remplacer</button>
@@ -77,6 +78,7 @@ import { SourceState } from './model';
         <div class="tools">
           <button type="submit" [disabled]="busy() || !canSave()">Enregistrer la connexion</button>
           @if (state.connectionDirty() || secretAction() !== 'keep' || secret()) { <span class="chip warn">Modifications non enregistrées</span> }
+          @else if (saved() && notice()) { <span class="chip warn">Enregistré, sans {{ mode() === 'basic' ? 'mot de passe' : 'jeton' }}</span> }
           @else if (saved()) { <span class="chip ok">Enregistré</span> }
         </div>
         @if (notice()) { <div class="error" role="alert">{{ notice() }}</div> }

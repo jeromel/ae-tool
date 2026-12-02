@@ -14,9 +14,17 @@ public sealed class SourceDestinations
     public const string ConfigKey = "Sources:Destinations";
     /// <summary>Libellé S5 (destination), celui de Colbert retouché par Camille.</summary>
     public const string Refused = "Cette adresse n'est pas autorisée sur ce serveur. Demandez à l'administrateur du serveur d'ajouter cette adresse aux destinations permises.";
+    /// <summary>Libellé S5 bis (Camille) : hôte listé, mais résolu vers une adresse toujours refusée. Jamais l'adresse IP.</summary>
+    public const string ForbiddenNetwork = "Cette adresse mène à un réseau que le serveur n'a pas le droit de joindre. Vérifiez l'adresse de la source ; si elle est juste, voyez avec l'administrateur du serveur.";
 
     /// <summary>Hôte normalisé (minuscules, IDN en ASCII) et port ; port absent = port par défaut du schéma de l'adresse.</summary>
     private readonly List<(string Host, int? Port)> _entries;
+
+    /// <summary>
+    /// Journal du serveur (revue de Colbert) : un hôte listé résolu aussi vers une adresse interdite est le signe d'un DNS
+    /// altéré. Ce journal est réservé à l'exploitant ; il porte l'hôte, jamais les adresses.
+    /// </summary>
+    public Action<string>? Warn { get; set; }
 
     public IReadOnlyList<string> Entries => _entries.Select(e => e.Port is { } p ? $"{e.Host}:{p}" : e.Host).ToList();
 
@@ -65,13 +73,15 @@ public sealed class SourceDestinations
 
     /// <summary>
     /// Adresses joignables pour cet hôte, dans l'ordre de la résolution : celles qui ne sont pas interdites, ou la boucle
-    /// locale pour <c>localhost</c> listé (essais). Aucune : refus, avec le message S5.
+    /// locale pour <c>localhost</c> listé (essais). Aucune : refus, avec le message S5 bis.
     /// </summary>
     public IReadOnlyList<IPAddress> Reachable(string host, int port, IEnumerable<IPAddress> resolved)
     {
         var isLocalhost = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase);
         var list = resolved.Where(a => isLocalhost ? IPAddress.IsLoopback(a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a) : !IsForbidden(a)).ToList();
-        if (list.Count == 0) throw new SourceAccessException(Refused);
+        if (list.Count == 0) throw new SourceAccessException(ForbiddenNetwork);
+        if (!isLocalhost && list.Count < resolved.Count())
+            Warn?.Invoke($"Source REST : l'hôte « {host} » se résout aussi vers une adresse interdite (boucle locale, lien local…), écartée. Vérifiez le DNS.");
         return list;
     }
 
