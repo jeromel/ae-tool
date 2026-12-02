@@ -26,3 +26,4 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [019](019-destinations-des-sources-rest-fixees-par-le-serveur.md) | Sources REST : destinations fixées par le serveur, secret lié à sa destination, réponses bornées | Acceptée |
 | [020](020-https-obligatoire-http-sur-autorisation.md) | HTTPS obligatoire hors du poste ; HTTP local seulement sur autorisation explicite | Acceptée |
 | [021](021-publication-sur-outils-figes.md) | Publication sur outils figés, arrêtée par une faille élevée ; remplace un point de la 008 pour la publication | Acceptée |
+| [022](022-application-portable-windows.md) | Application portable Windows : dossier autonome zippé, lanceur sur 127.0.0.1, données à côté, runtime téléchargé à la publication, sans signature | Proposée |
