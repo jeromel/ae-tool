@@ -1,6 +1,7 @@
 using AeTool.Connectors;
 using AeTool.Core;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AeTool.Api.Sources;
@@ -8,15 +9,21 @@ namespace AeTool.Api.Sources;
 /// <summary>Enregistrement des services des sources externes dans la composition de l'application.</summary>
 public static class SourceServices
 {
-    public static IServiceCollection AddSources(this IServiceCollection services, DataPaths paths)
+    public static IServiceCollection AddSources(this IServiceCollection services, DataPaths paths, IConfiguration configuration)
     {
+        // Décision 019 : destinations permises, réglées dans la configuration du serveur seulement. Une entrée illisible
+        // empêche de démarrer ; liste vide = aucune source REST utilisable.
+        var destinations = new SourceDestinations(configuration.GetSection(SourceDestinations.ConfigKey).GetChildren()
+            .Select(c => c.Value ?? "").Concat(configuration[SourceDestinations.ConfigKey]?.Split(',') ?? []));
+        services.AddSingleton(destinations);
         // Le chiffrement des secrets s'appuie sur les clés de l'application (voir KeyStorage).
         services.AddSingleton<SourceStore>();
         services.AddSingleton<SourceRuns>();
         // Pas de redirection suivie : les identifiants ne doivent jamais partir vers un autre serveur que celui configuré.
+        // Chaque connexion passe par le contrôle de l'adresse jointe (ConnectCallback).
         // Décision 019, point 4 : MaxResponseContentBufferSize en second rempart de la lecture bornée du client.
-        services.AddSingleton(new RestSourceClient(new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
-        { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = RestSourceClient.MaxPageBytes }));
+        services.AddSingleton(new RestSourceClient(new HttpClient(destinations.CreateHandler())
+        { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = RestSourceClient.MaxPageBytes }, destinations));
         services.AddSingleton<SourceService>();
         return services;
     }

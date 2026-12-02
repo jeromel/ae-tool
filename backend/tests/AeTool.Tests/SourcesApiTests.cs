@@ -28,9 +28,11 @@ public static class SourcesApiTests
         return JsonDocument.Parse(text).RootElement;
     }
 
-    private static ApiTests.Server ServerWithModel()
+    /// <summary>Destinations permises des tests (décision 019) ; <paramref name="extra"/> s'y ajoute, par exemple le faux CMDB.</summary>
+    private static ApiTests.Server ServerWithModel(params string[] extra)
     {
-        var server = new ApiTests.Server();
+        var server = new ApiTests.Server("--" + AeTool.Connectors.SourceDestinations.ConfigKey + "=" +
+            string.Join(",", new[] { "cmdb.example", "cmdb.example:8443", "autre.example", "localhost" }.Concat(extra)));
         var response = server.Client.PostAsync("/api/import/archimate", new StringContent(Fixtures.Model())).GetAwaiter().GetResult();
         Equal(HttpStatusCode.OK, response.StatusCode, "import du modèle");
         return server;
@@ -221,8 +223,8 @@ public static class SourcesApiTests
 
         Test("CMDB par l'API REST : test de connexion, rapprochement, identifiants refusés", () =>
         {
-            using var server = ServerWithModel();
             using var fake = new FakeCmdb("svc-ae", "mot-de-passe-cmdb");
+            using var server = ServerWithModel(fake.Destination);
             var node = TypeOf(server, "id-srv");
             Ok(server, HttpMethod.Put, "/api/sources/cmdb-api", ProfileJson(node, fake.BaseUrl, "mot-de-passe-cmdb"));
 
@@ -252,19 +254,44 @@ public static class SourcesApiTests
 
         Test("reprise après redémarrage : profils, secret et dernier rapport relus depuis le dossier de données", () =>
         {
-            using var first = ServerWithModel();
-            var node = TypeOf(first, "id-srv");
             using var fake = new FakeCmdb("svc-ae", "mot-de-passe-cmdb");
+            using var first = ServerWithModel(fake.Destination);
+            var node = TypeOf(first, "id-srv");
             Ok(first, HttpMethod.Put, "/api/sources/cmdb-api", ProfileJson(node, fake.BaseUrl, "mot-de-passe-cmdb"));
             Ok(first, HttpMethod.Post, "/api/sources/cmdb-api/run");
             Ok(first, HttpMethod.Put, "/api/sources/cmdb", FileProfile(node, TypeOf(first, "id-itsm")));
             Ok(first, HttpMethod.Post, "/api/sources/cmdb/run", Csv);
 
-            using var second = new ApiTests.Server("--DataPath", Path.Combine(first.DataDirectory, "referentiel.json"));
+            using var second = new ApiTests.Server("--DataPath", Path.Combine(first.DataDirectory, "referentiel.json"),
+                "--" + AeTool.Connectors.SourceDestinations.ConfigKey + "=" + fake.Destination);
             Equal(2, Ok(second, HttpMethod.Get, "/api/sources").GetArrayLength(), "profils relus");
             Equal(2, Ok(second, HttpMethod.Get, "/api/sources/cmdb/report").GetProperty("counts").GetProperty("proposé").GetInt32(), "rapport relu");
             Equal(2, Ok(second, HttpMethod.Post, "/api/sources/cmdb/apply", "{\"acceptProposals\":true}").GetProperty("result").GetProperty("linked").GetInt32(), "décisions appliquées après redémarrage");
             Equal(true, Ok(second, HttpMethod.Post, "/api/sources/cmdb-api/test").GetProperty("ok").GetBoolean(), "secret déchiffré par le nouveau processus");
+        });
+
+        Test("SEC-01 point 1 : hôte hors des destinations permises refusé à l'enregistrement, et à l'appel quand la liste a rétréci", () =>
+        {
+            using var fake = new FakeCmdb("svc-ae", "mot-de-passe-cmdb");
+            using var first = ServerWithModel(fake.Destination);
+            var node = TypeOf(first, "id-srv");
+            foreach (var url in new[] { "https://pas-listee.example", "https://cmdb.example:9443", "https://169.254.169.254", "https://127.0.0.1" })
+            {
+                var (status, text) = Send(first, HttpMethod.Put, "/api/sources/hors-liste", ProfileJson(node, url, "x"));
+                Equal(HttpStatusCode.BadRequest, status, url + " refusé à l'enregistrement");
+                True(text.Contains(AeTool.Connectors.SourceDestinations.Refused), url + " : message S5");
+            }
+            True(Send(first, HttpMethod.Put, "/api/sources/casse", ProfileJson(node, "https://CMDB.Example", "x")).Status == HttpStatusCode.OK, "casse normalisée");
+            Ok(first, HttpMethod.Put, "/api/sources/cmdb-api", ProfileJson(node, fake.BaseUrl, "mot-de-passe-cmdb"));
+            Equal(true, Ok(first, HttpMethod.Post, "/api/sources/cmdb-api/test").GetProperty("ok").GetBoolean(), "listé : joint");
+            // Même dossier de données, configuration rétrécie : la source enregistrée est refusée à l'appel.
+            var callsBefore = fake.Calls;
+            using var second = new ApiTests.Server("--DataPath", Path.Combine(first.DataDirectory, "referentiel.json"));
+            var refused = Ok(second, HttpMethod.Post, "/api/sources/cmdb-api/test");
+            Equal(false, refused.GetProperty("ok").GetBoolean(), "liste vide : fermé");
+            Equal(AeTool.Connectors.SourceDestinations.Refused, refused.GetProperty("message").GetString(), "message S5 à l'appel");
+            Equal(HttpStatusCode.BadGateway, Send(second, HttpMethod.Post, "/api/sources/cmdb-api/run").Status, "rapprochement refusé");
+            Equal(callsBefore, fake.Calls, "aucun appel parti vers la source refusée");
         });
 
         Test("suppression d'un profil : le profil et son rapport disparaissent, les liens posés restent", () =>
@@ -305,7 +332,12 @@ public static class SourcesApiTests
         private readonly string _expected;
         private volatile bool _onlyGet = true;
         public string BaseUrl { get; }
+        /// <summary>Entrée de Sources:Destinations qui permet ce faux CMDB.</summary>
+        public string Destination { get; }
         public bool OnlyGet => _onlyGet;
+        private int _calls;
+        /// <summary>Requêtes reçues.</summary>
+        public int Calls => _calls;
 
         public FakeCmdb(string login, string password)
         {
@@ -314,7 +346,8 @@ public static class SourcesApiTests
             probe.Start();
             var port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
-            BaseUrl = $"http://127.0.0.1:{port}";
+            BaseUrl = $"http://localhost:{port}";
+            Destination = $"localhost:{port}";
             _listener.Prefixes.Add(BaseUrl + "/");
             _listener.Start();
             _ = Task.Run(Serve);
@@ -327,6 +360,7 @@ public static class SourcesApiTests
                 HttpListenerContext context;
                 try { context = await _listener.GetContextAsync(); }
                 catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or InvalidOperationException) { return; }
+                Interlocked.Increment(ref _calls);
                 if (context.Request.HttpMethod != "GET") _onlyGet = false;
                 var ok = context.Request.Headers["Authorization"] == _expected;
                 var path = context.Request.Url!.AbsolutePath;

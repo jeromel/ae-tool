@@ -33,13 +33,15 @@ public sealed partial class RestSourceClient
         { "url", "query", "pageSize", "pageSizeParam", "offsetParam", "itemsField", "totalField", "nextField", "idField", "authMode", "login" };
 
     private readonly HttpClient _http;
+    private readonly SourceDestinations _destinations;
 
     /// <summary>Délai d'attente par appel.</summary>
     public TimeSpan CallTimeout { get; set; } = TimeSpan.FromSeconds(30);
     /// <summary>Pause minimale entre deux pages, pour ménager les API qui limitent le nombre d'appels par minute.</summary>
     public TimeSpan MinInterval { get; set; } = TimeSpan.FromMilliseconds(600);
 
-    public RestSourceClient(HttpClient http) => _http = http;
+    /// <summary>Le client HTTP du serveur vient de <see cref="SourceDestinations.CreateHandler"/>, qui contrôle l'adresse jointe.</summary>
+    public RestSourceClient(HttpClient http, SourceDestinations destinations) { _http = http; _destinations = destinations; }
 
     [GeneratedRegex("^[A-Za-z0-9._@-]+$")] private static partial Regex Name();
 
@@ -157,9 +159,11 @@ public sealed partial class RestSourceClient
         return table;
     }
 
-    private static void Check(IReadOnlyDictionary<string, string> connection, string? secret)
+    private void Check(IReadOnlyDictionary<string, string> connection, string? secret)
     {
         if (Validate(connection) is { } problem) throw new SourceAccessException(problem);
+        // Décision 019 : contrôlée à chaque appel aussi, la configuration a pu rétrécir depuis l'enregistrement.
+        if (!_destinations.Allows(new Uri(Setting(connection, "url")!))) throw new SourceAccessException(SourceDestinations.Refused);
         if (string.IsNullOrEmpty(secret)) throw new SourceAccessException("Aucun mot de passe ou jeton n'est enregistré pour cette source.");
     }
 
@@ -186,6 +190,11 @@ public sealed partial class RestSourceClient
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new SourceAccessException("La source n'a pas répondu dans le délai imparti.");
+        }
+        catch (HttpRequestException e) when (e.InnerException is SourceAccessException refused)
+        {
+            // Refus du contrôle de l'adresse jointe (ConnectCallback) : son message, sans l'adresse résolue.
+            throw new SourceAccessException(refused.Message);
         }
         catch (HttpRequestException)
         {

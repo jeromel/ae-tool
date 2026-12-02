@@ -111,6 +111,7 @@ La ligne de commande l'emporte. Préférer les variables d'environnement : une m
 | `Auth:Entra:DefaultRole` | `lecteur` | rôle des comptes créés automatiquement (seulement avec `CreationAutomatique=true`) |
 | `Proxy:Trusted:0`, `:1`… | aucun | adresses IP des mandataires inverses dont les en-têtes `X-Forwarded-*` sont crus |
 | `Http:Autoriser` | `false` | `true` : accepte une écoute en HTTP **sur ce poste seulement** (`localhost`, `127.0.0.1`) ; `lancer.sh` et `lancer.ps1` le passent. Sans objet sur un serveur (décision 020) |
+| `Sources:Destinations:0`, `:1`… | aucune | hôtes que les sources REST peuvent joindre, sous la forme `hote` (port par défaut) ou `hote:port`. **Vide : aucune source REST n'est utilisable.** Réglage du serveur seulement, l'interface ne le modifie pas (décision 019) |
 | `Storage:BackupsToKeep` | 40 | sauvegardes manuelles et d'avant opération conservées |
 | `Storage:DailyBackupsToKeep` | 30 | sauvegardes quotidiennes conservées |
 | `urls` | `http://localhost:5000` | adresse d'écoute de Kestrel (sans objet sous IIS) |
@@ -123,8 +124,20 @@ HTTP, sauf dans deux cas : un mandataire déclaré dans `Proxy:Trusted` (qui por
 une écoute sur le poste lui-même (`localhost`). Une écoute en HTTP sur une adresse du réseau est refusée dans tous les
 cas. Les cookies de session sont toujours marqués « Secure », sauf avec `Http:Autoriser=true`. Derrière un mandataire
 déclaré, une requête d'origine en `http` (`X-Forwarded-Proto: http`) reçoit une erreur 400 sur `/api` (sauf la sonde
-`/api/health`). Sous IIS, les liaisons d'IIS font foi : la liaison **HTTPS** de l'étape 5 est indispensable, car sans
-elle la connexion ne tient pas (cookie « Secure »).
+`/api/health`). Sous IIS, les liaisons d'IIS font foi : la liaison **HTTPS** de l'étape 5 est indispensable. Une requête
+reçue en HTTP par IIS reçoit, elle aussi, une erreur 400 sur `/api` (sauf la sonde), avant qu'un mot de passe ne parte
+en clair.
+
+**Destinations des sources REST (décision 019)**. Une source REST ne peut joindre qu'un hôte listé dans
+`Sources:Destinations`, par exemple `AETOOL_Sources__Destinations__0=cmdb.exemple.fr`. Le contrôle se fait à
+l'enregistrement de la source et à chaque lecture. Au moment de la connexion, l'adresse réellement jointe est
+contrôlée elle aussi : la boucle locale, le lien local (dont `169.254.169.254`), les adresses non spécifiées et de
+diffusion sont toujours refusées, même pour un hôte listé. Les réseaux privés sont permis, puisque c'est la liste qui
+les ouvre, hôte par hôte. Seule exception : `localhost`, s'il est listé, pour les essais. Un hôte refusé donne « Cette
+adresse n'est pas autorisée sur ce serveur… », sans jamais l'adresse IP résolue.
+
+Si l'adresse d'une source change d'hôte, de port ou de schéma, le mot de passe ou le jeton enregistré est effacé : il
+est à ressaisir.
 
 ### HTTPS sans IIS ni mandataire
 
@@ -186,6 +199,14 @@ tout.
 
 Passage à la 0.15.13 : les comptes **lecteurs déjà créés** passent « sans l'infrastructure » (décision 012). Pour rendre à
 l'un d'eux tout le référentiel, Administration › Utilisateurs › Accès en lecture.
+
+Passage à la version qui suit la 0.15.49 (SEC-01) :
+- **les sources REST existantes** : déclarer leur hôte dans `Sources:Destinations` **avant** la mise à jour, sinon
+  elles sont refusées. Vérifiez aussi l'adresse de vos sources après la mise à jour : un secret enregistré auparavant
+  est lié à l'adresse qu'il servait à ce moment-là ;
+- **HTTPS** : un serveur en HTTP sans mandataire déclaré ne démarre plus (voir « HTTPS obligatoire ») ;
+- **Entra** : `TenantId` doit être le GUID du locataire, et seules les personnes dont le compte est préparé entrent,
+  sauf avec `CreationAutomatique=true`.
 
 Revenir en arrière : remettre l'ancienne livraison **et** l'ancien fichier (la copie d'avant migration, renommée
 `referentiel.json`). Une version ancienne ne sait pas lire un format plus récent.

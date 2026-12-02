@@ -28,11 +28,14 @@ public static class SourceEndpoints
         g.MapGet("/{key}", (string key, SourceStore store, SourceRuns runs) =>
             store.Get(key) is { } p ? Results.Ok(SourceView.Of(p, store.HasSecret(key), runs.Get(key) is not null, withIgnored: true)) : Results.NotFound());
 
-        g.MapPut("/{key}", (string key, SourceInput input, SourceStore store, SourceRuns runs, Workspace ws, HttpRequest req) =>
+        g.MapPut("/{key}", (string key, SourceInput input, SourceStore store, SourceRuns runs, Workspace ws, HttpRequest req, SourceDestinations destinations) =>
         {
             var existing = store.Get(key);
             var (profile, error) = ws.Read((repo, _) => SourceValidator.Build(key, input, existing, repo.Metamodel));
             if (profile is null) return Results.BadRequest(new { error });
+            // Décision 019 : hôte hors de la liste des destinations permises, refusé dès l'enregistrement.
+            if (profile.Kind == SourceProfile.KindApi && !destinations.Allows(new Uri(profile.Connection["url"])))
+                return Results.BadRequest(new { error = SourceDestinations.Refused });
             var cleared = store.Put(profile, input.Secret);
             ws.Write(repo =>
             {

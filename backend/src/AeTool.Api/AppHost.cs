@@ -24,7 +24,7 @@ public static class AppHost
         builder.Services.AddSingleton<Workspace>();
         builder.Services.AddKeyStorage(paths);
         builder.AddAeAuthentication(paths);
-        builder.Services.AddSources(paths);
+        builder.Services.AddSources(paths, builder.Configuration);
         builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 100 * 1024 * 1024);
         builder.AddProxySupport();
         builder.CheckTransport();

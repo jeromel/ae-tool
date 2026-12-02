@@ -70,7 +70,14 @@ public static class RestSourceClientTests
         $$"""{ "HREF": "x", "record_count": "{{records.Count()}}", "total_record_count": "{{total}}", {{(next is null ? "" : $"\"@next\": \"{next}\",")}} "records": [ {{string.Join(",", records)}} ] }""";
 
     private static RestSourceClient Client(FakeHandler handler) =>
-        new(new HttpClient(handler)) { MinInterval = TimeSpan.Zero, CallTimeout = TimeSpan.FromSeconds(30) };
+        new(new HttpClient(handler), TestDestinations) { MinInterval = TimeSpan.Zero, CallTimeout = TimeSpan.FromSeconds(30) };
+
+    private static readonly SourceDestinations TestDestinations = new(new[] { "cmdb.example", "lent.example", "interne.local", "x", "localhost:5000" });
+
+    private static bool Throws<TException>(Action action) where TException : Exception
+    {
+        try { action(); return false; } catch (TException) { return true; }
+    }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
 
@@ -196,6 +203,60 @@ public static class RestSourceClientTests
             }
             var small = Client(new FakeHandler(_ => Big(1 * Mo, false)));
             Equal(0L, Wait(small.FetchAsync(Settings(), "secret", 10, default)).Rows.Count, "1 Mo lu");
+        });
+
+        Test("SEC-01 point 1 : liste des destinations, vide = fermé ; hôte, port, casse et IDN comparés après normalisation ; entrée illisible refusée", () =>
+        {
+            var calls = new FakeHandler(_ => Json(PageJson(new[] { Record(1, "A") }, 1)));
+            var closed = new RestSourceClient(new HttpClient(calls), new SourceDestinations(Array.Empty<string>())) { MinInterval = TimeSpan.Zero };
+            Equal(SourceDestinations.Refused, Failure(() => closed.ProbeAsync(Settings(), "secret", default)), "liste vide : fermé");
+            var other = new RestSourceClient(new HttpClient(calls), new SourceDestinations(new[] { "autre.example" })) { MinInterval = TimeSpan.Zero };
+            Equal(SourceDestinations.Refused, Failure(() => other.ProbeAsync(Settings(), "secret", default)), "hôte hors liste refusé à l'appel");
+            Equal(0, calls.Requests.Count, "aucune requête émise");
+
+            var list = new SourceDestinations(new[] { "CMDB.example", "api.example:8443", "café.example", " " });
+            True(list.Allows(new Uri("https://cmdb.EXAMPLE/x")), "casse");
+            True(list.Allows(new Uri("https://cmdb.example:443/x")), "port par défaut écrit");
+            True(!list.Allows(new Uri("https://cmdb.example:8443/x")), "hôte sans port : seul le port par défaut");
+            True(list.Allows(new Uri("https://api.example:8443/x")) && !list.Allows(new Uri("https://api.example/x")), "hôte:port : ce port seul");
+            True(list.Allows(new Uri("https://xn--caf-dma.example/x")) && list.Allows(new Uri("https://CAFÉ.example/x")), "IDN");
+            True(!list.Allows(new Uri("https://cmdb.example.attaquant.example/x")) && !list.Allows(new Uri("https://example/x")), "pas de suffixe ni de parent");
+            foreach (var bad in new[] { "https://cmdb.example", "cmdb.example/api", "svc@cmdb.example", "[::1]" })
+                True(Throws<InvalidOperationException>(() => new SourceDestinations(new[] { bad })), "entrée illisible refusée : " + bad);
+        });
+
+        Test("SEC-01 point 1 : un nom listé résolu vers la boucle locale, le lien local ou une adresse non spécifiée est refusé à la connexion, sans l'adresse dans le message", () =>
+        {
+            // Un vrai service écoute sur la boucle locale : le refus doit venir avant toute connexion.
+            var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            var destinations = new SourceDestinations(new[] { $"cmdb.example:{port}" });
+            foreach (var ip in new[] { "127.0.0.1", "169.254.169.254", "::1", "::ffff:127.0.0.1", "0.0.0.0", "fe80::1", "255.255.255.255", "224.0.0.1" })
+            {
+                var address = IPAddress.Parse(ip);
+                var client = new RestSourceClient(new HttpClient(destinations.CreateHandler((_, _) => Task.FromResult(new[] { address }))), destinations)
+                { MinInterval = TimeSpan.Zero };
+                var settings = Settings($"https://cmdb.example:{port}");
+                var message = Failure(() => client.ProbeAsync(settings, "secret", default));
+                Equal(SourceDestinations.Refused, message, ip + " refusé");
+                True(!message.Contains(ip) && !message.Contains(port.ToString()), ip + " absent du message");
+            }
+            True(!listener.Pending(), "aucune connexion reçue par le service de la boucle locale");
+            listener.Stop();
+            Equal(SourceDestinations.Refused, Failure(() => Task.FromResult(destinations.Reachable("cmdb.example", 443,
+                new[] { IPAddress.Loopback, IPAddress.Parse("169.254.169.254") }))), "aucune adresse permise : refus");
+        });
+
+        Test("SEC-01 point 1 : réseau privé permis pour un hôte listé ; la boucle locale seulement pour localhost listé ; seules les adresses permises sont jointes", () =>
+        {
+            var destinations = new SourceDestinations(new[] { "cmdb.interne", "localhost" });
+            foreach (var ip in new[] { "10.0.0.5", "172.16.3.4", "192.168.1.10", "fd00::5", "203.0.113.7" })
+                Equal(ip, destinations.Reachable("cmdb.interne", 443, new[] { IPAddress.Parse(ip) }).Single().ToString(), ip + " permis");
+            Equal("10.0.0.5", string.Join(",", destinations.Reachable("cmdb.interne", 443, new[] { IPAddress.Loopback, IPAddress.Parse("10.0.0.5") })),
+                "nom résolu vers une adresse interdite et une permise : seule la permise est jointe");
+            Equal("127.0.0.1", string.Join(",", destinations.Reachable("localhost", 80, new[] { IPAddress.Loopback, IPAddress.Parse("10.0.0.5") })),
+                "localhost : la boucle locale seulement");
         });
 
         Test("délai dépassé : message dédié", () =>
