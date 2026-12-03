@@ -224,6 +224,44 @@ public static class DrawioTests
             Equal<string?>(null, view.AllNodes().Single(n => n.Id.EndsWith("-z1")).ElementId);
         });
 
+        Test("EV-05 R2 : une forme ordinaire sans candidat se lie à la main à n'importe quel objet, et le lien revient au réimport du même fichier", () =>
+        {
+            var repo = Imported(out _);
+            var first = DrawioImporter.Analyse(S(File(("p1", "Vue", Page()))), "si.drawio", repo);
+            Equal(0, Item(first, "p1/c").Candidates.Count, "« Note libre » n'a aucun candidat");
+            var report = DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "claire",
+                new Dictionary<string, DrawioDecision> { ["p1/c"] = new() { Action = DrawioItem.Link, TargetId = "id-legacy" } });
+            Equal(0, report.Anomalies.Count(x => x.Severity == "erreur"), "erreurs");
+            var again = DrawioImporter.Analyse(S(File(("p1", "Vue", Page()))), "si.drawio", repo);
+            var c = Item(again, "p1/c");
+            Equal(DrawioItem.Link, c.Proposal, "proposé en lien au réimport"); Equal("id-legacy", c.TargetId, "vers l'objet choisi à la main");
+            True(c.Candidates.Any(x => x.Id == "id-legacy"), "et présent dans la liste « Avec »");
+        });
+
+        Test("EV-05 R2, défaut 5 : un lien proposé vers la seule relation existante l'a dans sa liste « Avec »", () =>
+        {
+            var repo = Imported(out _);
+            var e3 = Item(DrawioImporter.Analyse(S(File(("p1", "Vue", Page()))), "si.drawio", repo), "p1/e3");
+            Equal(DrawioItem.Link, e3.Proposal, "proposé en lien"); Equal("id-r3", e3.TargetId);
+            Equal("id-r3", string.Join(",", e3.Candidates.Select(x => x.Id)), "la relation proposée est le candidat");
+        });
+
+        Test("EV-05 R2 : une forme qui désigne aussi un autre objet garde, dans la vue, une note sous la forme, et le compte rendu le dit", () =>
+        {
+            var repo = Imported(out _);
+            var report = DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "claire", new Dictionary<string, DrawioDecision>
+            {
+                ["p1/c"] = new() { Action = DrawioItem.Link, TargetId = "id-legacy", AlsoOther = true },
+                ["p1/b"] = new() { Action = DrawioItem.Link, TargetId = "id-itsm" },
+            });
+            var view = repo.Diagrams.Values.Single(d => d.Source == "drawio");
+            var notes = view.AllNodes().Where(n => n.Label == DrawioImporter.HalfLinkedNote).ToList();
+            Equal(1, notes.Count, "une note, pour la seule forme marquée");
+            var shape = view.AllNodes().Single(n => n.Id.EndsWith("-c"));
+            True(notes[0].Kind == "Label" && notes[0].Y > shape.Y + shape.H - 1 && notes[0].X == shape.X, "sous la forme");
+            True(report.Notes.Any(n => n.StartsWith("1 forme(s) ne désignent qu'à moitié")), string.Join(" | ", report.Notes));
+        });
+
         Test("une page retirée du fichier archive sa vue ; un import Archi garde les schémas draw.io", () =>
         {
             var repo = Imported(out _);

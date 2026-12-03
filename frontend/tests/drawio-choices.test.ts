@@ -1,0 +1,45 @@
+// EV-05 R2 (maquette de Camille, note-ecrans-ev05 §0) : la correction à la main dans l'import d'un dessin, hors navigateur.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { type DrawioChoice, type DrawioRow, designatesTwo, incomplete, relinkedByHand, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
+
+const shape = (o: Partial<DrawioRow> = {}): DrawioRow => ({ key: 'p/a', kind: 'objet', label: 'Portail', proposal: 'dessin', candidates: [], ...o });
+const as = (action: DrawioChoice['action'], targetId: string | null = null): DrawioChoice => ({ action, targetId, typeKey: null });
+
+test('« À décider » : une forme nommée laissée en dessin, tant que rien n\'est choisi pour elle', () => {
+  assert.equal(undecided(shape(), as('dessin'), false), true, 'forme nommée, rien de choisi');
+  assert.equal(undecided(shape(), as('dessin'), true), false, '« C\'est du dessin » : décidé');
+  assert.equal(undecided(shape(), as('lier', 'id-x'), true), false, 'reliée à la main');
+  assert.equal(undecided(shape({ label: '  ' }), as('dessin'), false), false, 'sans libellé : rien à relier');
+  assert.equal(undecided(shape({ proposal: 'lier' }), as('lier', 'id-x'), false), false, 'liée par l\'analyse');
+  assert.equal(undecided(shape({ kind: 'relation' }), as('dessin'), false), false, 'un trait n\'est pas à décider');
+  assert.equal(undecided(shape(), as('lier'), true), true, '« Lier » sans objet reste à décider');
+});
+
+test('ligne incomplète : lien sans objet, création sans type, homonymes non départagés', () => {
+  assert.equal(incomplete(shape(), as('lier'), true), true);
+  assert.equal(incomplete(shape(), as('créer'), true), true);
+  assert.equal(incomplete(shape({ candidates: [{ id: 'a' }, { id: 'b' }] }), as('dessin'), false), true);
+  assert.equal(incomplete(shape({ candidates: [{ id: 'a' }, { id: 'b' }] }), as('dessin'), true), false);
+  assert.equal(incomplete(shape(), as('lier', 'id-x'), true), false);
+});
+
+test('« désigne aussi un autre objet » : cochée d\'office pour « + », « / » ou « et » entre deux noms', () => {
+  for (const l of ['Bus + ETL', 'Bus+ETL', 'CRM / Portail', 'Paie et RH']) assert.equal(designatesTwo(l), true, l);
+  for (const l of ['Portail', 'Recouvrement', 'Etude', 'Oracle factu', '+', 'Et']) assert.equal(designatesTwo(l), false, l);
+});
+
+test('flèche touchée par un lien fait à la main : la ligne dit qu\'elle sera reprise au réimport', () => {
+  const arrow = shape({ key: 'p/e', kind: 'relation', label: '', sourceKey: 'p/a', targetKey: 'p/b' });
+  const proposals: Record<string, DrawioChoice['action']> = { 'p/a': 'dessin', 'p/b': 'lier' };
+  assert.equal(relinkedByHand(arrow, (k) => (k === 'p/a' ? as('lier', 'id-x') : undefined), (k) => proposals[k]), true);
+  assert.equal(relinkedByHand(arrow, () => undefined, (k) => proposals[k]), false, 'rien de relié à la main');
+  assert.equal(relinkedByHand(arrow, (k) => (k === 'p/b' ? as('lier', 'id-y') : undefined), (k) => proposals[k]), false, 'déjà lié par l\'analyse');
+});
+
+test('pied des résultats et bilan', () => {
+  assert.equal(resultsFoot(8, 23), '8 premiers résultats sur 23 : précisez la recherche.');
+  assert.equal(resultsFoot(3, 3), '');
+  assert.equal(summary(9, 7, 0, 12, 1), '9 liens dont 7 choisis par vous, 0 création, 12 formes gardées comme dessin · 1 forme ne désigne qu\'à moitié');
+  assert.equal(summary(1, 0, 2, 1, 0), '1 lien, 2 créations, 1 forme gardée comme dessin');
+});

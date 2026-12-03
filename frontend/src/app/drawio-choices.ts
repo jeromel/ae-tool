@@ -1,0 +1,76 @@
+/**
+ * EV-05 R2 (maquette de Camille, note-ecrans-ev05 §0) : la correction à la main dans le tableau de l'import d'un dessin.
+ * Fonctions pures, testées hors navigateur.
+ */
+
+export type DrawioAction = 'lier' | 'créer' | 'dessin';
+
+/** Ce qu'il faut de chaque ligne pour savoir si elle reste à décider. */
+export interface DrawioRow {
+  key: string;
+  kind: 'objet' | 'relation';
+  label: string;
+  proposal: DrawioAction;
+  candidates: { id: string }[];
+  sourceKey?: string | null;
+  targetKey?: string | null;
+}
+
+export interface DrawioChoice {
+  action: DrawioAction;
+  targetId: string | null;
+  typeKey: string | null;
+  /** Objet choisi par la recherche, hors des candidats de l'analyse : on en garde le nom et le type pour l'afficher. */
+  picked?: { name: string; typeLabel: string } | null;
+  /** La forme désigne aussi un autre objet, non relié (« Bus + ETL »). */
+  alsoOther?: boolean;
+}
+
+/** Une ligne qui ne peut pas s'appliquer telle quelle : lien sans objet, création sans type, homonymes non départagés. */
+export function incomplete(row: DrawioRow, c: DrawioChoice, explicit: boolean): boolean {
+  return (c.action === 'lier' && !c.targetId) || (c.action === 'créer' && !c.typeKey) || (c.action === 'dessin' && row.candidates.length > 1 && !explicit);
+}
+
+/**
+ * « À décider » (§0.4) : les lignes incomplètes, et les formes nommées que l'analyse laisse en dessin, tant que
+ * l'utilisateur n'a rien choisi pour elles. Une forme sans libellé (trait, cadre) n'a rien à relier : elle n'y est pas.
+ */
+export function undecided(row: DrawioRow, c: DrawioChoice, explicit: boolean): boolean {
+  if (incomplete(row, c, explicit)) return true;
+  return !explicit && row.kind === 'objet' && row.label.trim().length > 0 && row.proposal === 'dessin';
+}
+
+/**
+ * Le libellé annonce-t-il deux objets ? « Bus + ETL », « CRM / Portail », « Paie et RH » : la case « désigne aussi un
+ * autre objet » est alors cochée d'office (§0.2), et reste décochable.
+ */
+export function designatesTwo(label: string): boolean {
+  const l = label.replace(/\s+/g, ' ').trim();
+  return /\S ?[+\/] ?\S/.test(l) || /\S et \S/i.test(l);
+}
+
+/** Une flèche dont une extrémité vient d'être reliée à la main : l'analyse ne l'a pas vue, elle sera reprise au réimport (§0.5). */
+export const RELINKED_LATER = 'Relié après l\'import : les flèches seront reprises au prochain import de ce fichier.';
+
+export function relinkedByHand(row: DrawioRow, choiceOf: (key: string) => DrawioChoice | undefined, proposalOf: (key: string) => DrawioAction | undefined): boolean {
+  if (row.kind !== 'relation') return false;
+  return [row.sourceKey, row.targetKey].some((k) => {
+    if (!k) return false;
+    const c = choiceOf(k);
+    return !!c && c.action === 'lier' && proposalOf(k) !== 'lier';
+  });
+}
+
+/** Le pied de la liste de résultats : « 8 premiers résultats sur 23 : précisez la recherche. » (§1). */
+export function resultsFoot(shown: number, total: number): string {
+  return total > shown ? `${shown} premiers résultats sur ${total} : précisez la recherche.` : '';
+}
+
+/** Le bilan sous le tableau (§0.6). */
+export function summary(links: number, byHand: number, creations: number, drawing: number, half: number): string {
+  const parts = [`${links} lien${links > 1 ? 's' : ''}${byHand > 0 ? ` dont ${byHand} choisi${byHand > 1 ? 's' : ''} par vous` : ''}`,
+    `${creations} création${creations > 1 ? 's' : ''}`, `${drawing} forme${drawing > 1 ? 's' : ''} gardée${drawing > 1 ? 's' : ''} comme dessin`];
+  let text = parts.join(', ');
+  if (half > 0) text += ` · ${half} forme${half > 1 ? 's' : ''} ne désigne${half > 1 ? 'nt' : ''} qu'à moitié`;
+  return text;
+}

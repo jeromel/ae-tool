@@ -49,6 +49,11 @@ public sealed class DrawioDecision
     public string Action { get; set; } = DrawioItem.Drawing;
     public string? TargetId { get; set; }
     public string? TypeKey { get; set; }
+    /// <summary>
+    /// EV-05 R2 (Haussman, 02/12) : la forme liée désigne aussi un autre objet (« Bus + ETL »), qu'on ne relie pas encore.
+    /// Rien ne se perd en silence : la vue garde une note sous la forme, et le compte rendu la compte.
+    /// </summary>
+    public bool AlsoOther { get; set; }
 }
 
 /// <summary>
@@ -176,13 +181,14 @@ public static class DrawioImporter
                     var existing = repo.ActiveRelationships.Where(r => r.SourceId == fromId && r.TargetId == toId
                         || (concept is null || concept.Concept == "Association") && r.SourceId == toId && r.TargetId == fromId).ToList();
                     var typed = item.TypeKey is null ? existing : existing.Where(r => r.TypeKey == item.TypeKey).ToList();
+                    // Les candidats d'abord : la relation proposée doit figurer dans la liste « Avec » (défaut 5 du 30/11).
+                    item.Candidates = typed.Select(r => new DrawioCandidate(r.Id, r.Name ?? meta.RelType(r.TypeKey)?.Label ?? r.TypeKey, meta.RelType(r.TypeKey)?.Label)).ToList();
                     if (typed.Count == 1)
                     {
                         item.Proposal = DrawioItem.Link; item.TargetId = typed[0].Id;
                         item.Reason = item.TypeKey is null ? "seule relation entre ces deux objets" : "relation de même type entre ces deux objets";
                         continue;
                     }
-                    item.Candidates = typed.Select(r => new DrawioCandidate(r.Id, r.Name ?? meta.RelType(r.TypeKey)?.Label ?? r.TypeKey, meta.RelType(r.TypeKey)?.Label)).ToList();
                     if (typed.Count > 1) { item.Reason = $"{typed.Count} relations possibles : à choisir"; continue; }
                 }
                 var endsKnown = from.Proposal != DrawioItem.Drawing && to.Proposal != DrawioItem.Drawing;
@@ -338,6 +344,7 @@ public static class DrawioImporter
         var fileSlug = FileSlug(fileName);
         // Un même nom sur plusieurs pages (ou deux fois sur une page) ne crée qu'un objet.
         var created = new Dictionary<(string, string), ArchObject>();
+        var halfLinked = new HashSet<string>();   // formes liées qui désignent aussi un autre objet, non relié
 
         DrawioDecision Choice(DrawioItem i) =>
             decisions is not null && decisions.TryGetValue(i.Key, out var d) ? d
@@ -357,6 +364,7 @@ public static class DrawioImporter
                     continue;
                 }
                 resolved[item.Key] = o.Id;
+                if (choice.AlsoOther) halfLinked.Add(item.Key);
                 if (!o.ExternalRefs.TryGetValue(refKey, out var known) || known != cellId) { o.ExternalRefs[refKey] = cellId; objects.Updated++; }
                 else objects.Unchanged++;
             }
@@ -434,7 +442,7 @@ public static class DrawioImporter
             seen.Add(id);
             var name = pages.Count == 1 && page.Name.StartsWith("Page", StringComparison.OrdinalIgnoreCase)
                 ? Path.GetFileNameWithoutExtension(fileName.Replace(".drawio", "", StringComparison.OrdinalIgnoreCase)) : page.Name;
-            var diagram = BuildDiagram(page, id, name, resolved, repo);
+            var diagram = BuildDiagram(page, id, name, resolved, repo, halfLinked);
             diagram.Properties.Add(new PropertyValue { Key = FileProperty, Value = fileName });
             diagram.Properties.Add(new PropertyValue { Key = PageProperty, Value = page.Name });
             if (repo.Diagrams.TryGetValue(id, out var previous)) diagram.KeepLayoutFrom(previous);
@@ -454,6 +462,7 @@ public static class DrawioImporter
         var drawn = analysis.Items.Count(i => !resolved.ContainsKey(i.Key));
         if (drawn > 0) report.Notes.Add($"{drawn} forme(s) ou lien(s) gardés comme dessin, sans objet du référentiel.");
         if (objects.Added > 0) report.Notes.Add($"{objects.Added} objet(s) créé(s), proposés à la validation.");
+        if (halfLinked.Count > 0) report.Notes.Add($"{halfLinked.Count} forme(s) ne désignent qu'à moitié : un autre objet qu'elles désignent n'est pas relié (note sous la forme dans la vue).");
         repo.Log(user, "Import draw.io", null, $"{fileName} : {pages.Count} page(s), {objects.Added} objet(s) créé(s), {resolved.Count(kv => byKey[kv.Key].Kind == "objet")} forme(s) rapprochée(s), {relations.Added} relation(s) créée(s)");
         return report;
     }
@@ -467,7 +476,10 @@ public static class DrawioImporter
         return child;
     }
 
-    private static Diagram BuildDiagram(DrawioPage page, string id, string name, Dictionary<string, string> resolved, Repository repo)
+    /// <summary>Texte de la note posée sous une forme qui désigne aussi un autre objet, non relié.</summary>
+    public const string HalfLinkedNote = "désigne aussi un autre objet : non relié";
+
+    private static Diagram BuildDiagram(DrawioPage page, string id, string name, Dictionary<string, string> resolved, Repository repo, IReadOnlySet<string>? halfLinked = null)
     {
         var cells = page.Cells.ToDictionary(c => c.Id, c => c, StringComparer.Ordinal);
         var diagram = new Diagram { Id = id, Name = name, Source = SourceTag };
@@ -494,8 +506,13 @@ public static class DrawioImporter
         }
         foreach (var c in visible.Where(c => nodes.ContainsKey(c.Id)))
         {
-            if (c.Parent is not null && nodes.TryGetValue(c.Parent, out var parentNode)) parentNode.Children.Add(nodes[c.Id]);
-            else diagram.Nodes.Add(nodes[c.Id]);
+            var siblings = c.Parent is not null && nodes.TryGetValue(c.Parent, out var parentNode) ? parentNode.Children : diagram.Nodes;
+            siblings.Add(nodes[c.Id]);
+            if (halfLinked?.Contains(page.Id + "/" + c.Id) == true)
+            {
+                var n = nodes[c.Id];
+                siblings.Add(new DiagramNode { Id = NodeId(c.Id) + "-autre", Kind = "Label", Label = HalfLinkedNote, X = n.X, Y = n.Y + n.H + 4, W = Math.Max(n.W, 300), H = 24 });
+            }
         }
         foreach (var e in page.Cells.Where(e => e.Edge && e.Source is not null && e.Target is not null))
         {
