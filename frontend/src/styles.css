@@ -337,6 +337,9 @@ opacity: .35; transform: translateY(-50%); }
 .ln-first-row, .sl-empty-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; color: var(--muted); font-size: 15px; }
 .sl-empty { margin-top: 6px; }
 .sl-empty .sl-sub { margin: 0 0 10px; }
+/* M9 (Colbert, ratifié par Haussman) : une étape collée de même nom qu'une étape d'ailleurs ; elle reste neuve, on le dit. */
+.paste-homonym { display: block; color: var(--muted); font-size: 12px; font-style: italic; }
+.paste-homonym::first-letter { text-transform: uppercase; }
 .empty-other { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
 .empty-other a { color: var(--muted); }
 /* X1 (Camille) : « Modifier » des cartes, le même bouton à contour que dans les couloirs. */

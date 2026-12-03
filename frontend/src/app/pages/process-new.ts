@@ -47,7 +47,7 @@ import { clipboardText, tabIndent } from '../paste-reading';
           @for (p of preview(); track $index) {
             @if (p.name) { <p class="np-phase">{{ p.name }}</p> }
             <ol [attr.start]="p.start">@for (s of p.steps; track $index; let k = $index) {
-              <li>{{ s }}@if (p.tasks?.[k]?.length) { <ul class="np-tasks">@for (x of p.tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
+              <li>{{ s }}@if (p.homonyms?.[k]; as h) { <span class="paste-homonym">{{ h }}</span> }@if (p.tasks?.[k]?.length) { <ul class="np-tasks">@for (x of p.tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
             }</ol>
           }
         </div>
@@ -82,7 +82,7 @@ export class ProcessNewPage {
   name = signal('');
   capability = signal('');
   list = signal('');
-  phases = signal<{ name: string | null; steps: string[]; tasks: string[][] }[]>([]);
+  phases = signal<{ name: string | null; steps: string[]; tasks: string[][]; homonyms?: (string | null)[] }[]>([]);
   tasks = signal(0);
   previewTitle = computed(() => insertTitle(this.count(), this.tasks(), 'à créer'));
 

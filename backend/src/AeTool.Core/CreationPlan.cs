@@ -158,6 +158,39 @@ public sealed class CreationPlan
         _repo.ActiveRelationships.Any(r => r.TargetId == id && IsRel(r.TypeKey, Roles.Decomposition)
                                            && _repo.Objects.TryGetValue(r.SourceId, out var s) && !s.Archived && _m.IsA(s.TypeKey, Roles.Process));
 
+    /// <summary>Les processus de tête qui contiennent cet objet, en remontant la décomposition (lui-même s'il n'a pas de parent).</summary>
+    private HashSet<string> TopsOf(string id)
+    {
+        var tops = new HashSet<string>();
+        var seen = new HashSet<string>();
+        var todo = new Stack<string>(new[] { id });
+        while (todo.TryPop(out var x))
+        {
+            if (!seen.Add(x)) continue;
+            var parents = _repo.ActiveRelationships.Where(r => r.TargetId == x && IsRel(r.TypeKey, Roles.Decomposition)
+                                                              && _repo.Objects.TryGetValue(r.SourceId, out var s) && !s.Archived && _m.IsA(s.TypeKey, Roles.Process))
+                .Select(r => r.SourceId).ToList();
+            if (parents.Count == 0) tops.Add(x);
+            foreach (var p in parents) todo.Push(p);
+        }
+        return tops;
+    }
+
+    /// <summary>
+    /// EV-18 M9, seconde partie (Colbert, ratifié par Haussman le 03/12) : une étape collée est toujours neuve. Si une étape de
+    /// ce nom, ou de cet autre nom, existe dans un autre processus, le plan le dit ; null sinon. Jamais par le mot d'une case.
+    /// </summary>
+    public string? HomonymNote(string stepName, string? processId)
+    {
+        var k = Text.Key(stepName);
+        var where = _repo.ActiveObjects
+            .Where(o => _m.IsA(o.TypeKey, Roles.Process) && HasParent(o.Id) && (Text.Key(o.Name) == k || Aliases(o).Any(a => Text.Key(a) == k)))
+            .SelectMany(o => TopsOf(o.Id)).Where(t => t != processId).Distinct()
+            .Select(t => _repo.Objects[t].Name).Order(Text.Order).ToList();
+        return where.Count == 0 ? null
+            : $"une étape de ce nom existe dans {string.Join(", ", where.Select(n => $"« {n} »"))} ; celle-ci sera une étape à part";
+    }
+
     private static IEnumerable<string> Aliases(ArchObject o) =>
         (o.Get(AliasProperty) ?? "").Split(';').Select(a => a.Trim()).Where(a => a.Length > 0);
 

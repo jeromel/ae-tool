@@ -98,6 +98,7 @@ import { clipboardText } from './paste-reading';
               @if (p.name) { <b class="sd-list-phase">{{ p.name }}</b> }
               <ol [attr.start]="startOf(lr, pi)">@for (s of p.steps; track $index; let k = $index) {
                 <li><span class="sd-li"><span>{{ s }}</span><i class="chip info">nouvelle</i></span>
+                  @if (p.homonyms?.[k]; as h) { <span class="paste-homonym">{{ h }}</span> }
                   @if (p.tasks[k]?.length) { <ul class="sd-tasks">@for (x of p.tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
               }</ol>
             }

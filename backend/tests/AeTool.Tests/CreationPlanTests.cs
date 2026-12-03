@@ -106,6 +106,24 @@ public static class CreationPlanTests
             Equal(again.Problems.Single(), pasted.Problems.Single(), "même message au collage");
         });
 
+        Test("M9, seconde partie : une étape collée est toujours neuve ; une étape de ce nom ou de cet autre nom ailleurs est dite, jamais celle du processus même", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p1 = plan.PasteList(new PlanInput { NewProcessName = "Instruire un permis" }, "# Réception\nRecevoir la demande\nContrôler", apply: true).Plan.ProcessId!;
+            var control = repo.Objects.Values.Single(o => o.Name == "Contrôler");
+            control.Set(CreationPlan.AliasProperty, "Vérifier les pièces");
+            Equal("une étape de ce nom existe dans « Instruire un permis » ; celle-ci sera une étape à part", plan.HomonymNote("recevoir LA demande", null), "par le nom, au collage d'un processus nouveau");
+            Equal("une étape de ce nom existe dans « Instruire un permis » ; celle-ci sera une étape à part", plan.HomonymNote("Vérifier les pièces", null), "par un autre nom");
+            Equal(null, plan.HomonymNote("Recevoir la demande", p1), "dans le processus même : rien");
+            Equal(null, plan.HomonymNote("Instruire un permis", null), "un processus de tête n'est pas une étape");
+            Equal(null, plan.HomonymNote("Décider", null), "inconnue : rien");
+            var before = repo.Objects.Count;
+            var p2 = plan.PasteList(new PlanInput { NewProcessName = "Instruire un certificat" }, "Recevoir la demande", apply: true).Plan.ProcessId!;
+            Equal(before + 2, repo.Objects.Count, "étape neuve : le processus et son étape sont créés");
+            Equal("une étape de ce nom existe dans « Instruire un certificat » ; celle-ci sera une étape à part", plan.HomonymNote("Recevoir la demande", p1), "vu depuis le premier");
+        });
+
         Test("M9 : le nom d'un nouveau processus ne se confond pas avec une étape ou une phase ; la complétion ne propose que des processus de tête", () =>
         {
             var repo = new Repository();

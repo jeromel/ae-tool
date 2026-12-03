@@ -358,7 +358,8 @@ export function pastedList(text: string | null | undefined): string | null {
   return lines.length >= 2 ? lines.join('\n') : null;
 }
 
-export interface InsertResult { plan: PlanResult; phases: { name: string | null; steps: string[]; tasks: string[][] }[]; stepCount: number; taskCount: number; }
+/** M9 : homonyms[k], la mise en garde d'une étape de ce nom dans un autre processus (l'étape collée reste neuve). */
+export interface InsertResult { plan: PlanResult; phases: { name: string | null; steps: string[]; tasks: string[][]; homonyms?: (string | null)[] }[]; stepCount: number; taskCount: number; }
 
 /** Titre de l'aperçu : « 3 étapes et 2 tâches à insérer » (M10 : les tâches comptent aussi) ; singuliers. */
 export function insertTitle(n: number, tasks = 0, verb = 'à insérer'): string {

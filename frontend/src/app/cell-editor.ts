@@ -55,6 +55,7 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
           @if (listResult(); as lr) {
             <ol>@for (s of lr.phases[0]?.steps ?? []; track $index; let k = $index) {
               <li><span class="ce-li"><span>{{ s }}</span><i class="chip info">nouvelle</i></span>
+                @if (lr.phases[0].homonyms?.[k]; as h) { <span class="paste-homonym">{{ h }}</span> }
                 @if (lr.phases[0].tasks[k]?.length) { <ul class="ce-tasks">@for (x of lr.phases[0].tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
             }</ol>
           }
