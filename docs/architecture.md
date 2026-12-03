@@ -34,7 +34,7 @@ Processus de gouvernance outillés :
 | Échanges | import et export Archi (format d'échange Open Group), reprise du classeur d'urbanisation, import des dessins draw.io (rapprochés forme par forme), export CSV |
 | Sources externes | rapprochement avec un export de fichier ou une CMDB lue par son API REST : comparer, puis appliquer des décisions ; comptage des postes de travail par profil de poste |
 | Catalogue des données et des flux | import en deux temps (applications, objets de données et attributs, flux applicatifs, flux techniques, traçabilité) ; parcours d'une donnée ; contrôles de cohérence ; registre des données personnelles (décision 009) |
-| Validation et historique | états brouillon, proposé, validé ; journal filtrable ; avant et après de chaque modification |
+| Validation et historique | états brouillon, proposé, validé ; journal filtrable ; avant et après de chaque modification. **Règle M6** : un changement de fond (nom, type, documentation, responsable, propriété) fait par un non-valideur sur un objet validé le renvoie à « proposé », par une seule fonction (`Validation.AfterChange`, `ChangeSet.IsSubstantive`), quel que soit l'écran ou l'import. Les **autres noms** (`ae.alias`) n'en sont pas : ils aident à reconnaître les dessins, l'objet reste validé, le journal dit qui et depuis quel dessin (Haussman et Colbert, 03/12/2026) |
 | Administration | comptes et rôles, sauvegardes et restauration, état du stockage |
 
 Deux principes tiennent l'ensemble :
