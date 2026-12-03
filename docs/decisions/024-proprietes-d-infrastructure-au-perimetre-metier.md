@@ -1,6 +1,6 @@
 # 024 — Propriétés d'infrastructure : une marque dans le métamodèle, retirées au périmètre « métier »
 
-**État : Proposée** (02/12/2026, suite de la décision 012 et d'ED-07, demandée par Haussman ; elle pèse sur EV-20 et sur
+**État : Acceptée** (ratifiée par le PO le 03/12/2026 ; proposée le 02/12/2026, suite de la décision 012 et d'ED-07, demandée par Haussman ; elle pèse sur EV-20 et sur
 le futur serveur MCP).
 
 ## Contexte

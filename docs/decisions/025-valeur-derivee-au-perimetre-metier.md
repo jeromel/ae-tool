@@ -1,6 +1,6 @@
 # 025 — Une valeur tirée de l'infrastructure peut traverser le périmètre « métier », réduite et nommée : l'échéance de support
 
-**État : Proposée** (02/12/2026, EV-22 critère B6 ; complète les décisions 012 et 024).
+**État : Acceptée** (ratifiée par le PO le 03/12/2026, forme à quatre états ; proposée le 02/12/2026, EV-22 critère B6 ; complète les décisions 012 et 024).
 
 ## Contexte
 

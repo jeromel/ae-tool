@@ -48,7 +48,7 @@
    détection d'intrusion. La fraîcheur vient de l'import (export DNS, pare-feu, CMDB) et de `verifie-le`. Une adresse
    non vérifiée depuis plus d'un an est un signal.
 
-## Complément du 03/12/2026 (EV-20, forme de Camille, P1 et P2) : proposé, à ratifier par le PO
+## Complément du 03/12/2026 (EV-20, forme de Camille, P1 et P2) : accepté (ratifié par le PO le 03/12/2026)
 
 6. **Recherche par adresse exacte au périmètre « métier »** : un écart au point 4, admis parce qu'il ne rend rien que
    la fiche ne montre déjà.
