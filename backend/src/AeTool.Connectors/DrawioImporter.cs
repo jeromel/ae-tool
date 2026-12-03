@@ -294,7 +294,7 @@ public static class DrawioImporter
                 var remembered = repo.ActiveObjects.FirstOrDefault(o => o.ExternalRefs.TryGetValue(refKey, out var cell) && cell == c.Id);
                 if (remembered is not null)
                 {
-                    Propose(item, DrawioItem.Link, remembered, "lien gardé depuis un import précédent de ce fichier", meta);
+                    Propose(item, DrawioItem.Link, remembered, "lien gardé depuis un import précédent de ce dessin", meta);
                     continue;
                 }
                 if (item.Label.Length == 0) { item.Reason = "forme sans libellé"; continue; }
@@ -426,7 +426,7 @@ public static class DrawioImporter
             return true;
         }
         var remembered = repo.ActiveObjects.FirstOrDefault(o => o.ExternalRefs.TryGetValue(refKey, out var cell) && cell == c.Id);
-        if (remembered is not null) { Propose(item, DrawioItem.Link, remembered, "lien gardé depuis un import précédent de ce fichier", meta); return true; }
+        if (remembered is not null) { Propose(item, DrawioItem.Link, remembered, "lien gardé depuis un import précédent de ce dessin", meta); return true; }
         if (DrawioBpmn.IsDefaultName(item.Label))
         {
             item.Reason = item.Label.Length == 0 ? $"{DrawioBpmn.Label(kind)} sans nom" : $"nom laissé par draw.io (« {item.Label} ») : il ne désigne rien";
