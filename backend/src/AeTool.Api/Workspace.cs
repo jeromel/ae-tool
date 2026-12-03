@@ -210,12 +210,26 @@ public sealed class Workspace
         {
             var before = JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions);
             T result;
-            try { result = Write(command); }
+            _writes++;
+            try
+            {
+                DailyBackup();
+                result = command(_repo);
+            }
             catch
             {
                 Rewind(before);
                 throw;
             }
+            // Revue de Colbert (R1-R4, point 3) : une écriture refusée qui n'a rien changé n'en est pas une. Le compteur est
+            // rendu et rien n'est enregistré : « Annuler » annule toujours la dernière vraie modification.
+            if (!done(result) && JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions).AsSpan().SequenceEqual(before))
+            {
+                _writes--;
+                return result;
+            }
+            _analyzer = null; _projections.Clear(); _scoped.Clear();
+            _store.Save(_repo);
             if (done(result)) _undo = new UndoSlot(user, label(result), before, _writes, Now(), processId(result));
             return result;
         }

@@ -410,7 +410,9 @@ public static class WorkflowApiTests
             Equal(HttpStatusCode.OK, removed.StatusCode, "retiré");
             Equal("Autre nom retiré : « Portail ». Les prochains dessins ne le reconnaîtront plus.", Client.Json(removed).GetProperty("message").GetString());
             Equal(0, rig.Contributor.GetJson($"/api/objects/{id}").GetProperty("aliases").GetArrayLength(), "plus d'autre nom");
-            Equal("Retrait de l'autre nom « Portail »", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "ce que « Annuler » annulerait");
+            // Revue de Colbert (point 3) : une tentative refusée, qui ne change rien, n'efface pas ce que « Annuler » annulerait.
+            Equal(HttpStatusCode.Conflict, rig.Contributor.Post($"/api/objects/{id}/autres-noms/retrait", new { name = "Portail" }).StatusCode, "déjà retiré : refusé");
+            Equal("Retrait de l'autre nom « Portail »", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "ce que « Annuler » annulerait, après le refus");
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "annulé");
             Equal("Portail", rig.Contributor.GetJson($"/api/objects/{id}").GetProperty("aliases")[0].GetProperty("name").GetString(), "l'autre nom revient");
             Equal(HttpStatusCode.Conflict, rig.Contributor.Post($"/api/objects/{id}/autres-noms/retrait", new { name = "Mon Espace" }).StatusCode, "pas un autre nom");
