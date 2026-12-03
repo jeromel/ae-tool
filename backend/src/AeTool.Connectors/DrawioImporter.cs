@@ -500,8 +500,12 @@ public static class DrawioImporter
         return child;
     }
 
-    /// <summary>Texte de la note posée sous une forme qui désigne aussi un autre objet, non relié.</summary>
-    public const string HalfLinkedNote = "désigne aussi un autre objet : non relié";
+    /// <summary>
+    /// Note posée sous une forme qui désigne aussi un autre objet, non relié. Elle cite le mot du collègue : la vue montre le
+    /// nom de l'objet, et « ETL » de « Bus + ETL » n'y serait plus (revue de Camille, Z3, tranché par Haussman le 03/12).
+    /// </summary>
+    public const string HalfLinkedSuffix = "désigne aussi un autre objet, non relié";
+    public static string HalfLinkedNote(string drawn) => $"dessiné : « {drawn} » · {HalfLinkedSuffix}";
 
     private static Diagram BuildDiagram(DrawioPage page, string id, string name, Dictionary<string, string> resolved, Repository repo, IReadOnlySet<string>? halfLinked = null)
     {
@@ -522,7 +526,8 @@ public static class DrawioImporter
             {
                 Id = NodeId(c.Id),
                 Kind = objectId is not null ? "Element" : parents.Contains(c.Id) || isGroup || c.Has("swimlane") ? "Container" : "Label",
-                ElementId = objectId, Label = objectId is null ? c.Label.Replace('\n', ' ') : null,
+                // Une forme reliée garde le mot du collègue : la vue montre le nom de l'objet, ce mot passe en infobulle (Z3).
+                ElementId = objectId, Label = objectId is null || c.Label.Length > 0 ? c.Label.Replace('\n', ' ') : null,
                 X = (int)Math.Round(c.X), Y = (int)Math.Round(c.Y), W = Math.Max(1, (int)Math.Round(c.W)), H = Math.Max(1, (int)Math.Round(c.H)),
                 Style = objectId is null ? StyleOf(c) : null,
                 Shape = objectId is null ? ShapeOf(c) : null,
@@ -535,7 +540,8 @@ public static class DrawioImporter
             if (halfLinked?.Contains(page.Id + "/" + c.Id) == true)
             {
                 var n = nodes[c.Id];
-                siblings.Add(new DiagramNode { Id = NodeId(c.Id) + "-autre", Kind = "Label", Label = HalfLinkedNote, X = n.X, Y = n.Y + n.H + 4, W = Math.Max(n.W, 300), H = 24 });
+                var note = HalfLinkedNote(c.Label.Replace('\n', ' '));
+                siblings.Add(new DiagramNode { Id = NodeId(c.Id) + "-autre", Kind = "Label", Label = note, X = n.X, Y = n.Y + n.H + 4, W = Math.Max(n.W, 7 * note.Length + 24), H = 24 });
             }
         }
         foreach (var e in page.Cells.Where(e => e.Edge && e.Source is not null && e.Target is not null))

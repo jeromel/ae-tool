@@ -74,6 +74,8 @@ public static class Dto
             nodes.Add(new
             {
                 n.Id, n.Kind, ElementId = elementId, Name = o?.Name ?? n.Label ?? "", Replaces = replaced,
+                // Mot du dessin d'un collègue, quand il diffère du nom de l'objet relié : il s'affiche en infobulle (EV-05, Z3).
+                Drawn = o is not null && d.Source == AeTool.Connectors.DrawioImporter.SourceTag && n.Label is { Length: > 0 } drawn && drawn != o.Name ? drawn : null,
                 Mark = elementId is null ? null : repo.Projection?.GetValueOrDefault(elementId), TypeKey = o?.TypeKey,
                 TypeLabel = o is null ? null : meta.Type(o.TypeKey)?.Label, n.ViewRefId,
                 // Concept ArchiMate du type : la couleur de la couche en mode « Lisible » (T5, décision de Camille du 29/11).

@@ -289,11 +289,28 @@ public static class DrawioTests
                 ["p1/b"] = new() { Action = DrawioItem.Link, TargetId = "id-itsm" },
             });
             var view = repo.Diagrams.Values.Single(d => d.Source == "drawio");
-            var notes = view.AllNodes().Where(n => n.Label == DrawioImporter.HalfLinkedNote).ToList();
+            var notes = view.AllNodes().Where(n => n.Label == DrawioImporter.HalfLinkedNote("Note libre")).ToList();
             Equal(1, notes.Count, "une note, pour la seule forme marquée");
             var shape = view.AllNodes().Single(n => n.Id.EndsWith("-c"));
             True(notes[0].Kind == "Label" && notes[0].Y > shape.Y + shape.H - 1 && notes[0].X == shape.X, "sous la forme");
             True(report.Notes.Any(n => n.StartsWith("1 forme(s) ne désignent qu'à moitié")), string.Join(" | ", report.Notes));
+            Equal("dessiné : « Note libre » · désigne aussi un autre objet, non relié", notes[0].Label, "la note cite le mot du collègue (Z3)");
+        });
+
+        Test("EV-05 Z3 : la vue montre le nom de l'objet, le mot du collègue va en infobulle et ne part pas vers Archi", () =>
+        {
+            var repo = Imported(out _);
+            DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "claire",
+                new Dictionary<string, DrawioDecision> { ["p1/c"] = new() { Action = DrawioItem.Link, TargetId = "id-legacy" } });
+            var view = repo.Diagrams.Values.Single(d => d.Source == "drawio");
+            var node = view.AllNodes().Single(n => n.Id.EndsWith("-c"));
+            Equal("id-legacy", node.ElementId); Equal("Note libre", node.Label, "le mot dessiné est gardé sur la forme");
+            var dto = System.Text.Json.JsonSerializer.Serialize(AeTool.Api.Dto.Diagram(repo, view, false));
+            True(dto.Contains("\"Name\":\"PORTAIL-LEGACY\"") || dto.Contains("\"name\":\"PORTAIL-LEGACY\""), "le nom de l'objet est affiché");
+            True(dto.Contains("\"Drawn\":\"Note libre\"") || dto.Contains("\"drawn\":\"Note libre\""), "le mot dessiné, pour l'infobulle");
+            True(!dto.Contains("\"Drawn\":\"ITSM-SUITE\""), "pas d'infobulle quand le mot est le nom");
+            var xml = ArchimateExchange.Export(repo, new[] { view.Id }).ToString();
+            True(!xml.Contains("Note libre"), "le mot du collègue ne part pas vers Archi");
         });
 
         Test("une page retirée du fichier archive sa vue ; un import Archi garde les schémas draw.io", () =>

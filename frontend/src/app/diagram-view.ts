@@ -11,7 +11,7 @@ import { layerColors, layerLegend, layerOf } from './archi-layer';
 export interface DiagramNode {
   id: string; kind: string; elementId: string | null; name: string; typeLabel: string | null;
   x: number; y: number; w: number; h: number; fill: string; stroke: string; textColor: string;
-  fontSize: number; bold: boolean; shape: string; hasChildren: boolean; viewRefId: string | null; outlined?: boolean; parentId?: string | null; mark?: string | null; replaces?: string | null;
+  fontSize: number; bold: boolean; shape: string; hasChildren: boolean; viewRefId: string | null; outlined?: boolean; parentId?: string | null; mark?: string | null; replaces?: string | null; drawn?: string | null;
   template: string | null; glyph: string | null; layers: Record<string, string> | null; concept?: string | null;
 }
 interface Connection {
@@ -138,7 +138,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
                 <foreignObject [attr.x]="textOf(n).x" [attr.y]="textOf(n).y" [attr.width]="textOf(n).w" [attr.height]="textOf(n).h">
                   <div class="label" [class.top]="n.look === 'zone'" [class.left]="leftOf(n)" [style.color]="n.look === 'zone' && dark() ? null : n.textColor"
                     [style.font-size.px]="fontOf(n)" [style.font-weight]="weightOf(n)"
-                    [title]="(n.typeLabel ? n.typeLabel + ' : ' + n.name : n.name) + (n.replaces ? ' (remplace ' + n.replaces + ' à cette étape)' : '')">
+                    [title]="(n.typeLabel ? n.typeLabel + ' : ' + n.name : n.name) + (n.replaces ? ' (remplace ' + n.replaces + ' à cette étape)' : '') + (n.drawn ? ' · dessiné : « ' + n.drawn + ' »' : '')">
                     @for (line of fitOf(n).lines; track $index) { <span>{{ line }}</span> }
                   </div>
                 </foreignObject>

@@ -592,7 +592,8 @@ public static class ArchimateExchange
         n.ElementId is null ? null : new XAttribute("elementRef", n.ElementId),
         new XAttribute(Xsi + "type", n.Kind),
         new XAttribute("x", b.X), new XAttribute("y", b.Y), new XAttribute("w", b.W), new XAttribute("h", b.H),
-        n.Label is null ? null : new XElement(A + "label", new XAttribute(XNamespace.Xml + "lang", lang), n.Label),
+        // Le mot du collègue sur une forme reliée d'un dessin reste dans l'outil (infobulle) : Archi montre le nom de l'objet.
+        n.Label is null || n.ElementId is not null && d.Source == DrawioImporter.SourceTag ? null : new XElement(A + "label", new XAttribute(XNamespace.Xml + "lang", lang), n.Label),
         WriteStyle(n.Style),
         n.ViewRefId is null ? null : new XElement(A + "viewRef", new XAttribute("ref", n.ViewRefId)),
         n.Children.Select(c => WriteNode(c, lang, d)));

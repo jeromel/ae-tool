@@ -1,7 +1,7 @@
 // EV-05 R2 (maquette de Camille, note-ecrans-ev05 §0) : la correction à la main dans l'import d'un dessin, hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type DrawioChoice, type DrawioRow, designatesTwo, incomplete, relinkedByHand, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
+import { type DrawioChoice, type DrawioRow, bucket, designatesTwo, incomplete, relinkedByHand, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
 
 const shape = (o: Partial<DrawioRow> = {}): DrawioRow => ({ key: 'p/a', kind: 'objet', label: 'Portail', proposal: 'dessin', candidates: [], ...o });
 const as = (action: DrawioChoice['action'], targetId: string | null = null): DrawioChoice => ({ action, targetId, typeKey: null });
@@ -14,6 +14,14 @@ test('« À décider » : une forme nommée laissée en dessin, tant que rien n\
   assert.equal(undecided(shape({ proposal: 'lier' }), as('lier', 'id-x'), false), false, 'liée par l\'analyse');
   assert.equal(undecided(shape({ kind: 'relation' }), as('dessin'), false), false, 'un trait n\'est pas à décider');
   assert.equal(undecided(shape(), as('lier'), true), true, '« Lier » sans objet reste à décider');
+});
+
+test('Z2 : les filtres font une partition, une forme à décider n\'est pas aussi dans « Dessin »', () => {
+  const rows: [DrawioRow, DrawioChoice, boolean][] = [
+    [shape(), as('dessin'), false], [shape(), as('dessin'), true], [shape({ proposal: 'lier' }), as('lier', 'x'), false],
+    [shape(), as('lier'), true], [shape({ label: '' }), as('dessin'), false], [shape({ kind: 'relation' }), { ...as('créer'), typeKey: 'flux' }, false],
+  ];
+  assert.deepEqual(rows.map(([r, c, e]) => bucket(r, c, e)), ['decider', 'dessin', 'lier', 'decider', 'dessin', 'créer']);
 });
 
 test('ligne incomplète : lien sans objet, création sans type, homonymes non départagés', () => {
@@ -42,4 +50,5 @@ test('pied des résultats et bilan', () => {
   assert.equal(resultsFoot(3, 3), '');
   assert.equal(summary(9, 7, 0, 12, 1), '9 liens dont 7 choisis par vous, 0 création, 12 formes gardées comme dessin · 1 forme ne désigne qu\'à moitié');
   assert.equal(summary(1, 0, 2, 1, 0), '1 lien, 2 créations, 1 forme gardée comme dessin');
+  assert.equal(summary(4, 3, 0, 10, 0, 7), '4 liens dont 3 choisis par vous, 0 création, 10 formes gardées comme dessin · 7 formes non décidées resteront du dessin');
 });

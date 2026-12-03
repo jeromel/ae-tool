@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, Brief } from '../api';
-import { type DrawioChoice, RELINKED_LATER, incomplete as rowIncomplete, relinkedByHand, summary, undecided } from '../drawio-choices';
+import { type DrawioChoice, RELINKED_LATER, bucket, incomplete as rowIncomplete, relinkedByHand, summary, undecided } from '../drawio-choices';
 import { DrawioLinkSearch } from '../drawio-link-search';
 
 interface Candidate { id: string; name: string; typeLabel: string | null; }
@@ -54,17 +54,18 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
         <!-- §0.6 : le tableau prend la hauteur de la page (en-tête collant), rien n'est coupé ; la recherche s'ouvre en sous-ligne. -->
         <div class="di-table">
           <table>
-            <tr><th>Page</th><th>Forme ou lien</th><th>Reconnu comme</th><th style="width: 150px">Que faire</th><th style="width: 300px">Avec</th><th>Pourquoi</th></tr>
+            <tr><th>Page</th><th>Forme ou lien</th>@if (typed()) { <th>Reconnu comme</th> }<th style="width: 150px">Que faire</th><th style="width: 300px">Avec</th><th>Pourquoi</th></tr>
             @for (i of shown(); track i.key) {
               <tr [attr.data-key]="i.key">
                 <td class="small muted">{{ i.page }}</td>
                 <td>@if (i.kind === 'relation') { <span class="muted small">lien · </span> }{{ display(i) }}</td>
-                <td class="small">{{ i.concept ?? '—' }}@if (i.conceptHow) { <div class="muted">{{ i.conceptHow }}</div> }</td>
+                @if (typed()) { <td class="small">{{ i.concept ?? '—' }}@if (i.conceptHow) { <div class="muted">{{ i.conceptHow }}</div> }</td> }
                 <td>
-                  <select class="di-act" (change)="setAction(i, $any($event.target).value)" [attr.aria-label]="'Que faire de ' + (i.label || display(i))">
+                  <select class="di-act" [class.di-open]="pending(i)" (change)="setAction(i, $any($event.target).value)" [attr.aria-label]="'Que faire de ' + (i.label || display(i))">
+                    @if (pending(i)) { <option value="" disabled selected>À décider</option> }
                     <option value="lier" [disabled]="i.kind === 'relation' && i.candidates.length === 0" [selected]="choice(i).action === 'lier'">Lier</option>
                     <option value="créer" [selected]="choice(i).action === 'créer'">Créer</option>
-                    <option value="dessin" [selected]="choice(i).action === 'dessin'">Garder comme dessin</option>
+                    <option value="dessin" [selected]="choice(i).action === 'dessin' && !pending(i)">Garder comme dessin</option>
                   </select>
                 </td>
                 <td>
@@ -72,7 +73,8 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
                     @case ('lier') {
                       @if (choice(i).picked; as p) {
                         <button type="button" class="di-picked" (click)="openSearch(i)" [attr.aria-label]="'Changer l’objet relié à « ' + i.label + ' »'">
-                          <b>{{ p.name }}</b> <span>{{ p.typeLabel }} · choisi par vous</span></button>
+                          <b>{{ p.name }}</b> <span>{{ p.typeLabel }}</span></button>
+                        <div class="di-mine">choisi par vous</div>
                       } @else if (i.kind === 'objet' && !i.candidates.length) {
                         <button type="button" class="ghost" (click)="openSearch(i)">Relier à un objet…</button>
                       } @else {
@@ -92,8 +94,7 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
                     }
                     @default {
                       @if (i.kind === 'objet' && i.label) {
-                        <span class="di-acts"><button type="button" class="ghost" (click)="openSearch(i)">Relier à un objet…</button>
-                        @if (isUndecided(i)) { <button type="button" class="di-keep" (click)="keepDrawing(i)">C'est du dessin</button> }</span>
+                        <button type="button" class="ghost" (click)="openSearch(i)">Relier à un objet…</button>
                       } @else { <span class="muted small">{{ i.kind === 'relation' ? 'reste un trait du dessin' : '—' }}</span> }
                     }
                   }
@@ -101,20 +102,18 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
                 <td class="small muted">{{ why(i) }}</td>
               </tr>
               @if (open() === i.key) {
-                <tr class="sub"><td colspan="6">
+                <tr class="sub"><td [attr.colspan]="typed() ? 6 : 5">
                   <app-drawio-link-search [label]="i.label" [typeKey]="i.typeKey" [typeLabel]="i.typeLabel" [also]="choices()[i.key]?.alsoOther ?? null"
                     (picked)="pick(i, $event.object, $event.alsoOther)" (cancelled)="closeSearch(i)" />
                 </td></tr>
               }
-            } @empty { <tr><td colspan="6" class="muted">{{ filter() === 'decider' ? 'Plus rien à décider.' : 'Rien dans cette catégorie.' }}</td></tr> }
+            } @empty { <tr><td [attr.colspan]="typed() ? 6 : 5" class="muted">{{ filter() === 'decider' ? 'Plus rien à décider.' : 'Rien dans cette catégorie.' }}</td></tr> }
           </table>
         </div>
       </div>
 
-      <div class="card di-foot">
-        <h2>3. Importer</h2>
-        @if (missing() > 0) { <p class="warn small">{{ missing() }} ligne(s) à compléter : choisissez l'objet à lier ou le type à créer, sinon elles resteront du dessin.</p> }
-        <p class="small">{{ bilan() }}</p>
+      <div class="card di-foot" role="region" aria-label="3. Importer">
+        <p class="small di-bilan"><b>3. Importer</b> · {{ bilan() }}</p>
         <button type="button" class="btn" [disabled]="busy()" (click)="apply()">Importer</button>
       </div>
     }
@@ -139,13 +138,14 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
     .di-picked { background: transparent; color: var(--ink); border: 1px solid var(--line); text-align: left; font-weight: 400; white-space: normal; }
     .di-picked b { font-weight: 600; }
     .di-picked span { font-size: 12px; color: var(--muted); margin-left: 6px; }
+    .di-mine { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .di-other { margin-left: 6px; }
-    .di-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-    .di-keep { background: none; border: 0; padding: 0; color: var(--muted); font-weight: 400; text-decoration: underline; }
-    .di-keep:hover { background: none; color: var(--ink); }
+    select.di-open { color: var(--muted); }
     .di-half { margin-top: 4px; font-size: 12.5px; color: var(--warn, #a15c00); font-weight: 600; }
     tr.sub td { background: var(--surface); }
-    .di-foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 16px #14262d1f; }
+    .di-foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 16px #14262d1f; display: flex; align-items: center; gap: 16px;
+      padding-top: 10px; padding-bottom: 10px; }
+    .di-bilan { margin: 0; flex: 1; }
   `,
 })
 export class DrawioImportPage {
@@ -174,7 +174,8 @@ export class DrawioImportPage {
     if (!a) return [];
     const f = this.filter();
     // La ligne dont la recherche est ouverte reste affichée jusqu'au choix, même si le filtre l'écarterait.
-    return a.items.filter((i) => i.key === this.open() || f === 'tout' || (f === 'decider' ? this.isUndecided(i) : this.choice(i).action === f));
+    // Partition (revue de Camille, Z2) : une forme est à décider, ou liée, ou à créer, ou dessin, jamais deux à la fois.
+    return a.items.filter((i) => i.key === this.open() || f === 'tout' || bucket(i, this.choice(i), i.key in this.choices()) === f);
   });
   missing = computed(() => (this.analysis()?.items ?? []).filter((i) => this.incomplete(i)).length);
 
@@ -211,8 +212,7 @@ export class DrawioImportPage {
   count(f: Filter): number {
     const items = this.analysis()?.items ?? [];
     if (f === 'tout') return items.length;
-    if (f === 'decider') return items.filter((i) => this.isUndecided(i)).length;
-    return items.filter((i) => this.choice(i).action === f).length;
+    return items.filter((i) => bucket(i, this.choice(i), i.key in this.choices()) === f).length;
   }
 
   /** « Pourquoi » ne parle que s'il a quelque chose à dire (§0.3) : pas de jargon répété sur chaque forme laissée en dessin. */
@@ -231,7 +231,9 @@ export class DrawioImportPage {
     const links = decided.filter((x) => x.c.action === 'lier');
     const byHand = links.filter((x) => x.i.key in this.choices() && x.c.targetId !== x.i.targetId).length;
     const half = links.filter((x) => x.c.alsoOther).length;
-    return summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, decided.filter((x) => x.c.action === 'dessin').length, half);
+    const open = items.filter((i) => this.isUndecided(i)).length;
+    const drawing = decided.filter((x) => x.c.action === 'dessin' && !this.isUndecided(x.i)).length;
+    return summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, drawing, half, open);
   });
 
   /** « Lier » n'est jamais grisé pour une forme : choisi sans objet, il ouvre la recherche (§0.2). */
@@ -265,9 +267,13 @@ export class DrawioImportPage {
     this.closeSearch(i);
   }
 
-  keepDrawing(i: Item): void {
-    this.choices.update((all) => ({ ...all, [i.key]: { action: 'dessin', targetId: null, typeKey: this.choice(i).typeKey, picked: null, alsoOther: false } }));
+  /** Z1 : la liste dit « À décider » tant que rien n'est choisi pour une forme laissée en dessin. */
+  pending(i: Item): boolean {
+    return this.isUndecided(i) && this.choice(i).action === 'dessin';
   }
+
+  /** Z6 : la colonne « Reconnu comme » n'apparaît que si une forme a un type ArchiMate. */
+  typed = computed(() => (this.analysis()?.items ?? []).some((i) => !!i.concept));
 
   setTarget(i: Item, id: string): void {
     this.choices.update((all) => ({ ...all, [i.key]: { ...this.choice(i), targetId: id || null } }));

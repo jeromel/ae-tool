@@ -40,6 +40,11 @@ export function undecided(row: DrawioRow, c: DrawioChoice, explicit: boolean): b
   return !explicit && row.kind === 'objet' && row.label.trim().length > 0 && row.proposal === 'dessin';
 }
 
+/** Z2 : le filtre d'une ligne. Une ligne est dans un seul : à décider, liée, à créer, ou dessin (une partition). */
+export function bucket(row: DrawioRow, c: DrawioChoice, explicit: boolean): 'decider' | DrawioAction {
+  return undecided(row, c, explicit) ? 'decider' : c.action;
+}
+
 /**
  * Le libellé annonce-t-il deux objets ? « Bus + ETL », « CRM / Portail », « Paie et RH » : la case « désigne aussi un
  * autre objet » est alors cochée d'office (§0.2), et reste décochable.
@@ -67,10 +72,12 @@ export function resultsFoot(shown: number, total: number): string {
 }
 
 /** Le bilan sous le tableau (§0.6). */
-export function summary(links: number, byHand: number, creations: number, drawing: number, half: number): string {
+export function summary(links: number, byHand: number, creations: number, drawing: number, half: number, open = 0): string {
   const parts = [`${links} lien${links > 1 ? 's' : ''}${byHand > 0 ? ` dont ${byHand} choisi${byHand > 1 ? 's' : ''} par vous` : ''}`,
     `${creations} création${creations > 1 ? 's' : ''}`, `${drawing} forme${drawing > 1 ? 's' : ''} gardée${drawing > 1 ? 's' : ''} comme dessin`];
   let text = parts.join(', ');
   if (half > 0) text += ` · ${half} forme${half > 1 ? 's' : ''} ne désigne${half > 1 ? 'nt' : ''} qu'à moitié`;
+  // Z1 : « Importer » reste permis ; ce qui n'est pas décidé reste du dessin, et le bilan le dit (R5 : rien créé sans choix).
+  if (open > 0) text += ` · ${open} forme${open > 1 ? 's' : ''} non décidée${open > 1 ? 's' : ''} resteront du dessin`;
   return text;
 }
