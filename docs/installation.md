@@ -1,7 +1,7 @@
 # Installation
 
-Trois façons d'installer l'outil, de la plus simple à la plus complète. Dans tous les cas : **un dossier pour le
-programme, un autre pour les données**. Le premier se remplace à chaque mise à jour ; le second ne se remplace jamais.
+Quatre façons d'installer l'outil, de la plus simple à la plus complète. Dans tous les cas : **un dossier pour le
+programme, un autre pour les données** (pour l'exécutable portable : l'exe, et `donnees\` à côté). Le premier se remplace à chaque mise à jour ; le second ne se remplace jamais.
 
 ## Ce qu'il faut
 
@@ -21,7 +21,37 @@ script font foi. Pour forcer le SDK 8 s'il est installé : dans `global.json`, r
 **Publication** (`publier.sh`, `publier.ps1`) : elle ne part que des versions figées dans `outils/versions-publication`
 (aujourd'hui SDK `10.0.4xx` et Node `24`), et s'arrête sinon, en disant quoi installer. Elle s'arrête aussi sur une
 faille élevée ou critique dans un paquet npm, outils de construction compris, ou si le registre npm est injoignable
-([décision 021](decisions/021-publication-sur-outils-figes.md)).
+([décision 021](decisions/021-publication-sur-outils-figes.md)). Elle produit aussi l'exécutable portable Windows et
+son empreinte (section suivante) ; le runtime Windows vient alors de nuget.org, seule source réseau ouverte, pour ses
+trois seuls paquets, signature exigée (`outils/nuget-portable.config`).
+
+## 0. L'exécutable portable Windows (un poste, sans installation)
+
+Un seul fichier, `ae-tool-<version>-win-x64.exe` : le runtime .NET et l'interface sont dedans, rien d'autre à installer,
+aucun droit d'administrateur ([décision 022](decisions/022-application-portable-windows.md)). Il sert **un poste**, pas
+un serveur.
+
+1. Télécharger l'exe et son `.sha256` depuis les Releases du dépôt. Vérifier l'empreinte :
+   `(Get-FileHash .\ae-tool-<version>-win-x64.exe).Hash` doit être celle du `.sha256` (en minuscules dans le fichier).
+2. Le poser dans un dossier à soi (`Documents\ae-tool`, ou une clé USB, NTFS de préférence), puis double-cliquer.
+3. L'exe n'est pas signé : SmartScreen avertit. « Informations complémentaires », puis « Exécuter quand même » ; ou
+   bien, avant : clic droit sur l'exe › Propriétés › « Débloquer ».
+4. Une fenêtre de console s'ouvre et dit l'adresse (`http://127.0.0.1:5080/`), le dossier des données et comment
+   arrêter ; le navigateur s'ouvre sur l'adresse. **Fermer la fenêtre, ou Ctrl+C, arrête l'outil.** Ce qui est
+   enregistré est déjà sur le disque.
+5. Premier lancement : créer le compte administrateur avec le code d'installation, affiché dans la console et écrit
+   dans `donnees\code-installation.txt`. Le référentiel est vide : « Charger l'exemple Hydréane », sur l'accueil,
+   charge le jeu d'exemple fictif (seulement dans un référentiel vide) ; sinon, importer un modèle Archi.
+
+- **Port** : 5080 par défaut. S'il est pris, la console le dit et attend Entrée. Pour un autre port, un fichier
+  `ae-tool.json` à côté de l'exe : `{ "port": 5081 }`, entre 1024 et 65535. C'est la seule clé admise : toute autre
+  est refusée au démarrage. En ligne de commande : `--urls http://127.0.0.1:5081`.
+- **Données** : `donnees\` à côté de l'exe. Mettre à jour, c'est remplacer l'exe et garder `donnees\` ; effacer les deux
+  efface tout.
+- **Autre poste, autre compte Windows** : le référentiel, les comptes et les vues suivent ; les secrets des sources sont
+  à ressaisir et les sessions à rouvrir (DPAPI, voulu : une clé perdue ne livre pas les mots de passe).
+- **Clé USB** : rien ne dépend de la lettre du lecteur. En FAT32 ou exFAT, arrêter l'outil avant de retirer la clé.
+- L'outil n'écoute que sur le poste lui-même (127.0.0.1) : personne d'autre n'y accède par le réseau.
 
 ## 1. Sur le poste de l'architecte (pilote)
 
@@ -196,6 +226,8 @@ tout.
 4. Redémarrer. Si le format des données a évolué, la migration se fait à la première lecture, après copie de l'original
    (`referentiel.avant-migration-v<n>.json`).
 5. Vérifier `https://<adresse>/api/health` : la version annoncée est la nouvelle.
+
+Exécutable portable : fermer la fenêtre de l'outil, remplacer l'exe par le nouveau, garder `donnees\`, relancer.
 
 Passage à la 0.15.13 : les comptes **lecteurs déjà créés** passent « sans l'infrastructure » (décision 012). Pour rendre à
 l'un d'eux tout le référentiel, Administration › Utilisateurs › Accès en lecture.
