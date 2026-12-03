@@ -12,3 +12,5 @@ data/
 # Données locales et livraisons : jamais versionnées
 donnees/
 livraison/
+# Paquets du runtime Windows de l'exe portable : leur propre dossier, rempli sous signature exigée (décision 022, revue EV-19).
+.paquets-portable/

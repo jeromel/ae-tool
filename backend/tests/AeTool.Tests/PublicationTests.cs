@@ -72,7 +72,7 @@ public static class PublicationTests
             Test($"{script} : l'exe portable est autonome, en un seul fichier, sans compression ni extraction, et produit après l'audit", () =>
             {
                 var code = string.Join('\n', File.ReadAllText(Path.Combine(root, script)).Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
-                foreach (var must in new[] { "-r win-x64 --self-contained", "-p:PublishSingleFile=true", "-p:EnableCompressionInSingleFile=false", "-p:ModePortable=true", "-p:PathMap=", "nuget-portable.config" })
+                foreach (var must in new[] { "-r win-x64 --self-contained", "-p:PublishSingleFile=true", "-p:EnableCompressionInSingleFile=false", "-p:ModePortable=true", "-p:PathMap=", "nuget-portable.config", "--packages", ".paquets-portable" })
                     True(code.Contains(must), "attendu : " + must);
                 foreach (var never in new[] { "IncludeNativeLibrariesForSelfExtract", "IncludeAllContentForSelfExtract", "PublishTrimmed", "PublishAot", "EnableCompressionInSingleFile=true" })
                     True(!code.Contains(never), "interdit : " + never);
@@ -81,6 +81,9 @@ public static class PublicationTests
                 True(audit >= 0 && audit < portable, "l'exe est produit après l'audit");
                 True(code.Contains(script.EndsWith(".sh") ? "sha256sum" : "Get-FileHash"), "empreinte SHA-256 jointe");
             });
+
+        Test(".paquets-portable, dossier de paquets de l'exe portable, n'est jamais versionné", () =>
+            True(File.ReadAllLines(Path.Combine(root, ".gitignore")).Any(l => l.Trim() == ".paquets-portable/"), ".gitignore"));
 
         Test("nuget-portable.config : nuget.org seul, pour les trois paquets du runtime Windows, signature exigée", () =>
         {

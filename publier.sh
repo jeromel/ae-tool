@@ -26,11 +26,14 @@ echo "Livraison prête : $root/livraison/ae-tool-$version.tar.gz"
 # (--self-contained), sans compression ni extraction sur le disque. Le runtime Windows vient de nuget.org, seule source
 # ouverte ici, pour ses trois seuls paquets, signature exigée (outils/nuget-portable.config).
 # PathMap : aucun chemin de la machine de construction n'est inscrit dans les bibliothèques de l'exe.
+# --packages : un dossier de paquets à lui, que seule cette restauration remplit, signature exigée. Le cache commun
+# (~/.nuget/packages) n'est pas revérifié pour un paquet déjà présent : il ne sert pas ici.
 portable="$root/livraison/portable"
 rm -rf "$portable"
 dotnet publish "$root/backend/src/AeTool.Api" -c Release -r win-x64 --self-contained \
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=false -p:EnableSingleFileAnalyzer=false \
-  -p:ModePortable=true -p:DebugType=none -p:PathMap="$root=ae-tool" -p:RestoreConfigFile="$root/outils/nuget-portable.config" -o "$portable"
+  -p:ModePortable=true -p:DebugType=none -p:PathMap="$root=ae-tool" -p:RestoreConfigFile="$root/outils/nuget-portable.config" \
+  --packages "$root/.paquets-portable" -o "$portable"
 # Rien d'autre que l'exe : une bibliothèque native laissée à côté reviendrait à Colbert avant tout choix (point 2).
 autres="$(ls -A "$portable" | grep -vx 'AeTool.Api.exe' || true)"
 if [ -n "$autres" ]; then echo "La publication portable a laissé d'autres fichiers que l'exe : $autres" >&2; exit 1; fi
