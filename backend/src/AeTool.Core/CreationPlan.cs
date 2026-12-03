@@ -142,7 +142,9 @@ public sealed class CreationPlan
 
     private bool Fits(ArchObject o, string field) => field switch
     {
-        "processus" or "phase" or "etape" => _m.IsA(o.TypeKey, Roles.Process),
+        // M9 : un nouveau processus ne se confond qu'avec un processus de tête, jamais avec une phase ou une étape.
+        "processus" => _m.IsA(o.TypeKey, Roles.Process) && !HasParent(o.Id),
+        "phase" or "etape" => _m.IsA(o.TypeKey, Roles.Process),
         "capacite" => _m.IsA(o.TypeKey, Roles.Capability),
         "role" => _m.IsA(o.TypeKey, Roles.Who),
         "outil" => _m.IsA(o.TypeKey, Roles.Application) || _m.ConceptOf(o.TypeKey) == "ApplicationService",
@@ -151,6 +153,10 @@ public sealed class CreationPlan
     };
 
     // ------------------------------------------------------------ Reconnaissance
+
+    private bool HasParent(string id) =>
+        _repo.ActiveRelationships.Any(r => r.TargetId == id && IsRel(r.TypeKey, Roles.Decomposition)
+                                           && _repo.Objects.TryGetValue(r.SourceId, out var s) && !s.Archived && _m.IsA(s.TypeKey, Roles.Process));
 
     private static IEnumerable<string> Aliases(ArchObject o) =>
         (o.Get(AliasProperty) ?? "").Split(';').Select(a => a.Trim()).Where(a => a.Length > 0);
@@ -271,7 +277,14 @@ public sealed class CreationPlan
             if (!_repo.Objects.TryGetValue(pid, out process) || process.Archived || !_m.IsA(process.TypeKey, Roles.Process)) problems.Add("Processus introuvable.");
         }
         else if (string.IsNullOrWhiteSpace(input.NewProcessName)) problems.Add("Nommez le processus.");
-        else lines.Add(Recognize("processus", input.NewProcessName.Trim(), input));
+        else
+        {
+            // M9 (§14.2) : un processus de ce nom existe ; on ne le crée pas une deuxième fois, on l'ouvre.
+            var head = Recognize("processus", input.NewProcessName.Trim(), input);
+            lines.Add(head);
+            if (head.State == PlanStates.Recognized)
+                problems.Add($"« {_repo.Objects[head.ObjectId!].Name} » existe déjà : ouvrez ses couloirs pour y ajouter des étapes.");
+        }
         if (!string.IsNullOrWhiteSpace(input.Capability)) lines.Add(Recognize("capacite", input.Capability.Trim(), input));
 
         var step = input.Step;
@@ -413,8 +426,6 @@ public sealed class CreationPlan
         };
         var head = Run(First(true), apply: false);
         var problems = head.Problems.Concat(list.Problems).Distinct().ToList();
-        if (head.Lines.FirstOrDefault(l => l.Field == "processus") is { State: PlanStates.Recognized })
-            problems.Add("Ce processus existe déjà : ajoutez ses étapes dans la vue en couloirs.");
         var blocked = problems.Count > 0 || head.Lines.Any(l => l.State == PlanStates.Choose);
         if (!apply || blocked) return (head with { Problems = problems, Applied = false }, list);
         var created = Run(First(true), apply: true);

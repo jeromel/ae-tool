@@ -16,8 +16,15 @@ import { clipboardText, tabIndent } from '../paste-reading';
     <h1>Nouveau processus</h1>
     <p class="lead">Nommez le processus ; collez ses étapes ici, ou ajoutez-les ensuite une à une dans la vue en couloirs. Ce qui est créé entre « Proposé » et passe en validation.</p>
     <form class="card np" (submit)="$event.preventDefault(); create()">
-      <label class="block"><span>Nom du processus @if (mark('processus', name()); as m) { <i class="chip" [class]="tone(m.tone)">{{ m.word }}</i> }</span>
-        <input type="text" [value]="name()" (input)="name.set($any($event.target).value); simulate()" required autocomplete="off" /></label>
+      <label class="block"><span>Nom du processus @if (!existing() && mark('processus', name()); as m) { <i class="chip" [class]="tone(m.tone)">{{ m.word }}</i> }</span>
+        <input type="text" [value]="name()" (input)="typeName($any($event.target).value)" required autocomplete="off" /></label>
+      <!-- M9 (§14.2) : les processus proches pendant la frappe ; celui de ce nom ne se crée pas deux fois, on l'ouvre. -->
+      @if (existing(); as x) {
+        <p class="np-exists" role="status">« {{ x.name }} » existe déjà · <a [routerLink]="['/processus', x.id, 'couloirs']">Ouvrir ses couloirs</a></p>
+      } @else if (near().length) {
+        <div class="np-near"><span>Déjà dans le référentiel :</span>
+          @for (c of near(); track c.id) { <button type="button" class="ghost" (click)="typeName(c.name)">{{ c.name }}</button> }</div>
+      }
       <label class="block"><span>Capacité réalisée <small>(facultatif)</small> @if (mark('capacite', capability()); as m) { <i class="chip" [class]="tone(m.tone)">{{ m.word }}</i> }</span>
         <input type="text" [value]="capability()" list="np-caps" autocomplete="off"
           (input)="capability.set($any($event.target).value); complete($any($event.target).value); simulate()" />
@@ -63,6 +70,9 @@ import { clipboardText, tabIndent } from '../paste-reading';
     .np-help { display: block; margin-top: 4px; color: var(--muted); }
     .chip { font-style: normal; font-size: 12px; font-weight: 600; }
     .np-problems { color: var(--bad); padding-left: 1.2em; }
+    .np-exists { margin: -4px 0 12px; font-weight: 600; }
+    .np-near { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 12px; color: var(--muted); font-size: 14px; }
+    .np-near button { font-size: 13px; padding: 2px 10px; }
     .np-foot { display: flex; gap: 14px; align-items: center; }
   `,
 })
@@ -111,7 +121,27 @@ export class ProcessNewPage {
 
   candidateLabel = candidateLabel;
   choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir'));
-  problems = computed(() => [...(this.result()?.problems ?? []), ...this.error()]);
+  problems = computed(() => [...(this.result()?.problems ?? []), ...this.error()].filter((p) => !this.existing() || !p.includes('existe déjà')));
+  /** M9 : le processus de ce nom, s'il existe (le serveur refuse alors de le créer). */
+  existing = computed(() => {
+    const l = lineFor(this.result(), 'processus', this.name());
+    if (l?.state !== 'reconnu') return null;
+    const c = l.candidates.find((x) => x.id === l.objectId);
+    return c ? { id: c.id, name: c.name } : null;
+  });
+  procs = signal<{ id: string; name: string }[]>([]);
+  /** Les processus proches de ce que l'on tape, cinq au plus, sauf celui que l'on a déjà tapé. */
+  near = computed(() => { const k = this.name().trim().toLowerCase(); return k.length < 2 ? [] : this.procs().filter((c) => c.name.toLowerCase() !== k).slice(0, 5); });
+  private nameTimer: ReturnType<typeof setTimeout> | undefined;
+  typeName(v: string) {
+    this.name.set(v);
+    this.simulate();
+    clearTimeout(this.nameTimer);
+    const q = v.trim();
+    if (q.length < 2) { this.procs.set([]); return; }
+    this.nameTimer = setTimeout(() => this.api.get(`/plan/completion?champ=processus&q=${encodeURIComponent(q)}`)
+      .then((l) => { if (this.name().trim() === q) this.procs.set(l); }).catch(() => undefined), 200);
+  }
   ready = computed(() => !!this.name().trim() && !!this.result() && this.result()!.problems.length === 0 && this.result()!.toChoose === 0);
 
   mark(field: string, typed: string) { const m = stateMark(lineFor(this.result(), field, typed)); return typed.trim() && m.word ? m : null; }

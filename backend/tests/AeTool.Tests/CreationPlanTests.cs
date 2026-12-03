@@ -92,6 +92,32 @@ public static class CreationPlanTests
             Equal(1, CreationPlan.ReadList("  \n").Problems.Count, "liste vide");
         });
 
+        Test("M9 : un processus de ce nom existe déjà ; on ne le crée pas une deuxième fois, même écrit autrement", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            True(plan.Apply(new PlanInput { NewProcessName = "Instruire un permis" }).Applied, "créé une fois");
+            var before = repo.Objects.Count;
+            var again = plan.Apply(new PlanInput { NewProcessName = "  instruire un PERMIS " });
+            True(!again.Applied, "pas une deuxième fois");
+            Equal("« Instruire un permis » existe déjà : ouvrez ses couloirs pour y ajouter des étapes.", again.Problems.Single(), "message, avec le vrai nom");
+            Equal(before, repo.Objects.Count, "rien d'écrit");
+            var (pasted, _) = plan.PasteList(new PlanInput { NewProcessName = "Instruire un permis" }, "Recevoir", apply: true);
+            Equal(again.Problems.Single(), pasted.Problems.Single(), "même message au collage");
+        });
+
+        Test("M9 : le nom d'un nouveau processus ne se confond pas avec une étape ou une phase ; la complétion ne propose que des processus de tête", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            True(plan.PasteList(new PlanInput { NewProcessName = "Instruire un permis" }, "# Réception\nRecevoir la demande", apply: true).Plan.Applied, "créé");
+            var sim = plan.Simulate(new PlanInput { NewProcessName = "Recevoir la demande" });
+            Equal("nouveau", sim.Lines.Single(l => l.Field == "processus").State, "étape homonyme : nouveau processus");
+            Equal(0, sim.Problems.Count, "aucun problème");
+            Equal(0, plan.Simulate(new PlanInput { NewProcessName = "Réception" }).Problems.Count, "phase homonyme : aucun problème");
+            Equal("Instruire un permis", string.Join(",", plan.Suggest("processus", "e").Select(c => c.Name)), "complétion : le processus seul");
+        });
+
         Test("plan, tranche 1b : coller une liste crée le processus, ses phases et ses étapes dans l'ordre, en une fois ; la simulation n'écrit rien", () =>
         {
             var repo = new Repository();
