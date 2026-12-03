@@ -50,7 +50,9 @@ un serveur.
   efface tout.
 - **Autre poste, autre compte Windows** : le référentiel, les comptes et les vues suivent ; les secrets des sources sont
   à ressaisir et les sessions à rouvrir (DPAPI, voulu : une clé perdue ne livre pas les mots de passe).
-- **Clé USB** : rien ne dépend de la lettre du lecteur. En FAT32 ou exFAT, arrêter l'outil avant de retirer la clé.
+- **Clé USB** : rien ne dépend de la lettre du lecteur. En FAT32 ou exFAT (la console le rappelle), arrêter l'outil avant
+  de retirer la clé. Si un enregistrement a été coupé net, le lancement suivant l'achève quand le fichier temporaire est
+  complet, et le dit dans la console ; un temporaire incomplet est laissé (`….tmp`) et signalé, sans rien remplacer.
 - L'outil n'écoute que sur le poste lui-même (127.0.0.1) : personne d'autre n'y accède par le réseau.
 
 ## 1. Sur le poste de l'architecte (pilote)
