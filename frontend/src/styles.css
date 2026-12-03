@@ -337,6 +337,11 @@ opacity: .35; transform: translateY(-50%); }
 .ln-first-row, .sl-empty-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; color: var(--muted); font-size: 15px; }
 .sl-empty { margin-top: 6px; }
 .sl-empty .sl-sub { margin: 0 0 10px; }
+.empty-other { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.empty-other a { color: var(--muted); }
+/* X1 (Camille) : « Modifier » des cartes, le même bouton à contour que dans les couloirs. */
+a.sl-pill.ln-mode { border: 1px solid var(--accent); text-decoration: none; }
+.sl-pills:has(.ln-links) { flex-wrap: wrap; justify-content: flex-end; }
 .sl-first { display: inline-block; padding: 6px 14px; border-radius: 999px; background: var(--accent); color: var(--sur-accent); font-weight: 700; text-decoration: none; }
 /* R3 : « Vue en cartes · Ouvrir la fiche » en liens texte, sous « Outils » et « Modifier ». */
 .ln-links { flex-basis: 100%; text-align: right; font-size: 15px; color: var(--muted); }

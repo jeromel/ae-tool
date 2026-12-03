@@ -385,3 +385,6 @@ export function phaseChoice(steps: LaneStep[], phases: { name: string; index: nu
 
 /** M11 (§14.3) : ce que disent, au même endroit, les deux vues d'un processus sans étape. */
 export const EMPTY_HINT = 'ou collez une liste : une étape par ligne, « # Phase » pour une phase, une ligne en retrait pour une tâche.';
+/** X2 (Camille, tranché par Haussman) : sous l'invitation, une ligne discrète ; le lien porte sur la fin de la phrase. */
+export const EMPTY_OTHER = 'ou renseignez d\'abord ';
+export const EMPTY_OTHER_LINK = 'ce qui entre, ce qui sort et l\'outil du processus';

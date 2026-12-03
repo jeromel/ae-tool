@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
-import { EMPTY_HINT } from '../step-form';
+import { EMPTY_HINT, EMPTY_OTHER, EMPTY_OTHER_LINK } from '../step-form';
 import { automaticText, cellLabel } from '../lanes-reading';
 import { DATA_ROWS, type StepItem, dataRow, firstHosts, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
 
@@ -59,15 +59,16 @@ interface Detail {
           @if (!d.hasSteps) {
             <!-- M11 (§14.3) : même texte, même geste que la vue en couloirs vide. -->
             <div class="sl-empty"><p class="sl-sub">Aucune étape pour l'instant.@if (!blank()) { Ce processus est décrit d'un seul bloc. }</p>
-              @if (editor()) { <p class="sl-empty-row no-print"><a class="sl-first" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }">Saisir les étapes</a> <span>{{ emptyHint }}</span></p> }</div>
+              @if (editor()) { <p class="sl-empty-row no-print"><a class="sl-first" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }">Saisir les étapes</a> <span>{{ emptyHint }}</span></p>
+                <p class="empty-other no-print">{{ emptyOther }}<a [routerLink]="['/objets', d.id]" fragment="relations">{{ emptyOtherLink }}</a></p> }</div>
           }
           @else if (!d.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
         </div>
         <div class="sl-pills no-print sl-act">
-          <!-- M11 : les couloirs toujours, avec ou sans étape ; « Modifier » y passe d'un geste, déjà en mode modification. -->
-          <a class="sl-pill" [routerLink]="['/processus', d.id, 'couloirs']"><b>Vue en couloirs</b></a>
-          @if (editor()) { <a class="sl-pill sl-modify" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }"><b>Modifier</b></a> }
-          <a class="sl-pill" [routerLink]="['/objets', d.id]"><b>Ouvrir la fiche</b></a>
+          <!-- M11 : les couloirs toujours, avec ou sans étape ; « Modifier » y passe d'un geste, déjà en mode modification.
+               X1 (Camille) : l'en-tête des couloirs, « Modifier » à contour, et dessous les liens. -->
+          @if (editor()) { <a class="sl-pill ln-mode" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }"><b>Modifier</b></a> }
+          <span class="ln-links"><a [routerLink]="['/processus', d.id, 'couloirs']">Vue en couloirs</a> · <a [routerLink]="['/objets', d.id]">Ouvrir la fiche</a></span>
         </div>
       </header>
       @if (!servers()) { <app-scope-note text="Serveurs non affichés pour votre accès." /> }
@@ -86,6 +87,8 @@ interface Detail {
 
       <!-- Une carte par étape ; chaque rubrique est une rangée de la sous-grille, alignée d'une carte à l'autre. En plein
            écran et à l'impression (E4, Camille 29/11), une rubrique vide disparaît mais garde sa rangée. -->
+      <!-- X2 (Camille) : sans étape et sans rien d'autre, pas de carte ; l'invitation à saisir les étapes suffit. -->
+      @if (d.hasSteps || !blank()) {
       <ol class="sl-cards" [style.--cols]="cols(d)">
         @for (s of d.columns; track s.id; let i = $index) {
           <li class="sl-card" [class.sl-phase]="s.kind === 'phase' || five()" [style.grid-row]="'span ' + rowCount()">
@@ -160,6 +163,7 @@ interface Detail {
           </li>
         }
       </ol>
+      }
       @if (hasEmpty(d)) { <p class="sl-hidden-note">Rubriques non renseignées non affichées</p> }
       <footer class="sl-foot sl-help no-print"><span>Qui · ce qui entre · ce qui sort · avec quoi@if (servers()) { · où ça tourne}</span><span class="sl-hint">clic sur une étape : son détail · <kbd>F</kbd> plein écran</span></footer>
     } @else if (error()) {
@@ -180,6 +184,8 @@ export class ProcessPage {
   id = input<string>();
   detail = signal<Detail | null>(null);
   emptyHint = EMPTY_HINT;
+  emptyOther = EMPTY_OTHER;
+  emptyOtherLink = EMPTY_OTHER_LINK;
   /** Processus sans étape et sans rien d'autre : rien n'est « décrit d'un seul bloc ». */
   blank = computed(() => Object.values(this.detail()?.columns[0]?.layers ?? {}).every((x) => !x.length));
   error = signal('');

@@ -25,7 +25,7 @@ import { clipboardText } from './paste-reading';
     <form class="sd-grid" (submit)="$event.preventDefault(); save()">
       <label class="sd-f sd-name"><span>Nom de l'étape</span>
         <input type="text" [value]="form().name" (input)="patch({ name: $any($event.target).value })" (paste)="paste($event)" [required]="list() === null" autocomplete="off"
-          [placeholder]="form().stepId ? '' : 'ou collez une liste : une étape par ligne'" /></label>
+          [placeholder]="form().stepId ? '' : 'ou collez une liste : une étape par ligne, en retrait pour une tâche'" /></label>
       @if (!form().stepId) {
         @if (steps().length) {
         <label class="sd-f"><span>Position</span>

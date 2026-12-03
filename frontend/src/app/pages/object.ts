@@ -110,7 +110,7 @@ import { NotFoundPage } from './not-found';
       </div>
       @if ($any(d).scopeTrimmed) { <app-scope-note text="Des relations vers l'infrastructure ne sont pas affichées." /> }
       @if (meta(); as m) {
-        <app-object-relations [objectId]="d.brief.id" [objectName]="d.brief.name" [objectTypeKey]="d.brief.typeKey" [archived]="d.object.archived"
+        <app-object-relations id="relations" [objectId]="d.brief.id" [objectName]="d.brief.name" [objectTypeKey]="d.brief.typeKey" [archived]="d.object.archived"
           [outgoing]="d.outgoing" [incoming]="d.incoming" [meta]="m" (changed)="changed()" />
       }
       <app-object-history [objectId]="d.brief.id" />
@@ -219,7 +219,11 @@ export class ObjectPage {
 
   load(): void {
     this.missing.set(false);
-    this.api.get(`/objects/${this.id()}`).then((d) => this.d.set(d)).catch(() => {
+    this.api.get(`/objects/${this.id()}`).then((d) => {
+      this.d.set(d);
+      // X2 (Camille) : « renseignez d'abord ce qui entre… » ouvre la fiche sur ses relations (#relations).
+      if (this.route.snapshot.fragment === 'relations') setTimeout(() => document.getElementById('relations')?.scrollIntoView({ block: 'start' }));
+    }).catch(() => {
       if (this.session.business()) this.missing.set(true);
       else this.router.navigate(['/referentiel']);
     });

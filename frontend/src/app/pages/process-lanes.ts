@@ -8,7 +8,7 @@ import { StepDrawer } from '../step-drawer';
 import { CellEditor, type CellSaved, type CellTarget } from '../cell-editor';
 import { StepRemoval } from '../step-removal';
 import { ObjectRename } from '../object-rename';
-import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey, EMPTIABLE, autoChoices, cellForm, cellValues, emptiedNote, emptiedUndo, EMPTY_HINT, phaseChoice, renameTargets, planInput, type PlanResult } from '../step-form';
+import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey, EMPTIABLE, autoChoices, cellForm, cellValues, emptiedNote, emptiedUndo, EMPTY_HINT, EMPTY_OTHER, EMPTY_OTHER_LINK, phaseChoice, renameTargets, planInput, type PlanResult } from '../step-form';
 
 interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; relabels?: string[]; }
 
@@ -57,7 +57,8 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       @if (!d.hasSteps && blank()) {
         <!-- M11 (§14.3) : la vue vide dit la même chose que la vue en cartes vide, au même endroit. -->
         <div class="ln-blank"><p>Aucune étape pour l'instant.</p>
-          @if (editor() && !api.etat && !drawer()) { <p class="ln-first-row"><button type="button" class="ln-first" (click)="enter(); insertAt(0)">Saisir les étapes</button> <span>{{ emptyHint }}</span></p> }</div>
+          @if (editor() && !api.etat && !drawer()) { <p class="ln-first-row"><button type="button" class="ln-first" (click)="enter(); insertAt(0)">Saisir les étapes</button> <span>{{ emptyHint }}</span></p>
+            <p class="empty-other">{{ emptyOther }}<a [routerLink]="['/objets', d.id]" fragment="relations">{{ emptyOtherLink }}</a></p> }</div>
         @if (drawer(); as dr) { <app-step-drawer [processId]="d.id" [steps]="[]" [phases]="[]" [start]="dr" (saved)="saved($event)" (closed)="close()" /> }
       } @else if (layout(); as l) {
         <!-- P8 : la vue se resserre jusqu'au corps minimal lisible ; au-delà, elle défile, les noms des bandes restant fixes. -->
@@ -301,6 +302,8 @@ export class ProcessLanesPage {
   realSteps = computed(() => (this.detail()?.hasSteps ? this.layout()?.steps ?? [] : []));
   /** Un processus sans étapes ni rien de relié (« Nouveau processus ») : la vue est vide, pas une colonne vide à son nom. */
   emptyHint = EMPTY_HINT;
+  emptyOther = EMPTY_OTHER;
+  emptyOtherLink = EMPTY_OTHER_LINK;
   blank = computed(() => Object.values(this.detail()?.columns[0]?.layers ?? {}).every((x) => !x.length));
   /** Mode « Modifier » (R2) : hors du mode, la vue se lit et se projette, aucun clic n'ouvre une saisie. */
   editMode = signal(false);
