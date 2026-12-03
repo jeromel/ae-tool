@@ -3,7 +3,7 @@ import { Api, ApiError } from './api';
 import type { LaneColumn } from './lanes-reading';
 import {
   CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, type InsertResult, insertTitle, pastedList, renameMark, ruptureSides, renameQuestion, renamings, stateMark,
-  sharedNote,
+  sharedNote, homonymLine,
 } from './step-form';
 import { clipboardText } from './paste-reading';
 
@@ -57,7 +57,7 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
           @if (listResult(); as lr) {
             <ol>@for (s of lr.phases[0]?.steps ?? []; track $index; let k = $index) {
               <li><span class="ce-li"><span>{{ s }}</span><i class="chip info">nouvelle</i></span>
-                @if (lr.phases[0].homonyms?.[k]; as h) { <span class="paste-homonym">{{ h }}</span> }
+                @if (homonymLine(lr.phases[0].homonyms?.[k]); as h) { <span class="paste-homonym" [title]="h.title">{{ h.text }}</span> }
                 @if (lr.phases[0].tasks[k]?.length) { <ul class="ce-tasks">@for (x of lr.phases[0].tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
             }</ol>
           }
@@ -111,6 +111,7 @@ export class CellEditor {
   private destroy = inject(DestroyRef);
   processId = input.required<string>();
   target = input.required<CellTarget>();
+  homonymLine = homonymLine;
   /** Garde de Haussman : une étape partagée le dit avant la saisie ; pas à l'insertion, la nouvelle étape ne sert qu'ici. */
   shared = computed(() => (this.target().insert ? null : sharedNote(this.target().column, this.processId())));
   saved = output<CellSaved>();

@@ -177,18 +177,19 @@ public sealed class CreationPlan
     }
 
     /// <summary>
-    /// EV-18 M9, seconde partie (Colbert, ratifié par Haussman le 03/12) : une étape collée est toujours neuve. Si une étape de
-    /// ce nom, ou de cet autre nom, existe dans un autre processus, le plan le dit ; null sinon. Jamais par le mot d'une case.
+    /// EV-18 M9, seconde partie (Colbert, ratifié par Haussman le 03/12) : une étape collée est toujours neuve. Les processus
+    /// de tête où une étape de ce nom, ou de cet autre nom, existe déjà, hors celui où l'on colle ; vide sinon. Jamais par le
+    /// mot d'une case. L'écran en fait sa forme courte (Y1 de Camille) : « même nom dans 2 autres processus · ce sera une étape
+    /// à part », les noms dans l'infobulle.
     /// </summary>
-    public string? HomonymNote(string stepName, string? processId)
+    public List<string> Homonyms(string stepName, string? processId)
     {
         var k = Text.Key(stepName);
         var where = _repo.ActiveObjects
             .Where(o => _m.IsA(o.TypeKey, Roles.Process) && HasParent(o.Id) && (Text.Key(o.Name) == k || Aliases(o).Any(a => Text.Key(a) == k)))
             .SelectMany(o => TopsOf(o.Id)).Where(t => t != processId).Distinct()
             .Select(t => _repo.Objects[t].Name).Order(Text.Order).ToList();
-        return where.Count == 0 ? null
-            : $"une étape de ce nom existe dans {string.Join(", ", where.Select(n => $"« {n} »"))} ; celle-ci sera une étape à part";
+        return where;
     }
 
     private static IEnumerable<string> Aliases(ArchObject o) =>

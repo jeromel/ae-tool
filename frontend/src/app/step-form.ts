@@ -358,8 +358,8 @@ export function pastedList(text: string | null | undefined): string | null {
   return lines.length >= 2 ? lines.join('\n') : null;
 }
 
-/** M9 : homonyms[k], la mise en garde d'une étape de ce nom dans un autre processus (l'étape collée reste neuve). */
-export interface InsertResult { plan: PlanResult; phases: { name: string | null; steps: string[]; tasks: string[][]; homonyms?: (string | null)[] }[]; stepCount: number; taskCount: number; }
+/** M9 : homonyms[k], les autres processus où une étape de ce nom existe (l'étape collée reste neuve). */
+export interface InsertResult { plan: PlanResult; phases: { name: string | null; steps: string[]; tasks: string[][]; homonyms?: string[][] }[]; stepCount: number; taskCount: number; }
 
 /** Titre de l'aperçu : « 3 étapes et 2 tâches à insérer » (M10 : les tâches comptent aussi) ; singuliers. */
 export function insertTitle(n: number, tasks = 0, verb = 'à insérer'): string {
@@ -397,4 +397,15 @@ export const EMPTY_OTHER_LINK = 'ce qui entre, ce qui sort et l\'outil du proces
 export function sharedNote(column: { inProcesses?: { id: string; name: string }[] } | null | undefined, processId: string): string | null {
   const others = (column?.inProcesses ?? []).filter((p) => p.id !== processId).map((p) => `« ${p.name} »`);
   return others.length ? `Cette étape sert aussi à ${others.join(', ')} : la modifier la change aussi là-bas.` : null;
+}
+
+/**
+ * M9, forme courte (Y1 de Camille, 03/12) : une ligne sous l'étape collée ; un seul processus au nom court est nommé, sinon
+ * leur nombre ; les noms complets vont dans l'infobulle. null : aucun homonyme.
+ */
+export function homonymLine(names: string[] | null | undefined): { text: string; title: string } | null {
+  if (!names?.length) return null;
+  const title = 'Une étape de ce nom existe dans ' + names.map((n) => `« ${n} »`).join(', ');
+  const where = names.length === 1 && names[0].length <= 32 ? `« ${names[0]} »` : `${names.length} ${names.length > 1 ? 'autres processus' : 'autre processus'}`;
+  return { text: `même nom dans ${where} · ce sera une étape à part`, title };
 }

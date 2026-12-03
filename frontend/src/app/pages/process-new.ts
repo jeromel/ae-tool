@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../api';
-import { type PlanResult, candidateLabel, insertTitle, lineFor, planInput, stateMark } from '../step-form';
+import { type PlanResult, candidateLabel, homonymLine, insertTitle, lineFor, planInput, stateMark } from '../step-form';
 import { clipboardText, tabIndent } from '../paste-reading';
 
 /**
@@ -47,7 +47,7 @@ import { clipboardText, tabIndent } from '../paste-reading';
           @for (p of preview(); track $index) {
             @if (p.name) { <p class="np-phase">{{ p.name }}</p> }
             <ol [attr.start]="p.start">@for (s of p.steps; track $index; let k = $index) {
-              <li>{{ s }}@if (p.homonyms?.[k]; as h) { <span class="paste-homonym">{{ h }}</span> }@if (p.tasks?.[k]?.length) { <ul class="np-tasks">@for (x of p.tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
+              <li>{{ s }}@if (homonymLine(p.homonyms?.[k]); as h) { <span class="paste-homonym" [title]="h.title">{{ h.text }}</span> }@if (p.tasks?.[k]?.length) { <ul class="np-tasks">@for (x of p.tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
             }</ol>
           }
         </div>
@@ -82,7 +82,7 @@ export class ProcessNewPage {
   name = signal('');
   capability = signal('');
   list = signal('');
-  phases = signal<{ name: string | null; steps: string[]; tasks: string[][]; homonyms?: (string | null)[] }[]>([]);
+  phases = signal<{ name: string | null; steps: string[]; tasks: string[][]; homonyms?: string[][] }[]>([]);
   tasks = signal(0);
   previewTitle = computed(() => insertTitle(this.count(), this.tasks(), 'à créer'));
 
@@ -120,6 +120,7 @@ export class ProcessNewPage {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   candidateLabel = candidateLabel;
+  homonymLine = homonymLine;
   choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir'));
   problems = computed(() => [...(this.result()?.problems ?? []), ...this.error()].filter((p) => !this.existing() || !p.includes('existe déjà')));
   /** M9 : le processus de ce nom, s'il existe (le serveur refuse alors de le créer). */

@@ -131,12 +131,12 @@ public static class PlanEndpoints
     /// Une phase collée : ses étapes et, pour chacune, ses tâches (M10) et la mise en garde d'une étape homonyme ailleurs (M9),
     /// dans le même ordre.
     /// </summary>
-    public sealed record PastePhase(string? Name, List<string> Steps, List<List<string>> Tasks, List<string?> Homonyms);
+    public sealed record PastePhase(string? Name, List<string> Steps, List<List<string>> Tasks, List<List<string>> Homonyms);
     public sealed record PasteResult(PlanResult Plan, List<PastePhase> Phases, int StepCount, int TaskCount = 0);
 
     private static PasteResult Result(CreationPlan cp, PlanResult plan, CreationPlan.PastedList list, string? processId) =>
         new(plan, list.Phases.Select(p => new PastePhase(p.Phase, p.Steps.Select(s => s.Name).ToList(), p.Steps.Select(s => s.Tasks).ToList(),
-            p.Steps.Select(s => cp.HomonymNote(s.Name, processId ?? plan.ProcessId)).ToList())).ToList(), list.StepCount, list.TaskCount);
+            p.Steps.Select(s => cp.Homonyms(s.Name, processId ?? plan.ProcessId)).ToList())).ToList(), list.StepCount, list.TaskCount);
 
     private static PasteResult Paste(CreationPlan plan, PasteInput input, bool apply)
     {

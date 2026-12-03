@@ -4,7 +4,7 @@ import type { LanePhase, LaneStep } from './lanes-reading';
 import {
   LIST_FIELDS, type Known, type ListField, type PlanField, type PlanLine, type PlanResult, type StepForm,
   type InsertResult, afterOptions, autoChoices, candidateLabel, insertTitle, lineFor, pastedList, phaseFor, planInput, ruptureSides, renameQuestion, renamings, ruptureAt, stateMark, summary,
-  sharedNote,
+  sharedNote, homonymLine,
 } from './step-form';
 import { clipboardText } from './paste-reading';
 
@@ -20,10 +20,11 @@ import { clipboardText } from './paste-reading';
   template: `
     <header class="sd-head">
       <h2 class="sd-title">{{ title() }}</h2>
-      @if (shared(); as s) { <p class="sd-shared" role="note">{{ s }}</p> }
       <!-- W6 (Camille) : le tiroir d'un processus vide n'a qu'une façon de se fermer, « Annuler ». -->
       @if (steps().length) { <button type="button" class="ghost" (click)="closed.emit()">Fermer</button> }
     </header>
+    <!-- Y2 (Camille) : sous le titre, sur toute la largeur, avant « Nom de l'étape », comme dans la case. -->
+    @if (shared(); as s) { <p class="sd-shared" role="note">{{ s }}</p> }
     <form class="sd-grid" (submit)="$event.preventDefault(); save()">
       <label class="sd-f sd-name"><span>Nom de l'étape</span>
         <input type="text" [value]="form().name" (input)="patch({ name: $any($event.target).value })" (paste)="paste($event)" [required]="list() === null" autocomplete="off"
@@ -100,7 +101,7 @@ import { clipboardText } from './paste-reading';
               @if (p.name) { <b class="sd-list-phase">{{ p.name }}</b> }
               <ol [attr.start]="startOf(lr, pi)">@for (s of p.steps; track $index; let k = $index) {
                 <li><span class="sd-li"><span>{{ s }}</span><i class="chip info">nouvelle</i></span>
-                  @if (p.homonyms?.[k]; as h) { <span class="paste-homonym">{{ h }}</span> }
+                  @if (homonymLine(p.homonyms?.[k]); as h) { <span class="paste-homonym" [title]="h.title">{{ h.text }}</span> }
                   @if (p.tasks[k]?.length) { <ul class="sd-tasks">@for (x of p.tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
               }</ol>
             }
@@ -174,6 +175,7 @@ export class StepDrawer {
   phases = input.required<LanePhase[]>();
   /** Formulaire de départ (prérempli, ou position donnée par le « + »), et les objets déjà reliés à l'étape. */
   start = input.required<{ form: StepForm; known: Known }>();
+  homonymLine = homonymLine;
   /** Garde de Haussman : « Tout modifier » une étape partagée le dit avant la saisie. */
   shared = computed(() => { const id = this.form().stepId; return id ? sharedNote(this.steps().find((s) => s.column.id === id)?.column, this.processId()) : null; });
   saved = output<string>();
