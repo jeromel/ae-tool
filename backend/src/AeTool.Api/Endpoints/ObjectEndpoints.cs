@@ -72,6 +72,10 @@ public static class ObjectEndpoints
                 // Régression du 03/12 : une application se note même sans notation importée ; « Noter » suit le rôle, pas
                 // l'existence d'une note (maquette carte objet §6, revue de Camille).
                 Scorable = Notation.IsScorable(repo, o),
+                // EV-23 D2 : le maître et les copies d'une donnée (les mêmes RolesOn que le parcours), l'ancienne saisie en texte
+                // et ce qu'elle désigne ; pour une application, les données dont elle est maître.
+                DataMaster = DataMasters.IsData(repo, id) ? MasterCard(repo, o) : null,
+                MasterOf = DataMasters.IsApplication(repo, id) ? DataMasters.MasterOf(repo, id).Select(x => new { x.Id, x.Name }) : null,
                 // Actions de la fiche selon le type (inventaire des liens de Camille, F4, règle de sens de Haussman) : calculées
                 // ici, pour qu'aucun bouton ne mène à un écran vide.
                 // Concept ArchiMate du type, en infobulle (N6 : « Serveur » à l'écran, « Node » pour qui connaît ArchiMate).
@@ -159,6 +163,32 @@ public static class ObjectEndpoints
             };
         });
 
+        // EV-23 (cadrage de Colbert) : désigner l'application maître d'une donnée. L'accès existant prend le rôle « Maître »,
+        // sinon il est créé. Un autre maître déjà déclaré : 409 avec la question, sans réponse d'avance (« remplacer » : l'ancien
+        // devient Relais ; « ajouter » : deux maîtres, signalés). Journalisé, annulable, M6 sur la donnée.
+        api.MapPut("/objects/{id}/maitre", (Workspace ws, string id, MasterInput input, HttpRequest req) =>
+        {
+            var mode = input.Mode switch { "remplacer" => DataMasters.Mode.Replace, "ajouter" => DataMasters.Mode.Add, _ => DataMasters.Mode.Ask };
+            var outcome = ws.WriteUndoable(repo =>
+            {
+                var o = DataMasters.Designate(repo, id, input.ApplicationId ?? "", mode);
+                if (o.Status == DataMasters.Status.Done) LogMaster(repo, id, o, "Maître désigné", req);
+                return o;
+            }, o => o.Status == DataMasters.Status.Done, User(req), o => $"Maître : {DataMasters.Names(o.After)}", _ => null);
+            return MasterResult(outcome);
+        });
+
+        api.MapDelete("/objects/{id}/maitre/{applicationId}", (Workspace ws, string id, string applicationId, HttpRequest req) =>
+        {
+            var outcome = ws.WriteUndoable(repo =>
+            {
+                var o = DataMasters.Remove(repo, id, applicationId);
+                if (o.Status == DataMasters.Status.Done) LogMaster(repo, id, o, "Maître retiré", req);
+                return o;
+            }, o => o.Status == DataMasters.Status.Done, User(req), o => "Retrait d'un maître", _ => null);
+            return MasterResult(outcome);
+        });
+
         api.MapDelete("/objects/{id}", (Workspace ws, string id, HttpRequest req) => ws.Write(repo =>
         {
             if (!repo.Objects.TryGetValue(id, out var o)) return Results.NotFound();
@@ -233,6 +263,53 @@ public static class ObjectEndpoints
     /// que « À valider » et « Mes saisies » lisent ; puis la règle du Core (un non-valideur fait repasser la source à
     /// « proposé »).
     /// </summary>
+    private static object MasterCard(Repository repo, ArchObject data)
+    {
+        var roles = new LineageHelpers(repo).RolesOn(data.Id);
+        return new
+        {
+            Masters = DataMasters.Masters(repo, data.Id).Select(m => new { m.AppId, m.AppName }),
+            // Les autres applications qui accèdent à la donnée : des copies, avec leur rôle (relais, consommateur, ou accès hors catalogue).
+            Copies = roles.Where(r => r.Role != CatalogueModel.RoleMaster).Select(r => new { r.AppId, r.AppName, Role = r.Catalogue ? r.Role : null }),
+            Legacy = DataMasters.Recognize(repo, data),
+        };
+    }
+
+    private static IResult MasterResult(DataMasters.Outcome o) => o.Status switch
+    {
+        DataMasters.Status.NotData => Results.NotFound(new { error = "Ce n'est pas une donnée du référentiel." }),
+        DataMasters.Status.NotApplication => Results.BadRequest(new { error = "Le maître d'une donnée est une application du référentiel." }),
+        DataMasters.Status.Invalid => Results.BadRequest(new { error = o.Error }),
+        DataMasters.Status.NotMaster => Results.Conflict(new { problems = new[] { "Cette application n'est pas maître de la donnée." } }),
+        DataMasters.Status.Question => Results.Conflict(new
+        {
+            question = "masters",
+            message = $"La donnée a déjà pour maître {DataMasters.Names(o.Before)}. Remplacer (l'ancien devient une copie, en relais) ou ajouter un second maître ?",
+            masters = o.Before.Select(m => new { m.AppId, m.AppName }),
+        }),
+        _ => Results.Ok(new { masters = o.After.Select(m => new { m.AppId, m.AppName }), message = $"Maître : {DataMasters.Names(o.After)}." }),
+    };
+
+    /// <summary>
+    /// Journal d'un changement de maître : la relation créée ou modifiée, et sur la donnée « Maître d'Abonné : CRM Usagers
+    /// (avant : aucun) » (D1). M6 : le maître est un fait d'architecture ; changé par un non-valideur, la donnée validée
+    /// repasse à « Proposé ».
+    /// </summary>
+    private static void LogMaster(Repository repo, string dataId, DataMasters.Outcome o, string action, HttpRequest req)
+    {
+        var data = repo.Objects[dataId];
+        if (o.Created is { } created)
+            repo.Log(User(req), "Relation créée", JournalKinds.Relationship, created.Id, ChangeSet.Between(repo.Metamodel, null, ChangeSet.Capture(repo, created)),
+                $"{repo.Objects[created.SourceId].Name} -[{created.TypeKey}]-> {data.Name}");
+        foreach (var (r, before) in o.Changed)
+            repo.Log(User(req), "Relation modifiée", JournalKinds.Relationship, r.Id, ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(repo, r)));
+        var now = DateTime.UtcNow;
+        var proposed = Validation.AfterRelationChange(data, ValidationEndpoints.IsValidator(req), User(req), now);
+        if (proposed) { data.UpdatedAt = now; data.UpdatedBy = User(req); }
+        repo.Log(User(req), action, JournalKinds.Object, dataId, new[] { new FieldChange("Maître", DataMasters.Names(o.Before), DataMasters.Names(o.After)) },
+            $"Maître de {data.Name} : {DataMasters.Names(o.After)} (avant : {DataMasters.Names(o.Before)})" + (proposed ? $" ; {data.Name} : repassé à « {Validation.Proposed} »" : ""));
+    }
+
     private static void OnRelationChange(Repository repo, Relationship r, string action, string? before, string? after, HttpRequest req)
     {
         if (Validation.SourceObject(repo, r) is not { } source) return;
@@ -268,6 +345,8 @@ public static class ObjectEndpoints
 }
 
 /// <summary>EV-05 R4 : l'autre nom à retirer.</summary>
+/// <param name="Mode">« remplacer », « ajouter », ou rien : la question est rendue s'il y a déjà un maître.</param>
+public sealed record MasterInput(string? ApplicationId, string? Mode = null);
 public sealed record AliasInput(string? Name);
 
 /// <summary>Propriété telle que la fiche la montre (libellé, valeur affichée, droits d'affichage).</summary>

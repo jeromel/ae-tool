@@ -417,6 +417,54 @@ public static class WorkflowApiTests
             Equal("Portail", rig.Contributor.GetJson($"/api/objects/{id}").GetProperty("aliases")[0].GetProperty("name").GetString(), "l'autre nom revient");
             Equal(HttpStatusCode.Conflict, rig.Contributor.Post($"/api/objects/{id}/autres-noms/retrait", new { name = "Mon Espace" }).StatusCode, "pas un autre nom");
         });
+        Test("API, EV-23 D1 D2 : désigner le maître d'une donnée ; question s'il y en a un, remplacer ou ajouter, retirer, annuler ; M6", () =>
+        {
+            var dir = ExampleDatasetTests.Locate();
+            if (dir is null) return;
+            using var rig = new Rig();
+            var token = rig.Admin.GetJson("/api/auth/session").GetProperty("csrfToken").GetString();
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/import/archimate") { Content = new StringContent(File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"))) };
+            request.Headers.Add("X-CSRF-TOKEN", token);
+            Equal(HttpStatusCode.OK, rig.Admin.SendRaw(request).StatusCode, "import d'Hydréane");
+            var items = rig.Admin.GetJson("/api/objects?limit=5000").GetProperty("items").EnumerateArray().ToList();
+            string Id(string name) => items.Single(o => o.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+            var data = Id("Référentiel abonnés et contrats");
+            var (crm, mee, fineo) = (Id("CRM Usagers"), Id("Mon Espace Eau"), Id("FINEO"));
+            string Masters() => string.Join(", ", rig.Contributor.GetJson($"/api/objects/{data}").GetProperty("dataMaster").GetProperty("masters").EnumerateArray().Select(m => m.GetProperty("appName").GetString()));
+            Equal("", Masters(), "Hydréane : aucun maître déclaré");
+            Equal("Validé", rig.Status(data), "donnée importée d'Archi : validée");
+
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Put($"/api/objects/{data}/maitre", new { applicationId = crm }).StatusCode, "lecteur : refusé");
+            var done = rig.Contributor.Put($"/api/objects/{data}/maitre", new { applicationId = crm });
+            Equal(HttpStatusCode.OK, done.StatusCode, "désigné");
+            Equal("Maître : CRM Usagers.", Client.Json(done).GetProperty("message").GetString());
+            Equal("CRM Usagers", Masters(), "D1 : enregistré");
+            True(rig.Contributor.GetJson($"/api/objects/{crm}").GetProperty("masterOf").EnumerateArray().Any(d => d.GetProperty("id").GetString() == data), "D2 : la fiche du CRM le dit");
+            var journal = rig.Admin.GetJson("/api/journal?limit=50").ToString();
+            True(journal.Contains("Maître de Référentiel abonnés et contrats : CRM Usagers (avant : aucun)"), "D1 : le journal le dit");
+            Equal("Proposé", rig.Status(data), "M6 : le maître changé par un contributeur renvoie la donnée à la validation");
+            True(rig.Admin.GetJson($"/api/parcours/{data}").ToString().Contains("Maître"), "le parcours lit le même rôle");
+
+            var question = rig.Contributor.Put($"/api/objects/{data}/maitre", new { applicationId = mee });
+            Equal(HttpStatusCode.Conflict, question.StatusCode, "déjà un maître : la question, sans réponse d'avance");
+            Equal("CRM Usagers", string.Join(", ", Client.Json(question).GetProperty("masters").EnumerateArray().Select(m => m.GetProperty("appName").GetString())), "le maître actuel est dit");
+            Equal("Maître : CRM Usagers", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "la question n'efface pas ce que « Annuler » annulerait");
+            Equal(HttpStatusCode.OK, rig.Contributor.Put($"/api/objects/{data}/maitre", new { applicationId = mee, mode = "ajouter" }).StatusCode, "ajouter");
+            Equal("CRM Usagers, Mon Espace Eau", Masters(), "deux maîtres : permis");
+            Equal(HttpStatusCode.OK, rig.Contributor.Put($"/api/objects/{data}/maitre", new { applicationId = fineo, mode = "remplacer" }).StatusCode, "remplacer");
+            Equal("FINEO", Masters(), "un seul maître");
+            var copies = rig.Contributor.GetJson($"/api/objects/{data}").GetProperty("dataMaster").GetProperty("copies").EnumerateArray()
+                .Select(c => $"{c.GetProperty("appName").GetString()} ({c.GetProperty("role").GetString()})").Order().ToList();
+            True(copies.Contains("CRM Usagers (Relais)") && copies.Contains("Mon Espace Eau (Relais)"), "les anciens maîtres deviennent des copies, en relais : " + string.Join(", ", copies));
+
+            Equal(HttpStatusCode.OK, rig.Contributor.Send(HttpMethod.Delete, $"/api/objects/{data}/maitre/{fineo}").StatusCode, "retirer");
+            Equal("", Masters(), "plus de maître ; l'accès reste");
+            Equal(HttpStatusCode.Conflict, rig.Contributor.Send(HttpMethod.Delete, $"/api/objects/{data}/maitre/{fineo}").StatusCode, "pas maître : refusé");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "annuler le retrait");
+            Equal("FINEO", Masters(), "le maître revient");
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Put($"/api/objects/{data}/maitre", new { applicationId = data }).StatusCode, "le maître est une application");
+            Equal(HttpStatusCode.NotFound, rig.Contributor.Put($"/api/objects/{crm}/maitre", new { applicationId = fineo }).StatusCode, "une application n'a pas de maître");
+        });
         Test("API plan, EV-18 E2 : annuler la dernière modification ; son auteur seul, une fois, et pas si quelqu'un a écrit depuis", () =>
         {
             using var rig = new Rig();
