@@ -701,6 +701,8 @@ public static class DrawioImporter
                 report.Notes.Add($"Retirées de la vue « {name} » : {Join(parts)}. Les objets du référentiel ne sont pas touchés.");
             }
             if (!folder.Entries.Contains(id)) folder.Entries.Add(id);
+            // R3 : une vue mise à jour depuis un autre fichier passe dans le dossier de ce fichier ; l'ancien, vide, disparaît.
+            MoveOut(repo, folder, id);
             (report.Views ??= new List<string>()).Add(id);
         }
         // Pages disparues du fichier : leur vue est archivée.
@@ -721,6 +723,13 @@ public static class DrawioImporter
 
     /// <summary>« a, b et 1 flèche ».</summary>
     private static string Join(List<string> parts) => parts.Count <= 1 ? string.Concat(parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " et " + parts[^1];
+
+    private static void MoveOut(Repository repo, Folder kept, string viewId)
+    {
+        var root = repo.Folders.First(f => f.Source == SourceTag);
+        foreach (var other in root.Children.Where(f => f != kept && f.Entries.Remove(viewId)).ToList())
+            if (other.Entries.Count == 0 && other.Children.Count == 0) root.Children.Remove(other);
+    }
 
     private static Folder DrawioFolder(Repository repo, string fileName)
     {

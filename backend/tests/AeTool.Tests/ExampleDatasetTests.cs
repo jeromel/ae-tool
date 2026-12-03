@@ -569,6 +569,9 @@ public static class ExampleDatasetTests
             var report = Apply(up, "facturation-cible-v2.drawio");
             Equal(views, up.ActiveDiagrams.Count(), "aucune vue ajoutée");
             Equal("facturation-cible-v2.drawio", DrawioMemory.Get(up.Diagrams[oldView], DrawioImporter.FileProperty), "la vue existante est mise à jour, son identifiant gardé");
+            var files = up.Folders.Single(f => f.Source == DrawioImporter.SourceTag).Children;
+            Equal("facturation-cible-v2.drawio", string.Join(", ", files.Where(f => f.Entries.Contains(oldView)).Select(f => f.Label)), "rangée une seule fois, sous le nouveau fichier");
+            True(files.All(f => f.Label != "facturation-cible.drawio"), "le dossier de l'ancien fichier, vide, a disparu");
             True(report.Notes.Any(n => n.StartsWith("Vue « Facturation cible » mise à jour : version du ") && n.EndsWith("(facturation-cible.drawio) remplacée par facturation-cible-v2.drawio.")), "compte rendu : " + string.Join(" | ", report.Notes));
         });
 
