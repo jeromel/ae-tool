@@ -1,7 +1,7 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, Brief } from '../api';
-import { type DrawioChoice, RELINKED_LATER, aliasable, bucket, looksLikeName, incomplete as rowIncomplete, relinkedByHand, summary, undecided } from '../drawio-choices';
+import { type DrawioChoice, aliasPhrase, aliasable, bucket, looksLikeName, mergeRelations, openPhrase, recomputed, incomplete as rowIncomplete, summary, undecided } from '../drawio-choices';
 import { DrawioLinkSearch } from '../drawio-link-search';
 
 interface Candidate { id: string; name: string; typeLabel: string | null; }
@@ -61,7 +61,7 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
           <table>
             <tr><th>Page</th><th>Forme ou lien</th>@if (typed()) { <th>Reconnu comme</th> }<th style="width: 150px">Que faire</th><th style="width: 300px">Avec</th><th>Pourquoi</th></tr>
             @for (i of shown(); track i.key) {
-              <tr [attr.data-key]="i.key">
+              <tr [attr.data-key]="i.key" [class.di-flash]="flash().has(i.key)">
                 <td class="small muted">{{ i.page }}</td>
                 <td>@if (i.kind === 'relation') { <span class="muted small">lien · </span> }{{ display(i) }}</td>
                 @if (typed()) { <td class="small">{{ i.concept ?? '—' }}@if (i.conceptHow) { <div class="muted">{{ i.conceptHow }}</div> }</td> }
@@ -130,8 +130,10 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
       </div>
 
       <div class="card di-foot" role="region" aria-label="3. Importer">
-        <p class="small di-bilan"><b>3. Importer</b> · {{ bilan() }}
-          @if (aliasCount() > 0) { · <button type="button" class="di-see" (click)="seeAliases()">voir</button> }</p>
+        <p class="small di-bilan"><b>3. Importer</b> · {{ bilan().head }}
+          @if (bilan().aliases) { · {{ bilan().aliases }} · <button type="button" class="di-see" (click)="seeAliases()">voir</button> }
+          @if (bilan().open) { · {{ bilan().open }} }</p>
+        <p class="di-live" role="status" aria-live="polite">{{ announce() }}</p>
         <button type="button" class="btn" [disabled]="busy()" (click)="apply()">Importer</button>
       </div>
     }
@@ -170,6 +172,9 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
     .di-foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 16px #14262d1f; display: flex; align-items: center; gap: 16px;
       padding-top: 10px; padding-bottom: 10px; }
     .di-bilan { margin: 0; flex: 1; }
+    .di-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    @keyframes di-flash { from { box-shadow: inset 4px 0 0 var(--accent); background: var(--accent-soft); } to { box-shadow: inset 4px 0 0 transparent; background: transparent; } }
+    tr.di-flash > td { animation: di-flash 1.6s ease-out; }
     .di-see { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
   `,
 })
@@ -211,6 +216,55 @@ export class DrawioImportPage {
       this.objectTypes.set(m.objectTypes.map((t: any) => ({ key: t.key, label: t.label })).sort(byLabel));
       this.relationTypes.set(m.relationshipTypes.map((t: any) => ({ key: t.key, label: t.label })).sort(byLabel));
     });
+    // R2 relations : quand une décision de forme change, l'analyse est rejouée avec les choix en cours ; les flèches
+    // touchées se mettent à jour sur place (note-ecrans-ev05 §0.5). Cocher une case ne la rejoue pas.
+    effect(() => {
+      const sig = JSON.stringify(this.shapeDecisions());
+      if (!this.analysis() || sig === this.lastSig) return;
+      this.lastSig = sig;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.replay(), 250);
+    });
+  }
+
+  /** Flèches recalculées depuis l'ouverture du fichier ; « Pourquoi » dit ce qu'elles sont devenues. */
+  recomputedKeys = signal(new Set<string>());
+  /** Liseré bref sur les flèches qui viennent de changer. */
+  flash = signal(new Set<string>());
+  announce = signal('');
+  private lastSig = '';
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private replayed = 0;
+
+  /** Les choix complets faits sur les formes : ce sont eux qui décident des extrémités des flèches. */
+  shapeDecisions = computed(() => {
+    const out: Record<string, { action: Action; targetId: string | null; typeKey: string | null }> = {};
+    for (const i of this.analysis()?.items ?? []) {
+      if (i.kind !== 'objet' || !(i.key in this.choices()) || this.incomplete(i)) continue;
+      const c = this.choice(i);
+      out[i.key] = { action: c.action, targetId: c.targetId, typeKey: c.typeKey };
+    }
+    return out;
+  });
+
+  private async replay(): Promise<void> {
+    const mine = ++this.replayed;
+    const decisions = this.shapeDecisions();
+    try {
+      const fresh = await this.api.post<Analysis>('/import/drawio/analyse/choix', { name: this.fileName, content: this.content, decisions });
+      const a = this.analysis();
+      if (mine !== this.replayed || !a) return; // un choix plus récent est en route
+      const { items, changed } = mergeRelations(a.items, fresh.items);
+      if (!changed.length) return;
+      this.analysis.set({ ...a, items });
+      this.recomputedKeys.update((s) => new Set([...s, ...changed]));
+      this.flash.set(new Set(changed));
+      this.announce.set(`${changed.length} flèche${changed.length > 1 ? 's' : ''} recalculée${changed.length > 1 ? 's' : ''} : `
+        + items.filter((i) => changed.includes(i.key)).map((i) => `${i.label || 'sans libellé'}, ${recomputed(i)}`).join(' ; '));
+      setTimeout(() => this.flash.set(new Set()), 1700);
+    } catch {
+      // Le recalcul est une aide : en cas d'échec, l'import refait la même analyse avec les mêmes choix.
+    }
   }
 
   /** Libellé affiché : un lien sans texte se reconnaît à ses deux extrémités. */
@@ -245,8 +299,8 @@ export class DrawioImportPage {
   why(i: Item): string {
     // « choisi par vous » est déjà dans la colonne « Avec ».
     if (this.choice(i).picked) return '';
-    const items = this.analysis()?.items ?? [];
-    if (relinkedByHand(i, (k) => this.choices()[k], (k) => items.find((x) => x.key === k)?.proposal)) return RELINKED_LATER;
+    // R2 relations : une flèche recalculée après un choix dit ce qu'elle est devenue (§0.5).
+    if (i.kind === 'relation' && this.recomputedKeys().has(i.key)) return recomputed(i);
     if (i.kind === 'objet' && i.proposal === 'dessin' && !i.candidates.length && !i.suggestions?.length) return '';
     return i.reason;
   }
@@ -259,7 +313,9 @@ export class DrawioImportPage {
     const half = links.filter((x) => x.c.alsoOther).length;
     const open = items.filter((i) => this.isUndecided(i)).length;
     const drawing = decided.filter((x) => x.c.action === 'dessin' && !this.isUndecided(x.i)).length;
-    return summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, drawing, half, open, this.aliasCount());
+    const n = this.aliasCount();
+    return { head: summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, drawing, half),
+      aliases: n > 0 ? aliasPhrase(n) : '', open: open > 0 ? openPhrase(open) : '' };
   });
 
   /** « Lier » n'est jamais grisé pour une forme : choisi sans objet, il ouvre la recherche (§0.2). */
@@ -360,10 +416,14 @@ export class DrawioImportPage {
     this.report.set(null);
     this.analysis.set(null);
     this.choices.set({});
+    this.recomputedKeys.set(new Set());
+    this.flash.set(new Set());
+    this.announce.set('');
     try {
       this.fileName = file.name;
       this.content = await toBase64(file);
       const a = await this.api.upload<Analysis>('/import/drawio/analyse?name=' + encodeURIComponent(file.name), file);
+      this.lastSig = JSON.stringify({});
       this.analysis.set(a);
       this.open.set(null);
       this.filter.set(this.count('decider') > 0 ? 'decider' : 'tout');

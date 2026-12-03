@@ -1,7 +1,7 @@
 // EV-05 R2 (maquette de Camille, note-ecrans-ev05 §0) : la correction à la main dans l'import d'un dessin, hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type DrawioChoice, type DrawioRow, aliasable, bucket, designatesTwo, looksLikeName, nameKey, incomplete, relinkedByHand, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
+import { type ArrowRow, type DrawioChoice, type DrawioRow, aliasPhrase, aliasable, bucket, designatesTwo, looksLikeName, mergeRelations, nameKey, incomplete, openPhrase, recomputed, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
 
 const shape = (o: Partial<DrawioRow> = {}): DrawioRow => ({ key: 'p/a', kind: 'objet', label: 'Portail', proposal: 'dessin', candidates: [], ...o });
 const as = (action: DrawioChoice['action'], targetId: string | null = null): DrawioChoice => ({ action, targetId, typeKey: null });
@@ -37,12 +37,30 @@ test('« désigne aussi un autre objet » : cochée d\'office pour « + », « /
   for (const l of ['Portail', 'Recouvrement', 'Etude', 'Oracle factu', '+', 'Et']) assert.equal(designatesTwo(l), false, l);
 });
 
-test('flèche touchée par un lien fait à la main : la ligne dit qu\'elle sera reprise au réimport', () => {
-  const arrow = shape({ key: 'p/e', kind: 'relation', label: '', sourceKey: 'p/a', targetKey: 'p/b' });
-  const proposals: Record<string, DrawioChoice['action']> = { 'p/a': 'dessin', 'p/b': 'lier' };
-  assert.equal(relinkedByHand(arrow, (k) => (k === 'p/a' ? as('lier', 'id-x') : undefined), (k) => proposals[k]), true);
-  assert.equal(relinkedByHand(arrow, () => undefined, (k) => proposals[k]), false, 'rien de relié à la main');
-  assert.equal(relinkedByHand(arrow, (k) => (k === 'p/b' ? as('lier', 'id-y') : undefined), (k) => proposals[k]), false, 'déjà lié par l\'analyse');
+test('R2 relations : seules les flèches sont remplacées, et l\'on sait lesquelles ont changé', () => {
+  const arrow = (o: Partial<ArrowRow> = {}): ArrowRow => ({ key: 'p/e', kind: 'relation', label: 'factures', proposal: 'dessin', candidates: [], targetId: null, reason: 'une extrémité reste du dessin', ...o });
+  const current = [
+    { ...arrow({ key: 'p/a', kind: 'objet', label: 'Portail' }) },
+    arrow(),
+    arrow({ key: 'p/f', label: 'paiements' }),
+  ];
+  const fresh = [
+    { ...arrow({ key: 'p/a', kind: 'objet', label: 'Portail', proposal: 'lier', targetId: 'x' }) },
+    arrow({ proposal: 'lier', targetId: 'r1', candidates: [{ id: 'r1', name: 'échange factures' }], reason: 'seule relation entre ces deux objets' }),
+    arrow({ key: 'p/f', label: 'paiements' }),
+  ];
+  const { items, changed } = mergeRelations(current, fresh);
+  assert.deepEqual(changed, ['p/e'], 'seule la flèche « factures » a changé');
+  assert.equal(items[0].proposal, 'dessin', 'la forme garde l\'état que l\'utilisateur voit');
+  assert.equal(items[1].targetId, 'r1');
+  assert.equal(items[2], current[2], 'flèche inchangée : la même ligne');
+  assert.equal(recomputed(items[1]), 'Lier → « échange factures » (relation existante)');
+  assert.equal(recomputed(arrow({ proposal: 'créer' })), 'Créer la relation');
+  assert.equal(recomputed(arrow()), 'Reste un trait du dessin : une extrémité n\'est pas reliée');
+  assert.equal(recomputed(arrow({ reason: 'lien sans concept ArchiMate (flèche ordinaire)' })), 'Extrémités reliées : « Créer » en fait une relation');
+  // Même proposition, autre raison : la ligne change (« une extrémité reste du dessin » serait faux).
+  const ends = mergeRelations([arrow()], [arrow({ reason: 'lien sans concept ArchiMate (flèche ordinaire)' })]);
+  assert.deepEqual(ends.changed, ['p/e']);
 });
 
 test('R4 : « Retenir comme autre nom » cochée d\'office quand le libellé ressemble à un nom (ratifié par le PO)', () => {
@@ -62,6 +80,8 @@ test('pied des résultats et bilan', () => {
   assert.equal(summary(1, 0, 2, 1, 0), '1 lien, 2 créations, 1 forme gardée comme dessin');
   assert.equal(summary(4, 3, 0, 10, 0, 7), '4 liens dont 3 choisis par vous, 0 création, 10 formes gardées comme dessin · 7 formes non décidées resteront du dessin');
   assert.equal(summary(2, 2, 0, 0, 0, 0, 2), '2 liens dont 2 choisis par vous, 0 création, 0 forme gardée comme dessin · 2 autres noms retenus, partiront vers Archi à l\'export');
-  assert.equal(summary(4, 3, 0, 9, 0, 8, 2), '4 liens dont 3 choisis par vous, 0 création, 9 formes gardées comme dessin · 8 formes non décidées resteront du dessin · 2 autres noms retenus, partiront vers Archi à l\'export', 'les autres noms en dernier, avant « voir »');
+  assert.equal(summary(4, 3, 0, 9, 0, 8, 2), '4 liens dont 3 choisis par vous, 0 création, 9 formes gardées comme dessin · 2 autres noms retenus, partiront vers Archi à l\'export · 8 formes non décidées resteront du dessin', 'les autres noms avant les formes non décidées (nit de Camille)');
+  assert.equal(aliasPhrase(1), '1 autre nom retenu, partira vers Archi à l\'export');
+  assert.equal(openPhrase(7), '7 formes non décidées resteront du dessin');
   assert.equal(summary(1, 1, 0, 0, 0, 0, 1), '1 lien dont 1 choisi par vous, 0 création, 0 forme gardée comme dessin · 1 autre nom retenu, partira vers Archi à l\'export');
 });

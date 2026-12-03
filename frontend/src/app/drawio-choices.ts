@@ -76,17 +76,46 @@ export function designatesTwo(label: string): boolean {
   return /\S ?[+\/] ?\S/.test(l) || /\S et \S/i.test(l);
 }
 
-/** Une flèche dont une extrémité vient d'être reliée à la main : l'analyse ne l'a pas vue, elle sera reprise au réimport (§0.5). */
-export const RELINKED_LATER = 'Relié après l\'import : les flèches seront reprises au prochain import de ce fichier.';
-
-export function relinkedByHand(row: DrawioRow, choiceOf: (key: string) => DrawioChoice | undefined, proposalOf: (key: string) => DrawioAction | undefined): boolean {
-  if (row.kind !== 'relation') return false;
-  return [row.sourceKey, row.targetKey].some((k) => {
-    if (!k) return false;
-    const c = choiceOf(k);
-    return !!c && c.action === 'lier' && proposalOf(k) !== 'lier';
-  });
+/** Ligne de flèche telle que l'analyse la rend : ce qu'il faut pour savoir si elle a changé. */
+export interface ArrowRow extends DrawioRow {
+  targetId: string | null;
+  reason: string;
+  candidates: { id: string; name?: string }[];
 }
+
+/**
+ * R2 relations (note-ecrans-ev05 §0.5) : l'analyse rejouée avec les choix en cours rend des flèches recalculées. On ne
+ * remplace que les flèches (les formes gardent l'état que l'utilisateur voit), et l'on dit lesquelles ont changé, pour
+ * le liseré bref.
+ */
+export function mergeRelations<T extends ArrowRow>(current: T[], fresh: T[]): { items: T[]; changed: string[] } {
+  const byKey = new Map(fresh.filter((r) => r.kind === 'relation').map((r) => [r.key, r]));
+  const changed: string[] = [];
+  const items = current.map((r) => {
+    const f = r.kind === 'relation' ? byKey.get(r.key) : undefined;
+    if (!f) return r;
+    // La raison compte aussi : « une extrémité reste du dessin » devient faux dès que les deux sont reliées.
+    const same = f.proposal === r.proposal && f.targetId === r.targetId && f.reason === r.reason
+      && f.candidates.map((c) => c.id).join() === r.candidates.map((c) => c.id).join();
+    if (!same) changed.push(r.key);
+    return same ? r : f;
+  });
+  return { items, changed };
+}
+
+/** Ce que dit une flèche recalculée : « Lier → « échange factures » (relation existante) », ou « Créer la relation ». */
+export function recomputed(row: ArrowRow): string {
+  if (row.proposal === 'lier') {
+    const name = row.candidates.find((c) => c.id === row.targetId)?.name;
+    return name ? `Lier → « ${name} » (relation existante)` : 'Lier à une relation existante';
+  }
+  if (row.proposal === 'créer') return 'Créer la relation';
+  // Une flèche ordinaire n'est jamais créée d'office : l'utilisateur peut en faire une relation (« Créer »).
+  return row.reason === ENDS_DRAWN ? 'Reste un trait du dessin : une extrémité n\'est pas reliée' : 'Extrémités reliées : « Créer » en fait une relation';
+}
+
+/** La raison du serveur pour une flèche dont une extrémité n'est pas reliée (DrawioImporter). */
+export const ENDS_DRAWN = 'une extrémité reste du dessin';
 
 /** Le pied de la liste de résultats : « 8 premiers résultats sur 23 : précisez la recherche. » (§1). */
 export function resultsFoot(shown: number, total: number): string {
@@ -99,9 +128,18 @@ export function summary(links: number, byHand: number, creations: number, drawin
     `${creations} création${creations > 1 ? 's' : ''}`, `${drawing} forme${drawing > 1 ? 's' : ''} gardée${drawing > 1 ? 's' : ''} comme dessin`];
   let text = parts.join(', ');
   if (half > 0) text += ` · ${half} forme${half > 1 ? 's' : ''} ne désigne${half > 1 ? 'nt' : ''} qu'à moitié`;
-  // Z1 : « Importer » reste permis ; ce qui n'est pas décidé reste du dessin, et le bilan le dit (R5 : rien créé sans choix).
-  if (open > 0) text += ` · ${open} forme${open > 1 ? 's' : ''} non décidée${open > 1 ? 's' : ''} resteront du dessin`;
-  // R4 (ratifié par le PO) : les autres noms retenus sont comptés en dernier, suivis de « voir » qui les montre pour décocher.
-  if (aliases > 0) text += ` · ${aliases} autre${aliases > 1 ? 's' : ''} nom${aliases > 1 ? 's' : ''} retenu${aliases > 1 ? 's' : ''}, parti${aliases > 1 ? 'ront' : 'ra'} vers Archi à l'export`;
+  // Les autres noms passent avant les formes non décidées (nit de Camille, R1-R4) : « voir » suit leur phrase.
+  if (aliases > 0) text += ` · ${aliasPhrase(aliases)}`;
+  if (open > 0) text += ` · ${openPhrase(open)}`;
   return text;
+}
+
+/** R4 (ratifié par le PO) : « 2 autres noms retenus, partiront vers Archi à l'export », suivi de « voir ». */
+export function aliasPhrase(n: number): string {
+  return `${n} autre${n > 1 ? 's' : ''} nom${n > 1 ? 's' : ''} retenu${n > 1 ? 's' : ''}, parti${n > 1 ? 'ront' : 'ra'} vers Archi à l'export`;
+}
+
+/** Z1 : « Importer » reste permis ; ce qui n'est pas décidé reste du dessin, et le bilan le dit (R5 : rien créé sans choix). */
+export function openPhrase(n: number): string {
+  return `${n} forme${n > 1 ? 's' : ''} non décidée${n > 1 ? 's' : ''} resteront du dessin`;
 }
