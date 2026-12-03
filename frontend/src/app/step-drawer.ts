@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Api, ApiError } from './api';
 import type { LanePhase, LaneStep } from './lanes-reading';
 import {
@@ -208,7 +208,10 @@ export class StepDrawer {
       const s = this.start();
       untracked(() => { this.form.set({ ...s.form }); this.choices.set({}); this.result.set(null); this.error.set([]); this.simulate(); });
     });
+    // M11 (§14.3) : le cadre ouvert est prêt à la saisie, on tape ou on colle sans cliquer d'abord.
+    afterNextRender(() => (this.host.nativeElement.querySelector('.sd-name input') as HTMLInputElement | null)?.focus());
   }
+  private host = inject(ElementRef<HTMLElement>);
 
   line(field: string, typed: string): PlanLine | null { return lineFor(this.result(), field, typed); }
   markOf = stateMark;
