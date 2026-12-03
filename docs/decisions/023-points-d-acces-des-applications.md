@@ -72,6 +72,39 @@
      et un import ne le relit pas de façon sûre. La propriété se filtre (A2), s'exporte, et survit aux renommages.
    - Coût : une définition de propriété dans le métamodèle (des données, pas du code), plus le nom proposé, ≈ 1 à 2 k.
 
+## Complément du 03/12/2026 (EV-20, A8 à A11 : internet ou sur site, accès privé) : proposé, à ratifier par le PO
+
+8. **Internet ou sur site (A8)** : c'est la propriété `exposition` du point 1, sans propriété nouvelle. Ses valeurs
+   deviennent **internet**, **réseau interne (sur site)** (l'ancien « intranet », repris tel quel) et **partenaires**.
+9. **Accès privé (A9)** : deux propriétés du point d'accès, des données du métamodèle (pas de code).
+   - `acces-prive` : une liste, **publié**, **à publier** ou **non concerné**. Elle n'a de sens que si l'exposition
+     n'est pas « internet ».
+   - `acces-prive.solution` : la solution d'accès privé, une liste **ouverte**, tenue dans le métamodèle par
+     l'administrateur. Elle est vide par défaut, et Hydréane y met sa propre solution. Aucun produit n'est écrit dans
+     le code : c'est une valeur parmi d'autres.
+   - **Signaux** (A5) : une valeur d'accès privé posée sur un point « internet » ; un point interne « publié » sans
+     solution.
+10. **La liste de travail (A10)** est une vue transverse des points d'accès internes, en trois groupes : **à
+    publier**, **non renseigné** (le vrai travail dans un SI réel), puis **publiés**. Chaque ligne donne
+    l'application, l'adresse et la solution. La liste est exportable (EV-21).
+    - « Utilisée à distance par des agents » ne se calcule pas : c'est le verdict « à publier » qui le dit, posé par
+      une personne. « Non concerné » couvre ce qui ne sert pas à distance.
+11. **Périmètre « métier ».**
+    - La liste A10 est **fermée** (403), comme toutes les vues transverses du point 4.
+    - `acces-prive` et `acces-prive.solution` sont **marquées infrastructure** (024) : leurs valeurs ne passent pas
+      au « métier ». Nommer la solution d'accès privé et ce qu'elle publie, c'est décrire le périmètre de sécurité.
+    - L'administrateur peut démarquer `acces-prive` s'il veut dire aux agents « joignable à distance » (024 : c'est un
+      réglage du métamodèle, revu dans le journal).
+    - Tests de fuite : au « métier », aucune des deux valeurs n'apparaît, et A10 répond 403.
+12. **Coût** : 18 à 26 k, soit 3 à 5 points.
+    - Propriétés et valeurs : 1 à 2 k.
+    - Formulaire conditionnel : 2 à 3 k.
+    - Liste A10 et export : 5 à 8 k.
+    - Signaux : 2 k.
+    - Hydréane A11 : 2 à 3 k.
+    - Tests de fuite : 2 k.
+    - Forme, revue et recette : 4 à 6 k.
+
 ## Conséquences
 
 - Pas de type nouveau, pas de changement de la 012 : deux types existants, des propriétés et une relation existante.
