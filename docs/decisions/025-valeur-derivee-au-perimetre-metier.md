@@ -8,7 +8,7 @@
   périmètre métier s'arrête où commence l'infrastructure ». La 024 retire aussi les valeurs des propriétés
   d'infrastructure posées ailleurs.
 - EV-22 calcule l'échéance de support d'une application à partir des **socles** (logiciels système, couche technique)
-  qui la portent. Calculée sur la projection, elle vaudrait « socle inconnu » partout au « métier ».
+  qui la portent. Calculée sur la projection, elle vaudrait « échéance inconnue » partout au « métier ».
 - Le PO a retenu l'objectif O7 (voir les risques que porte le SI). Le responsable métier d'une application a besoin de
   savoir qu'elle tombe hors support, et quand. Il n'a pas besoin de savoir sur quel socle (Haussman, 02/12).
 - C'est la **première valeur dérivée de données cachées** qui serait rendue au « métier ». Sans règle, la suivante se
@@ -20,8 +20,17 @@
    est **nommée dans une décision**, avec son contenu exact. Toute autre valeur est calculée sur la projection.
 2. **Seule valeur nommée à ce jour : l'échéance de support d'une application** (EV-22). Le « métier » en reçoit deux
    choses :
-   - la date de la fin de support la plus proche ;
-   - l'état : hors support, dans 12 mois, plus tard, ou socle inconnu.
+   - l'état : **hors support**, **dans 12 mois**, **plus tard** ou **échéance inconnue** (forme de Camille, 03/12) ;
+   - la date de la fin de support la plus proche, **sauf quand l'état est « échéance inconnue »** : la date est alors
+     vide, même si un socle est daté.
+
+   L'état suit la règle « le pire connu gagne » :
+   - une date connue, passée ou dans les 12 mois, donne l'état « hors support » ou « dans 12 mois » ;
+   - sinon, s'il reste un socle sans date, ou aucun socle, l'état est « échéance inconnue » ;
+   - « plus tard » veut dire que tous les socles sont datés, et loin.
+
+   « Échéance inconnue » ne dit pas s'il existe un socle, et la date vide évite d'en déduire « un socle daté et un sans
+   date ». La raison (« aucun socle connu », « 1 socle sans date ») ne s'affiche qu'au périmètre « tout ».
 
    Le « métier » ne reçoit **jamais** :
    - le nom, la version ou l'identifiant d'un socle ;
@@ -43,6 +52,7 @@
 
 - Tests de fuite, dans la suite de ceux de la 012 et de la 024 :
   - au « métier », la date et l'état de l'application témoin sont présents ;
+  - au « métier », un état « échéance inconnue » a une date vide, même avec un socle daté « plus tard » ;
   - aucun nom, aucune version ni aucun identifiant de socle n'apparaît dans aucune réponse ;
   - le test est rouge si l'on rend la forme complète.
 - Un test de structure vérifie que la forme réduite n'a que deux champs. Ajouter un champ fait échouer le test et
@@ -53,7 +63,7 @@
 
 ## Écarté
 
-- **Calculer sur la projection** : « socle inconnu » partout au « métier ». C'est sans fuite, mais inutile pour O7.
+- **Calculer sur la projection** : « échéance inconnue » partout au « métier ». C'est sans fuite, mais inutile pour O7.
 - **Rendre la forme complète au « métier »** : c'est la liste des logiciels et de leurs versions, application par
   application, le premier matériau d'un attaquant.
 - **Une marque « dérivée autorisée » dans le métamodèle**, sur le modèle de la 024 : une valeur dérivée est du code, pas
