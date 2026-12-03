@@ -28,8 +28,7 @@ public sealed class SetupCode
         lock (_gate)
         {
             _code = Generate();
-            File.WriteAllText(_file, _code + Environment.NewLine);
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(_file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            AeTool.Api.Storage.AtomicFile.WriteText(_file, _code + Environment.NewLine, ownerOnly: true);
             _announce($"Premier lancement : code d'installation {_code} (également dans {_file}). Il ne sert qu'une fois.");
         }
     }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AeTool.Core;
+using AeTool.Api.Storage;
 
 namespace AeTool.Api.Sources;
 
@@ -47,7 +48,7 @@ public sealed class SourceRuns
         lock (_gate)
         {
             _cache[key] = run;
-            AtomicFile.Write(PathOf(key), JsonSerializer.SerializeToUtf8Bytes(run, Json));
+            AtomicFile.Write(PathOf(key), JsonSerializer.SerializeToUtf8Bytes(run, Json), ownerOnly: true);
         }
     }
 

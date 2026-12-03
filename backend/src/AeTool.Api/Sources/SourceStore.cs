@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AeTool.Connectors;
 using AeTool.Core;
+using AeTool.Api.Storage;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace AeTool.Api.Sources;
@@ -154,17 +155,5 @@ public sealed class SourceStore
 
     private static SourceProfile Copy(SourceProfile p) => JsonSerializer.Deserialize<SourceProfile>(JsonSerializer.Serialize(p, Json), Json)!;
 
-    private void Persist() => AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(_sources.Values.ToList(), Json));
-}
-
-/// <summary>Écriture atomique d'un fichier du dossier de données : fichier temporaire puis remplacement, lisible par son seul propriétaire.</summary>
-public static class AtomicFile
-{
-    public static void Write(string path, byte[] content)
-    {
-        var tmp = path + ".tmp";
-        File.WriteAllBytes(tmp, content);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        File.Move(tmp, path, overwrite: true);
-    }
+    private void Persist() => AtomicFile.Write(_path, ownerOnly: true, content: JsonSerializer.SerializeToUtf8Bytes(_sources.Values.ToList(), Json));
 }

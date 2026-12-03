@@ -99,11 +99,7 @@ public sealed class JsonUserStore : IUserStore
 
     private void Save(List<UserAccount> users)
     {
-        // Écriture dans un fichier temporaire puis remplacement : une coupure ne laisse jamais un fichier tronqué.
-        var tmp = _path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(users, Options));
-        // Le fichier contient des hachages de mots de passe : lisible par le seul compte du service.
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        File.Move(tmp, _path, overwrite: true);
+        // Écriture sûre et vidée sur le disque (W9) ; hachages de mots de passe : lisible par le seul compte du service.
+        AeTool.Api.Storage.AtomicFile.WriteText(_path, JsonSerializer.Serialize(users, Options), ownerOnly: true);
     }
 }

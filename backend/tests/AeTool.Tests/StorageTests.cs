@@ -85,6 +85,32 @@ public static class StorageTests
             Equal(5200, d.Store().Load().Journal.Count, "entrées relues");
         });
 
+        Test("EV-19 (W8, W9) : une seule écriture du dossier de données ; aucun File.Move ni File.WriteAll… ailleurs dans l'API", () =>
+        {
+            string? api = null;
+            for (var x = new DirectoryInfo(AppContext.BaseDirectory); x is not null && api is null; x = x.Parent)
+                if (Directory.Exists(Path.Combine(x.FullName, "src", "AeTool.Api"))) api = Path.Combine(x.FullName, "src", "AeTool.Api");
+            True(api is not null, "sources de l'API trouvées");
+            var bad = Directory.EnumerateFiles(api!, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+                .Where(f => Path.GetFileName(f) != "AtomicFile.cs")
+                .SelectMany(f => File.ReadAllLines(f).Select((l, i) => (f, i, l)))
+                .Where(x => !x.l.TrimStart().StartsWith("//") && System.Text.RegularExpressions.Regex.IsMatch(x.l, @"File\.(Move|Replace|WriteAll\w*|Create)\("))
+                .Select(x => $"{Path.GetRelativePath(api!, x.f)}:{x.i + 1}").ToList();
+            Equal("", string.Join(", ", bad), "écritures hors AtomicFile");
+        });
+
+        Test("EV-19 : l'écriture sûre ne laisse pas de .tmp ; « ownerOnly » rend le fichier lisible par son seul propriétaire", () =>
+        {
+            using var d = new Dir();
+            var f = Path.Combine(d.Path, "comptes.json");
+            AtomicFile.WriteText(f, "un");
+            AtomicFile.WriteText(f, "deux", ownerOnly: true);
+            Equal("deux", File.ReadAllText(f), "contenu remplacé");
+            True(!File.Exists(f + ".tmp"), "pas de .tmp");
+            if (!OperatingSystem.IsWindows()) Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(f), "600");
+        });
+
         Test("écriture annulable (collages, vue en couloirs) : une commande qui modifie puis échoue est rembobinée ; mémoire, fichier et Défaire comme avant", () =>
         {
             using var d = new Dir();
