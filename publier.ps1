@@ -44,6 +44,6 @@ $exe = "ae-tool-$version-win-x64.exe"
 Copy-Item "$portable\AeTool.Api.exe" "$root\livraison\$exe" -Force
 $hash = (Get-FileHash "$root\livraison\$exe" -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -Path "$root\livraison\$exe.sha256" -Value "$hash  $exe" -Encoding ascii
-$runtime = [regex]::Match((Get-Content "$root\backend\src\AeTool.Api\obj\project.assets.json" -Raw), '"Microsoft\.NETCore\.App\.Runtime\.win-x64/([0-9.]+)"').Groups[1].Value
+$runtime = dotnet msbuild "$root\backend\src\AeTool.Api" -getProperty:BundledNETCoreAppPackageVersion -p:RuntimeIdentifier=win-x64 -p:SelfContained=true
 Write-Host "Exe portable prêt : $root\livraison\$exe ($((Get-Item "$root\livraison\$exe").Length) octets, runtime .NET $runtime embarqué)"
 Write-Host "SHA-256 : $hash"

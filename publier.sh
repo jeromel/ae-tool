@@ -36,6 +36,6 @@ if [ -n "$autres" ]; then echo "La publication portable a laissé d'autres fichi
 exe="ae-tool-$version-win-x64.exe"
 cp "$portable/AeTool.Api.exe" "$root/livraison/$exe"
 (cd "$root/livraison" && sha256sum "$exe" > "$exe.sha256")
-runtime="$(grep -o '"Microsoft.NETCore.App.Runtime.win-x64/[0-9.]*"' "$root/backend/src/AeTool.Api/obj/project.assets.json" | head -1 | tr -d '"' | cut -d/ -f2)"
+runtime="$(dotnet msbuild "$root/backend/src/AeTool.Api" -getProperty:BundledNETCoreAppPackageVersion -p:RuntimeIdentifier=win-x64 -p:SelfContained=true)"
 echo "Exe portable prêt : $root/livraison/$exe ($(stat -c %s "$root/livraison/$exe") octets, runtime .NET $runtime embarqué)"
 echo "SHA-256 : $(cut -d' ' -f1 "$root/livraison/$exe.sha256")"
