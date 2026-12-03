@@ -332,7 +332,12 @@ opacity: .35; transform: translateY(-50%); }
 .ln-proposed-note { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 .ln-dash { width: 28px; height: 14px; border: 2px dashed var(--muted); border-radius: 4px; }
 .sl-pill.ln-mode.on { background: var(--accent); color: var(--sur-accent); }
-.ln-first { margin-left: 12px; }
+/* M11 (Camille §14.3) : les deux vues vides disent la même chose, au même endroit ; « Saisir les étapes » puis l'aide. */
+.ln-blank p { margin: 0 0 10px; }
+.ln-first-row, .sl-empty-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; color: var(--muted); font-size: 15px; }
+.sl-empty { margin-top: 6px; }
+.sl-empty .sl-sub { margin: 0 0 10px; }
+.sl-first { display: inline-block; padding: 6px 14px; border-radius: 999px; background: var(--accent); color: var(--sur-accent); font-weight: 700; text-decoration: none; }
 /* R3 : « Vue en cartes · Ouvrir la fiche » en liens texte, sous « Outils » et « Modifier ». */
 .ln-links { flex-basis: 100%; text-align: right; font-size: 15px; color: var(--muted); }
 .ln-links a { color: var(--ink); font-weight: 700; }

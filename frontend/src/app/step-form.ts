@@ -382,3 +382,6 @@ export function phaseChoice(steps: LaneStep[], phases: { name: string; index: nu
   const a = name(steps[i - 1].phase), b = name(steps[i].phase);
   return a && b ? [a, b] : null;
 }
+
+/** M11 (§14.3) : ce que disent, au même endroit, les deux vues d'un processus sans étape. */
+export const EMPTY_HINT = 'ou collez une liste : une étape par ligne, « # Phase » pour une phase, une ligne en retrait pour une tâche.';

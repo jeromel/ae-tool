@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
+import { EMPTY_HINT } from '../step-form';
 import { automaticText, cellLabel } from '../lanes-reading';
 import { DATA_ROWS, type StepItem, dataRow, firstHosts, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
 
@@ -55,11 +56,17 @@ interface Detail {
               {{ noPlace().text }}@if (noPlace().attach && editor()) { <span class="no-print sl-act"> · <a [routerLink]="['/objets', d.id]">Rattacher</a></span> }
             }
           </p>
-          @if (!d.hasSteps) { <p class="sl-sub">Étapes non renseignées : ce processus est décrit d'un seul bloc.</p> }
+          @if (!d.hasSteps) {
+            <!-- M11 (§14.3) : même texte, même geste que la vue en couloirs vide. -->
+            <div class="sl-empty"><p class="sl-sub">Aucune étape pour l'instant.@if (!blank()) { Ce processus est décrit d'un seul bloc. }</p>
+              @if (editor()) { <p class="sl-empty-row no-print"><a class="sl-first" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }">Saisir les étapes</a> <span>{{ emptyHint }}</span></p> }</div>
+          }
           @else if (!d.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
         </div>
         <div class="sl-pills no-print sl-act">
-          @if (d.hasSteps) { <a class="sl-pill" [routerLink]="['/processus', d.id, 'couloirs']"><b>Vue en couloirs</b></a> }
+          <!-- M11 : les couloirs toujours, avec ou sans étape ; « Modifier » y passe d'un geste, déjà en mode modification. -->
+          <a class="sl-pill" [routerLink]="['/processus', d.id, 'couloirs']"><b>Vue en couloirs</b></a>
+          @if (editor()) { <a class="sl-pill sl-modify" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }"><b>Modifier</b></a> }
           <a class="sl-pill" [routerLink]="['/objets', d.id]"><b>Ouvrir la fiche</b></a>
         </div>
       </header>
@@ -172,6 +179,9 @@ export class ProcessPage {
   private session = inject(Session);
   id = input<string>();
   detail = signal<Detail | null>(null);
+  emptyHint = EMPTY_HINT;
+  /** Processus sans étape et sans rien d'autre : rien n'est « décrit d'un seul bloc ». */
+  blank = computed(() => Object.values(this.detail()?.columns[0]?.layers ?? {}).every((x) => !x.length));
   error = signal('');
   noPlace = computed(() => noPlaceText(this.detail()?.offChain?.nature));
   /** « Rattacher » et « Renseigner » : pour qui peut modifier, jamais pour le lecteur ni à l'impression (E7). */
