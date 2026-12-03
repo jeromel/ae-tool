@@ -346,6 +346,12 @@ public sealed class CreationPlan
     /// une ligne **en retrait** (tabulation, ou deux espaces et plus) est une tâche de l'étape au-dessus, comme une liste à
     /// puces imbriquées copiée de Word ou d'un courriel. Puces et numéros en tête de ligne et lignes vides sont ignorés. Si la
     /// liste a des phases, une étape avant la première est un problème ; une tâche sans étape au-dessus aussi, remède dit.
+    /// <para>
+    /// Cette syntaxe n'est documentée qu'à l'écran, en trois libellés à tenir d'accord avec elle (revue de Colbert, 03/12) :
+    /// <c>EMPTY_HINT</c> (step-form.ts, les deux vues vides), l'aide du tiroir (step-drawer.ts, champ du nom) et celle du
+    /// formulaire « Nouveau processus » (process-new.ts, sous le champ des étapes). La lecture du HTML collé (Word, OneNote)
+    /// est côté interface : paste-reading.ts.
+    /// </para>
     /// </summary>
     public static PastedList ReadList(string? text)
     {
