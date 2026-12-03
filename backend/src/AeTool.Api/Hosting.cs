@@ -170,7 +170,14 @@ public static class Hosting
         log.LogInformation("Version {Version}. Dossier de données : {Directory}", Version, paths.Directory);
         if (app.Environment.IsDevelopment()) return;
 
-        if (IsUnder(paths.Directory, AppContext.BaseDirectory))
+        // EV-19 : en mode portable, donnees\ à côté de l'exe est attendu ; la console dit l'adresse, les données et l'arrêt.
+        if (Portable.Current)
+        {
+            var url = Portable.BrowserUrl(app.Configuration, app.Urls) ?? app.Urls.FirstOrDefault() ?? "";
+            Console.WriteLine(Portable.Banner(url, paths.Directory));
+            if (Portable.BrowserUrl(app.Configuration, app.Urls) is { } open) Portable.OpenBrowser(open);
+        }
+        else if (IsUnder(paths.Directory, AppContext.BaseDirectory))
             log.LogWarning("Le dossier de données est dans le dossier du programme : une mise à jour ou un nettoyage peut l'effacer. "
                            + "Réglez DataPath vers un dossier à part (voir docs/installation.md).");
         var exposed = app.Urls.Where(IsPlainHttpOnNetwork).ToList();

@@ -314,6 +314,23 @@ public static class AuthTests
             True(Load(true, ("Auth:Mode", "ouvert")).IsOpen, "accepté en développement");
         });
 
+        Test("EV-19 : le code de première connexion n'est émis qu'une fois l'écoute ouverte ; une instance qui ne démarre pas ne l'écrit pas", () =>
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "ae-auth-" + Guid.NewGuid().ToString("N"));
+            var file = Path.Combine(directory, "code-installation.txt");
+            try
+            {
+                var app = AppHost.Build(new[] { "--urls", "http://127.0.0.1:0", "--environment", "Development", "--Logging:LogLevel:Default", "Error",
+                    "--DataPath", Path.Combine(directory, "referentiel.json") });
+                True(!File.Exists(file), "construite, pas démarrée : aucun code");
+                app.StartAsync().GetAwaiter().GetResult();
+                True(File.Exists(file) && File.ReadAllText(file).Trim().Length > 0, "démarrée : le code est écrit");
+                app.StopAsync().GetAwaiter().GetResult();
+                ((IDisposable)app).Dispose();
+            }
+            finally { try { Directory.Delete(directory, recursive: true); } catch (IOException) { /* sans conséquence */ } }
+        });
+
         Test("mode ouvert : l'application elle-même refuse de démarrer hors développement", () =>
         {
             var directory = Path.Combine(Path.GetTempPath(), "ae-auth-" + Guid.NewGuid().ToString("N"));

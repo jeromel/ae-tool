@@ -62,7 +62,10 @@ public static class AuthSetup
         var settings = app.Services.GetRequiredService<AuthSettings>();
         if (settings.IsOpen) app.Logger.LogWarning("Mode ouvert : aucune authentification, tout le monde est administrateur.");
         var users = app.Services.GetRequiredService<IUserStore>();
-        if (settings.IsLocal && users.Count == 0) app.Services.GetRequiredService<SetupCode>().Issue();
+        // EV-19 : le code n'est émis qu'une fois l'écoute ouverte. Une seconde instance qui échoue (port pris, double-clic de
+        // trop) ne remplace plus le code de la première dans code-installation.txt.
+        if (settings.IsLocal && users.Count == 0)
+            app.Lifetime.ApplicationStarted.Register(() => { if (users.Count == 0) app.Services.GetRequiredService<SetupCode>().Issue(); });
         if (settings.IsEntra && !settings.Entra!.Administrators.Any() && !users.All().Any(u => u.Role == Roles.Administrator))
             app.Logger.LogWarning("Mode Entra : aucun administrateur configuré (Auth:Entra:Administrators) ni existant ; personne ne pourra administrer l'outil.");
         if (settings.IsEntra && settings.Entra!.AutoCreate)

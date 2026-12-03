@@ -15,9 +15,52 @@ namespace AeTool.Tests;
 /// <summary>Hébergement : sonde de disponibilité, détection d'une écoute en clair, mandataire inverse.</summary>
 public static class HostingTests
 {
+    private static InvalidOperationException Throws(Action body)
+    {
+        try { body(); } catch (InvalidOperationException e) { return e; }
+        throw new Exception("InvalidOperationException attendue");
+    }
+
     public static void Run()
     {
         Console.WriteLine("Hébergement (sonde, écoute en clair, mandataire)");
+
+        Test("EV-19 : les valeurs par défaut du mode portable n'existent que sous la marque ; la construction ordinaire ne la porte pas", () =>
+        {
+            Equal(0, Portable.Defaults(false, "/x", null).Count, "sans la marque : rien");
+            Equal(false, Portable.IsMarked(typeof(Portable).Assembly), "l'API construite ici n'est pas portable");
+            Equal(false, Portable.Current, "mode courant");
+            var d = Portable.Defaults(true, "/cle/outil", null);
+            Equal("http://127.0.0.1:5080", d["urls"], "boucle locale, port 5080");
+            Equal("true", d[Hosting.AllowHttpKey], "HTTP permis (boucle locale)");
+            Equal(Path.Combine("/cle/outil", "donnees", "referentiel.json"), d["DataPath"], "donnees à côté de l'exe");
+            Equal("true", d[Portable.OpenBrowserKey], "navigateur");
+            var config = new ConfigurationBuilder().AddInMemoryCollection(d).AddCommandLine(new[] { "--urls", "http://127.0.0.1:6000" }).Build();
+            Equal("http://127.0.0.1:6000", config["urls"], "la ligne de commande écrase");
+        });
+
+        Test("EV-19 : ae-tool.json ne règle que le port", () =>
+        {
+            Equal("http://127.0.0.1:5081", Portable.Defaults(true, "/x", "{ \"port\": 5081 }")["urls"], "port changé");
+            Equal(5080, Portable.PortOf("{}"), "vide : 5080");
+            Equal(5080, Portable.PortOf(null), "absent : 5080");
+            var other = Throws(() => Portable.PortOf("{ \"port\": 5081, \"Auth\": { \"Mode\": \"aucun\" } }"));
+            Equal("ae-tool.json ne règle que le port ; « Auth » n'y a pas sa place.", other.Message, "autre champ refusé");
+            True(Throws(() => Portable.PortOf("{ \"port\": 80 }")).Message.Contains("entre 1024 et 65535"), "port réservé refusé");
+            True(Throws(() => Portable.PortOf("port=5081")).Message.Contains("pas lisible"), "illisible");
+        });
+
+        Test("EV-19 : le navigateur ne s'ouvre qu'en mode portable ; port pris : un message clair", () =>
+        {
+            var plain = new ConfigurationBuilder().Build();
+            Equal(null, Portable.BrowserUrl(plain, new[] { "http://127.0.0.1:5080" }), "hors mode portable : jamais");
+            var portable = new ConfigurationBuilder().AddInMemoryCollection(Portable.Defaults(true, "/x", null)).Build();
+            Equal("http://127.0.0.1:5080/", Portable.BrowserUrl(portable, new[] { "http://127.0.0.1:5080" }), "mode portable : l'adresse d'écoute");
+            var taken = new IOException("Failed to bind", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.AddressAlreadyInUse));
+            var message = Portable.PortTakenMessage(taken, new[] { "http://127.0.0.1:5080" });
+            True(message is not null && message.StartsWith("Le port 5080 est déjà pris") && message.Contains("{ \"port\": 5081 }"), message ?? "null");
+            Equal(null, Portable.PortTakenMessage(new IOException("disque plein"), new[] { "http://127.0.0.1:5080" }), "autre erreur : pas ce message");
+        });
 
         Test("la sonde de disponibilité répond sans session, même quand les comptes sont exigés", () =>
         {

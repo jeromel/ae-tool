@@ -14,6 +14,12 @@ public static class AppHost
     public static WebApplication Build(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+        // EV-19 : sous la marque portable, des valeurs par défaut ; variables AETOOL_ et ligne de commande, ajoutées après, les écrasent.
+        if (Portable.Current)
+        {
+            var settings = Path.Combine(AppContext.BaseDirectory, Portable.SettingsFile);
+            builder.Configuration.AddInMemoryCollection(Portable.Defaults(true, AppContext.BaseDirectory, File.Exists(settings) ? File.ReadAllText(settings) : null));
+        }
         builder.AddToolEnvironment(args);
         var dataPath = builder.Configuration["DataPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "referentiel.json");
         var paths = new DataPaths(dataPath);
