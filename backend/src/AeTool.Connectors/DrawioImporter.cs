@@ -36,16 +36,52 @@ public sealed class DrawioItem
     public List<DrawioCandidate> Suggestions { get; set; } = new();
     /// <summary>EV-05 R4 : l'autre nom (<c>ae.alias</c>) par lequel la forme a été reconnue (« Ondine »).</summary>
     public string? Alias { get; set; }
+    /// <summary>
+    /// EV-05 R3 : par rapport à la vue de l'import précédent, « nouveau », « modifié » (libellé changé) ou « inchangé ».
+    /// Absent au premier import d'une page. Seuls le nouveau et le modifié sont redemandés.
+    /// </summary>
+    public string? Change { get; set; }
+    /// <summary>EV-05 R3 : libellé à l'import précédent, pour une forme ou une flèche « modifiée ».</summary>
+    public string? Previous { get; set; }
+    /// <summary>EV-05 R3 : la case « désigne aussi un autre objet » était cochée à l'import précédent (note sous la forme).</summary>
+    public bool AlsoOther { get; set; }
     public string? SourceKey { get; set; }
     public string? TargetKey { get; set; }
 }
 
 public sealed record DrawioPageSummary(string Id, string Name, int Shapes, int Links);
 
+/// <summary>
+/// EV-05 R3 (maquette de Camille §2) : une page porte l'identifiant d'une vue importée depuis un autre fichier. Nouvelle
+/// version du même dessin, ou autre dessin parti du même gabarit ? Le choix est prérempli selon la part des éléments repris.
+/// </summary>
+public sealed class DrawioVersion
+{
+    public string PageId { get; set; } = "";
+    public string PageName { get; set; } = "";
+    public string ViewId { get; set; } = "";
+    public string ViewName { get; set; } = "";
+    public string PreviousFile { get; set; } = "";
+    /// <summary>Date de l'import précédent (jj/mm/aaaa), si elle est connue.</summary>
+    public string? PreviousDate { get; set; }
+    /// <summary>Éléments de la vue existante retrouvés dans la page avec le même identifiant <b>et</b> le même libellé.</summary>
+    public int Kept { get; set; }
+    public int Total { get; set; }
+    /// <summary>Plus de la moitié reprise : « Oui, nouvelle version » est prérempli.</summary>
+    public bool Suggested { get; set; }
+    /// <summary>La réponse appliquée à cette analyse (celle de l'utilisateur, sinon la suggestion).</summary>
+    public bool Same { get; set; }
+}
+
+/// <summary>EV-05 R3 bis (Haussman) : ce qui a disparu de la page depuis l'import précédent ; dit, jamais silencieux.</summary>
+public sealed record DrawioRemoved(string PageId, string ViewName, List<string> Shapes, int Links);
+
 public sealed class DrawioAnalysis
 {
     public string File { get; set; } = "";
     public List<DrawioPageSummary> Pages { get; set; } = new();
+    public List<DrawioVersion> Versions { get; set; } = new();
+    public List<DrawioRemoved> Removed { get; set; } = new();
     public List<DrawioItem> Items { get; set; } = new();
     public List<Anomaly> Anomalies { get; set; } = new();
 }
@@ -92,24 +128,124 @@ public static class DrawioImporter
     /// flèches qui la touchent sont recalculées (relation existante, ou création). C'est la même analyse que l'import
     /// applique : l'écran ne la refait jamais de son côté (condition de Colbert, 03/12).
     /// </param>
-    public static DrawioAnalysis Analyse(Stream file, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null)
+    /// <param name="sameDrawing">EV-05 R3 : réponse à « Même dessin ? », par identifiant de page ; absente, la suggestion.</param>
+    public static DrawioAnalysis Analyse(Stream file, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null,
+        IReadOnlyDictionary<string, bool>? sameDrawing = null)
     {
         var pages = DrawioReader.Read(file);
-        return Analyse(pages, fileName, repo, decisions);
+        return Analyse(pages, fileName, repo, decisions, sameDrawing);
     }
 
-    private static string RefKey(string fileName, string pageId) => $"{SourceTag}:{FileSlug(fileName)}:{pageId}";
 
-    /// <summary>Nom de fichier sans ses extensions de dessin : « si.drawio.svg » donne « si ».</summary>
-    private static string FileSlug(string fileName)
+    private static string FileSlug(string fileName) => DrawioMemory.FileSlug(fileName);
+
+    /// <summary>Où va une page : la clé de ses liens, la vue à écrire, la vue précédente à laquelle la comparer.</summary>
+    private sealed record PageTarget(string Ref, string ViewId, Diagram? Previous, DrawioVersion? Question);
+
+    /// <summary>
+    /// EV-05 R3. Réimport du même fichier : sa vue. Une vue d'un autre fichier porte la même page : la question « Même
+    /// dessin ? », préremplie selon la part reprise ; oui, on met cette vue à jour avec sa clé ; non, nouvelle vue
+    /// « (2) » et clé par fichier. Sinon, nouvelle vue, clé par page.
+    /// </summary>
+    private static PageTarget Target(DrawioPage page, string fileName, Repository repo, IReadOnlyDictionary<string, bool>? sameDrawing)
     {
-        var name = fileName;
-        foreach (var ext in new[] { ".svg", ".xml", ".drawio", ".dio" })
-            if (name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) name = name[..^ext.Length];
-        return Text.Slug(name);
+        var slug = FileSlug(fileName);
+        var legacyId = $"drawio-{slug}-{Text.Slug(page.Id)}";
+        var views = repo.Diagrams.Values.Where(d => !d.Archived && d.Source == SourceTag
+            && (DrawioMemory.Get(d, DrawioMemory.PageIdProperty) == page.Id || d.Id == legacyId)).ToList();
+        var own = views.FirstOrDefault(d => DrawioMemory.Get(d, FileProperty) == fileName) ?? views.FirstOrDefault(d => d.Id == legacyId);
+        if (own is not null) return new(DrawioMemory.Get(own, DrawioMemory.RefProperty) ?? RefKey(fileName, page.Id), own.Id, own, null);
+        // La vue qui tient la clé de page d'abord : un « autre dessin » parti du même gabarit n'est pas la version de référence.
+        var other = views.OrderByDescending(d => DrawioMemory.Get(d, DrawioMemory.RefProperty) == DrawioMemory.PageRef(page.Id))
+            .ThenByDescending(d => DrawioMemory.Get(d, DrawioMemory.ImportedAtProperty) ?? "").FirstOrDefault();
+        if (other is null)
+        {
+            var id = $"drawio-{Text.Slug(page.Id)}";
+            return new(DrawioMemory.PageRef(page.Id), repo.Diagrams.ContainsKey(id) ? legacyId : id, null, null);
+        }
+        var (kept, total) = Kept(page, other, repo);
+        var question = new DrawioVersion
+        {
+            PageId = page.Id, PageName = page.Name, ViewId = other.Id, ViewName = other.Name,
+            PreviousFile = DrawioMemory.Get(other, FileProperty) ?? "", PreviousDate = ImportDate(other, repo),
+            Kept = kept, Total = total, Suggested = kept * 2 > total,
+        };
+        question.Same = sameDrawing is not null && sameDrawing.TryGetValue(page.Id, out var answer) ? answer : question.Suggested;
+        if (question.Same) return new(DrawioMemory.Get(other, DrawioMemory.RefProperty) ?? DrawioMemory.PageRef(page.Id), other.Id, other, question);
+        // Autre dessin : une vue à part (nommée « (2) » à l'import si son nom est déjà pris), et des liens à part.
+        var viewId = legacyId;
+        for (var n = 2; repo.Diagrams.ContainsKey(viewId); n++) viewId = $"{legacyId}-{n}";
+        return new(RefKey(fileName, page.Id), viewId, null, question);
     }
 
-    private static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null)
+    private static string RefKey(string fileName, string pageId) => DrawioMemory.FileRef(FileSlug(fileName), pageId);
+
+    /// <summary>Date de l'import précédent : propriété de la vue, sinon le journal (vues d'avant R3).</summary>
+    private static string? ImportDate(Diagram d, Repository repo)
+    {
+        if (DateTime.TryParse(DrawioMemory.Get(d, DrawioMemory.ImportedAtProperty), null, System.Globalization.DateTimeStyles.RoundtripKind, out var at))
+            return at.ToString("dd/MM/yyyy");
+        var file = DrawioMemory.Get(d, FileProperty);
+        var entry = file is null ? null : repo.Journal.LastOrDefault(j => j.Action == "Import draw.io" && (j.Detail ?? "").StartsWith(file + " :", StringComparison.Ordinal));
+        return entry?.At.ToString("dd/MM/yyyy");
+    }
+
+    /// <summary>Éléments d'une vue issue d'un dessin, par identifiant de cellule (en slug) : formes et flèches, sans les notes ajoutées.</summary>
+    private static Dictionary<string, (string? Label, bool Link, string? ElementId, bool AlsoOther)> Elements(Diagram view)
+    {
+        var prefix = view.Id + "-";
+        var all = view.AllNodes().ToList();
+        var notes = all.Where(n => n.Id.EndsWith("-autre", StringComparison.Ordinal)).Select(n => n.Id[..^"-autre".Length]).ToHashSet();
+        var result = new Dictionary<string, (string?, bool, string?, bool)>(StringComparer.Ordinal);
+        foreach (var n in all.Where(n => n.Id.StartsWith(prefix, StringComparison.Ordinal) && !n.Id.EndsWith("-autre", StringComparison.Ordinal)))
+            result[n.Id[prefix.Length..]] = (n.Label, false, n.ElementId, notes.Contains(n.Id));
+        foreach (var c in view.Connections.Where(c => c.Id.StartsWith(prefix, StringComparison.Ordinal)))
+            result[c.Id[prefix.Length..]] = (c.Label, true, c.RelationshipId, false);
+        return result;
+    }
+
+    /// <summary>
+    /// Même libellé qu'à l'import précédent ? Une forme liée garde le mot dessiné (Z3). Avant Z3, et pour une flèche liée,
+    /// la vue ne le garde pas : on ne peut pas dire qu'il a changé, l'élément compte comme repris.
+    /// </summary>
+    private static bool SameLabel((string? Label, bool Link, string? ElementId, bool AlsoOther) before, string label) =>
+        before.Label is null ? before.ElementId is not null || label.Length == 0 : Text.Key(before.Label) == Text.Key(label);
+
+    private static (int Kept, int Total) Kept(DrawioPage page, Diagram previous, Repository repo)
+    {
+        var before = Elements(previous);
+        var cells = page.Cells.Where(c => c.Vertex || c.Edge).GroupBy(c => Text.Slug(c.Id)).ToDictionary(g => g.Key, g => g.First());
+        var kept = before.Count(kv => cells.TryGetValue(kv.Key, out var c) && SameLabel(kv.Value, c.Edge ? c.Label.Trim() : Name(c)));
+        return (kept, before.Count);
+    }
+
+    /// <summary>R3 : nouveau, modifié ou inchangé par rapport à la vue précédente ; la case « désigne aussi » relue ; les retirées.</summary>
+    private static void Compare(DrawioPage page, Diagram previous, Dictionary<string, DrawioItem> items, Repository repo, DrawioAnalysis result)
+    {
+        var before = Elements(previous);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (cellId, item) in items)
+        {
+            if (cellId.Contains('>')) continue; // affectation déduite d'un couloir : pas un élément dessiné
+            var slug = Text.Slug(cellId);
+            seen.Add(slug);
+            if (!before.TryGetValue(slug, out var b)) { item.Change = "nouveau"; continue; }
+            var cell = page.Cells.First(c => c.Id == cellId);
+            item.Change = SameLabel(b, item.Kind == "objet" ? Name(cell) : cell.Label.Trim()) ? "inchangé" : "modifié";
+            if (item.Change == "modifié") item.Previous = b.Label;
+            // La note sous la forme est la mémoire de « désigne aussi un autre objet » (Colbert, 03/12).
+            if (b.AlsoOther && item.Proposal == DrawioItem.Link) item.AlsoOther = true;
+        }
+        foreach (var c in page.Cells) seen.Add(Text.Slug(c.Id));
+        var gone = before.Where(kv => !seen.Contains(kv.Key)).ToList();
+        if (gone.Count == 0) return;
+        string Shown((string? Label, bool Link, string? ElementId, bool AlsoOther) e) =>
+            e.Label is { Length: > 0 } l ? l : e.ElementId is not null && repo.Objects.TryGetValue(e.ElementId, out var o) ? o.Name : "forme sans libellé";
+        result.Removed.Add(new DrawioRemoved(page.Id, previous.Name, gone.Where(g => !g.Value.Link).Select(g => Shown(g.Value)).ToList(), gone.Count(g => g.Value.Link)));
+    }
+
+    private static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null,
+        IReadOnlyDictionary<string, bool>? sameDrawing = null)
     {
         var meta = repo.Metamodel;
         var transcoder = new Transcoder(meta);
@@ -125,7 +261,9 @@ public static class DrawioImporter
             var shapes = page.Cells.Where(c => IsShape(c, page, cells)).ToList();
             var links = page.Cells.Where(c => c.Edge).ToList();
             result.Pages.Add(new DrawioPageSummary(page.Id, page.Name, shapes.Count, links.Count));
-            var refKey = RefKey(fileName, page.Id);
+            var target = Target(page, fileName, repo, sameDrawing);
+            if (target.Question is not null) result.Versions.Add(target.Question);
+            var refKey = target.Ref;
             var items = new Dictionary<string, DrawioItem>();
             var bpmnKinds = new Dictionary<string, BpmnKind>();
 
@@ -258,6 +396,7 @@ public static class DrawioImporter
                 else { item.Proposal = DrawioItem.Create; item.Reason = "affectation déduite : la tâche est dans le couloir de ce rôle"; }
                 items[lane.Id + ">" + taskId] = item;
             }
+            if (target.Previous is not null) Compare(page, target.Previous, items, repo, result);
             result.Items.AddRange(items.Values);
             foreach (var e in links.Where(e => e.Source is null || e.Target is null))
                 result.Anomalies.Add(new Anomaly("avertissement", "lien-flottant", $"Page « {page.Name} » : un lien n'est pas accroché à deux formes ; il reste du dessin.", page.Id + "/" + e.Id));
@@ -398,13 +537,16 @@ public static class DrawioImporter
 
     // ------------------------------------------------------------------ application
 
-    public static ImportReport Apply(Stream file, string fileName, Repository repo, string user, IReadOnlyDictionary<string, DrawioDecision>? decisions)
+    public static ImportReport Apply(Stream file, string fileName, Repository repo, string user, IReadOnlyDictionary<string, DrawioDecision>? decisions,
+        IReadOnlyDictionary<string, bool>? sameDrawing = null)
     {
         var report = new ImportReport { Source = $"Dessin draw.io « {fileName} »" };
         List<DrawioPage> pages;
         try { pages = DrawioReader.Read(file); }
         catch (InvalidDataException e) { report.Error("fichier-illisible", e.Message); return report; }
-        var analysis = Analyse(pages, fileName, repo, decisions);
+        // Où va chaque page : calculé avant toute écriture, comme l'analyse que l'utilisateur a vue.
+        var targets = pages.ToDictionary(p => p.Id, p => Target(p, fileName, repo, sameDrawing));
+        var analysis = Analyse(pages, fileName, repo, decisions, sameDrawing);
         report.Anomalies.AddRange(analysis.Anomalies);
         var meta = repo.Metamodel;
         var transcoder = new Transcoder(meta);
@@ -422,14 +564,14 @@ public static class DrawioImporter
 
         DrawioDecision Choice(DrawioItem i) =>
             decisions is not null && decisions.TryGetValue(i.Key, out var d) ? d
-                : new DrawioDecision { Action = i.Proposal, TargetId = i.TargetId, TypeKey = i.TypeKey };
+                : new DrawioDecision { Action = i.Proposal, TargetId = i.TargetId, TypeKey = i.TypeKey, AlsoOther = i.AlsoOther };
 
         foreach (var item in analysis.Items.Where(i => i.Kind == "objet"))
         {
             var choice = Choice(item);
             var page = pages.First(p => item.Key.StartsWith(p.Id + "/", StringComparison.Ordinal));
             var cellId = item.Key[(page.Id.Length + 1)..];
-            var refKey = RefKey(fileName, page.Id);
+            var refKey = targets[page.Id].Ref;
             if (choice.Action == DrawioItem.Link)
             {
                 if (choice.TargetId is null || !repo.Objects.TryGetValue(choice.TargetId, out var o) || o.Archived)
@@ -524,17 +666,40 @@ public static class DrawioImporter
         var seen = new HashSet<string>();
         foreach (var page in pages)
         {
-            var id = $"drawio-{fileSlug}-{Text.Slug(page.Id)}";
+            var target = targets[page.Id];
+            var id = target.ViewId;
             seen.Add(id);
             var name = pages.Count == 1 && page.Name.StartsWith("Page", StringComparison.OrdinalIgnoreCase)
                 ? Path.GetFileNameWithoutExtension(fileName.Replace(".drawio", "", StringComparison.OrdinalIgnoreCase)) : page.Name;
+            if (target.Question is { Same: false } && !repo.Diagrams.ContainsKey(id))
+                for (var (baseName, n) = (name, 2); repo.Diagrams.Values.Any(d => !d.Archived && d.Name == name); n++) name = $"{baseName} ({n})";
             var diagram = BuildDiagram(page, id, name, resolved, repo, halfLinked);
             diagram.Properties.Add(new PropertyValue { Key = FileProperty, Value = fileName });
             diagram.Properties.Add(new PropertyValue { Key = PageProperty, Value = page.Name });
-            if (repo.Diagrams.TryGetValue(id, out var previous)) diagram.KeepLayoutFrom(previous);
-            if (!repo.Diagrams.TryGetValue(id, out var existing)) { repo.Diagrams[id] = diagram; views.Added++; }
-            else if (System.Text.Json.JsonSerializer.Serialize(existing) == System.Text.Json.JsonSerializer.Serialize(diagram)) views.Unchanged++;
+            DrawioMemory.Set(diagram, DrawioMemory.PageIdProperty, page.Id);
+            DrawioMemory.Set(diagram, DrawioMemory.RefProperty, target.Ref);
+            repo.Diagrams.TryGetValue(id, out var existing);
+            var previousFile = existing is null ? null : DrawioMemory.Get(existing, FileProperty);
+            var previousDate = existing is null ? null : ImportDate(existing, repo);
+            if (existing is not null) diagram.KeepLayoutFrom(existing);
+            // La date d'import ne compte pas pour dire si la vue a changé.
+            DrawioMemory.Set(diagram, DrawioMemory.ImportedAtProperty, existing is null ? null : DrawioMemory.Get(existing, DrawioMemory.ImportedAtProperty));
+            var same = existing is not null && System.Text.Json.JsonSerializer.Serialize(existing) == System.Text.Json.JsonSerializer.Serialize(diagram);
+            if (!same) DrawioMemory.Set(diagram, DrawioMemory.ImportedAtProperty, DateTime.UtcNow.ToString("o"));
+            if (existing is null) { repo.Diagrams[id] = diagram; views.Added++; }
+            else if (same) views.Unchanged++;
             else { repo.Diagrams[id] = diagram; views.Updated++; }
+            // R3 (Camille §2) : le compte rendu dit ce qui a été fait, pour qu'une mauvaise réponse se voie.
+            if (target.Question is { Same: true } && previousFile != fileName)
+                report.Notes.Add($"Vue « {name} » mise à jour : version {(previousDate is null ? "" : "du " + previousDate[..5] + " ")}({previousFile}) remplacée par {fileName}.");
+            else if (target.Question is { Same: false })
+                report.Notes.Add($"Nouvelle vue « {name} » créée : ce dessin est distinct de « {target.Question.ViewName} » ({target.Question.PreviousFile}).");
+            if (analysis.Removed.FirstOrDefault(r => r.PageId == page.Id) is { } removed)
+            {
+                var parts = removed.Shapes.Select(s => s).ToList();
+                if (removed.Links > 0) parts.Add($"{removed.Links} flèche{(removed.Links > 1 ? "s" : "")}");
+                report.Notes.Add($"Retirées de la vue « {name} » : {Join(parts)}. Les objets du référentiel ne sont pas touchés.");
+            }
             if (!folder.Entries.Contains(id)) folder.Entries.Add(id);
             (report.Views ??= new List<string>()).Add(id);
         }
@@ -553,6 +718,9 @@ public static class DrawioImporter
         repo.Log(user, "Import draw.io", null, $"{fileName} : {pages.Count} page(s), {objects.Added} objet(s) créé(s), {resolved.Count(kv => byKey[kv.Key].Kind == "objet")} forme(s) rapprochée(s), {relations.Added} relation(s) créée(s)");
         return report;
     }
+
+    /// <summary>« a, b et 1 flèche ».</summary>
+    private static string Join(List<string> parts) => parts.Count <= 1 ? string.Concat(parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " et " + parts[^1];
 
     private static Folder DrawioFolder(Repository repo, string fileName)
     {

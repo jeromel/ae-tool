@@ -1,7 +1,7 @@
 // EV-05 R2 (maquette de Camille, note-ecrans-ev05 §0) : la correction à la main dans l'import d'un dessin, hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type ArrowRow, type DrawioChoice, type DrawioRow, aliasPhrase, aliasable, bucket, designatesTwo, looksLikeName, mergeRelations, nameKey, incomplete, openPhrase, recomputed, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
+import { type ArrowRow, type DrawioChoice, type DrawioRow, type DrawioVersion, aliasPhrase, aliasable, bucket, designatesTwo, isNewOrChanged, keptPhrase, looksLikeName, mergeRelations, nameKey, incomplete, openPhrase, recomputed, resultsFoot, summary, undecided, versionGroups } from '../src/app/drawio-choices.ts';
 
 const shape = (o: Partial<DrawioRow> = {}): DrawioRow => ({ key: 'p/a', kind: 'objet', label: 'Portail', proposal: 'dessin', candidates: [], ...o });
 const as = (action: DrawioChoice['action'], targetId: string | null = null): DrawioChoice => ({ action, targetId, typeKey: null });
@@ -84,4 +84,22 @@ test('pied des résultats et bilan', () => {
   assert.equal(aliasPhrase(1), '1 autre nom retenu, partira vers Archi à l\'export');
   assert.equal(openPhrase(7), '7 formes non décidées resteront du dessin');
   assert.equal(summary(1, 1, 0, 0, 0, 0, 1), '1 lien dont 1 choisi par vous, 0 création, 0 forme gardée comme dessin · 1 autre nom retenu, partira vers Archi à l\'export');
+});
+
+test('R3 c : au réimport, seuls le nouveau et le modifié sont à décider ; « Nouveau ou modifié » les montre', () => {
+  assert.equal(undecided(shape({ change: 'inchangé' }), as('dessin'), false), false, 'inchangée : déjà décidée à l\'import précédent');
+  assert.equal(undecided(shape({ change: 'modifié' }), as('dessin'), false), true, 'modifiée : redemandée');
+  assert.equal(undecided(shape({ change: 'nouveau' }), as('dessin'), false), true, 'nouvelle : demandée');
+  assert.equal(undecided(shape({ change: 'inchangé', candidates: [{ id: 'a' }, { id: 'b' }] }), as('dessin'), false), true, 'homonymes : toujours à départager');
+  assert.equal(bucket(shape({ change: 'inchangé' }), as('dessin'), false), 'dessin');
+  assert.deepEqual([undefined, 'nouveau', 'modifié', 'inchangé'].map((change) => isNewOrChanged(shape({ change }))), [false, true, true, false]);
+});
+
+test('R3 (Camille §2) : l\'indice « N sur M », et une seule question par autre fichier', () => {
+  assert.equal(keptPhrase(18, 21), '18 éléments sur 21 (formes et flèches) sont repris tels quels de la version importée.');
+  assert.equal(keptPhrase(1, 21), '1 élément sur 21 (formes et flèches) est repris tel quel de la version importée.');
+  const v = (pageId: string, previousFile: string): DrawioVersion => ({ pageId, pageName: pageId, viewId: 'v-' + pageId, viewName: pageId, previousFile,
+    previousDate: '05/11/2026', kept: 3, total: 4, suggested: true, same: true });
+  const groups = versionGroups([v('p1', 'budget-2025.drawio'), v('p2', 'autre.drawio'), v('p3', 'budget-2025.drawio')]);
+  assert.deepEqual(groups.map((g) => `${g.file}:${g.pages.map((p) => p.pageId).join('+')}`), ['budget-2025.drawio:p1+p3', 'autre.drawio:p2']);
 });

@@ -13,7 +13,7 @@ rien anonymiser.
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
 | `hydreane-facturation-saas.drawio` | dessin draw.io d'une équipe projet : la facturation en SaaS en formes ArchiMate (page 1) et un croquis de l'existant en formes ordinaires, page compressée (page 2) |
-| `facturation-cible.drawio`, `facturation-cible-v2.drawio`, `infra-facturation-2027.drawio` | dessins « de collègue » pour la recette du rapprochement (EV-05) : formes ordinaires, noms approchés, aucun `ae.id` ; la v2 est une copie de la v1 renvoyée sous un autre nom |
+| `facturation-cible.drawio`, `facturation-cible-v2.drawio`, `infra-facturation-2027.drawio`, `releve-cible.drawio` | dessins « de collègue » pour la recette du rapprochement (EV-05) : formes ordinaires, noms approchés, aucun `ae.id` ; la v2 est une copie de la v1 renvoyée sous un autre nom ; le dessin 3 reprend la v1 comme gabarit |
 | `Hydreane-methode-urbanisation.pptx` | présentation de la méthode de notation et des premiers résultats, chiffres tirés du classeur |
 
 ## Charger le jeu
@@ -76,6 +76,13 @@ classeur et catalogue chargés, **sans** `hydreane-facturation-saas.drawio`, sin
   identifiants de formes, sous un autre nom de fichier. « Portail » devient « Mon Espace Eau (portail) » ; « Archivage »
   (avec sa flèche « factures PDF ») et « Coffre-fort abonnés » sont ajoutés ; « Suivi relances (Excel) » et sa flèche
   disparaissent. À l'import, la question « même dessin ? » doit se poser, et la bonne réponse est oui.
+- `releve-cible.drawio` (dessin 3, `note-ev05-proprietes-dessin3-haussman` §4), par le chef de projet « Télérelève
+  généralisée » : la v1 **prise comme gabarit**, donc même identifiant de page et mêmes identifiants de formes, mais
+  autre contenu. Page « Relève cible » : la plupart des formes sont renommées (« Concentrateurs radio », « Entrepôt de
+  données »…), quatre sont effacées, « Prévisions de consommation » est ajoutée ; trois flèches gardées sont
+  reconnectées (« index », « index journaliers », « alertes de fuite »), cinq effacées, une ajoutée. Seuls Portail,
+  Bus + ETL, Capta et la flèche sans libellé sont repris tels quels (4 éléments sur 21) : la question « même dessin ? »
+  doit se poser, préréglée sur « non, autre dessin ».
 - `infra-facturation-2027.drawio`, par l'équipe infrastructure : autre fichier, autre identifiant de page, une page
   « Hébergement facturation », 5 formes et 3 flèches. « Portail » doit être rapproché de Mon Espace Eau grâce au nom
   retenu au dessin 1.

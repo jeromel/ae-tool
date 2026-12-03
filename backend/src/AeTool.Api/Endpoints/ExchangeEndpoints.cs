@@ -7,7 +7,8 @@ using static AeTool.Api.Http;
 namespace AeTool.Api.Endpoints;
 
 /// <summary>Imports (Archi, classeur d'urbanisation) et exports.</summary>
-public sealed record DrawioImportInput(string? Name, string? Content, Dictionary<string, DrawioDecision>? Decisions);
+/// <param name="SameDrawing">EV-05 R3 : réponse à « Même dessin ? », par identifiant de page (absente : la suggestion).</param>
+public sealed record DrawioImportInput(string? Name, string? Content, Dictionary<string, DrawioDecision>? Decisions, Dictionary<string, bool>? SameDrawing = null);
 
 public static class ExchangeEndpoints
 {
@@ -91,7 +92,7 @@ public static class ExchangeEndpoints
             try { bytes = Convert.FromBase64String(input.Content ?? ""); }
             catch (FormatException) { return Results.BadRequest(new { error = "Contenu du fichier illisible." }); }
             if (bytes.Length == 0) return Results.BadRequest(new { error = "Fichier vide." });
-            try { return Results.Ok(ws.Read((repo, _) => DrawioImporter.Analyse(new MemoryStream(bytes), FileName(input.Name), repo, input.Decisions))); }
+            try { return Results.Ok(ws.Read((repo, _) => DrawioImporter.Analyse(new MemoryStream(bytes), FileName(input.Name), repo, input.Decisions, input.SameDrawing))); }
             catch (InvalidDataException e) { return Results.BadRequest(new { error = e.Message }); }
         });
 
@@ -102,7 +103,7 @@ public static class ExchangeEndpoints
             catch (FormatException) { return Results.BadRequest(new { error = "Contenu du fichier illisible." }); }
             if (bytes.Length == 0) return Results.BadRequest(new { error = "Fichier vide." });
             var name = FileName(input.Name);
-            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions), BackupReasons.DrawioImport));
+            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions, input.SameDrawing), BackupReasons.DrawioImport));
         });
 
         api.MapGet("/import/reports", (Workspace ws) => ws.Reports);

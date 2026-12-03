@@ -24,6 +24,9 @@ public static class RepositoryUpgrader
         if (version < 5) MigrateToV5(root);
         if (version < 6) MigrateToV6(root);
         var repo = root.Deserialize<Repository>() ?? new Repository();
+        // 6 -> 7 (EV-05 R3) : mémoire des dessins par page ; se fait sur le référentiel lu, les clés étant des chaînes.
+        if (version < 7) DrawioMemory.MigrateToPageKeys(repo);
+        repo.SchemaVersion = Repository.CurrentSchemaVersion;
         // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :
         // la valeur seule change, et un fichier ancien se relit de toute façon.
         repo.Metamodel.Transcoding.MigrateLegacyMarker();

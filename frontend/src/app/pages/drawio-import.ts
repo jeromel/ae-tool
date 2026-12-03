@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, Brief } from '../api';
-import { ENDS_DRAWN, type DrawioChoice, aliasPhrase, aliasable, bucket, looksLikeName, mergeRelations, openPhrase, recomputed, incomplete as rowIncomplete, summary, undecided } from '../drawio-choices';
+import { ENDS_DRAWN, type DrawioChoice, type DrawioVersion, aliasPhrase, aliasable, bucket, isNewOrChanged, keptPhrase, looksLikeName, mergeRelations, openPhrase, recomputed, incomplete as rowIncomplete, summary, undecided, versionGroups } from '../drawio-choices';
 import { DrawioLinkSearch } from '../drawio-link-search';
 
 interface Candidate { id: string; name: string; typeLabel: string | null; }
@@ -14,11 +14,16 @@ interface Item {
   suggestions?: Candidate[];
   /** R4 : l'autre nom par lequel la forme a été reconnue. */
   alias?: string | null;
+  /** R3 : nouveau, modifié ou inchangé depuis l'import précédent de la page ; libellé précédent si modifié. */
+  change?: string | null;
+  previous?: string | null;
+  /** R3 : « désigne aussi un autre objet » cochée à l'import précédent. */
+  alsoOther?: boolean;
 }
-interface Analysis { file: string; pages: { id: string; name: string; shapes: number; links: number }[]; items: Item[]; anomalies: any[]; }
+interface Analysis { file: string; pages: { id: string; name: string; shapes: number; links: number }[]; items: Item[]; anomalies: any[]; versions?: DrawioVersion[]; }
 type Action = 'lier' | 'créer' | 'dessin';
 type Choice = DrawioChoice;
-type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
+type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
 
 /**
  * Import d'un dessin draw.io : l'analyse propose, l'utilisateur ajuste forme par forme, puis l'import applique.
@@ -43,9 +48,42 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
     @if (analysis(); as a) {
       <div class="card">
         <h2>2. Vérifier les propositions <span class="muted small">· {{ a.file }}, {{ a.pages.length }} page(s)</span></h2>
+        <!-- R3 (Camille §2) : avant le tableau, puisque la réponse change ce qu'il propose ; pas de fenêtre modale. -->
+        @for (g of groups(); track g.file) {
+          <fieldset class="di-version">
+            <legend>Cette page est-elle une nouvelle version d'un dessin déjà importé ?</legend>
+            @if (g.pages.length === 1) {
+              @let v = g.pages[0];
+              <p>La page « {{ v.pageName }} » porte le même identifiant que la vue « {{ v.viewName }} », importée depuis {{ v.previousFile }}@if (v.previousDate) { le {{ v.previousDate }}}.
+                Le fichier en cours est {{ a.file }}.<br />{{ kept(v) }}</p>
+            } @else {
+              <p>{{ g.pages.length }} pages de ce fichier ressemblent à {{ g.file }}@if (g.pages[0].previousDate) {, importé le {{ g.pages[0].previousDate }}}. Le fichier en cours est {{ a.file }}.</p>
+            }
+            @if (g.pages.length === 1 || !byPage().has(g.file)) {
+              <label class="di-radio"><input type="radio" [name]="'same-' + g.file" [checked]="g.pages[0].same" (change)="answer(g.pages, true)" />
+                Oui, nouvelle version du même dessin : mettre à jour {{ g.pages.length === 1 ? 'cette vue' : 'ces vues' }} et reprendre mes choix précédents</label>
+              <label class="di-radio"><input type="radio" [name]="'same-' + g.file" [checked]="!g.pages[0].same" (change)="answer(g.pages, false)" />
+                Non, c'est un autre dessin : créer {{ g.pages.length === 1 ? 'une nouvelle vue' : 'de nouvelles vues' }}</label>
+            } @else {
+              @for (v of g.pages; track v.pageId) {
+                <div class="di-page"><b>{{ v.pageName }}</b> · {{ kept(v) }}
+                  <label class="di-radio"><input type="radio" [name]="'same-' + v.pageId" [checked]="v.same" (change)="answer([v], true)" /> Oui, nouvelle version</label>
+                  <label class="di-radio"><input type="radio" [name]="'same-' + v.pageId" [checked]="!v.same" (change)="answer([v], false)" /> Non, autre dessin</label>
+                </div>
+              }
+            }
+            <div class="di-version-acts">
+              @if (g.pages.length === 1) {
+                <a class="btn ghost" [href]="'/vues/' + g.pages[0].viewId" target="_blank" rel="noopener">Voir la vue existante<svg class="di-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="di-sr">(nouvel onglet)</span></a>
+              } @else if (!byPage().has(g.file)) {
+                <button type="button" class="di-see" (click)="unfold(g.file)">répondre page par page</button>
+              }
+            </div>
+          </fieldset>
+        }
         <div class="tools" style="flex-wrap: wrap; gap: 8px">
           @for (f of filters; track f.key) {
-            @if (f.key !== 'créer' || count('créer') > 0) {
+            @if ((f.key !== 'créer' || count('créer') > 0) && (f.key !== 'changes' || reimport())) {
               <button type="button" class="btn" [class.ghost]="filter() !== f.key" (click)="filter.set(f.key)">{{ f.label }} ({{ count(f.key) }})</button>
             }
           }
@@ -63,7 +101,9 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
             @for (i of shown(); track i.key) {
               <tr [attr.data-key]="i.key" [class.di-flash]="flash().has(i.key)">
                 <td class="small muted">{{ i.page }}</td>
-                <td>@if (i.kind === 'relation') { <span class="muted small">lien · </span> }{{ display(i) }}</td>
+                <td>@if (i.kind === 'relation') { <span class="muted small">lien · </span> }{{ display(i) }}
+                  @if (i.change === 'nouveau' || i.change === 'modifié') { <span class="di-change">{{ i.change }}</span> }
+                  @if (i.change === 'modifié' && i.previous) { <div class="muted small">était « {{ i.previous }} »</div> }</td>
                 @if (typed()) { <td class="small">{{ i.concept ?? '—' }}@if (i.conceptHow) { <div class="muted">{{ i.conceptHow }}</div> }</td> }
                 <td>
                   <select class="di-act" [class.di-open]="pending(i)" (change)="setAction(i, $any($event.target).value)" [attr.aria-label]="'Que faire de ' + (i.label || display(i))">
@@ -173,9 +213,18 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
     .di-foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 16px #14262d1f; display: flex; align-items: center; gap: 16px;
       padding-top: 10px; padding-bottom: 10px; }
     .di-bilan { margin: 0; flex: 1; }
-    .di-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .di-live, .di-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     @keyframes di-flash { from { box-shadow: inset 4px 0 0 var(--accent); background: var(--accent-soft); } to { box-shadow: inset 4px 0 0 transparent; background: transparent; } }
     tr.di-flash > td { animation: di-flash 1.6s ease-out; }
+    .di-version { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px 12px; margin: 10px 0 14px; background: var(--surface); }
+    .di-version legend { font-weight: 600; padding: 0 6px; }
+    .di-version p { margin: 4px 0 8px; }
+    .di-radio { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; }
+    .di-page { margin: 6px 0; }
+    .di-page .di-radio { display: inline-flex; margin-left: 14px; }
+    .di-version-acts { margin-top: 8px; }
+    .di-version-acts .di-ico { margin-left: 6px; vertical-align: -2px; }
+    .di-change { margin-left: 6px; font-size: 12px; padding: 1px 6px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
     .di-see { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
   `,
 })
@@ -196,7 +245,7 @@ export class DrawioImportPage {
   private fileName = '';
 
   readonly filters: { key: Filter; label: string }[] = [
-    { key: 'decider', label: 'À décider' }, { key: 'lier', label: 'Liées' }, { key: 'dessin', label: 'Dessin' },
+    { key: 'changes', label: 'Nouveau ou modifié' }, { key: 'decider', label: 'À décider' }, { key: 'lier', label: 'Liées' }, { key: 'dessin', label: 'Dessin' },
     { key: 'créer', label: 'À créer' }, { key: 'tout', label: 'Tout' },
   ];
 
@@ -207,6 +256,7 @@ export class DrawioImportPage {
     // La ligne dont la recherche est ouverte reste affichée jusqu'au choix, même si le filtre l'écarterait.
     // Partition (revue de Camille, Z2) : une forme est à décider, ou liée, ou à créer, ou dessin, jamais deux à la fois.
     if (f === 'autres-noms') return a.items.filter((i) => this.aliasRows().has(i.key));
+    if (f === 'changes') return a.items.filter((i) => i.key === this.open() || isNewOrChanged(i));
     return a.items.filter((i) => i.key === this.open() || f === 'tout' || bucket(i, this.choice(i), i.key in this.choices()) === f);
   });
   missing = computed(() => (this.analysis()?.items ?? []).filter((i) => this.incomplete(i)).length);
@@ -226,6 +276,37 @@ export class DrawioImportPage {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.replay(), 250);
     });
+  }
+
+  /** R3 : réponses à « Même dessin ? », par page ; vide, le serveur applique la suggestion. */
+  sameDrawing = signal<Record<string, boolean>>({});
+  /** Groupes dépliés « page par page ». */
+  byPage = signal(new Set<string>());
+  groups = computed(() => versionGroups(this.analysis()?.versions ?? []));
+  /** Le fichier reprend une vue déjà importée : le filtre « Nouveau ou modifié » a un sens. */
+  reimport = computed(() => (this.analysis()?.items ?? []).some((i) => !!i.change));
+
+  kept(v: DrawioVersion): string { return keptPhrase(v.kept, v.total); }
+
+  unfold(file: string): void { this.byPage.update((s) => new Set([...s, file])); }
+
+  /**
+   * La réponse change ce que le tableau propose (les liens repris, ce qui est nouveau) : l'analyse est refaite en entier
+   * avec les choix en cours, qui sont gardés.
+   */
+  async answer(pages: DrawioVersion[], same: boolean): Promise<void> {
+    this.sameDrawing.update((all) => ({ ...all, ...Object.fromEntries(pages.map((p) => [p.pageId, same])) }));
+    const mine = ++this.replayed;
+    try {
+      const fresh = await this.api.post<Analysis>('/import/drawio/analyse/choix',
+        { name: this.fileName, content: this.content, decisions: this.shapeDecisions(), sameDrawing: this.sameDrawing() });
+      if (mine !== this.replayed) return;
+      this.analysis.set(fresh);
+      this.recomputedKeys.set(new Set());
+      this.announce.set(same ? 'Nouvelle version : les choix de l\'import précédent sont repris.' : 'Autre dessin : une nouvelle vue sera créée, sans reprendre les choix de l\'autre fichier.');
+    } catch (e) {
+      this.error.set((e as Error).message);
+    }
   }
 
   /** Flèches recalculées depuis l'ouverture du fichier ; « Pourquoi » dit ce qu'elles sont devenues. */
@@ -252,7 +333,7 @@ export class DrawioImportPage {
     const mine = ++this.replayed;
     const decisions = this.shapeDecisions();
     try {
-      const fresh = await this.api.post<Analysis>('/import/drawio/analyse/choix', { name: this.fileName, content: this.content, decisions });
+      const fresh = await this.api.post<Analysis>('/import/drawio/analyse/choix', { name: this.fileName, content: this.content, decisions, sameDrawing: this.sameDrawing() });
       const a = this.analysis();
       if (mine !== this.replayed || !a) return; // un choix plus récent est en route
       const { items, changed } = mergeRelations(a.items, fresh.items);
@@ -289,7 +370,8 @@ export class DrawioImportPage {
   }
 
   choice(i: Item): Choice {
-    return this.choices()[i.key] ?? { action: i.proposal, targetId: i.targetId, typeKey: i.typeKey };
+    // R3 : la case « désigne aussi » cochée à l'import précédent est relue (note sous la forme dans la vue).
+    return this.choices()[i.key] ?? { action: i.proposal, targetId: i.targetId, typeKey: i.typeKey, alsoOther: !!i.alsoOther };
   }
 
   /** Ligne qui ne peut pas s'appliquer telle quelle : objet ambigu à départager, ou création sans type. */
@@ -304,6 +386,7 @@ export class DrawioImportPage {
   count(f: Filter): number {
     const items = this.analysis()?.items ?? [];
     if (f === 'tout') return items.length;
+    if (f === 'changes') return items.filter((i) => isNewOrChanged(i)).length;
     return items.filter((i) => bucket(i, this.choice(i), i.key in this.choices()) === f).length;
   }
 
@@ -438,7 +521,10 @@ export class DrawioImportPage {
       this.lastSig = JSON.stringify({});
       this.analysis.set(a);
       this.open.set(null);
-      this.filter.set(this.count('decider') > 0 ? 'decider' : 'tout');
+      this.sameDrawing.set({});
+      this.byPage.set(new Set());
+      // R3 c : au réimport, l'écran s'ouvre sur ce qui a changé ; le reste a été décidé à l'import précédent.
+      this.filter.set(this.count('changes') > 0 ? 'changes' : this.count('decider') > 0 ? 'decider' : 'tout');
     } catch (e) {
       this.error.set((e as Error).message);
     } finally {
@@ -461,7 +547,7 @@ export class DrawioImportPage {
           keepAlias: this.canKeepAlias(i) && !!c.keepAlias };
     }
     try {
-      this.report.set(await this.api.post('/import/drawio', { name: this.fileName, content: this.content, decisions }));
+      this.report.set(await this.api.post('/import/drawio', { name: this.fileName, content: this.content, decisions, sameDrawing: this.sameDrawing() }));
       this.analysis.set(null);
     } catch (e) {
       this.error.set((e as Error).message);

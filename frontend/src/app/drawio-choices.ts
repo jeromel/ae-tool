@@ -14,6 +14,8 @@ export interface DrawioRow {
   candidates: { id: string }[];
   sourceKey?: string | null;
   targetKey?: string | null;
+  /** R3 : par rapport à l'import précédent de la page (« nouveau », « modifié », « inchangé ») ; absent au premier import. */
+  change?: string | null;
 }
 
 export interface DrawioChoice {
@@ -59,7 +61,32 @@ export function incomplete(row: DrawioRow, c: DrawioChoice, explicit: boolean): 
  */
 export function undecided(row: DrawioRow, c: DrawioChoice, explicit: boolean): boolean {
   if (incomplete(row, c, explicit)) return true;
+  // R3 c : au réimport, une forme inchangée a déjà été décidée ; seuls le nouveau et le modifié sont redemandés.
+  if (row.change === 'inchangé') return false;
   return !explicit && row.kind === 'objet' && row.label.trim().length > 0 && row.proposal === 'dessin';
+}
+
+/** R3 c : le filtre « Nouveau ou modifié » (hors partition : une ligne y est aussi dans son filtre ordinaire). */
+export function isNewOrChanged(row: DrawioRow): boolean {
+  return row.change === 'nouveau' || row.change === 'modifié';
+}
+
+/** R3 (Camille §2) : la question « Même dessin ? » d'une page, telle que l'analyse la rend. */
+export interface DrawioVersion {
+  pageId: string; pageName: string; viewId: string; viewName: string;
+  previousFile: string; previousDate: string | null; kept: number; total: number; suggested: boolean; same: boolean;
+}
+
+/** L'indice qui fonde le choix prérempli, toujours affiché : une forme renommée ne compte pas comme reprise (Haussman §4). */
+export function keptPhrase(kept: number, total: number): string {
+  return `${kept} élément${kept > 1 ? 's' : ''} sur ${total} (formes et flèches) ${kept > 1 ? 'sont repris tels quels' : 'est repris tel quel'} de la version importée.`;
+}
+
+/** Une seule question pour plusieurs pages ressemblant au même autre fichier (Camille §2). */
+export function versionGroups(versions: DrawioVersion[]): { file: string; pages: DrawioVersion[] }[] {
+  const groups = new Map<string, DrawioVersion[]>();
+  for (const v of versions) groups.set(v.previousFile, [...(groups.get(v.previousFile) ?? []), v]);
+  return [...groups].map(([file, pages]) => ({ file, pages }));
 }
 
 /** Z2 : le filtre d'une ligne. Une ligne est dans un seul : à décider, liée, à créer, ou dessin (une partition). */

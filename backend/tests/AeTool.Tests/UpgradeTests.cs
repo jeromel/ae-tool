@@ -176,7 +176,7 @@ public static class UpgradeTests
             root["SchemaVersion"] = 5;
             var repo = RepositoryUpgrader.Read(new MemoryStream(Encoding.UTF8.GetBytes(root.ToJsonString())), out var upgraded);
             True(upgraded, "reprise faite");
-            Equal(6, repo.SchemaVersion, "version 6");
+            Equal(Repository.CurrentSchemaVersion, repo.SchemaVersion, "version courante (7 depuis EV-05 R3)");
             Equal("Regroupe", repo.Metamodel.RelType("agregation")!.Label, "libellé par défaut renommé");
             Equal("Est assuré par", repo.Metamodel.RelType("affectation")!.ReverseLabel, "lecture inverse renommée");
             Equal("Échange avec", repo.Metamodel.RelType("flux")!.Label, "libellé local gardé");

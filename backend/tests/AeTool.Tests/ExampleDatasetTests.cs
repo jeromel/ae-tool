@@ -502,8 +502,125 @@ public static class ExampleDatasetTests
             Equal(5, results.Count(x => x.r.Priority == "Haute"), "priorités hautes");
         });
         RunDrawing(repo, dir);
+        RunDrawingVersions(dir);
         RunTrajectory(repo);
         CatalogueTests.RunOnExample(dir);
+    }
+
+    /// <summary>
+    /// EV-05 R3 : un dessin renvoyé sous un autre nom (v2), et un autre dessin parti du même gabarit (dessin 3). Référentiel à
+    /// part pour chaque cas : les imports l'écrivent.
+    /// </summary>
+    public static void RunDrawingVersions(string dir)
+    {
+        Repository Fresh()
+        {
+            var local = new Repository();
+            using var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"));
+            ArchimateExchange.Import(s, local);
+            return local;
+        }
+        DrawioAnalysis Analyse(Repository r, string f, string? asName = null, Dictionary<string, bool>? same = null)
+        { using var s = File.OpenRead(Path.Combine(dir, f)); return DrawioImporter.Analyse(s, asName ?? f, r, null, same); }
+        ImportReport Apply(Repository r, string f, Dictionary<string, DrawioDecision>? d = null, Dictionary<string, bool>? same = null)
+        { using var s = File.OpenRead(Path.Combine(dir, f)); return DrawioImporter.Apply(s, f, r, "test", d, same); }
+        string Obj(Repository r, string name) => r.ActiveObjects.Single(o => o.Name == name).Id;
+        // v1 importée avec « Portail » relié à la main (désigne aussi un autre objet, case cochée sans « + ») et « Bus + ETL ».
+        Repository V1()
+        {
+            var r = Fresh();
+            var a = Analyse(r, "facturation-cible.drawio");
+            string Key(string label) => a.Items.Single(i => i.Kind == "objet" && i.Label == label).Key;
+            Apply(r, "facturation-cible.drawio", new()
+            {
+                [Key("Portail")] = new DrawioDecision { Action = DrawioItem.Link, TargetId = Obj(r, "Mon Espace Eau"), AlsoOther = true },
+                [Key("Bus + ETL")] = new DrawioDecision { Action = DrawioItem.Link, TargetId = Obj(r, "Bus d'intégration"), AlsoOther = true },
+            });
+            return r;
+        }
+        DrawioItem Shape(DrawioAnalysis a, string label) => a.Items.Single(i => i.Kind == "objet" && i.Label == label);
+
+        Test("EV-05 R3 a : référentiel d'avant R3 (clés par fichier) mis à niveau, la v2 sous un autre nom retrouve ses liens et sa vue", () =>
+        {
+            var r = V1();
+            var page = r.ActiveDiagrams.Single(d => d.Source == DrawioImporter.SourceTag).Properties.Single(p => p.Key == DrawioMemory.PageIdProperty).Value;
+            var view = r.ActiveDiagrams.Single(d => d.Source == DrawioImporter.SourceTag).Id;
+            // Retour au format 6 : clé « drawio:<fichier>:<page> », vue « drawio-<fichier>-<page> », sans propriétés R3.
+            var oldView = "drawio-facturation-cible-" + Text.Slug(page);
+            var json = System.Text.Json.JsonSerializer.Serialize(r)
+                .Replace($"\"drawio:{page}\"", $"\"drawio:facturation-cible:{page}\"").Replace(view, oldView);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+            node["SchemaVersion"] = 6;
+            foreach (var d in node["Diagrams"]!.AsObject())
+                if (d.Value!["Properties"] is System.Text.Json.Nodes.JsonArray props)
+                    foreach (var p in props.Where(p => ((string?)p!["Key"])!.StartsWith("drawio.") && (string?)p!["Key"] is not ("drawio.file" or "drawio.page")).ToList()) props.Remove(p);
+            True(!node.ToJsonString().Contains(DrawioMemory.PageIdProperty) && node.ToJsonString().Contains("drawio:facturation-cible:"), "format 6 reconstitué");
+            Repository up;
+            using (var m = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(node.ToJsonString()))) up = RepositoryUpgrader.Read(m, out _);
+            Equal(Repository.CurrentSchemaVersion, up.SchemaVersion, "version");
+            Equal("Mon Espace Eau", up.ActiveObjects.Single(o => o.ExternalRefs.ContainsKey("drawio:" + page) && o.ExternalRefs["drawio:" + page] == "kQ7vR2xN9pLm4sT8wYb1-4").Name, "clé par page");
+
+            var v2 = Analyse(up, "facturation-cible-v2.drawio");
+            var portail = Shape(v2, "Mon Espace Eau (portail)");
+            Equal(DrawioItem.Link + " " + Obj(up, "Mon Espace Eau"), portail.Proposal + " " + portail.TargetId, "la v2 retrouve le lien fait à la main dans la v1");
+            var q = v2.Versions.Single();
+            Equal($"{oldView} oui facturation-cible.drawio", $"{q.ViewId} {(q.Suggested ? "oui" : "non")} {q.PreviousFile}", "« même dessin ? », oui prérempli");
+            var views = up.ActiveDiagrams.Count();
+            var report = Apply(up, "facturation-cible-v2.drawio");
+            Equal(views, up.ActiveDiagrams.Count(), "aucune vue ajoutée");
+            Equal("facturation-cible-v2.drawio", DrawioMemory.Get(up.Diagrams[oldView], DrawioImporter.FileProperty), "la vue existante est mise à jour, son identifiant gardé");
+            True(report.Notes.Any(n => n.StartsWith("Vue « Facturation cible » mise à jour : version du ") && n.EndsWith("(facturation-cible.drawio) remplacée par facturation-cible-v2.drawio.")), "compte rendu : " + string.Join(" | ", report.Notes));
+        });
+
+        Test("EV-05 R3 b : la v2 comparée à la vue précédente, seuls le nouveau et le modifié sont redemandés ; les retirées sont dites", () =>
+        {
+            var r = V1();
+            var v2 = Analyse(r, "facturation-cible-v2.drawio");
+            var q = v2.Versions.Single();
+            Equal("18/21", $"{q.Kept}/{q.Total}", "éléments repris (Portail renommé, Suivi relances et sa flèche retirés)");
+            var changes = v2.Items.Where(i => i.Kind == "objet" && i.Label.Length > 0).GroupBy(i => i.Change ?? "?").ToDictionary(g => g.Key, g => string.Join(", ", g.Select(i => i.Label).Order()));
+            Equal("Mon Espace Eau (portail)", changes["modifié"], "modifié");
+            Equal("Portail", Shape(v2, "Mon Espace Eau (portail)").Previous, "libellé précédent, montré à l'écran");
+            Equal("Archivage, Coffre-fort abonnés", changes["nouveau"], "nouveau");
+            True(!changes["inchangé"].Contains("Portail") && changes["inchangé"].Contains("Capta"), "le reste n'est pas redemandé : " + changes["inchangé"]);
+            Equal("nouveau", v2.Items.Single(i => i.Kind == "relation" && i.Label == "factures PDF").Change, "flèche ajoutée");
+            var gone = v2.Removed.Single();
+            Equal("Suivi relances (Excel) + 1", $"{string.Join(", ", gone.Shapes)} + {gone.Links}", "retirées");
+            var report = Apply(r, "facturation-cible-v2.drawio");
+            True(report.Notes.Contains("Retirées de la vue « Facturation cible » : Suivi relances (Excel) et 1 flèche. Les objets du référentiel ne sont pas touchés."), string.Join(" | ", report.Notes));
+            True(r.ActiveObjects.Any(o => o.Name == "RECOUVR"), "aucun objet retiré");
+        });
+
+        Test("EV-05 R3 : « désigne aussi un autre objet », cochée à la v1 sur une forme sans « + », est relue au réimport", () =>
+        {
+            var r = V1();
+            var again = Analyse(r, "facturation-cible.drawio");
+            True(Shape(again, "Portail").AlsoOther, "Portail : case relue depuis la note de la vue");
+            True(Shape(again, "Bus + ETL").AlsoOther, "Bus + ETL");
+            True(!Shape(again, "Capta").AlsoOther, "Capta : jamais cochée");
+            Equal(0, again.Versions.Count, "même fichier : pas de question");
+            Apply(r, "facturation-cible.drawio");
+            True(r.ActiveDiagrams.Single(d => d.Source == DrawioImporter.SourceTag).AllNodes().Count(n => n.Id.EndsWith("-autre")) == 2, "les deux notes restent dans la vue, sans rien cocher de nouveau");
+        });
+
+        Test("EV-05 R3 : le dessin 3 (même gabarit, autre contenu) est préréglé « autre dessin » et garde ses liens à part", () =>
+        {
+            var r = V1();
+            var d3 = Analyse(r, "releve-cible.drawio");
+            var q = d3.Versions.Single();
+            Equal("4/21 non", $"{q.Kept}/{q.Total} {(q.Suggested ? "oui" : "non")}", "par identifiant et libellé (note de Haussman §4)");
+            Equal(DrawioItem.Drawing, Shape(d3, "Portail").Proposal, "« non » : le lien fait dans la v1 n'est pas repris");
+            Equal(DrawioItem.Link, Shape(Analyse(r, "releve-cible.drawio", same: new() { [q.PageId] = true }), "Portail").Proposal, "« oui » forcé : il l'est");
+            var report = Apply(r, "releve-cible.drawio");
+            var views = r.ActiveDiagrams.Where(d => d.Source == DrawioImporter.SourceTag).Select(d => d.Name).Order().ToList();
+            Equal("Facturation cible, Relève cible", string.Join(", ", views), "deux vues : la v1 n'est pas écrasée");
+            True(report.Notes.Contains("Nouvelle vue « Relève cible » créée : ce dessin est distinct de « Facturation cible » (facturation-cible.drawio)."), string.Join(" | ", report.Notes));
+            // Chaque copie a sa mémoire : la v1 réimportée ne voit pas les choix du dessin 3, et inversement.
+            Equal(0, Analyse(r, "releve-cible.drawio").Versions.Count, "dessin 3 réimporté : sa vue, pas de question");
+            Equal(0, Analyse(r, "facturation-cible.drawio").Versions.Count, "v1 réimportée : sa vue");
+            Equal(DrawioItem.Link, Shape(Analyse(r, "facturation-cible.drawio"), "Portail").Proposal, "v1 : son lien");
+            Equal(DrawioItem.Drawing, Shape(Analyse(r, "releve-cible.drawio"), "Portail").Proposal, "dessin 3 : rien hérité");
+        });
     }
 
     /// <summary>Le dessin draw.io du jeu se rattache au référentiel Hydréane : les chiffres annoncés dans le README d'exemple.</summary>
