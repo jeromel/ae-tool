@@ -154,7 +154,7 @@ public static class Hosting
 
     /// <summary>Sonde de disponibilité pour la supervision : ne dit rien du contenu, ne demande pas de session.</summary>
     public static void MapHealth(RouteGroupBuilder api) =>
-        api.MapGet("/health", () => Results.Ok(new { status = "ok", version = Version, construction = Construction }));
+        api.MapGet("/health", () => Results.Ok(new { status = "ok", version = Version }));
 
     private static List<IPAddress> ProxyAddresses(IConfiguration configuration)
     {

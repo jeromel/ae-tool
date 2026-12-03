@@ -1,8 +1,8 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Api, ApiError } from './api';
 import type { LaneColumn } from './lanes-reading';
 import {
-  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, renameQuestion, renamings, stateMark,
+  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, renameMark, renameQuestion, renamings, stateMark,
 } from './step-form';
 
 /** Ce que la vue ouvre : une case d'une étape existante, ou le nom d'une étape à insérer (column null). */
@@ -60,8 +60,8 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
       @let q = rename(l);
       <fieldset class="ce-choose ce-rename"><legend>{{ q.legend }}</legend>
         @for (o of q.options; track o.value) {
-          <label><input type="radio" [name]="'ce-' + l.key" [checked]="choices()[l.key] === o.value" (change)="pick(l.key, o.value)" /> {{ o.label }}</label>
-          <p class="ce-hint">{{ o.hint }}</p>
+          <label [title]="o.title"><input type="radio" [name]="'ce-' + l.key" [checked]="choices()[l.key] === o.value" (change)="pick(l.key, o.value)" (keydown)="key($event)" /> {{ o.label }}</label>
+          <p class="ce-hint" [title]="o.title">{{ o.hint }}</p>
         }
       </fieldset>
     }
@@ -112,7 +112,7 @@ export class CellEditor {
     const typed = this.text().trim();
     const f = this.info().plan;
     if (!typed || !f) return null;
-    const m = this.busy() ? { word: '', tone: 'none' as const } : stateMark(lineFor(this.result(), f, typed));
+    const m = this.busy() ? { word: '', tone: 'none' as const } : renameMark(this.result(), f, typed, this.choices(), stateMark(lineFor(this.result(), f, typed)));
     return { typed, word: m.word, tone: m.tone };
   });
   choose = computed(() => (this.result()?.lines ?? []).filter((l) => l.state === 'a-choisir' && l.field !== 'rupture' && l.field !== 'renommage'));
@@ -157,7 +157,7 @@ export class CellEditor {
     });
   }
 
-  markOf(v: string) { const f = this.info().plan; return f ? stateMark(lineFor(this.result(), f, v)) : { word: '', tone: 'none' as const }; }
+  markOf(v: string) { const f = this.info().plan; return f ? renameMark(this.result(), f, v, this.choices(), stateMark(lineFor(this.result(), f, v))) : { word: '', tone: 'none' as const }; }
   tone(t: string): string { return 'chip ' + ({ ok: 'ok', new: 'info', choose: 'warn', auto: '', none: '' } as Record<string, string>)[t]; }
 
   /** Valeurs de la case telles qu'elles seraient enregistrées (la frappe en cours comprise). */
@@ -192,6 +192,14 @@ export class CellEditor {
     this.simulate();
     return true;
   }
+
+  /** V4 (Camille) : quand la question s'ouvre, le focus va sur le premier choix ; les flèches passent de l'un à l'autre. */
+  private asked = false;
+  private focusQuestion = effect(() => {
+    const open = this.renames().some((l) => !this.choices()[l.key]);
+    if (open && !this.asked) setTimeout(() => (this.host.nativeElement.querySelector('.ce-rename input[type=radio]') as HTMLInputElement | null)?.focus());
+    this.asked = this.renames().length > 0;
+  });
 
   key(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.cancelled.emit(); return; }

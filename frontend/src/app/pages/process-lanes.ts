@@ -89,8 +89,14 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
                   <div class="ln-menu no-print" role="menu" [attr.aria-label]="'Actions de l’étape ' + s.number">
                     <button type="button" role="menuitem" (click)="menu.set(null); edit(s)">Tout modifier</button>
                     <!-- E4 (§4.3) : renommer partout un objet de l'étape, ce qui sera touché dit avant. -->
-                    @for (o of renameTargets(s.column); track o.id) {
-                      <button type="button" role="menuitem" (click)="askRename(o)">Renommer « {{ o.name }} »…</button>
+                    @if (renameTargets(s.column); as targets) {
+                      @if (targets.length) {
+                        <!-- Reprise de Camille (point 2) : regroupés sous un intitulé gris, chacun avec le mot de sa ligne. -->
+                        <p class="ln-menu-group" role="presentation">Renommer partout</p>
+                        @for (o of targets; track o.id) {
+                          <button type="button" role="menuitem" class="ln-menu-sub" (click)="askRename(o)">{{ o.word }} « {{ o.name }} »…</button>
+                        }
+                      }
                     }
                     <button type="button" role="menuitem" class="ln-menu-bad" (click)="askRemove(s.column.id)">Retirer l'étape</button>
                   </div>

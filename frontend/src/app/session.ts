@@ -23,6 +23,7 @@ interface SessionPayload {
   authenticated: boolean;
   user: SessionUser | null;
   csrfToken: string | null;
+  construction?: string | null;
 }
 
 /**
@@ -37,6 +38,8 @@ export class Session {
   readonly user = signal<SessionUser | null>(null);
   readonly mode = signal<AuthMode>('local');
   readonly setupRequired = signal(false);
+  /** Commit de la construction (« e8ef4eb », « e8ef4eb modifié ») : rendu seulement avec une session. */
+  readonly construction = signal<string | null>(null);
   readonly role = computed<Role | null>(() => this.user()?.role ?? null);
   /** Vrai pour un compte « sans l'infrastructure » : l'écran retire ce qui serait vide par construction et le dit ailleurs. */
   readonly business = computed(() => this.user()?.readScope === 'metier');
@@ -74,6 +77,7 @@ export class Session {
   private apply(payload: SessionPayload): void {
     this.mode.set(payload.mode);
     this.setupRequired.set(payload.setupRequired);
+    this.construction.set(payload.construction ?? null);
     this.user.set(payload.authenticated ? payload.user : null);
     this.api.csrfToken = payload.csrfToken;
   }

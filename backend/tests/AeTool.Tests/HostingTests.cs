@@ -31,8 +31,11 @@ public static class HostingTests
             Equal("ok", body.GetProperty("status").GetString(), "état");
             Equal(Hosting.Version, body.GetProperty("version").GetString(), "version livrée");
             True(Version.TryParse(Hosting.Version, out _), "la version est un numéro, sans suffixe de construction");
-            Equal(Hosting.Construction, body.GetProperty("construction").GetString(), "construction");
+            // Revue de Colbert : le dépôt est public, le commit exact dirait quel code tourne ; il ne sort qu'avec une session.
+            True(!body.TryGetProperty("construction", out _), "la sonde ne donne pas le commit");
             True(Hosting.Construction is { Length: >= 7 }, "construit dans le dépôt : le commit est connu");
+            var anonymous = JsonDocument.Parse(server.Client.GetStringAsync("/api/auth/session").GetAwaiter().GetResult()).RootElement;
+            Equal(JsonValueKind.Null, anonymous.GetProperty("construction").ValueKind, "session anonyme : pas de commit");
             Equal(HttpStatusCode.Unauthorized, server.Client.GetAsync("/api/summary").GetAwaiter().GetResult().StatusCode, "le reste exige toujours une session");
         });
 

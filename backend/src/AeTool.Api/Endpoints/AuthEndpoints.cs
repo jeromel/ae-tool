@@ -77,6 +77,9 @@ public static class AuthEndpoints
                 readScope = user.FindFirstValue(AuthSetup.ReadScopeClaim) ?? AeTool.Core.ReadScope.All,
             } : null,
             csrfToken = settings.IsOpen ? null : antiforgery.GetAndStoreTokens(ctx).RequestToken,
+            // Commit de la construction (bas du menu) : seulement avec une session. Le dépôt est public, le commit exact dirait
+            // à tout client quel code tourne (revue de Colbert) ; /api/health ne rend que l'état et la version.
+            construction = authenticated || settings.IsOpen ? Hosting.Construction : null,
         };
     }
 

@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { isAdminUrl } from './pages/admin';
@@ -153,7 +153,10 @@ export class App {
   toValidate = signal(0);
   refused = signal(0);
   /** Version livrée, lue auprès du serveur : utile au support (« quelle version avez-vous ? »). */
-  version = signal('');
+  release = signal('');
+  /** « 0.15.50 · e8ef4eb » : le PO voit sur quel commit il essaie (« modifié » : arbre non commité, à ne pas essayer). Le
+   *  commit vient de la session (revue de Colbert : /api/health, lisible sans session, ne le donne pas). */
+  version = computed(() => { const c = this.session.construction(); return this.release() && c ? `${this.release()} · ${c}` : this.release(); });
   /** Menu replié en rail : la place gagnée va aux vues et aux tableaux. */
   private nav = inject(NavState);
 
@@ -204,8 +207,7 @@ export class App {
         this.refreshStates();
       }
     });
-    // « 0.15.50 · e8ef4eb » : le PO voit sur quel commit il essaie (« modifié » : arbre non commité, à ne pas essayer).
-    this.api.get('/health').then((h) => this.version.set(h.construction ? `${h.version} · ${h.construction}` : h.version)).catch(() => undefined);
+    this.api.get('/health').then((h) => this.release.set(h.version)).catch(() => undefined);
   }
 
   private async refreshCount(): Promise<void> {

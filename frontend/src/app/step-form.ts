@@ -269,28 +269,60 @@ export function emptiedUndo(field: CellField, number: number): string {
 
 // ---------------------------------------------------------------------------------------- EV-18 E4 : remplacer ou renommer
 
+// V1 (Camille) : le mot de la ligne de la vue (« l'outil »), pas le type ArchiMate ; le type exact reste sur la fiche.
 const RENAME_WORDS: Record<string, { fresh: string; the: string; it: string; old: string }> = {
-  role: { fresh: 'un acteur nouveau', the: 'l’acteur', it: 'il', old: 'l’ancien reste pour les autres étapes' },
-  outil: { fresh: 'une application nouvelle', the: 'l’application', it: 'elle', old: 'l’ancienne reste pour les autres étapes' },
-  lu: { fresh: 'une donnée nouvelle', the: 'la donnée', it: 'elle', old: 'l’ancienne reste pour les autres étapes' },
-  ecrit: { fresh: 'une donnée nouvelle', the: 'la donnée', it: 'elle', old: 'l’ancienne reste pour les autres étapes' },
+  role: { fresh: 'un acteur nouveau', the: 'l’acteur', it: 'il', old: 'l’ancien' },
+  outil: { fresh: 'un outil nouveau', the: 'l’outil', it: 'il', old: 'l’ancien' },
+  lu: { fresh: 'une donnée nouvelle', the: 'la donnée', it: 'elle', old: 'l’ancienne' },
+  ecrit: { fresh: 'une donnée nouvelle', the: 'la donnée', it: 'elle', old: 'l’ancienne' },
 };
+
+/** Nombre d'autres étapes où sert un candidat, lu dans « sert aussi à N autre(s) étape(s)… » (0 sinon). */
+export function otherSteps(where: string | null | undefined): number {
+  const m = /sert aussi à (\d+)/.exec(where ?? '');
+  return m ? Number(m[1]) : 0;
+}
 
 /**
  * La question du nom proche (maquette §4.3) : « Gestion des dossiers » devient « Gestion des dossiers DICT ». Deux réponses,
- * aucune cochée d'avance : remplacer pour cette étape seulement, ou renommer l'objet partout (où il sert est dit dessous).
+ * aucune cochée d'avance : remplacer pour cette étape seulement, ou renommer l'objet partout. Sous chacune, sa conséquence
+ * en une ligne courte ; la phrase longue va dans l'infobulle (reprise de Camille, point 1).
  */
-export function renameQuestion(l: PlanLine): { legend: string; options: { value: string; label: string; hint: string }[] } {
+export function renameQuestion(l: PlanLine): { legend: string; options: { value: string; label: string; hint: string; title: string }[] } {
   const w = RENAME_WORDS[l.by ?? ''] ?? RENAME_WORDS['outil'];
   const one = l.candidates.length === 1;
   const legend = one ? `« ${l.candidates[0].name} » devient « ${l.typed} »` : `« ${l.typed} » est proche de ${l.candidates.map((c) => `« ${c.name} »`).join(' et ')}`;
+  const others = Math.max(0, ...l.candidates.map((c) => otherSteps(c.where)));
+  const stays = others > 1 ? `${w.old} reste aux ${others} autres étapes` : others === 1 ? `${w.old} reste à l’autre étape` : `${w.old} ne sert à aucune autre étape`;
   return {
     legend,
     options: [
-      { value: 'remplacer', label: 'Remplacer pour cette étape seulement', hint: `${w.fresh} « ${l.typed} » ; ${w.old}` },
-      ...l.candidates.map((c) => ({ value: c.id, label: one ? `Renommer ${w.the} partout` : `Renommer « ${c.name} » partout`, hint: `${w.it} ${c.where ?? ''}`.trim() })),
+      { value: 'remplacer', label: 'Remplacer pour cette étape seulement', hint: stays, title: `${w.fresh} « ${l.typed} » ; ${stays}` },
+      ...l.candidates.map((c) => {
+        const all = otherSteps(c.where) + 1;
+        return {
+          value: c.id, label: one ? `Renommer ${w.the} partout` : `Renommer « ${c.name} » partout`,
+          hint: all > 1 ? `les ${all} étapes verront le nouveau nom` : 'l’étape verra le nouveau nom',
+          title: `${w.it} ${c.where ?? ''}`.trim(),
+        };
+      }),
     ],
   };
+}
+
+/**
+ * V3 (Camille) : la marque d'une valeur tapée pendant la question. Sans réponse, « à décider » (rien n'est encore nouveau) ;
+ * « Remplacer », la marque du plan (« nouveau ») ; « Renommer », aucune (c'est l'objet existant, renommé).
+ */
+export function renameMark(r: PlanResult | null, field: string, value: string, choices: Record<string, string>,
+  mark: { word: string; tone: 'ok' | 'new' | 'choose' | 'auto' | 'none' }): { word: string; tone: 'ok' | 'new' | 'choose' | 'auto' | 'none' } {
+  const group = (f: string) => (f === 'lu' || f === 'ecrit' ? 'donnee' : f);
+  const k = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  const l = renamings(r).find((x) => group(x.by ?? '') === group(field) && k(x.typed) === k(value));
+  if (!l) return mark;
+  const c = choices[l.key];
+  if (!c) return { word: 'à décider', tone: 'choose' };
+  return c === 'remplacer' ? mark : { word: '', tone: 'none' };
 }
 
 /** Lignes « remplacer ou renommer » d'une simulation. */
@@ -305,12 +337,15 @@ export function renameReach(r: Pick<RenameResult, 'steps' | 'processes'>): strin
   return `Sert à ${r.steps} étape${s} dans ${r.processes.length} processus : ${r.processes.join(', ')}. ${r.steps > 1 ? 'Toutes verront' : 'Elle verra'} le nouveau nom.`;
 }
 
-/** Objets qu'on peut renommer depuis le menu ⋯ d'une étape : acteurs, outils (le service s'il y en a un), données ; sans doublon. */
-export function renameTargets(c: LaneColumn): { id: string; name: string }[] {
-  const out: { id: string; name: string }[] = [];
-  const add = (id: string | null | undefined, name: string | null | undefined) => { if (id && name && !out.some((o) => o.id === id)) out.push({ id, name }); };
-  for (const w of c.layers['qui'] ?? []) add(w.id, w.name);
-  for (const a of c.layers['applications'] ?? []) { if (a.viaKind === 'service' && a.via) add(a.viaId ?? a.id, a.via); else add(a.id, a.name); }
-  for (const d of c.layers['donnees'] ?? []) add(d.id, d.name);
+/**
+ * Objets qu'on peut renommer depuis le menu ⋯ d'une étape : acteurs, outils (le service s'il y en a un), données ; sans
+ * doublon. Chacun porte le mot de sa ligne (point 2 de Camille) : « l'outil « Gestion des dossiers »… ».
+ */
+export function renameTargets(c: LaneColumn): { id: string; name: string; word: string }[] {
+  const out: { id: string; name: string; word: string }[] = [];
+  const add = (id: string | null | undefined, name: string | null | undefined, word: string) => { if (id && name && !out.some((o) => o.id === id)) out.push({ id, name, word }); };
+  for (const w of c.layers['qui'] ?? []) add(w.id, w.name, 'l’acteur');
+  for (const a of c.layers['applications'] ?? []) { if (a.viaKind === 'service' && a.via) add(a.viaId ?? a.id, a.via, 'l’outil'); else add(a.id, a.name, 'l’outil'); }
+  for (const d of c.layers['donnees'] ?? []) add(d.id, d.name, 'la donnée');
   return out;
 }

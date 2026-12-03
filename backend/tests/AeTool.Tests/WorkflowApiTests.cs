@@ -461,6 +461,7 @@ public static class WorkflowApiTests
             Equal("Gestion des dossiers DICT", rig.Contributor.GetJson($"/api/objects/{appId}").GetProperty("object").GetProperty("name").GetString(), "même objet, nouveau nom");
             // Depuis le menu : dit avant, puis appliqué ; « Défaire » remet le nom.
             Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/renommage/simulation", new { objectId = appId, name = "GDD" }).StatusCode, "lecteur refusé");
+            Equal(AeTool.Api.Hosting.Construction, rig.Reader.GetJson("/api/auth/session").GetProperty("construction").GetString(), "avec une session, le commit (bas du menu)");
             var ren = Client.Json(rig.Contributor.Post("/api/plan/renommage/simulation", new { objectId = appId, name = "GDD" }));
             Equal("2 Traiter une demande", $"{ren.GetProperty("steps").GetInt32()} {ren.GetProperty("processes")[0].GetString()}", "dit avant");
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/renommage/application", new { objectId = appId, name = "GDD" }).StatusCode, "renommé");

@@ -21,44 +21,44 @@ public static class PlanEndpoints
             }))));
 
         api.MapPost("/plan/simulation", (Workspace ws, PlanInput input, HttpRequest req) =>
-            ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).Simulate(input))));
+            ws.ReadCurrent((repo, _) => Results.Ok(Plan(repo, req).Simulate(input))));
 
         // E2 : chaque application est annulable par son auteur, tant que personne n'a écrit depuis.
         api.MapPost("/plan/application", (Workspace ws, PlanInput input, HttpRequest req) =>
         {
-            var result = ws.WriteUndoable(repo => new CreationPlan(repo, User(req)).Apply(input), r => r.Applied, User(req), r => Label(input, r), r => r.ProcessId);
+            var result = ws.WriteUndoable(repo => Plan(repo, req).Apply(input), r => r.Applied, User(req), r => Label(input, r), r => r.ProcessId);
             return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         });
 
         // Tranche 1b : « Nouveau processus » par collage d'une liste (« # Phase » ouvre une phase, chaque ligne est une étape).
         api.MapPost("/plan/collage/simulation", (Workspace ws, PasteInput input, HttpRequest req) =>
-            ws.ReadCurrent((repo, _) => Results.Ok(Paste(new CreationPlan(repo, User(req)), input, apply: false))));
+            ws.ReadCurrent((repo, _) => Results.Ok(Paste(Plan(repo, req), input, apply: false))));
 
         api.MapPost("/plan/collage/application", (Workspace ws, PasteInput input, HttpRequest req) =>
         {
-            var result = ws.WriteUndoable(repo => Paste(new CreationPlan(repo, User(req)), input, apply: true), r => r.Plan.Applied, User(req),
+            var result = ws.WriteUndoable(repo => Paste(Plan(repo, req), input, apply: true), r => r.Plan.Applied, User(req),
                 r => $"processus « {input.NewProcessName?.Trim()} » créé avec {r.StepCount} étape{(r.StepCount > 1 ? "s" : "")}", r => r.Plan.ProcessId);
             return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         });
 
         // E3 (M4) : retirer une étape ; la simulation dit ce qui en dépend, l'application refuse tant que la rupture n'a pas sa réponse.
         api.MapPost("/plan/retrait/simulation", (Workspace ws, RemovalInput input, HttpRequest req) =>
-            ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).Remove(input, apply: false))));
+            ws.ReadCurrent((repo, _) => Results.Ok(Plan(repo, req).Remove(input, apply: false))));
 
         api.MapPost("/plan/retrait/application", (Workspace ws, RemovalInput input, HttpRequest req) =>
         {
-            var result = ws.WriteUndoable(repo => new CreationPlan(repo, User(req)).Remove(input, apply: true), r => r.Applied, User(req),
+            var result = ws.WriteUndoable(repo => Plan(repo, req).Remove(input, apply: true), r => r.Applied, User(req),
                 r => $"étape « {r.StepName} » retirée", _ => input.ProcessId);
             return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         });
 
         // E4 (M3) : renommer un objet partout ; la simulation dit les étapes et processus touchés, l'ancien nom devient un autre nom.
         api.MapPost("/plan/renommage/simulation", (Workspace ws, RenameInput input, HttpRequest req) =>
-            ws.ReadCurrent((repo, _) => Results.Ok(new CreationPlan(repo, User(req)).RenameEverywhere(input, apply: false))));
+            ws.ReadCurrent((repo, _) => Results.Ok(Plan(repo, req).RenameEverywhere(input, apply: false))));
 
         api.MapPost("/plan/renommage/application", (Workspace ws, RenameInput input, HttpRequest req) =>
         {
-            var result = ws.WriteUndoable(repo => new CreationPlan(repo, User(req)).RenameEverywhere(input, apply: true), r => r.Applied, User(req),
+            var result = ws.WriteUndoable(repo => Plan(repo, req).RenameEverywhere(input, apply: true), r => r.Applied, User(req),
                 r => $"« {r.OldName} » renommé en « {r.Name} »", _ => null);
             return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         });
@@ -70,6 +70,9 @@ public static class PlanEndpoints
             ws.Undo(User(req)) is { } label ? Results.Ok(new { Label = label })
                 : Results.Conflict(new { problems = new[] { "Rien à annuler : la dernière modification a déjà été annulée, ou le référentiel a changé depuis." } }));
     }
+
+    /// <summary>Le plan au nom de l'auteur ; valideur ou non, pour la même règle de validation que la fiche (M6).</summary>
+    private static CreationPlan Plan(Repository repo, HttpRequest req) => new(repo, User(req), validator: ValidationEndpoints.IsValidator(req));
 
     /// <summary>Ce que dit « Annuler : … » : l'étape ajoutée ou modifiée, ou le processus créé.</summary>
     private static string Label(PlanInput input, PlanResult r)

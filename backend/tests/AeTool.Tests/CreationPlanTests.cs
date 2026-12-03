@@ -476,12 +476,38 @@ public static class CreationPlanTests
             Equal("GESTDEM", app.Name, "la simulation n'écrit rien");
             Equal("Tapez le nouveau nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = " " }, false).Problems.Single(), "vide");
             Equal("C'est déjà son nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM" }, false).Problems.Single(), "inchangé");
-            True(plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "ged" }, true).Problems.Single().Contains("homonyme"), "homonyme refusé");
+            Equal("Un autre outil s'appelle déjà « ged » : choisissez un autre nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "ged" }, true).Problems.Single(), "homonyme refusé, dit avec le mot de la ligne");
             True(plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM 2" }, true).Applied, "renommé");
             Equal("GESTDEM 2", app.Name, "nouveau nom");
             Equal("GESTDEM", app.Get(CreationPlan.AliasProperty), "ancien nom en autre nom");
             True(plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM" }, true).Applied, "retour à l'ancien nom");
             Equal("GESTDEM 2", app.Get(CreationPlan.AliasProperty), "l'autre nom ne double pas le nom");
+        });
+
+        Test("plan, M6 : renommer ou modifier dans la vue un objet validé le renvoie à « Proposé » si l'auteur n'est pas valideur, comme la fiche", () =>
+        {
+            var repo = new Repository();
+            var seed = new CreationPlan(repo, "banc");
+            var p = seed.Apply(new PlanInput { NewProcessName = "P", Step = new PlanStepInput { Name = "A", Tool = "GESTDEM" } });
+            var app = repo.ActiveObjects.Single(o => o.Name == "GESTDEM");
+            var step = repo.Objects[p.StepId!];
+            void Validate(ArchObject o) { o.ValidationStatus = Validation.Validated; (o.ValidatedBy, o.ValidatedAt) = ("valideur", DateTime.UtcNow); }
+
+            Validate(app);
+            True(new CreationPlan(repo, "valideur", validator: true).RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM 2" }, true).Applied, "renommé par un valideur");
+            Equal(Validation.Validated, app.ValidationStatus, "valideur : reste validé");
+
+            True(new CreationPlan(repo, "contrib").RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM 3" }, true).Applied, "renommé par un contributeur");
+            Equal(Validation.Proposed, app.ValidationStatus, "contributeur : repasse à « Proposé »");
+            Equal("contrib", app.ProposedBy, "proposé par l'auteur");
+            Equal<string?>(null, app.ValidatedBy, "validé par effacé");
+            True(repo.Journal.Last(j => j.TargetId == app.Id).Detail!.EndsWith("repassé à l'état proposé"), "le journal le dit");
+
+            // Une étape validée modifiée dans la vue suit la même règle.
+            Validate(step);
+            var input = new PlanInput { ProcessId = p.ProcessId, Step = new PlanStepInput { StepId = step.Id, Name = "A bis", Tools = new() { "GESTDEM 3" } } };
+            True(new CreationPlan(repo, "contrib").Apply(input).Applied, "étape modifiée");
+            Equal(Validation.Proposed, step.ValidationStatus, "étape : repasse à « Proposé »");
         });
     }
 }

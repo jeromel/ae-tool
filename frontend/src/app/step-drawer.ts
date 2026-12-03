@@ -71,8 +71,8 @@ import {
         @let q = rename(l);
         <fieldset class="sd-f sd-rename"><legend>{{ q.legend }}</legend>
           @for (o of q.options; track o.value) {
-            <label class="sd-opt"><input type="radio" [name]="'sd-' + l.key" [checked]="choices()[l.key] === o.value" (change)="choose(l.key, o.value)" /> {{ o.label }}</label>
-            <p class="sd-hint sd-opt-hint">{{ o.hint }}</p>
+            <label class="sd-opt" [title]="o.title"><input type="radio" [name]="'sd-' + l.key" [checked]="choices()[l.key] === o.value" (change)="choose(l.key, o.value)" /> {{ o.label }}</label>
+            <p class="sd-hint sd-opt-hint" [title]="o.title">{{ o.hint }}</p>
           }
         </fieldset>
       }

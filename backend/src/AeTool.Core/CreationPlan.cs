@@ -104,14 +104,24 @@ public sealed class CreationPlan
     private readonly Metamodel _m;
     private readonly string _user;
     private readonly DateTime _now;
+    /// <summary>L'auteur est valideur : ses modifications d'un objet validé ne le renvoient pas à la validation (M6).</summary>
+    private readonly bool _validator;
 
-    public CreationPlan(Repository repo, string user = "saisie", DateTime? now = null)
+    public CreationPlan(Repository repo, string user = "saisie", DateTime? now = null, bool validator = false)
     {
         _repo = repo;
         _m = repo.Metamodel;
         _user = user;
         _now = now ?? DateTime.UtcNow;
+        _validator = validator;
     }
+
+    /// <summary>
+    /// M6 (revue de Colbert) : la même règle que la fiche. Un non-valideur qui modifie le fond d'un objet validé le renvoie
+    /// à « Proposé » ; la mention du journal est la même que celle de la fiche.
+    /// </summary>
+    private string Revalidate(ArchObject o, ObjectState before) =>
+        Validation.AfterChange(o, before, _validator, _user, _now) ? " ; repassé à l'état proposé" : "";
 
     // ------------------------------------------------------------ Table place → type et relation
 
@@ -625,8 +635,9 @@ public sealed class CreationPlan
         SetProperty(o, AliasProperty, string.Join(";", aliases));
         o.UpdatedAt = _now;
         o.UpdatedBy = _user;
+        var proposed = Revalidate(o, before);
         _repo.Log(_user, "Objet renommé (vue en couloirs)", JournalKinds.Object, o.Id, ChangeSet.Between(_m, before, ChangeSet.Capture(o)),
-            $"{old} → {name} ; l'ancien nom devient un autre nom");
+            $"{old} → {name} ; l'ancien nom devient un autre nom{proposed}");
     }
 
     /// <summary>
@@ -639,11 +650,13 @@ public sealed class CreationPlan
         var name = (input.Name ?? "").Trim();
         var (steps, processes) = Uses(o.Id);
         var type = _m.Type(o.TypeKey)?.Label ?? o.TypeKey;
+        // V2 (Camille) : le mot de la ligne de la vue, pas le type ArchiMate ; le type exact reste sur la fiche.
+        var word = Fits(o, "outil") ? "Un autre outil" : Fits(o, "role") ? "Un autre acteur" : Fits(o, "lu") ? "Une autre donnée" : "Un autre objet";
         var problems = new List<string>();
         if (name.Length == 0) problems.Add("Tapez le nouveau nom.");
         else if (name == o.Name) problems.Add("C'est déjà son nom.");
         else if (_repo.ActiveObjects.Any(x => x.Id != o.Id && x.TypeKey == o.TypeKey && Text.Key(x.Name) == Text.Key(name)))
-            problems.Add($"Un autre objet de type {type} s'appelle déjà « {name} » : renommer ferait un homonyme.");
+            problems.Add($"{word} s'appelle déjà « {name} » : choisissez un autre nom.");
         var result = new RenameResult(o.Name, name, type, steps.Count, processes, problems, false);
         if (!apply || problems.Count > 0) return result;
         Rename(o, name);
@@ -725,9 +738,11 @@ public sealed class CreationPlan
         if (step is null) return new PlanResult(lines, new(), true, process.Id, null);
 
         ArchObject s;
+        ObjectState? stepBefore = null;
         if (existingStep is not null)
         {
             s = existingStep;
+            stepBefore = ChangeSet.Capture(s);
             if (s.Name != step.Name.Trim()) s.Name = step.Name.Trim();
         }
         else
@@ -786,8 +801,9 @@ public sealed class CreationPlan
         SetProperty(s, StepGrid.AutomaticLabelProperty, automatic ? automaticLabel : null);
         s.UpdatedAt = _now;
         s.UpdatedBy = _user;
+        var stepProposed = stepBefore is null ? "" : Revalidate(s, stepBefore);
         _repo.Log(_user, existingStep is null ? "Étape ajoutée (création rapide)" : "Étape modifiée (création rapide)", JournalKinds.Object, s.Id, null,
-            $"{s.Name} : {lines.Count(l => l.State == PlanStates.Recognized)} reconnu(s), {lines.Count(l => l.State == PlanStates.New)} nouveau(x)");
+            $"{s.Name} : {lines.Count(l => l.State == PlanStates.Recognized)} reconnu(s), {lines.Count(l => l.State == PlanStates.New)} nouveau(x){stepProposed}");
         return new PlanResult(lines, new(), true, process.Id, s.Id);
     }
 }
