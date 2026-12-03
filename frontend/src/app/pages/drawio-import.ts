@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, Brief } from '../api';
-import { type DrawioChoice, aliasPhrase, aliasable, bucket, looksLikeName, mergeRelations, openPhrase, recomputed, incomplete as rowIncomplete, summary, undecided } from '../drawio-choices';
+import { ENDS_DRAWN, type DrawioChoice, aliasPhrase, aliasable, bucket, looksLikeName, mergeRelations, openPhrase, recomputed, incomplete as rowIncomplete, summary, undecided } from '../drawio-choices';
 import { DrawioLinkSearch } from '../drawio-link-search';
 
 interface Candidate { id: string; name: string; typeLabel: string | null; }
@@ -112,6 +112,7 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
                         </div>
                       } @else if (i.kind === 'objet' && i.label) {
                         <button type="button" class="ghost" (click)="openSearch(i)">Relier à un objet…</button>
+                      } @else if (endsLinked(i)) { <span class="muted small">{{ ends(i) }} (à créer)</span>
                       } @else { <span class="muted small">{{ i.kind === 'relation' ? 'reste un trait du dessin' : '—' }}</span> }
                     }
                   }
@@ -268,6 +269,17 @@ export class DrawioImportPage {
   }
 
   /** Libellé affiché : un lien sans texte se reconnaît à ses deux extrémités. */
+  /** R2 relations (Camille) : une flèche ordinaire aux deux extrémités reliées dit ce que « Créer » créerait. */
+  endsLinked(i: Item): boolean {
+    return i.kind === 'relation' && this.recomputedKeys().has(i.key) && i.proposal === 'dessin' && i.reason !== ENDS_DRAWN;
+  }
+
+  ends(i: Item): string {
+    const items = this.analysis()?.items ?? [];
+    const end = (k: string | null) => items.find((x) => x.key === k)?.label || 'forme sans nom';
+    return `${end(i.sourceKey)} → ${end(i.targetKey)}`;
+  }
+
   display(i: Item): string {
     if (i.label) return i.label;
     if (i.kind !== 'relation') return '(sans libellé)';
