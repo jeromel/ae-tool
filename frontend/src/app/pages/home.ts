@@ -47,7 +47,12 @@ const ENTRIES: Entry[] = [
       <!-- Référentiel vide (inventaire des liens, F4) : un seul geste, aucune question qui mènerait à une page vide. -->
       @if (d.objects === 0) {
         <div class="note">Le référentiel est vide.
-          @if (session.can('administrateur')) { <a class="btn" routerLink="/imports">Importer un modèle Archi</a> }
+          @if (session.can('administrateur')) {
+            <!-- EV-19, décision 022 point 7 : l'exe portable porte Hydréane ; il se charge à la demande, jamais au démarrage. -->
+            @if (example()) { <button type="button" [disabled]="loading()" (click)="loadExample()">@if (loading()) { Chargement… } @else { Charger l'exemple Hydréane }</button> ou }
+            <a class="btn" [class.ghost]="example()" routerLink="/imports">Importer un modèle Archi</a>
+            @if (exampleError()) { <p class="bad" role="alert">{{ exampleError() }}</p> }
+          }
           @else { Un administrateur doit d'abord importer un modèle Archi. }
         </div>
       } @else {
@@ -133,13 +138,32 @@ export class HomePage {
   /** Saisies refusées : la question « Où en sont mes saisies ? » porte le compteur, quel que soit le profil (§4). */
   refused = signal(0);
   data = signal<any>(null);
+  /** L'exemple incorporé est là (exe portable) et le référentiel est vide. */
+  example = signal(false);
+  loading = signal(false);
+  exampleError = signal('');
   profiles = PROFILES;
   profile = signal(readText('profil', 'architecte'));
   mine = computed(() => this.entries().filter((e) => e.profiles.includes(this.profile())));
   others = computed(() => this.entries().filter((e) => !e.profiles.includes(this.profile())));
 
+  async loadExample() {
+    this.loading.set(true);
+    this.exampleError.set('');
+    try {
+      await this.api.post('/import/exemple', {});
+      this.example.set(false);
+      this.data.set(await this.api.get('/summary'));
+    } catch (e) {
+      this.exampleError.set((e as Error).message);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
   constructor() {
     this.api.get('/summary').then((d) => this.data.set(d));
+    if (this.session.can('administrateur')) this.api.get('/import/exemple').then((x) => this.example.set(!!x.available && !!x.empty)).catch(() => {});
     if (this.session.can('contributeur')) this.api.get('/mes-saisies').then((m) => this.refused.set(m.refused?.length ?? 0)).catch(() => {});
   }
 

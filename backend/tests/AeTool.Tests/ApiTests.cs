@@ -79,6 +79,34 @@ public static class ApiTests
             True(server.GetJson("/api/metamodel").GetProperty("objectTypes").GetArrayLength() > 20, "types du métamodèle par défaut");
         });
 
+        Test("EV-19 : hors de l'exe portable, l'exemple incorporé n'existe pas ; le charger est réservé à l'administrateur", () =>
+        {
+            using var server = new Server();
+            var x = server.GetJson("/api/import/exemple");
+            Equal(false, x.GetProperty("available").GetBoolean(), "pas de ressource dans la construction ordinaire");
+            Equal(true, x.GetProperty("empty").GetBoolean(), "référentiel vide");
+            Equal(HttpStatusCode.NotFound, server.Client.PostAsync("/api/import/exemple", new StringContent("{}")).GetAwaiter().GetResult().StatusCode, "rien à charger");
+            Equal(AeTool.Api.Auth.Roles.Administrator, AeTool.Api.Auth.AccessRules.MinimumRole("POST", "/api/import/exemple"), "administrateur");
+        });
+
+        Test("EV-19 : le fournisseur incorporé sert index.html et les fichiers de wwwroot, et rien d'autre", () =>
+        {
+            var files = new Dictionary<string, byte[]>
+            {
+                ["wwwroot/index.html"] = "<html>"u8.ToArray(), ["wwwroot\\media\\logo.svg"] = "<svg/>"u8.ToArray(),
+                ["exemples/hydreane-referentiel.xml"] = "<model/>"u8.ToArray(), ["AeTool.Api.secret"] = "x"u8.ToArray(),
+            };
+            var root = new EmbeddedWebRoot(files.Keys, n => files.TryGetValue(n, out var b) ? new MemoryStream(b) : null, DateTimeOffset.UnixEpoch);
+            var index = root.GetFileInfo("/index.html");
+            True(index.Exists && index.Length == 6 && index.PhysicalPath is null, "index.html, sans chemin physique");
+            Equal("<html>", new StreamReader(index.CreateReadStream()).ReadToEnd(), "contenu");
+            True(root.GetFileInfo("/media/logo.svg").Exists, "sous-dossier, nom de ressource écrit avec « \\ » (publication sous Windows)");
+            foreach (var bad in new[] { "/exemples/hydreane-referentiel.xml", "/../exemples/hydreane-referentiel.xml", "/AeTool.Api.secret", "/../wwwroot/index.html", "/absent.js", "" })
+                True(!root.GetFileInfo(bad).Exists, "pas servi : " + bad);
+            True(!root.GetDirectoryContents("/").Exists, "aucun parcours de dossier");
+            True(EmbeddedWebRoot.Of(typeof(EmbeddedWebRoot).Assembly).IsEmpty, "l'API ordinaire n'incorpore pas l'interface");
+        });
+
         Test("import d'un modèle Archi par l'API, puis lecture d'un objet", () =>
         {
             using var server = new Server();

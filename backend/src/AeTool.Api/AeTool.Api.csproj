@@ -3,6 +3,11 @@
   <!-- EV-19, décision 022 point 5 : la marque du mode portable, posée par la seule publication portable (-p:ModePortable=true). -->
   <ItemGroup Condition="'$(ModePortable)' == 'true'">
     <AssemblyMetadata Include="ModePortable" Value="true" />
+    <!-- Point 4 : l'interface devient une ressource incorporée, et n'est plus copiée à côté de l'exe. -->
+    <Content Remove="wwwroot/**" />
+    <EmbeddedResource Include="wwwroot/**" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Point 7 : Hydréane, chargé à la demande (« Charger l'exemple »), jamais au démarrage. -->
+    <EmbeddedResource Include="../../../exemples/hydreane/hydreane-referentiel.xml" LogicalName="exemples/hydreane-referentiel.xml" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AeTool.Core/AeTool.Core.csproj" />

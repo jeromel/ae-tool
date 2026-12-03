@@ -54,6 +54,22 @@ public static class ExchangeEndpoints
             return ws.Import(repo => ArchimateExchange.Import(body, repo, User(req)), BackupReasons.ArchiImport);
         });
 
+        // EV-19, décision 022 point 7 : Hydréane, incorporé à l'exe portable, se charge à la demande, dans un référentiel vide
+        // seulement (il ne se mêle jamais à de vraies données). Ailleurs, la ressource n'existe pas : « available » est faux.
+        api.MapGet("/import/exemple", (Workspace ws) =>
+        {
+            using var s = ExampleDataset.Open(typeof(ExampleDataset).Assembly);
+            return Results.Ok(new { available = s is not null, empty = ws.Read((repo, _) => !repo.ActiveObjects.Any()) });
+        });
+        api.MapPost("/import/exemple", (Workspace ws, HttpRequest req) =>
+        {
+            using var s = ExampleDataset.Open(typeof(ExampleDataset).Assembly);
+            if (s is null) return Results.NotFound(new { error = "L'exemple n'est livré qu'avec l'exe portable." });
+            if (ws.Read((repo, _) => repo.ActiveObjects.Any()))
+                return Results.Conflict(new { error = "Le référentiel n'est pas vide : l'exemple ne se charge que dans un référentiel vide." });
+            return Results.Ok(ws.Import(repo => ArchimateExchange.Import(s, repo, User(req)), BackupReasons.ArchiImport));
+        });
+
         api.MapPost("/import/urba", async (Workspace ws, HttpRequest req) =>
         {
             var body = await Body(req);

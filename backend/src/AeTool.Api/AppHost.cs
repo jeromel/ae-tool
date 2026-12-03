@@ -36,6 +36,9 @@ public static class AppHost
         builder.CheckTransport();
 
         var app = builder.Build();
+        // EV-19 : l'exe portable sert l'interface incorporée ; rien ne s'extrait sur le disque.
+        if (Portable.Current && EmbeddedWebRoot.Of(typeof(AppHost).Assembly) is { IsEmpty: false } embedded)
+            app.Environment.WebRootFileProvider = embedded;
         app.Services.GetRequiredService<AeTool.Connectors.SourceDestinations>().Warn = message => app.Logger.LogWarning("{Message}", message);
         // En premier : le reste de la chaîne doit voir l'adresse et le protocole d'origine quand un mandataire est devant.
         app.UseHosting(paths);
