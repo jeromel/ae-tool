@@ -96,7 +96,10 @@ public static class ChangeSet
     public static bool IsSubstantive(ObjectState before, ObjectState after) =>
         Blank(before.Name) != Blank(after.Name) || before.TypeKey != after.TypeKey
         || Blank(before.Documentation) != Blank(after.Documentation) || Blank(before.Owner) != Blank(after.Owner)
-        || PropertyKeys(before.Properties, after.Properties).Any(k => Blank(Value(before.Properties, k)) != Blank(Value(after.Properties, k)));
+        // M6 (Colbert, ratifié par Haussman le 03/12) : un autre nom (ae.alias) aide la reconnaissance, ce n'est pas un fait
+        // d'architecture ; l'ajouter ou le retirer ne renvoie pas l'objet à « Proposé ». Le journal garde qui, et depuis quel dessin.
+        || PropertyKeys(before.Properties, after.Properties).Where(k => k != CreationPlan.AliasProperty)
+            .Any(k => Blank(Value(before.Properties, k)) != Blank(Value(after.Properties, k)));
 
     private static string ArchiveLabel(bool archived) => archived ? "Archivé" : "Actif";
 

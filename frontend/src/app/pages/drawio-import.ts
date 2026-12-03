@@ -18,7 +18,7 @@ interface Item {
 interface Analysis { file: string; pages: { id: string; name: string; shapes: number; links: number }[]; items: Item[]; anomalies: any[]; }
 type Action = 'lier' | 'créer' | 'dessin';
 type Choice = DrawioChoice;
-type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
+type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
 
 /**
  * Import d'un dessin draw.io : l'analyse propose, l'utilisateur ajuste forme par forme, puis l'import applique.
@@ -49,6 +49,7 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
               <button type="button" class="btn" [class.ghost]="filter() !== f.key" (click)="filter.set(f.key)">{{ f.label }} ({{ count(f.key) }})</button>
             }
           }
+          @if (filter() === 'autres-noms') { <button type="button" class="btn">Autres noms retenus ({{ aliasCount() }})</button> }
         </div>
         @if (a.anomalies.length) {
           <details style="margin: 10px 0"><summary>{{ a.anomalies.length }} point(s) à vérifier</summary>
@@ -87,7 +88,7 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
                           @for (c of i.candidates; track c.id) { <option [value]="c.id" [selected]="c.id === choice(i).targetId">{{ c.name }}@if (c.typeLabel) { — {{ c.typeLabel }} }</option> }
                         </select>
                         @if (i.alias && choice(i).targetId === i.targetId) {
-                          <span class="di-alias" [title]="'reconnu par un autre nom : ' + i.alias" [attr.aria-label]="'reconnu par un autre nom : ' + i.alias">↺</span> }
+                          <span class="di-alias" role="img" [title]="'reconnu par un autre nom : ' + i.alias" [attr.aria-label]="'reconnu par un autre nom : ' + i.alias"><svg class="di-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 6.5a5 5 0 1 1 1.2 5.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2.5 3v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span> }
                         @if (i.kind === 'objet') { <button type="button" class="ghost di-other" (click)="openSearch(i)">Autre…</button> }
                       }
                       @if (choice(i).alsoOther) { <div class="di-half">désigne aussi un autre objet : non relié</div> }
@@ -104,9 +105,11 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
                     }
                     @default {
                       @if (i.kind === 'objet' && i.suggestions?.length) {
-                        <span class="di-sugg">proposé : <b>{{ i.suggestions![0].name }}</b> <span>{{ i.suggestions![0].typeLabel }}</span></span>
-                        <button type="button" class="di-take" (click)="take(i)" [attr.aria-label]="'Prendre ' + i.suggestions![0].name + ' pour « ' + i.label + ' »'">Prendre</button>
-                        <button type="button" class="ghost di-other" (click)="openSearch(i)">Autre…</button>
+                        <div class="di-sugg">proposé : <b>{{ i.suggestions![0].name }}</b> <span>{{ i.suggestions![0].typeLabel }}</span></div>
+                        <div class="di-sugg-acts">
+                          <button type="button" class="ghost" (click)="take(i)" [attr.aria-label]="'Prendre ' + i.suggestions![0].name + ' pour « ' + i.label + ' »'">Prendre</button>
+                          <button type="button" class="ghost" (click)="openSearch(i)">Autre…</button>
+                        </div>
                       } @else if (i.kind === 'objet' && i.label) {
                         <button type="button" class="ghost" (click)="openSearch(i)">Relier à un objet…</button>
                       } @else { <span class="muted small">{{ i.kind === 'relation' ? 'reste un trait du dessin' : '—' }}</span> }
@@ -127,7 +130,8 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
       </div>
 
       <div class="card di-foot" role="region" aria-label="3. Importer">
-        <p class="small di-bilan"><b>3. Importer</b> · {{ bilan() }}</p>
+        <p class="small di-bilan"><b>3. Importer</b> · {{ bilan() }}
+          @if (aliasCount() > 0) { · <button type="button" class="di-see" (click)="seeAliases()">voir</button> }</p>
         <button type="button" class="btn" [disabled]="busy()" (click)="apply()">Importer</button>
       </div>
     }
@@ -158,14 +162,15 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
     .di-sugg { color: var(--muted); }
     .di-sugg b { font-weight: 600; }
     .di-sugg span { font-size: 12px; margin-left: 4px; }
-    .di-take { margin-left: 8px; }
-    .di-alias { margin-left: 6px; color: var(--muted); cursor: help; }
+    .di-sugg-acts { display: flex; gap: 8px; margin-top: 4px; }
+    .di-alias { margin-left: 6px; color: var(--muted); cursor: help; display: inline-flex; vertical-align: middle; }
     .di-keepname { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
     .di-half { margin-top: 4px; font-size: 12.5px; color: var(--warn, #a15c00); font-weight: 600; }
     tr.sub td { background: var(--surface); }
     .di-foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 16px #14262d1f; display: flex; align-items: center; gap: 16px;
       padding-top: 10px; padding-bottom: 10px; }
     .di-bilan { margin: 0; flex: 1; }
+    .di-see { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
   `,
 })
 export class DrawioImportPage {
@@ -195,6 +200,7 @@ export class DrawioImportPage {
     const f = this.filter();
     // La ligne dont la recherche est ouverte reste affichée jusqu'au choix, même si le filtre l'écarterait.
     // Partition (revue de Camille, Z2) : une forme est à décider, ou liée, ou à créer, ou dessin, jamais deux à la fois.
+    if (f === 'autres-noms') return a.items.filter((i) => this.aliasRows().has(i.key));
     return a.items.filter((i) => i.key === this.open() || f === 'tout' || bucket(i, this.choice(i), i.key in this.choices()) === f);
   });
   missing = computed(() => (this.analysis()?.items ?? []).filter((i) => this.incomplete(i)).length);
@@ -253,8 +259,7 @@ export class DrawioImportPage {
     const half = links.filter((x) => x.c.alsoOther).length;
     const open = items.filter((i) => this.isUndecided(i)).length;
     const drawing = decided.filter((x) => x.c.action === 'dessin' && !this.isUndecided(x.i)).length;
-    const aliases = items.filter((i) => this.canKeepAlias(i) && !this.incomplete(i) && !!this.choice(i).keepAlias).length;
-    return summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, drawing, half, open, aliases);
+    return summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, drawing, half, open, this.aliasCount());
   });
 
   /** « Lier » n'est jamais grisé pour une forme : choisi sans objet, il ouvre la recherche (§0.2). */
@@ -311,6 +316,19 @@ export class DrawioImportPage {
 
   setKeepAlias(i: Item, on: boolean): void {
     this.choices.update((all) => ({ ...all, [i.key]: { ...this.choice(i), keepAlias: on } }));
+  }
+
+  /** Q2 (Camille, ratifié par le PO) : les lignes dont l'autre nom sera retenu ; « voir » les montre, on y décoche. */
+  aliasCount = computed(() => (this.analysis()?.items ?? []).filter((i) => this.keepsAlias(i)).length);
+  /** Lignes montrées par « voir », figées à l'ouverture : une ligne décochée reste sous les yeux. */
+  aliasRows = signal(new Set<string>());
+
+  keepsAlias(i: Item): boolean { return this.canKeepAlias(i) && !this.incomplete(i) && !!this.choice(i).keepAlias; }
+
+  seeAliases(): void {
+    this.aliasRows.set(new Set((this.analysis()?.items ?? []).filter((i) => this.keepsAlias(i)).map((i) => i.key)));
+    this.filter.set('autres-noms');
+    setTimeout(() => ((this.host.nativeElement as HTMLElement).querySelector('tr[data-key] .di-keepname input') as HTMLElement | null)?.focus());
   }
 
   /** Z1 : la liste dit « À décider » tant que rien n'est choisi pour une forme laissée en dessin. */

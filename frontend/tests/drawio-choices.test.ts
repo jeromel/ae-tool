@@ -62,5 +62,6 @@ test('pied des résultats et bilan', () => {
   assert.equal(summary(1, 0, 2, 1, 0), '1 lien, 2 créations, 1 forme gardée comme dessin');
   assert.equal(summary(4, 3, 0, 10, 0, 7), '4 liens dont 3 choisis par vous, 0 création, 10 formes gardées comme dessin · 7 formes non décidées resteront du dessin');
   assert.equal(summary(2, 2, 0, 0, 0, 0, 2), '2 liens dont 2 choisis par vous, 0 création, 0 forme gardée comme dessin · 2 autres noms retenus, partiront vers Archi à l\'export');
+  assert.equal(summary(4, 3, 0, 9, 0, 8, 2), '4 liens dont 3 choisis par vous, 0 création, 9 formes gardées comme dessin · 8 formes non décidées resteront du dessin · 2 autres noms retenus, partiront vers Archi à l\'export', 'les autres noms en dernier, avant « voir »');
   assert.equal(summary(1, 1, 0, 0, 0, 0, 1), '1 lien dont 1 choisi par vous, 0 création, 0 forme gardée comme dessin · 1 autre nom retenu, partira vers Archi à l\'export');
 });

@@ -92,6 +92,25 @@ public static class ValidationTests
             Equal(("Proposé", "ann", (string?)null), (o.ValidationStatus, o.ProposedBy, o.ValidatedBy), "effets : validation retirée");
         });
 
+        Test("M6 : un autre nom ajouté ou retiré laisse l'objet « Validé » ; un changement de nom le renvoie toujours à « Proposé »", () =>
+        {
+            var m = new Metamodel();
+            var o = Object("Validé");
+            var before = ChangeSet.Capture(o);
+            True(CreationPlan.AddAlias(o, "Portail", m), "autre nom ajouté");
+            True(!Validation.AfterChange(o, before, byValidator: false, "ann", Now), "ajout : pas de retour à proposé");
+            Equal("Validé", o.ValidationStatus, "toujours validé après l'ajout");
+            before = ChangeSet.Capture(o);
+            True(CreationPlan.RemoveAlias(o, "Portail", m), "autre nom retiré");
+            True(!Validation.AfterChange(o, before, byValidator: false, "ann", Now), "retrait : pas de retour à proposé");
+            Equal("Validé", o.ValidationStatus, "toujours validé après le retrait");
+            before = ChangeSet.Capture(o);
+            CreationPlan.AddAlias(o, o.Name, m);
+            o.Name = "Nouveau nom";
+            True(Validation.AfterChange(o, before, byValidator: false, "ann", Now), "nom changé (avec un autre nom) : retour à proposé");
+            Equal("Proposé", o.ValidationStatus);
+        });
+
         Test("le visuel n'est pas une modification de fond ; un brouillon ou un proposé modifié ne change pas d'état", () =>
         {
             var v = Object("Validé");

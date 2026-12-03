@@ -53,7 +53,7 @@ import { NotFoundPage } from './not-found';
       </div>
       <app-object-validation [objectId]="d.brief.id" (changed)="load()" />
       @if (notice()) { <div class="note" role="status">{{ notice() }}
-        @if (undoAlias()) { <button type="button" class="ghost" (click)="undo()">Annuler</button> }</div> }
+        @if (undoAlias()) { <button type="button" class="ghost" (click)="undo()">Défaire</button> }</div> }
       @if (confirmArchive()) {
         <div class="note" role="alert">
           Archiver cet objet ? Il ne sera plus proposé dans les listes ni dans les analyses, mais ses données restent conservées.
@@ -85,7 +85,7 @@ import { NotFoundPage } from './not-found';
               <dd class="aliases">
                 @for (a of d.aliases; track a.name) {
                   <span class="alias">{{ a.name }}@if (a.origin) { <span class="muted small"> · {{ a.origin }}</span> }
-                    @if (canEdit()) { <button type="button" class="alias-x" (click)="removeAlias(a.name)" [attr.aria-label]="'Retirer l’autre nom « ' + a.name + ' »'" title="Retirer cet autre nom">×</button> }
+                    @if (canEdit()) { <button type="button" class="alias-x" (click)="removeAlias(a.name)" [attr.aria-label]="'Retirer l’autre nom « ' + a.name + ' »'" title="Retirer cet autre nom"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button> }
                   </span>
                 }
               </dd>
@@ -150,7 +150,7 @@ import { NotFoundPage } from './not-found';
   styles: `
     .aliases { display: flex; flex-wrap: wrap; gap: 4px 14px; }
     .alias { white-space: nowrap; }
-    .alias-x { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; }
+    .alias-x { background: none; border: 0; padding: 0 4px; color: var(--muted); line-height: 1; cursor: pointer; vertical-align: middle; }
     .alias-x:hover { color: var(--bad); background: none; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: -4px 0 14px; }
     .actions .right { margin-left: auto; }

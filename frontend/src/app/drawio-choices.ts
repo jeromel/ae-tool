@@ -99,9 +99,9 @@ export function summary(links: number, byHand: number, creations: number, drawin
     `${creations} création${creations > 1 ? 's' : ''}`, `${drawing} forme${drawing > 1 ? 's' : ''} gardée${drawing > 1 ? 's' : ''} comme dessin`];
   let text = parts.join(', ');
   if (half > 0) text += ` · ${half} forme${half > 1 ? 's' : ''} ne désigne${half > 1 ? 'nt' : ''} qu'à moitié`;
-  // R4 (proposition de Camille ratifiée) : les autres noms retenus sont comptés, ils partent vers Archi à l'export.
-  if (aliases > 0) text += ` · ${aliases} autre${aliases > 1 ? 's' : ''} nom${aliases > 1 ? 's' : ''} retenu${aliases > 1 ? 's' : ''}, parti${aliases > 1 ? 'ront' : 'ra'} vers Archi à l'export`;
   // Z1 : « Importer » reste permis ; ce qui n'est pas décidé reste du dessin, et le bilan le dit (R5 : rien créé sans choix).
   if (open > 0) text += ` · ${open} forme${open > 1 ? 's' : ''} non décidée${open > 1 ? 's' : ''} resteront du dessin`;
+  // R4 (ratifié par le PO) : les autres noms retenus sont comptés en dernier, suivis de « voir » qui les montre pour décocher.
+  if (aliases > 0) text += ` · ${aliases} autre${aliases > 1 ? 's' : ''} nom${aliases > 1 ? 's' : ''} retenu${aliases > 1 ? 's' : ''}, parti${aliases > 1 ? 'ront' : 'ra'} vers Archi à l'export`;
   return text;
 }

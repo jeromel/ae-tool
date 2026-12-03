@@ -7,7 +7,6 @@ import { AccountPage } from './pages/account';
 import { HomePage } from './pages/home';
 import { PortfolioPage } from './pages/portfolio';
 import { ObjectsPage } from './pages/objects';
-import { ObjectPage } from './pages/object';
 import { ProjectsPage } from './pages/projects';
 import { CapabilitiesPage } from './pages/capabilities';
 import { ListSpacePage } from './pages/list-space';
@@ -96,7 +95,8 @@ const protectedRoutes: Routes = [
   // Hors menu : atteints par la recherche, par une fiche ou par un lien.
   { path: 'referentiel', component: ObjectsPage },
   { path: 'objets/nouveau', loadComponent: () => import('./pages/object-new').then((m) => m.ObjectNewPage), canActivate: [requires('contributeur')] },
-  { path: 'objets/:id', component: ObjectPage },
+  // Chargée à la demande (Colbert, revue R1-R4) : le paquet initial reste sous son budget.
+  { path: 'objets/:id', loadComponent: () => import('./pages/object').then((m) => m.ObjectPage) },
   { path: 'matrices', loadComponent: () => import('./pages/matrix').then((m) => m.MatrixPage) },
   // Administration : une entrée de menu, ses pages en onglets ; les adresses de chaque page restent valides.
   { path: 'administration', canActivate: [firstAdminTab], children: [] },
