@@ -66,5 +66,41 @@ public static class PublicationTests
             var node = Check(band + "04", $"v{int.Parse(major) - 2}.3.0");
             Equal(1, node.Code, "autre Node refusé"); True(node.Text.Contains($"Installez Node {major}"), node.Text);
         });
+
+        // EV-19, décision 022 : garde des scripts (pas une preuve : la note de livraison donne la sortie réelle de la publication).
+        foreach (var script in new[] { "publier.sh", "publier.ps1" })
+            Test($"{script} : l'exe portable est autonome, en un seul fichier, sans compression ni extraction, et produit après l'audit", () =>
+            {
+                var code = string.Join('\n', File.ReadAllText(Path.Combine(root, script)).Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
+                foreach (var must in new[] { "-r win-x64 --self-contained", "-p:PublishSingleFile=true", "-p:EnableCompressionInSingleFile=false", "-p:ModePortable=true", "nuget-portable.config" })
+                    True(code.Contains(must), "attendu : " + must);
+                foreach (var never in new[] { "IncludeNativeLibrariesForSelfExtract", "IncludeAllContentForSelfExtract", "PublishTrimmed", "PublishAot", "EnableCompressionInSingleFile=true" })
+                    True(!code.Contains(never), "interdit : " + never);
+                var audit = code.IndexOf("npm audit --audit-level=high", StringComparison.Ordinal);
+                var portable = code.IndexOf("-p:ModePortable=true", StringComparison.Ordinal);
+                True(audit >= 0 && audit < portable, "l'exe est produit après l'audit");
+                True(code.Contains(script.EndsWith(".sh") ? "sha256sum" : "Get-FileHash"), "empreinte SHA-256 jointe");
+            });
+
+        Test("nuget-portable.config : nuget.org seul, pour les trois paquets du runtime Windows, signature exigée", () =>
+        {
+            var doc = System.Xml.Linq.XDocument.Load(Path.Combine(root, "outils", "nuget-portable.config"));
+            var sources = doc.Descendants("packageSources").Single();
+            True(sources.Elements("clear").Any(), "liste de sources vidée d'abord");
+            Equal("https://api.nuget.org/v3/index.json", string.Join(",", sources.Elements("add").Select(e => (string?)e.Attribute("value"))), "une seule source");
+            Equal("Microsoft.AspNetCore.App.Runtime.win-x64,Microsoft.NETCore.App.Host.win-x64,Microsoft.NETCore.App.Runtime.win-x64",
+                string.Join(",", doc.Descendants("package").Select(e => (string?)e.Attribute("pattern")).Order(StringComparer.Ordinal)), "trois paquets, aucun motif");
+            Equal("require", (string?)doc.Descendants("add").Single(e => (string?)e.Attribute("key") == "signatureValidationMode").Attribute("value"), "signature exigée");
+            Equal("Microsoft", doc.Descendants("owners").Single().Value, "propriétaire Microsoft");
+        });
+
+        Test("AeTool.Api.csproj : l'exe portable n'incorpore que l'interface et Hydréane, aucune donnée ; la marque n'existe que sous ModePortable", () =>
+        {
+            var doc = System.Xml.Linq.XDocument.Load(Path.Combine(root, "backend", "src", "AeTool.Api", "AeTool.Api.csproj"));
+            Equal("../../../exemples/hydreane/hydreane-referentiel.xml,wwwroot/**",
+                string.Join(",", doc.Descendants("EmbeddedResource").Select(e => (string?)e.Attribute("Include")).Order(StringComparer.Ordinal)), "ressources incorporées");
+            True(doc.Descendants("EmbeddedResource").All(e => ((string?)e.Parent!.Attribute("Condition"))?.Contains("'$(ModePortable)' == 'true'") == true), "seulement sous la marque");
+            True(doc.Descendants("AssemblyMetadata").All(e => ((string?)e.Parent!.Attribute("Condition"))?.Contains("'$(ModePortable)' == 'true'") == true), "marque seulement sous ModePortable");
+        });
     }
 }
