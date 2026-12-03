@@ -46,6 +46,8 @@ public static class ObjectEndpoints
                 // Périmètre « métier » : des relations vers l'infrastructure ne sont pas affichées (indicateur seulement).
                 ScopeTrimmed = repo.Scope?.Objects.Contains(o.Id) == true,
                 TypeVisual = repo.Metamodel.Type(o.TypeKey)?.Visual,
+                // EV-05 R4 (condition de Colbert) : chaque autre nom, avec sa provenance quand il vient d'un dessin.
+                Aliases = CreationPlan.Aliases(o).Select(a => new { Name = a, Origin = AliasOrigin(repo, o.Id, a) }).ToList(),
                 EffectiveVisual = repo.Metamodel.EffectiveVisual(o),
                 Properties = PropertyLabels.MergeOwner(PropertyLabels.MergeSources(o.Properties.Select(p =>
                 {
@@ -130,6 +132,29 @@ public static class ObjectEndpoints
             repo.Log(User(req), "Objet modifié", JournalKinds.Object, id, changes, backToProposed ? $"{o.Name} : repassé à l'état proposé" : o.Name);
             return Results.Ok(o);
         }));
+
+        // EV-05 R4 : retirer un autre nom depuis la fiche. Annulable comme une saisie (« Annuler » : POST /plan/annulation).
+        api.MapPost("/objects/{id}/autres-noms/retrait", (Workspace ws, string id, AliasInput input, HttpRequest req) =>
+        {
+            var name = (input.Name ?? "").Trim();
+            var result = ws.WriteUndoable(repo =>
+            {
+                if (!repo.Objects.TryGetValue(id, out var o) || o.Archived) return (Status: 404, Name: name);
+                var before = ChangeSet.Capture(o);
+                if (!CreationPlan.RemoveAlias(o, name, repo.Metamodel)) return (Status: 409, Name: name);
+                o.UpdatedAt = DateTime.UtcNow;
+                o.UpdatedBy = User(req);
+                repo.Log(User(req), "Autre nom retiré", JournalKinds.Object, id, ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(o)),
+                    $"« {name} » : n'est plus un autre nom de {o.Name}");
+                return (Status: 200, Name: name);
+            }, r => r.Status == 200, User(req), r => $"Retrait de l'autre nom « {r.Name} »", _ => null);
+            return result.Status switch
+            {
+                404 => Results.NotFound(),
+                409 => Results.Conflict(new { problems = new[] { $"« {name} » n'est pas un autre nom de cet objet." } }),
+                _ => Results.Ok(new { Message = $"Autre nom retiré : « {name} ». Les prochains dessins ne le reconnaîtront plus." }),
+            };
+        });
 
         api.MapDelete("/objects/{id}", (Workspace ws, string id, HttpRequest req) => ws.Write(repo =>
         {
@@ -227,7 +252,20 @@ public static class ObjectEndpoints
 
     private static IResult InvalidValues(List<string> problems) =>
         Results.BadRequest(new { error = "Valeurs de propriétés invalides : " + string.Join(" ", problems), problems });
+
+    /// <summary>« depuis le dessin « facturation-cible.drawio », 03/12 » : la dernière entrée du journal qui l'a ajouté.</summary>
+    private static string? AliasOrigin(Repository repo, string objectId, string alias)
+    {
+        var entry = repo.Journal.LastOrDefault(j => j.TargetId == objectId && j.Action == "Autre nom ajouté depuis un dessin"
+            && (j.Detail ?? "").StartsWith($"« {alias} »", StringComparison.Ordinal));
+        if (entry?.Detail is not { } d) return null;
+        var at = d.IndexOf("depuis le dessin ", StringComparison.Ordinal);
+        return at < 0 ? null : $"{d[at..]}, {entry.At:dd/MM}";
+    }
 }
+
+/// <summary>EV-05 R4 : l'autre nom à retirer.</summary>
+public sealed record AliasInput(string? Name);
 
 /// <summary>Propriété telle que la fiche la montre (libellé, valeur affichée, droits d'affichage).</summary>
 public sealed record CardProperty(string Key, string Label, bool Labeled, bool Technical, string? Value, string? Source,

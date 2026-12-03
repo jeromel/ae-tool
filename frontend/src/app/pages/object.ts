@@ -52,7 +52,8 @@ import { NotFoundPage } from './not-found';
         }
       </div>
       <app-object-validation [objectId]="d.brief.id" (changed)="load()" />
-      @if (notice()) { <div class="note" role="status">{{ notice() }}</div> }
+      @if (notice()) { <div class="note" role="status">{{ notice() }}
+        @if (undoAlias()) { <button type="button" class="ghost" (click)="undo()">Annuler</button> }</div> }
       @if (confirmArchive()) {
         <div class="note" role="alert">
           Archiver cet objet ? Il ne sera plus proposé dans les listes ni dans les analyses, mais ses données restent conservées.
@@ -79,6 +80,16 @@ import { NotFoundPage } from './not-found';
               <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
             }
             @if (d.decision) { <dt>Décision</dt><dd><span [class]="tone(d.decision)">{{ d.decision }}</span></dd> }
+            @if (d.aliases?.length) {
+              <dt>Autres noms</dt>
+              <dd class="aliases">
+                @for (a of d.aliases; track a.name) {
+                  <span class="alias">{{ a.name }}@if (a.origin) { <span class="muted small"> · {{ a.origin }}</span> }
+                    @if (canEdit()) { <button type="button" class="alias-x" (click)="removeAlias(a.name)" [attr.aria-label]="'Retirer l’autre nom « ' + a.name + ' »'" title="Retirer cet autre nom">×</button> }
+                  </span>
+                }
+              </dd>
+            }
           </dl>
           <details>
             <summary>Autres propriétés ({{ props().rest.length + 1 + d.folders.length }})</summary>
@@ -137,6 +148,10 @@ import { NotFoundPage } from './not-found';
     }
   `,
   styles: `
+    .aliases { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .alias { white-space: nowrap; }
+    .alias-x { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; }
+    .alias-x:hover { color: var(--bad); background: none; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: -4px 0 14px; }
     .actions .right { margin-left: auto; }
     .doc { white-space: pre-wrap; margin-top: 0; }
@@ -175,7 +190,8 @@ export class ObjectPage {
   notice = signal('');
   // Droit serveur : AccessRules.cs, écriture sous /api/objects → contributeur.
   canEdit = computed(() => this.session.can('contributeur') && !this.d()?.object.archived);
-  props = computed(() => cardProperties(this.d()?.properties ?? [], this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
+  // EV-05 R4 : les autres noms (ae.alias) ont leur ligne, avec leur provenance ; pas en propriété brute.
+  props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias'), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
   sources = SOURCE_LABELS;
   shapes = ['rectangle', 'arrondi', 'ellipse'];
 
@@ -214,7 +230,32 @@ export class ObjectPage {
 
   private say(message: string): void {
     this.notice.set(message);
+    this.undoAlias.set(false);
     setTimeout(() => this.notice.set(''), 5000);
+  }
+
+  /** R4 : « Annuler » après le retrait d'un autre nom (même annulation que les saisies, POST /plan/annulation). */
+  undoAlias = signal(false);
+
+  async removeAlias(name: string): Promise<void> {
+    try {
+      const r = await this.api.post(`/objects/${this.id()}/autres-noms/retrait`, { name });
+      this.notice.set(r.message);
+      this.undoAlias.set(true);
+      this.changed();
+    } catch (e) {
+      this.say(e instanceof Error ? e.message : 'Le retrait a échoué.');
+    }
+  }
+
+  async undo(): Promise<void> {
+    try {
+      await this.api.post('/plan/annulation', {});
+      this.say('Retrait annulé : l\'autre nom est rendu.');
+      this.changed();
+    } catch (e) {
+      this.say(e instanceof Error ? e.message : 'L\'annulation a échoué.');
+    }
   }
 
   load(): void {

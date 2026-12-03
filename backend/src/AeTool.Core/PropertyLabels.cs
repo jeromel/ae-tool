@@ -30,6 +30,8 @@ public static class PropertyLabels
         [StepGrid.IconProperty] = ("Pictogramme de l'étape", true),
         [StepGrid.ToolFamilyProperty] = ("Famille d'outil", false),
         ["data.master"] = ("Source maîtresse", false),
+        // EV-05 R4 : la fiche et l'historique disent « Autres noms », jamais la clé (l'export Archi garde la clé).
+        [CreationPlan.AliasProperty] = ("Autres noms", false),
         ["project.id"] = ("Identifiant de projet", false),
         ["project.status"] = ("Statut du projet", false),
         ["urbanisation.id"] = ("Identifiant d'urbanisation", false),

@@ -192,8 +192,41 @@ public sealed class CreationPlan
         return where;
     }
 
-    private static IEnumerable<string> Aliases(ArchObject o) =>
+    /// <summary>Autres noms d'un objet (<c>ae.alias</c>, décision 010), dans l'ordre où ils ont été retenus.</summary>
+    public static IEnumerable<string> Aliases(ArchObject o) =>
         (o.Get(AliasProperty) ?? "").Split(';').Select(a => a.Trim()).Where(a => a.Length > 0);
+
+    /// <summary>
+    /// EV-05 R4 : retient <paramref name="alias"/> comme autre nom de l'objet ; rien s'il est déjà son nom ou un autre nom.
+    /// Rend vrai si l'objet a changé.
+    /// </summary>
+    public static bool AddAlias(ArchObject o, string alias, Metamodel m)
+    {
+        alias = alias.Trim();
+        var k = Text.Key(alias);
+        if (k.Length == 0 || Text.Key(o.Name) == k || Aliases(o).Any(a => Text.Key(a) == k)) return false;
+        SetAliases(o, m, Aliases(o).Append(alias));
+        return true;
+    }
+
+    /// <summary>EV-05 R4 : retire un autre nom (depuis la fiche). Rend vrai si l'objet a changé.</summary>
+    public static bool RemoveAlias(ArchObject o, string alias, Metamodel m)
+    {
+        var k = Text.Key(alias);
+        var kept = Aliases(o).Where(a => Text.Key(a) != k).ToList();
+        if (kept.Count == Aliases(o).Count()) return false;
+        SetAliases(o, m, kept);
+        return true;
+    }
+
+    private static void SetAliases(ArchObject o, Metamodel m, IEnumerable<string> aliases)
+    {
+        var value = string.Join(";", aliases);
+        if (value.Length == 0) { o.Properties.RemoveAll(p => p.Key == AliasProperty); return; }
+        if (m.Property(AliasProperty) is null)
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = AliasProperty, Label = PropertyLabels.LabelOf(AliasProperty) ?? AliasProperty, Source = "saisie" });
+        o.Set(AliasProperty, value);
+    }
 
     /// <summary>
     /// Mots d'un objet dans les cases d'une vue (R1, recette de Haussman du 02/12) : les noms des relations qui le lient à une
@@ -670,12 +703,49 @@ public sealed class CreationPlan
     /// Nom proche (§4.3, seuil validé par Haussman) : au plus une lettre d'écart sous 8 caractères, deux au-delà, ou l'ancien
     /// nom suivi de mots ajoutés (« Gestion des dossiers » → « Gestion des dossiers DICT »). Casse et espaces ignorés.
     /// </summary>
-    public static bool Near(string? old, string? typed)
+    public static bool Near(string? old, string? typed, NearMode mode = NearMode.Rename) => Closeness(old, typed, mode) > 0;
+
+    /// <summary>
+    /// La seule mesure de proximité de deux noms (décision 010, point 4 ; condition de Colbert du 03/12), de 0 à 1.
+    /// <list type="bullet">
+    /// <item><see cref="NearMode.Rename"/> (E4) : 1 si <see cref="Near"/> au sens du renommage, 0 sinon. Un nom raccourci
+    /// n'est pas proche : on protège l'objet existant.</item>
+    /// <item><see cref="NearMode.Proposal"/> (EV-05 R1) : dans les deux sens, car un dessin abrège (« CRM » pour « CRM
+    /// Usagers ») ou ajoute (« Ondine (à décommissionner) ») ; et, plus bas, la part des mots qui se retrouvent en tête d'un
+    /// mot de l'autre nom (« Recouvrement » et « RECOUVR », « Paiement CB » et « Paiement en ligne »). Une proposition
+    /// n'est jamais appliquée sans « Prendre » (Haussman).</item>
+    /// </list>
+    /// </summary>
+    public static double Closeness(string? old, string? typed, NearMode mode = NearMode.Rename)
     {
         var a = Text.Key(old);
         var b = Text.Key(typed);
-        if (a.Length == 0 || b.Length == 0 || a == b) return false;
-        if (b.StartsWith(a + " ")) return true;
+        if (a.Length == 0 || b.Length == 0 || a == b) return 0;
+        if (b.StartsWith(a + " ")) return 1;
+        if (mode == NearMode.Proposal && a.StartsWith(b + " ")) return 1;
+        if (Spelled(a, b)) return 1;
+        if (mode == NearMode.Rename) return 0;
+        var x = Words(a); var y = Words(b);
+        if (x.Count == 0 || y.Count == 0 || y.Count > MaxProposalWords) return 0;
+        // Mots communs, des deux côtés (Dice) : un mot égal compte 1, un mot qui commence l'autre (4 lettres au moins) 0,8.
+        static double Same(string w, string v) => w == v ? 1 : Math.Min(w.Length, v.Length) >= 4 && (w.StartsWith(v) || v.StartsWith(w)) ? 0.8 : 0;
+        var shared = y.Sum(v => x.Max(w => Same(w, v))) + x.Sum(w => y.Max(v => Same(w, v)));
+        return 0.9 * shared / (x.Count + y.Count);
+    }
+
+    /// <summary>EV-05 R1 : en dessous, deux noms ne sont pas proposés l'un pour l'autre (réglé sur le dessin de collègue d'Hydréane).</summary>
+    public const double ProposalThreshold = 0.4;
+
+    /// <summary>Un libellé de plus de mots est une note ou une phrase (« À confirmer : reprise de l'historique… ») : rien à proposer.</summary>
+    private const int MaxProposalWords = 5;
+
+    private static readonly HashSet<string> StopWords = new() { "de", "des", "du", "la", "le", "les", "et", "d", "l", "en", "au", "aux", "a", "par", "sur", "pour" };
+
+    private static List<string> Words(string key) => key.Split(' ').Where(w => w.Length > 1 && !StopWords.Contains(w)).ToList();
+
+    /// <summary>Au plus une lettre d'écart sous 8 caractères, deux au-delà (Levenshtein).</summary>
+    private static bool Spelled(string a, string b)
+    {
         var max = Math.Max(a.Length, b.Length) < 8 ? 1 : 2;
         if (Math.Abs(a.Length - b.Length) > max) return false;
         var d = new int[b.Length + 1];
@@ -926,3 +996,6 @@ public sealed class CreationPlan
         return new PlanResult(lines, new(), true, process.Id, s.Id);
     }
 }
+
+/// <summary>Sens de <see cref="CreationPlan.Closeness"/> : renommage (E4, strict) ou proposition (EV-05 R1, dans les deux sens).</summary>
+public enum NearMode { Rename, Proposal }

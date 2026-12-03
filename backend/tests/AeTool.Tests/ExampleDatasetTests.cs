@@ -525,6 +525,25 @@ public static class ExampleDatasetTests
             foreach (var f in new[] { "facturation-cible.drawio", "facturation-cible-v2.drawio", "infra-facturation-2027.drawio" })
                 True(!File.ReadAllText(Path.Combine(dir, f)).Contains("ae.id"), "aucun ae.id dans " + f);
         });
+        Test("EV-05 R1 : le dessin de collègue reçoit les propositions attendues par Haussman (F1 à F12), sans lien d'office", () =>
+        {
+            // note-dessins-collegues-hydreane-haussman, table des formes : vide = aucune proposition attendue.
+            var expected = new Dictionary<string, string>
+            {
+                ["Ondine (à décommissionner)"] = "ONDINE", ["Facturation SaaS"] = "", ["CRM"] = "CRM Usagers", ["Bus + ETL"] = "Bus d'intégration",
+                ["Oracle factu"] = "", ["Paiement CB"] = "Paiement en ligne", ["Recouvrement"] = "RECOUVR", ["Compta"] = "",
+                ["Suivi relances (Excel)"] = "", ["À confirmer : reprise de l'historique sur 3 ans ?"] = "",
+            };
+            DrawioAnalysis a;
+            using (var s = File.OpenRead(Path.Combine(dir, "facturation-cible.drawio"))) a = DrawioImporter.Analyse(s, "facturation-cible.drawio", repo);
+            var shapes = a.Items.Where(i => i.Kind == "objet" && i.Label.Length > 0).ToList();
+            var got = shapes.ToDictionary(i => i.Label, i => i.Suggestions.FirstOrDefault()?.Name ?? "");
+            foreach (var (label, name) in expected) Equal(name, got[label], "proposition pour « " + label + " »");
+            Equal("CAPTA", repo.Objects[shapes.Single(i => i.Label == "Capta").TargetId!].Name, "Capta : même nom, lié d'office");
+            True(shapes.Where(i => i.Suggestions.Count > 0).All(i => i.Proposal == DrawioItem.Drawing && i.Reason == "nom proche"), "une proposition n'est pas un lien");
+            // « Portail » : un synonyme, pas un nom proche ; une mauvaise proposition est admise (table, F4), elle n'est jamais liée.
+            Equal(DrawioItem.Drawing, shapes.Single(i => i.Label == "Portail").Proposal, "Portail reste à relier à la main");
+        });
         Test("jeu Hydréane : le dessin draw.io se rattache au référentiel comme annoncé", () =>
         {
             var path = Path.Combine(dir, "hydreane-facturation-saas.drawio");

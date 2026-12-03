@@ -29,6 +29,13 @@ public sealed class DrawioItem
     /// <summary>Pourquoi cette proposition, en clair.</summary>
     public string Reason { get; set; } = "";
     public List<DrawioCandidate> Candidates { get; set; } = new();
+    /// <summary>
+    /// EV-05 R1 : objets au nom proche, du plus proche au moins proche (trois au plus). Proposés, jamais liés d'office : la
+    /// ligne reste en dessin tant que l'architecte n'a pas pris la proposition.
+    /// </summary>
+    public List<DrawioCandidate> Suggestions { get; set; } = new();
+    /// <summary>EV-05 R4 : l'autre nom (<c>ae.alias</c>) par lequel la forme a été reconnue (« Ondine »).</summary>
+    public string? Alias { get; set; }
     public string? SourceKey { get; set; }
     public string? TargetKey { get; set; }
 }
@@ -54,6 +61,11 @@ public sealed class DrawioDecision
     /// Rien ne se perd en silence : la vue garde une note sous la forme, et le compte rendu la compte.
     /// </summary>
     public bool AlsoOther { get; set; }
+    /// <summary>
+    /// EV-05 R4 (ratifié par le PO le 03/12) : le libellé de la forme devient un autre nom (<c>ae.alias</c>) de l'objet
+    /// relié, pour que le dessin suivant soit rapproché seul. Le journal le note ; il se retire depuis la fiche.
+    /// </summary>
+    public bool KeepAlias { get; set; }
 }
 
 /// <summary>
@@ -103,6 +115,9 @@ public static class DrawioImporter
         var transcoder = new Transcoder(meta);
         var result = new DrawioAnalysis { File = fileName };
         var byName = repo.ActiveObjects.GroupBy(o => Text.Key(o.Name)).ToDictionary(g => g.Key, g => g.ToList());
+        // R4 : un autre nom retenu (ae.alias, décision 010) reconnaît la forme comme son nom.
+        var byAlias = repo.ActiveObjects.SelectMany(o => CreationPlan.Aliases(o).Select(a => (Key: Text.Key(a), Alias: a, Object: o)))
+            .GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.ToList());
 
         foreach (var page in pages)
         {
@@ -146,6 +161,16 @@ public static class DrawioImporter
                 }
                 if (item.Label.Length == 0) { item.Reason = "forme sans libellé"; continue; }
                 var matches = Matches(item.Label, byName);
+                if (matches.Count == 0 && byAlias.TryGetValue(Text.Key(item.Label), out var aliased))
+                {
+                    var known = aliased.Where(x => item.TypeKey is null || x.Object.TypeKey == item.TypeKey).ToList();
+                    if (known.Count == 1)
+                    {
+                        Propose(item, DrawioItem.Link, known[0].Object, "autre nom retenu", meta);
+                        item.Alias = known[0].Alias;
+                        continue;
+                    }
+                }
                 var sameType = item.TypeKey is null ? matches : matches.Where(o => o.TypeKey == item.TypeKey).ToList();
                 if (sameType.Count == 1) { Propose(item, DrawioItem.Link, sameType[0], item.TypeKey is null ? "même nom" : "même nom et même type", meta); continue; }
                 if (sameType.Count == 0 && matches.Count == 1 && item.TypeKey is null) { Propose(item, DrawioItem.Link, matches[0], "même nom", meta); continue; }
@@ -164,6 +189,8 @@ public static class DrawioImporter
             if (decisions is not null)
                 foreach (var item in items.Values)
                     if (decisions.TryGetValue(item.Key, out var d)) Decide(item, d, repo, meta);
+
+            Suggest(items.Values.Where(i => i.Kind == "objet").ToList(), repo);
 
             foreach (var e in links)
             {
@@ -300,6 +327,28 @@ public static class DrawioImporter
         else if (d.Action == DrawioItem.Create) { item.Proposal = DrawioItem.Create; item.TargetId = null; item.TypeKey = d.TypeKey ?? item.TypeKey; }
     }
 
+    /// <summary>
+    /// EV-05 R1 : noms proches, par la seule mesure du Core (<see cref="CreationPlan.Closeness"/>, mode proposition). Une forme
+    /// sans type ne cherche que parmi les types des formes déjà reliées de sa page (un dessin d'applications propose des
+    /// applications : « Paiement CB » → Paiement en ligne, pas l'objet métier Paiement) ; sans forme reliée, parmi tous.
+    /// </summary>
+    private static void Suggest(List<DrawioItem> shapes, Repository repo)
+    {
+        var meta = repo.Metamodel;
+        var pageTypes = shapes.Where(i => i.Proposal == DrawioItem.Link && i.TargetId is not null && repo.Objects.ContainsKey(i.TargetId))
+            .Select(i => repo.Objects[i.TargetId!].TypeKey).ToHashSet();
+        foreach (var item in shapes.Where(i => i.Proposal == DrawioItem.Drawing && i.Candidates.Count == 0 && i.Label.Trim().Length > 0))
+        {
+            var pool = repo.ActiveObjects.Where(o => item.TypeKey is not null ? o.TypeKey == item.TypeKey : pageTypes.Count == 0 || pageTypes.Contains(o.TypeKey));
+            item.Suggestions = pool
+                .Select(o => (o, s: CreationPlan.Aliases(o).Prepend(o.Name).Max(n => CreationPlan.Closeness(n, item.Label, NearMode.Proposal))))
+                .Where(x => x.s >= CreationPlan.ProposalThreshold)
+                .OrderByDescending(x => x.s).ThenBy(x => x.o.Name, Text.Order)
+                .Take(3).Select(x => new DrawioCandidate(x.o.Id, x.o.Name, meta.Type(x.o.TypeKey)?.Label)).ToList();
+            if (item.Suggestions.Count > 0) item.Reason = "nom proche";
+        }
+    }
+
     private static void Propose(DrawioItem item, string action, ArchObject o, string reason, Metamodel meta)
     {
         item.Proposal = action; item.TargetId = o.Id; item.Reason = reason;
@@ -369,6 +418,7 @@ public static class DrawioImporter
         // Un même nom sur plusieurs pages (ou deux fois sur une page) ne crée qu'un objet.
         var created = new Dictionary<(string, string), ArchObject>();
         var halfLinked = new HashSet<string>();   // formes liées qui désignent aussi un autre objet, non relié
+        var aliases = new List<string>();         // R4 : autres noms retenus depuis ce dessin
 
         DrawioDecision Choice(DrawioItem i) =>
             decisions is not null && decisions.TryGetValue(i.Key, out var d) ? d
@@ -389,6 +439,18 @@ public static class DrawioImporter
                 }
                 resolved[item.Key] = o.Id;
                 if (choice.AlsoOther) halfLinked.Add(item.Key);
+                // R4 : le mot du collègue devient un autre nom de l'objet ; le journal dit d'où il vient.
+                var drawnName = item.Label.Replace('\n', ' ').Trim();
+                if (choice.KeepAlias)
+                {
+                    var before = ChangeSet.Capture(o);
+                    if (CreationPlan.AddAlias(o, drawnName, meta))
+                    {
+                        aliases.Add(drawnName);
+                        repo.Log(user, "Autre nom ajouté depuis un dessin", JournalKinds.Object, o.Id, ChangeSet.Between(meta, before, ChangeSet.Capture(o)),
+                            $"« {drawnName} » : autre nom de {o.Name}, ajouté depuis le dessin « {fileName} »");
+                    }
+                }
                 if (!o.ExternalRefs.TryGetValue(refKey, out var known) || known != cellId) { o.ExternalRefs[refKey] = cellId; objects.Updated++; }
                 else objects.Unchanged++;
             }
@@ -486,6 +548,7 @@ public static class DrawioImporter
         var drawn = analysis.Items.Count(i => !resolved.ContainsKey(i.Key));
         if (drawn > 0) report.Notes.Add($"{drawn} forme(s) ou lien(s) gardés comme dessin, sans objet du référentiel.");
         if (objects.Added > 0) report.Notes.Add($"{objects.Added} objet(s) créé(s), proposés à la validation.");
+        if (aliases.Count > 0) report.Notes.Add($"{aliases.Count} autre(s) nom(s) retenu(s) : {string.Join(", ", aliases.Select(a => "« " + a + " »"))}. Le prochain dessin qui les emploie sera rapproché seul ; ils partent vers Archi à l'export et se retirent depuis la fiche de l'objet.");
         if (halfLinked.Count > 0) report.Notes.Add($"{halfLinked.Count} forme(s) ne désignent qu'à moitié : un autre objet qu'elles désignent n'est pas relié (note sous la forme dans la vue).");
         repo.Log(user, "Import draw.io", null, $"{fileName} : {pages.Count} page(s), {objects.Added} objet(s) créé(s), {resolved.Count(kv => byKey[kv.Key].Kind == "objet")} forme(s) rapprochée(s), {relations.Added} relation(s) créée(s)");
         return report;

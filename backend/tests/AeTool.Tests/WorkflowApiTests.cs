@@ -391,6 +391,30 @@ public static class WorkflowApiTests
             Equal((HttpStatusCode)422, refused.StatusCode, "à choisir : refusé");
             Equal(2, rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").GetArrayLength(), "rien d'écrit");
         });
+        Test("API, EV-05 R4 : la fiche montre l'autre nom et sa provenance ; il se retire, et le retrait s'annule", () =>
+        {
+            using var rig = new Rig();
+            var id = rig.NewObject("Mon Espace Eau");
+            var drawing = "<mxfile><diagram id=\"p\" name=\"P\"><mxGraphModel><root><mxCell id=\"0\"/><mxCell id=\"1\" parent=\"0\"/>"
+                + "<mxCell id=\"s\" value=\"Portail\" style=\"rounded=0;\" vertex=\"1\" parent=\"1\"><mxGeometry x=\"0\" y=\"0\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell>"
+                + "</root></mxGraphModel></diagram></mxfile>";
+            var imported = rig.Admin.Post("/api/import/drawio", new { name = "facturation-cible.drawio", content = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(drawing)),
+                decisions = new Dictionary<string, object> { ["p/s"] = new { action = "lier", targetId = id, keepAlias = true } } });
+            Equal(HttpStatusCode.OK, imported.StatusCode, "import");
+            var aliases = rig.Contributor.GetJson($"/api/objects/{id}").GetProperty("aliases");
+            Equal(1, aliases.GetArrayLength(), "un autre nom");
+            Equal("Portail", aliases[0].GetProperty("name").GetString());
+            True(aliases[0].GetProperty("origin").GetString()!.StartsWith("depuis le dessin « facturation-cible.drawio », "), aliases[0].ToString());
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post($"/api/objects/{id}/autres-noms/retrait", new { name = "Portail" }).StatusCode, "lecteur : refusé");
+            var removed = rig.Contributor.Post($"/api/objects/{id}/autres-noms/retrait", new { name = "Portail" });
+            Equal(HttpStatusCode.OK, removed.StatusCode, "retiré");
+            Equal("Autre nom retiré : « Portail ». Les prochains dessins ne le reconnaîtront plus.", Client.Json(removed).GetProperty("message").GetString());
+            Equal(0, rig.Contributor.GetJson($"/api/objects/{id}").GetProperty("aliases").GetArrayLength(), "plus d'autre nom");
+            Equal("Retrait de l'autre nom « Portail »", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "ce que « Annuler » annulerait");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "annulé");
+            Equal("Portail", rig.Contributor.GetJson($"/api/objects/{id}").GetProperty("aliases")[0].GetProperty("name").GetString(), "l'autre nom revient");
+            Equal(HttpStatusCode.Conflict, rig.Contributor.Post($"/api/objects/{id}/autres-noms/retrait", new { name = "Mon Espace" }).StatusCode, "pas un autre nom");
+        });
         Test("API plan, EV-18 E2 : annuler la dernière modification ; son auteur seul, une fois, et pas si quelqu'un a écrit depuis", () =>
         {
             using var rig = new Rig();

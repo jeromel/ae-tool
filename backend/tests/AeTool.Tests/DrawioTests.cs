@@ -297,6 +297,65 @@ public static class DrawioTests
             Equal("dessiné : « Note libre » · désigne aussi un autre objet, non relié", notes[0].Label, "la note cite le mot du collègue (Z3)");
         });
 
+        Test("EV-05 R1 : une seule mesure de proximité, celle du plan de création (condition de Colbert), ouverte dans les deux sens", () =>
+        {
+            // Même paire, même verdict : ce que le plan juge proche, l'analyse du dessin le propose.
+            foreach (var (old, typed) in new[] { ("Gestion des dossiers", "Gestion des dossiers DICT"), ("PORTAIL-LEGACY", "PORTAIL-LEGAC"), ("Facturation", "Facturaton") })
+            {
+                True(CreationPlan.Near(old, typed), $"plan : « {old} » / « {typed} »");
+                True(CreationPlan.Closeness(old, typed, NearMode.Proposal) >= CreationPlan.ProposalThreshold, $"dessin : « {old} » / « {typed} »");
+            }
+            // Le paramètre de Haussman : un dessin abrège. Le renommage reste strict, la proposition s'ouvre.
+            True(!CreationPlan.Near("CRM Usagers", "CRM"), "plan : un nom raccourci ne renomme pas");
+            Equal(1.0, CreationPlan.Closeness("CRM Usagers", "CRM", NearMode.Proposal), "dessin : « CRM » pour « CRM Usagers »");
+            Equal(1.0, CreationPlan.Closeness("ONDINE", "ONDINE v2", NearMode.Proposal), "dessin : « ONDINE v2 »");
+            Equal(0.0, CreationPlan.Closeness("Mon Espace Eau", "Portail", NearMode.Proposal), "un synonyme n'est pas un nom proche");
+            True(CreationPlan.Closeness("Historique", "À confirmer : reprise de l'historique sur 3 ans ?", NearMode.Proposal) < CreationPlan.ProposalThreshold, "une question n'est pas un nom");
+            Equal(0.0, CreationPlan.Closeness("Historique", "reprise de tout l'historique des contrats sur trois ans", NearMode.Proposal), "plus de cinq mots : une phrase");
+            // Dans l'analyse : la forme « PORTAIL-LEGAC » reçoit PORTAIL-LEGACY en proposition, sans lien.
+            var repo = Imported(out _);
+            var a = DrawioImporter.Analyse(S(File(("p1", "Vue", Page("""<mxCell id="n" value="PORTAIL-LEGAC" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="400" width="80" height="40" as="geometry"/></mxCell>""")))), "si.drawio", repo);
+            var n = Item(a, "p1/n");
+            Equal(DrawioItem.Drawing, n.Proposal, "proposé, pas lié");
+            Equal("PORTAIL-LEGACY", n.Suggestions.FirstOrDefault()?.Name, "proposition");
+            Equal("nom proche", n.Reason);
+        });
+
+        Test("EV-05 R4 : un autre nom retenu reconnaît la forme d'office, et le dit", () =>
+        {
+            var repo = Imported(out _);
+            repo.Objects["id-legacy"].Set(CreationPlan.AliasProperty, "Ancien portail;Note libre");
+            var a = DrawioImporter.Analyse(S(File(("p1", "Vue", Page()))), "si.drawio", repo);
+            var c = Item(a, "p1/c");
+            Equal(DrawioItem.Link, c.Proposal); Equal("id-legacy", c.TargetId); Equal("autre nom retenu", c.Reason); Equal("Note libre", c.Alias);
+        });
+
+        Test("EV-05 R4 : « Retenir comme autre nom » écrit ae.alias, le journal dit d'où il vient, le dessin suivant est rapproché seul", () =>
+        {
+            var repo = Imported(out _);
+            var report = DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "facturation-cible.drawio", repo, "claire", new Dictionary<string, DrawioDecision>
+            {
+                ["p1/c"] = new() { Action = DrawioItem.Link, TargetId = "id-legacy", KeepAlias = true },
+                ["p1/a"] = new() { Action = DrawioItem.Link, TargetId = repo.ActiveObjects.Single(o => o.Name == "ITSM-SUITE").Id, KeepAlias = true },
+            });
+            Equal("Note libre", repo.Objects["id-legacy"].Get(CreationPlan.AliasProperty), "autre nom retenu");
+            True(repo.ActiveObjects.Single(o => o.Name == "ITSM-SUITE").Get(CreationPlan.AliasProperty) is null, "le nom lui-même n'est pas un autre nom");
+            var log = repo.Journal.Where(j => j.Action == "Autre nom ajouté depuis un dessin").ToList();
+            Equal(1, log.Count, "une entrée au journal");
+            Equal("« Note libre » : autre nom de PORTAIL-LEGACY, ajouté depuis le dessin « facturation-cible.drawio »", log[0].Detail);
+            True(log[0].Changes?.Any(ch => ch.After?.Contains("Note libre") == true && ch.Field == "Autres noms") == true,
+                "le changement est au journal, sous « Autres noms » : " + string.Join(" | ", log[0].Changes?.Select(ch => ch.Field) ?? []));
+            True(report.Notes.Any(x => x.StartsWith("1 autre(s) nom(s) retenu(s) : « Note libre »")), string.Join(" | ", report.Notes));
+            // Un autre dessin, un autre fichier : la forme « Note libre » est reconnue sans intervention (R4 de la feature).
+            var next = DrawioImporter.Analyse(S(File(("q1", "Autre", Page()))), "autre-dessin.drawio", repo);
+            Equal("id-legacy", Item(next, "q1/c").TargetId, "rapproché seul");
+            Equal("autre nom retenu", Item(next, "q1/c").Reason);
+            // Retenir deux fois ne duplique pas.
+            True(!CreationPlan.AddAlias(repo.Objects["id-legacy"], "note  LIBRE", repo.Metamodel), "déjà retenu, casse et espaces ignorés");
+            True(CreationPlan.RemoveAlias(repo.Objects["id-legacy"], "Note libre", repo.Metamodel), "retiré");
+            True(repo.Objects["id-legacy"].Get(CreationPlan.AliasProperty) is null, "plus d'autre nom : la propriété disparaît");
+        });
+
         Test("EV-05 Z3 : la vue montre le nom de l'objet, le mot du collègue va en infobulle et ne part pas vers Archi", () =>
         {
             var repo = Imported(out _);

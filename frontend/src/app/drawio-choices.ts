@@ -24,6 +24,28 @@ export interface DrawioChoice {
   picked?: { name: string; typeLabel: string } | null;
   /** La forme désigne aussi un autre objet, non relié (« Bus + ETL »). */
   alsoOther?: boolean;
+  /** R4 : retenir le libellé de la forme comme autre nom de l'objet relié. */
+  keepAlias?: boolean;
+}
+
+/** Nom comparé sans casse, accents ni ponctuation (comme Text.Key côté serveur). */
+export function nameKey(s: string | null | undefined): string {
+  return (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/**
+ * R4 (ratifié par le PO le 03/12) : « Retenir comme autre nom » est cochée d'office quand le libellé ressemble à un nom :
+ * pas de parenthèse, pas de « à confirmer », quatre mots au plus, pas de « + ».
+ */
+export function looksLikeName(label: string): boolean {
+  const l = label.replace(/\s+/g, ' ').trim();
+  if (!l || /[()+]/.test(l) || ` ${nameKey(l)} `.includes(' a confirmer ')) return false;
+  return l.split(' ').length <= 4;
+}
+
+/** R4 : la case n'apparaît pas quand le libellé est déjà le nom (ou un autre nom) de l'objet. */
+export function aliasable(label: string, objectName: string | null | undefined): boolean {
+  return nameKey(label).length > 0 && !!objectName && nameKey(label) !== nameKey(objectName);
 }
 
 /** Une ligne qui ne peut pas s'appliquer telle quelle : lien sans objet, création sans type, homonymes non départagés. */
@@ -72,11 +94,13 @@ export function resultsFoot(shown: number, total: number): string {
 }
 
 /** Le bilan sous le tableau (§0.6). */
-export function summary(links: number, byHand: number, creations: number, drawing: number, half: number, open = 0): string {
+export function summary(links: number, byHand: number, creations: number, drawing: number, half: number, open = 0, aliases = 0): string {
   const parts = [`${links} lien${links > 1 ? 's' : ''}${byHand > 0 ? ` dont ${byHand} choisi${byHand > 1 ? 's' : ''} par vous` : ''}`,
     `${creations} création${creations > 1 ? 's' : ''}`, `${drawing} forme${drawing > 1 ? 's' : ''} gardée${drawing > 1 ? 's' : ''} comme dessin`];
   let text = parts.join(', ');
   if (half > 0) text += ` · ${half} forme${half > 1 ? 's' : ''} ne désigne${half > 1 ? 'nt' : ''} qu'à moitié`;
+  // R4 (proposition de Camille ratifiée) : les autres noms retenus sont comptés, ils partent vers Archi à l'export.
+  if (aliases > 0) text += ` · ${aliases} autre${aliases > 1 ? 's' : ''} nom${aliases > 1 ? 's' : ''} retenu${aliases > 1 ? 's' : ''}, parti${aliases > 1 ? 'ront' : 'ra'} vers Archi à l'export`;
   // Z1 : « Importer » reste permis ; ce qui n'est pas décidé reste du dessin, et le bilan le dit (R5 : rien créé sans choix).
   if (open > 0) text += ` · ${open} forme${open > 1 ? 's' : ''} non décidée${open > 1 ? 's' : ''} resteront du dessin`;
   return text;

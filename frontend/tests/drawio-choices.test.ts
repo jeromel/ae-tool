@@ -1,7 +1,7 @@
 // EV-05 R2 (maquette de Camille, note-ecrans-ev05 §0) : la correction à la main dans l'import d'un dessin, hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type DrawioChoice, type DrawioRow, bucket, designatesTwo, incomplete, relinkedByHand, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
+import { type DrawioChoice, type DrawioRow, aliasable, bucket, designatesTwo, looksLikeName, nameKey, incomplete, relinkedByHand, resultsFoot, summary, undecided } from '../src/app/drawio-choices.ts';
 
 const shape = (o: Partial<DrawioRow> = {}): DrawioRow => ({ key: 'p/a', kind: 'objet', label: 'Portail', proposal: 'dessin', candidates: [], ...o });
 const as = (action: DrawioChoice['action'], targetId: string | null = null): DrawioChoice => ({ action, targetId, typeKey: null });
@@ -45,10 +45,22 @@ test('flèche touchée par un lien fait à la main : la ligne dit qu\'elle sera 
   assert.equal(relinkedByHand(arrow, (k) => (k === 'p/b' ? as('lier', 'id-y') : undefined), (k) => proposals[k]), false, 'déjà lié par l\'analyse');
 });
 
+test('R4 : « Retenir comme autre nom » cochée d\'office quand le libellé ressemble à un nom (ratifié par le PO)', () => {
+  for (const l of ['Portail', 'Paiement CB', 'Compta', 'Mon espace web abonnés']) assert.equal(looksLikeName(l), true, l);
+  for (const l of ['Ondine (à décommissionner)', 'Bus + ETL', 'À confirmer : reprise', 'reprise a confirmer', 'un deux trois quatre cinq', '  '])
+    assert.equal(looksLikeName(l), false, l);
+  assert.equal(nameKey('  Mon  Espace-Eau '), 'mon espace eau');
+  assert.equal(aliasable('Portail', 'Mon Espace Eau'), true);
+  assert.equal(aliasable('capta', 'CAPTA'), false, 'déjà le nom : pas de case');
+  assert.equal(aliasable('Portail', null), false, 'pas d\'objet choisi');
+});
+
 test('pied des résultats et bilan', () => {
   assert.equal(resultsFoot(8, 23), '8 premiers résultats sur 23 : précisez la recherche.');
   assert.equal(resultsFoot(3, 3), '');
   assert.equal(summary(9, 7, 0, 12, 1), '9 liens dont 7 choisis par vous, 0 création, 12 formes gardées comme dessin · 1 forme ne désigne qu\'à moitié');
   assert.equal(summary(1, 0, 2, 1, 0), '1 lien, 2 créations, 1 forme gardée comme dessin');
   assert.equal(summary(4, 3, 0, 10, 0, 7), '4 liens dont 3 choisis par vous, 0 création, 10 formes gardées comme dessin · 7 formes non décidées resteront du dessin');
+  assert.equal(summary(2, 2, 0, 0, 0, 0, 2), '2 liens dont 2 choisis par vous, 0 création, 0 forme gardée comme dessin · 2 autres noms retenus, partiront vers Archi à l\'export');
+  assert.equal(summary(1, 1, 0, 0, 0, 0, 1), '1 lien dont 1 choisi par vous, 0 création, 0 forme gardée comme dessin · 1 autre nom retenu, partira vers Archi à l\'export');
 });

@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, Brief } from '../api';
-import { type DrawioChoice, RELINKED_LATER, bucket, incomplete as rowIncomplete, relinkedByHand, summary, undecided } from '../drawio-choices';
+import { type DrawioChoice, RELINKED_LATER, aliasable, bucket, looksLikeName, incomplete as rowIncomplete, relinkedByHand, summary, undecided } from '../drawio-choices';
 import { DrawioLinkSearch } from '../drawio-link-search';
 
 interface Candidate { id: string; name: string; typeLabel: string | null; }
@@ -10,6 +10,10 @@ interface Item {
   concept: string | null; conceptHow: string | null; typeKey: string | null; typeLabel: string | null;
   proposal: Action; targetId: string | null; reason: string; candidates: Candidate[];
   sourceKey: string | null; targetKey: string | null;
+  /** R1 : objets au nom proche, proposés sans lien (le premier s'affiche, « Autre… » ouvre la recherche). */
+  suggestions?: Candidate[];
+  /** R4 : l'autre nom par lequel la forme a été reconnue. */
+  alias?: string | null;
 }
 interface Analysis { file: string; pages: { id: string; name: string; shapes: number; links: number }[]; items: Item[]; anomalies: any[]; }
 type Action = 'lier' | 'créer' | 'dessin';
@@ -82,9 +86,15 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
                           @if (!choice(i).targetId) { <option value="">Choisir…</option> }
                           @for (c of i.candidates; track c.id) { <option [value]="c.id" [selected]="c.id === choice(i).targetId">{{ c.name }}@if (c.typeLabel) { — {{ c.typeLabel }} }</option> }
                         </select>
+                        @if (i.alias && choice(i).targetId === i.targetId) {
+                          <span class="di-alias" [title]="'reconnu par un autre nom : ' + i.alias" [attr.aria-label]="'reconnu par un autre nom : ' + i.alias">↺</span> }
                         @if (i.kind === 'objet') { <button type="button" class="ghost di-other" (click)="openSearch(i)">Autre…</button> }
                       }
                       @if (choice(i).alsoOther) { <div class="di-half">désigne aussi un autre objet : non relié</div> }
+                      @if (canKeepAlias(i)) {
+                        <label class="di-keepname"><input type="checkbox" [checked]="!!choice(i).keepAlias" (change)="setKeepAlias(i, $any($event.target).checked)" />
+                          Retenir « {{ i.label }} » comme autre nom de {{ targetName(i) }}</label>
+                      }
                     }
                     @case ('créer') {
                       <select (change)="setType(i, $any($event.target).value)" aria-label="Type à créer">
@@ -93,7 +103,11 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
                       </select>
                     }
                     @default {
-                      @if (i.kind === 'objet' && i.label) {
+                      @if (i.kind === 'objet' && i.suggestions?.length) {
+                        <span class="di-sugg">proposé : <b>{{ i.suggestions![0].name }}</b> <span>{{ i.suggestions![0].typeLabel }}</span></span>
+                        <button type="button" class="di-take" (click)="take(i)" [attr.aria-label]="'Prendre ' + i.suggestions![0].name + ' pour « ' + i.label + ' »'">Prendre</button>
+                        <button type="button" class="ghost di-other" (click)="openSearch(i)">Autre…</button>
+                      } @else if (i.kind === 'objet' && i.label) {
                         <button type="button" class="ghost" (click)="openSearch(i)">Relier à un objet…</button>
                       } @else { <span class="muted small">{{ i.kind === 'relation' ? 'reste un trait du dessin' : '—' }}</span> }
                     }
@@ -141,6 +155,12 @@ type Filter = 'tout' | 'decider' | 'lier' | 'créer' | 'dessin';
     .di-mine { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .di-other { margin-left: 6px; }
     select.di-open { color: var(--muted); }
+    .di-sugg { color: var(--muted); }
+    .di-sugg b { font-weight: 600; }
+    .di-sugg span { font-size: 12px; margin-left: 4px; }
+    .di-take { margin-left: 8px; }
+    .di-alias { margin-left: 6px; color: var(--muted); cursor: help; }
+    .di-keepname { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
     .di-half { margin-top: 4px; font-size: 12.5px; color: var(--warn, #a15c00); font-weight: 600; }
     tr.sub td { background: var(--surface); }
     .di-foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 16px #14262d1f; display: flex; align-items: center; gap: 16px;
@@ -221,7 +241,7 @@ export class DrawioImportPage {
     if (this.choice(i).picked) return '';
     const items = this.analysis()?.items ?? [];
     if (relinkedByHand(i, (k) => this.choices()[k], (k) => items.find((x) => x.key === k)?.proposal)) return RELINKED_LATER;
-    if (i.kind === 'objet' && i.proposal === 'dessin' && !i.candidates.length) return '';
+    if (i.kind === 'objet' && i.proposal === 'dessin' && !i.candidates.length && !i.suggestions?.length) return '';
     return i.reason;
   }
 
@@ -233,7 +253,8 @@ export class DrawioImportPage {
     const half = links.filter((x) => x.c.alsoOther).length;
     const open = items.filter((i) => this.isUndecided(i)).length;
     const drawing = decided.filter((x) => x.c.action === 'dessin' && !this.isUndecided(x.i)).length;
-    return summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, drawing, half, open);
+    const aliases = items.filter((i) => this.canKeepAlias(i) && !this.incomplete(i) && !!this.choice(i).keepAlias).length;
+    return summary(links.length, byHand, decided.filter((x) => x.c.action === 'créer').length, drawing, half, open, aliases);
   });
 
   /** « Lier » n'est jamais grisé pour une forme : choisi sans objet, il ouvre la recherche (§0.2). */
@@ -263,8 +284,33 @@ export class DrawioImportPage {
   pick(i: Item, o: Brief, alsoOther: boolean): void {
     const known = i.candidates.some((c) => c.id === o.id);
     this.choices.update((all) => ({ ...all, [i.key]: { action: 'lier', targetId: o.id, typeKey: this.choice(i).typeKey,
-      picked: known ? null : { name: o.name, typeLabel: o.typeLabel }, alsoOther } }));
+      picked: known ? null : { name: o.name, typeLabel: o.typeLabel }, alsoOther, keepAlias: looksLikeName(i.label) } }));
     this.closeSearch(i);
+  }
+
+  /** R1 : « Prendre » la proposition au nom proche ; c'est un choix, la ligne passe à « Lier ». */
+  take(i: Item): void {
+    const s = i.suggestions![0];
+    this.choices.update((all) => ({ ...all, [i.key]: { action: 'lier', targetId: s.id, typeKey: this.choice(i).typeKey,
+      picked: { name: s.name, typeLabel: s.typeLabel ?? '' }, alsoOther: false, keepAlias: looksLikeName(i.label) } }));
+    setTimeout(() => ((this.host.nativeElement as HTMLElement).querySelector(`tr[data-key="${CSS.escape(i.key)}"] .di-act`) as HTMLElement | null)?.focus());
+  }
+
+  /** Nom de l'objet choisi pour la ligne (choisi par vous, ou candidat de l'analyse). */
+  targetName(i: Item): string | null {
+    const c = this.choice(i);
+    if (!c.targetId) return null;
+    return c.picked?.name ?? i.candidates.find((x) => x.id === c.targetId)?.name ?? i.suggestions?.find((x) => x.id === c.targetId)?.name ?? null;
+  }
+
+  /** R4 : la case se montre pour un lien fait par l'architecte, quand le libellé n'est pas déjà le nom de l'objet. */
+  canKeepAlias(i: Item): boolean {
+    const c = this.choice(i);
+    return i.kind === 'objet' && c.action === 'lier' && !!c.targetId && !(i.proposal === 'lier' && c.targetId === i.targetId) && aliasable(i.label, this.targetName(i));
+  }
+
+  setKeepAlias(i: Item, on: boolean): void {
+    this.choices.update((all) => ({ ...all, [i.key]: { ...this.choice(i), keepAlias: on } }));
   }
 
   /** Z1 : la liste dit « À décider » tant que rien n'est choisi pour une forme laissée en dessin. */
@@ -321,7 +367,8 @@ export class DrawioImportPage {
     for (const i of a.items) {
       const c = this.choice(i);
       decisions[i.key] = this.incomplete(i) ? { action: 'dessin', targetId: null, typeKey: null }
-        : { action: c.action, targetId: c.targetId, typeKey: c.typeKey, alsoOther: c.action === 'lier' && !!c.alsoOther };
+        : { action: c.action, targetId: c.targetId, typeKey: c.typeKey, alsoOther: c.action === 'lier' && !!c.alsoOther,
+          keepAlias: this.canKeepAlias(i) && !!c.keepAlias };
     }
     try {
       this.report.set(await this.api.post('/import/drawio', { name: this.fileName, content: this.content, decisions }));
