@@ -6,6 +6,7 @@ import { Api, SOURCE_LABELS } from '../api';
 import { DiagramNode, DiagramView, FlowPick } from '../diagram-view';
 import { NoteGauge } from '../note-gauge';
 import { Session } from '../session';
+import { scoreAction } from '../notation';
 import { NavState } from '../nav';
 import { readPref, readText, writePref, writeText } from '../prefs';
 
@@ -222,7 +223,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
           <div class="pane-foot">
             <a class="btn" [routerLink]="['/objets', o.brief.id]">Ouvrir la fiche</a>
             <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: o.brief.id }">Analyser l'impact</a>
-            @if (o.hasAssessment) { <a class="btn ghost" [routerLink]="['/portefeuille', o.brief.id]">{{ session.can('contributeur') ? 'Noter' : 'Voir la notation' }}</a> }
+            @if (scoreLabel(o); as label) { <a class="btn ghost" [routerLink]="['/portefeuille', o.brief.id]">{{ label }}</a> }
           </div>
         </aside>
       }
@@ -294,6 +295,7 @@ export class ViewsPage implements OnDestroy {
   private display = viewChild<ElementRef<HTMLDetailsElement>>('display');
   plan = viewChild<DiagramView>('plan');
   session = inject(Session);
+  scoreLabel(o: { scorable?: boolean; hasAssessment: boolean }): string | null { return scoreAction(!!o.scorable, o.hasAssessment, this.session.can('contributeur')); }
   private nav = inject(NavState);
   editing = signal(false);
   loading = signal(false);

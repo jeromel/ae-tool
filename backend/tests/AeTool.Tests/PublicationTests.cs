@@ -100,8 +100,11 @@ public static class PublicationTests
         Test("AeTool.Api.csproj : l'exe portable n'incorpore que l'interface et Hydréane, aucune donnée ; la marque n'existe que sous ModePortable", () =>
         {
             var doc = System.Xml.Linq.XDocument.Load(Path.Combine(root, "backend", "src", "AeTool.Api", "AeTool.Api.csproj"));
-            Equal("../../../exemples/hydreane/hydreane-referentiel.xml,wwwroot/**",
+            Equal("../../../exemples/hydreane/hydreane-referentiel-urbanisation.xlsx,../../../exemples/hydreane/hydreane-referentiel.xml,wwwroot/**",
                 string.Join(",", doc.Descendants("EmbeddedResource").Select(e => (string?)e.Attribute("Include")).Order(StringComparer.Ordinal)), "ressources incorporées");
+            // Chaque étape de « Charger l'exemple » a sa ressource incorporée sous le même nom (régression du 03/12).
+            var logical = doc.Descendants("EmbeddedResource").Select(e => (string?)e.Attribute("LogicalName")).ToHashSet();
+            Equal("", string.Join(", ", AeTool.Api.ExampleDataset.Steps.Select(x => x.Resource).Where(r => !logical.Contains(r))), "étapes sans ressource");
             True(doc.Descendants("EmbeddedResource").All(e => ((string?)e.Parent!.Attribute("Condition"))?.Contains("'$(ModePortable)' == 'true'") == true), "seulement sous la marque");
             True(doc.Descendants("AssemblyMetadata").All(e => ((string?)e.Parent!.Attribute("Condition"))?.Contains("'$(ModePortable)' == 'true'") == true), "marque seulement sous ModePortable");
         });

@@ -1,4 +1,6 @@
 using System.Reflection;
+using AeTool.Connectors;
+using AeTool.Core;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
 
@@ -57,10 +59,26 @@ public sealed class EmbeddedWebRoot : IFileProvider
     }
 }
 
-/// <summary>EV-19, point 7 : Hydréane, incorporé à l'exe portable, se charge à la demande dans un référentiel vide.</summary>
+/// <summary>
+/// EV-19, point 7 : Hydréane, incorporé à l'exe portable, se charge à la demande dans un référentiel vide. Le jeu entier,
+/// comme le README le fait charger à la main (régression du 03/12, décision de Haussman) : le modèle Archi, puis le
+/// classeur d'urbanisation, qui note 38 applications. Sans lui, aucune application n'était notée, et l'exe semblait ne
+/// plus savoir noter. Les dessins s'importent à la main, par principe.
+/// </summary>
 public static class ExampleDataset
 {
     public const string Resource = "exemples/hydreane-referentiel.xml";
+    public const string Urbanisation = "exemples/hydreane-referentiel-urbanisation.xlsx";
+
+    /// <summary>Les étapes, dans l'ordre du README : ressource, import, raison de la sauvegarde.</summary>
+    public static readonly (string Resource, Func<Stream, Repository, string, ImportReport> Import, string Backup)[] Steps =
+    {
+        (Resource, (s, repo, user) => ArchimateExchange.Import(s, repo, user), BackupReasons.ArchiImport),
+        (Urbanisation, (s, repo, user) => UrbaImporter.Import(s, repo, user), BackupReasons.UrbaImport),
+    };
 
     public static Stream? Open(Assembly assembly) => assembly.GetManifestResourceStream(Resource);
+
+    /// <summary>Toutes les ressources du jeu sont incorporées (l'exe portable) ; ailleurs, l'exemple n'existe pas.</summary>
+    public static bool Available(Assembly assembly) => Steps.All(x => assembly.GetManifestResourceInfo(x.Resource) is not null);
 }

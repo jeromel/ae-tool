@@ -41,7 +41,8 @@ un serveur.
    enregistré est déjà sur le disque.
 5. Premier lancement : créer le compte administrateur avec le code d'installation, affiché dans la console et écrit
    dans `donnees\code-installation.txt`. Le référentiel est vide : « Charger l'exemple Hydréane », sur l'accueil,
-   charge le jeu d'exemple fictif (seulement dans un référentiel vide) ; sinon, importer un modèle Archi.
+   charge le jeu d'exemple fictif, modèle et classeur d'urbanisation (38 applications notées), seulement dans un
+   référentiel vide ; sinon, importer un modèle Archi.
 
 - **Port** : 5080 par défaut. S'il est pris, la console le dit et attend Entrée. Pour un autre port, un fichier
   `ae-tool.json` à côté de l'exe : `{ "port": 5081 }`, entre 1024 et 65535. C'est la seule clé admise : toute autre

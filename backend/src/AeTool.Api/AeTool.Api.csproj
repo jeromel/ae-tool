@@ -24,6 +24,7 @@
     <EmbeddedResource Include="wwwroot/**" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Point 7 : Hydréane, chargé à la demande (« Charger l'exemple »), jamais au démarrage. -->
     <EmbeddedResource Include="../../../exemples/hydreane/hydreane-referentiel.xml" LogicalName="exemples/hydreane-referentiel.xml" />
+    <EmbeddedResource Include="../../../exemples/hydreane/hydreane-referentiel-urbanisation.xlsx" LogicalName="exemples/hydreane-referentiel-urbanisation.xlsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AeTool.Core/AeTool.Core.csproj" />

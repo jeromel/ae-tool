@@ -27,6 +27,7 @@ const ENTRIES: Entry[] = [
   { label: 'Où en sont mes saisies ?', where: 'Mes saisies', to: '/mes-saisies', profiles: ['contributeur'], role: 'contributeur', mine: true },
   { label: 'Corriger une fiche', where: 'Tous les objets', to: '/referentiel', profiles: ['contributeur'], role: 'contributeur' },
   { label: 'Que maintenir, moderniser, tolérer ou éliminer ?', where: 'Portefeuille', to: '/portefeuille', profiles: ['direction', 'architecte'] },
+  { label: 'Quelles applications ne sont pas encore notées ?', where: 'Portefeuille', to: '/portefeuille', question: 'non-notees', profiles: ['architecte'] },
   { label: 'Quelles capacités n\'ont aucune application ?', where: 'Capacités', to: '/capacites', question: 'non-couvertes', profiles: ['direction', 'metier', 'architecte'] },
   { label: 'Où y a-t-il des doublons applicatifs possibles ?', where: 'Capacités', to: '/capacites', question: 'doublons', profiles: ['direction', 'architecte'] },
   { label: 'Que touche mon projet, et avec quels autres est-il en adhérence ?', where: 'Projets', to: '/projets', profiles: ['projet', 'architecte', 'direction'] },

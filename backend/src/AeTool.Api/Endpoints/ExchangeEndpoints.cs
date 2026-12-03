@@ -59,16 +59,22 @@ public static class ExchangeEndpoints
         // seulement (il ne se mêle jamais à de vraies données). Ailleurs, la ressource n'existe pas : « available » est faux.
         api.MapGet("/import/exemple", (Workspace ws) =>
         {
-            using var s = ExampleDataset.Open(typeof(ExampleDataset).Assembly);
-            return Results.Ok(new { available = s is not null, empty = ws.Read((repo, _) => !repo.ActiveObjects.Any()) });
+            return Results.Ok(new { available = ExampleDataset.Available(typeof(ExampleDataset).Assembly), empty = ws.Read((repo, _) => !repo.ActiveObjects.Any()) });
         });
         api.MapPost("/import/exemple", (Workspace ws, HttpRequest req) =>
         {
-            using var s = ExampleDataset.Open(typeof(ExampleDataset).Assembly);
-            if (s is null) return Results.NotFound(new { error = "L'exemple n'est livré qu'avec l'exe portable." });
+            var assembly = typeof(ExampleDataset).Assembly;
+            if (!ExampleDataset.Available(assembly)) return Results.NotFound(new { error = "L'exemple n'est livré qu'avec l'exe portable." });
             if (ws.Read((repo, _) => repo.ActiveObjects.Any()))
                 return Results.Conflict(new { error = "Le référentiel n'est pas vide : l'exemple ne se charge que dans un référentiel vide." });
-            return Results.Ok(ws.Import(repo => ArchimateExchange.Import(s, repo, User(req)), BackupReasons.ArchiImport));
+            // Un compte rendu par fichier, comme deux imports faits à la main.
+            var reports = new List<ImportReport>();
+            foreach (var step in ExampleDataset.Steps)
+            {
+                using var s = assembly.GetManifestResourceStream(step.Resource)!;
+                reports.Add(ws.Import(repo => step.Import(s, repo, User(req)), step.Backup));
+            }
+            return Results.Ok(reports);
         });
 
         api.MapPost("/import/urba", async (Workspace ws, HttpRequest req) =>

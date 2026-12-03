@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using AeTool.Api;
+using AeTool.Connectors;
+using AeTool.Core;
 using Microsoft.AspNetCore.Builder;
 using static AeTool.Tests.Harness;
 
@@ -87,6 +89,57 @@ public static class ApiTests
             Equal(true, x.GetProperty("empty").GetBoolean(), "référentiel vide");
             Equal(HttpStatusCode.NotFound, server.Client.PostAsync("/api/import/exemple", new StringContent("{}")).GetAwaiter().GetResult().StatusCode, "rien à charger");
             Equal(AeTool.Api.Auth.Roles.Administrator, AeTool.Api.Auth.AccessRules.MinimumRole("POST", "/api/import/exemple"), "administrateur");
+        });
+
+        // Régression du 03/12 (PO) : une application jamais notée n'avait aucune porte vers sa notation. La fiche dit qu'elle se
+        // note, le portefeuille la liste parmi les non notées, et la noter la fait passer dans les notées.
+        Test("régression du 03/12 : une application jamais notée se note depuis sa fiche et le portefeuille la montre", () =>
+        {
+            var dir = ExampleDatasetTests.Locate();
+            if (dir is null) return;
+            using var server = new Server();
+            var xml = new StringContent(File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml")));
+            Equal(HttpStatusCode.OK, server.Client.PostAsync("/api/import/archimate", xml).GetAwaiter().GetResult().StatusCode, "import du modèle seul");
+            var crm = server.GetJson("/api/objects?limit=5000").GetProperty("items").EnumerateArray().Single(o => o.GetProperty("name").GetString() == "CRM Usagers").GetProperty("id").GetString()!;
+            var card = server.GetJson($"/api/objects/{crm}");
+            Equal("True False", $"{card.GetProperty("scorable").GetBoolean()} {card.GetProperty("hasAssessment").GetBoolean()}", "CRM Usagers : notable, pas encore notée");
+            var capability = server.GetJson("/api/objects?limit=5000").GetProperty("items").EnumerateArray().First(o => o.GetProperty("typeKey").GetString() == "capacite").GetProperty("id").GetString()!;
+            Equal(false, server.GetJson($"/api/objects/{capability}").GetProperty("scorable").GetBoolean(), "une capacité ne se note pas");
+            var portfolio = server.GetJson("/api/portfolio");
+            Equal(0, portfolio.GetProperty("rows").GetArrayLength(), "aucune notation");
+            True(portfolio.GetProperty("unrated").EnumerateArray().Any(u => u.GetProperty("id").GetString() == crm), "CRM Usagers parmi les non notées");
+            // Noter depuis une notation vierge, comme le fait l'écran.
+            var blank = System.Text.Json.Nodes.JsonNode.Parse(server.GetJson($"/api/portfolio/{crm}").GetProperty("assessment").GetRawText())!;
+            blank["cm"] = 3;
+            var put = server.Client.PutAsync($"/api/portfolio/{crm}", new StringContent(blank.ToJsonString(), System.Text.Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+            Equal(HttpStatusCode.OK, put.StatusCode, "première notation enregistrée");
+            Equal(true, server.GetJson($"/api/objects/{crm}").GetProperty("hasAssessment").GetBoolean(), "notée");
+            True(server.GetJson("/api/portfolio").GetProperty("unrated").EnumerateArray().All(u => u.GetProperty("id").GetString() != crm), "sortie des non notées");
+        });
+
+        // Régression du 03/12 : l'exemple de l'exe chargeait le modèle seul, aucune application n'était notée. Il charge le jeu
+        // comme le README le fait faire à la main, et le compare : même nombre de notations (38).
+        Test("EV-19 : l'exemple de l'exe charge le jeu entier, comme le README ; 38 applications notées, autant qu'à la main", () =>
+        {
+            var dir = ExampleDatasetTests.Locate();
+            if (dir is null) return;
+            var files = new Dictionary<string, string>
+            {
+                [AeTool.Api.ExampleDataset.Resource] = "hydreane-referentiel.xml",
+                [AeTool.Api.ExampleDataset.Urbanisation] = "hydreane-referentiel-urbanisation.xlsx",
+            };
+            var exe = new Repository();
+            foreach (var step in AeTool.Api.ExampleDataset.Steps)
+            {
+                using var s = File.OpenRead(Path.Combine(dir, files[step.Resource]));
+                Equal(0, step.Import(s, exe, "test").Anomalies.Count(a => a.Severity == "erreur"), "sans erreur : " + step.Resource);
+            }
+            var byHand = new Repository();
+            using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, byHand);
+            using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel-urbanisation.xlsx"))) UrbaImporter.Import(s, byHand);
+            Equal(38, exe.Assessments.Count, "notations de l'exemple de l'exe");
+            Equal(byHand.Assessments.Count, exe.Assessments.Count, "autant que le chargement à la main");
+            Equal(byHand.ActiveObjects.Count(), exe.ActiveObjects.Count(), "mêmes objets");
         });
 
         Test("EV-19 : le fournisseur incorporé sert index.html et les fichiers de wwwroot, et rien d'autre", () =>

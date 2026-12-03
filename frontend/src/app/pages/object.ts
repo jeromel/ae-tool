@@ -10,6 +10,7 @@ import { ObjectValidation } from '../object-validation';
 import { HistoryRefresh, ObjectHistory } from '../object-history';
 import { cardProperties } from '../object-card';
 import { decisionTone } from '../decision-tone';
+import { NOT_YET, scoreAction } from '../notation';
 import { NotFoundPage } from './not-found';
 
 /**
@@ -46,7 +47,7 @@ import { NotFoundPage } from './not-found';
         @if (isProcess(d.brief.typeKey)) { <a class="btn ghost" [routerLink]="['/processus', d.brief.id]">Voir les étapes</a> }
         @if (d.chain) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: d.chain }">Voir la chaîne</a> }
         @if (d.onChains) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ objet: d.brief.id }">Voir sur les chaînes</a> }
-        @if (d.hasAssessment) { <a class="btn ghost" [routerLink]="['/portefeuille', d.brief.id]">{{ canEdit() ? 'Noter' : 'Voir la notation' }}</a> }
+        @if (score(d); as label) { <a class="btn ghost" [routerLink]="['/portefeuille', d.brief.id]">{{ label }}</a> }
         @if (canEdit() && !editing() && !confirmArchive() && d.object.source !== 'archi') {
           <button type="button" class="ghost right" (click)="confirmArchive.set(true)">Archiver</button>
         }
@@ -80,6 +81,9 @@ import { NotFoundPage } from './not-found';
               <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
             }
             @if (d.decision) { <dt>Décision</dt><dd><span [class]="tone(d.decision)">{{ d.decision }}</span></dd> }
+            @else if (d.scorable) {
+              <dt>Décision</dt><dd><i class="muted">{{ notYet }}</i>@if (canEdit()) { · <a [routerLink]="['/portefeuille', d.brief.id]">Noter</a> }</dd>
+            }
             @if (d.aliases?.length) {
               <dt>Autres noms</dt>
               <dd class="aliases">
@@ -190,6 +194,8 @@ export class ObjectPage {
   notice = signal('');
   // Droit serveur : AccessRules.cs, écriture sous /api/objects → contributeur.
   canEdit = computed(() => this.session.can('contributeur') && !this.d()?.object.archived);
+  notYet = NOT_YET;
+  score(d: { scorable?: boolean; hasAssessment: boolean }): string | null { return scoreAction(!!d.scorable, d.hasAssessment, this.canEdit()); }
   // EV-05 R4 : les autres noms (ae.alias) ont leur ligne, avec leur provenance ; pas en propriété brute.
   props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias'), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
   sources = SOURCE_LABELS;

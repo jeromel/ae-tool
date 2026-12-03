@@ -29,6 +29,9 @@ public static class PortfolioEndpoints
                     Result = ScoringEngine.Evaluate(repo.Metamodel.Scoring, a, an.IsRetired(o)),
                 };
             }).OrderBy(r => r.UrbaId),
+            // Les applications pas encore notées : le Portefeuille montre aussi le travail qui reste (revue de Camille, 03/12).
+            Unrated = repo.ActiveObjects.Where(o => Notation.IsScorable(repo, o) && !repo.Assessments.ContainsKey(o.Id))
+                .Select(o => new { o.Id, o.Name, InArchi = o.Source == "archi" }).OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase),
         }));
 
         api.MapGet("/portfolio/{id}", (Workspace ws, string id) => ws.Read((repo, an) =>

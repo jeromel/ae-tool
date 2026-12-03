@@ -69,6 +69,9 @@ public static class ObjectEndpoints
                 Projects = repo.Impacts.Where(i => i.ObjectId == id && repo.Objects.ContainsKey(i.ProjectId))
                     .Select(i => new { i.ProjectId, ProjectName = repo.Objects[i.ProjectId].Name, i.Nature, i.Origin }),
                 HasAssessment = repo.Assessments.ContainsKey(id),
+                // Régression du 03/12 : une application se note même sans notation importée ; « Noter » suit le rôle, pas
+                // l'existence d'une note (maquette carte objet §6, revue de Camille).
+                Scorable = Notation.IsScorable(repo, o),
                 // Actions de la fiche selon le type (inventaire des liens de Camille, F4, règle de sens de Haussman) : calculées
                 // ici, pour qu'aucun bouton ne mène à un écran vide.
                 // Concept ArchiMate du type, en infobulle (N6 : « Serveur » à l'écran, « Node » pour qui connaît ArchiMate).

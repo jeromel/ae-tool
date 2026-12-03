@@ -2,6 +2,8 @@ import { Sym } from '../sym';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api } from '../api';
+import { Session } from '../session';
+import { NOT_YET, unratedLine } from '../notation';
 import { NoteGauge } from '../note-gauge';
 import { decisionTone } from '../decision-tone';
 import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-table';
@@ -24,6 +26,8 @@ import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-
     .decision .why { color: var(--muted); font-size: 12px; white-space: normal; max-width: 240px; }
     .computed { font-style: italic; }
     .summary { margin: 0 0 14px; }
+    .unrated { columns: 3 220px; margin: 0; padding-left: 18px; }
+    .unrated li { break-inside: avoid; margin: 2px 0; }
     .filter-line { display: none; }
     @media print { .filter-line { display: block; } }
   `,
@@ -39,6 +43,7 @@ import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-
         · <b>{{ keyPerson() }}</b> {{ keyPerson() > 1 ? 'dépendent' : 'dépend' }} d'une personne clé
         · <b>{{ incomplete() }}</b> {{ incomplete() > 1 ? 'notations incomplètes' : 'notation incomplète' }}
         · <b>{{ toInstruct() }}</b> « À instruire »
+        @if (unrated().length) { · <a href="#non-notees" (click)="toUnrated($event)">{{ unratedText() }}</a> }
       </p>
     }
 
@@ -49,8 +54,7 @@ import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-
 
     @if (loaded() && rows().length === 0) {
       <div class="card">
-        <p>Aucune application n'est encore notée. La notation se fait sur la page de chaque application.</p>
-        <a routerLink="/applications">Voir les applications</a>
+        <p>Aucune application n'est encore notée. Choisissez-en une dans la liste ci-dessous, ou depuis sa fiche (« Noter »).</p>
       </div>
     } @else if (tab() === 'quadrant') {
       <div class="quadrant">
@@ -129,9 +133,32 @@ import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-
         }
       </div>
     }
+
+    <!-- Régression du 03/12 (revue de Camille) : les applications pas encore notées, en fin de liste, avec leur porte. -->
+    @if (loaded() && unrated().length) {
+      <div class="card" id="non-notees">
+        <h2>Pas encore notées <span class="muted">({{ unrated().length }})</span></h2>
+        <ul class="unrated">
+          @for (u of unrated(); track u.id) {
+            <li><a [routerLink]="['/objets', u.id]">{{ u.name }}</a> <i class="muted small">{{ notYet }}</i>
+              @if (session.can('contributeur')) { · <a [routerLink]="['/portefeuille', u.id]">Noter</a> }</li>
+          }
+        </ul>
+      </div>
+    }
   `,
 })
 export class PortfolioPage {
+  session = inject(Session);
+  unrated = signal<{ id: string; name: string }[]>([]);
+  unratedText = computed(() => unratedLine(this.unrated().length));
+  notYet = NOT_YET;
+
+  toUnrated(e?: Event): void {
+    e?.preventDefault();
+    setTimeout(() => document.getElementById('non-notees')?.scrollIntoView({ block: 'start' }));
+  }
+
   private api = inject(Api);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -184,6 +211,8 @@ export class PortfolioPage {
   constructor() {
     this.api.get('/portfolio').then((d) => {
       this.rows.set(d.rows);
+      this.unrated.set(d.unrated ?? []);
+      if (this.route.snapshot.queryParamMap.get('question') === 'non-notees') this.toUnrated();
       this.grid.set(d.grid);
       this.loaded.set(true);
     });
