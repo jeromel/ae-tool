@@ -75,7 +75,8 @@
 ## Complément du 03/12/2026 (EV-20, A8 à A11 : internet ou sur site, accès privé) : proposé, à ratifier par le PO
 
 8. **Internet ou sur site (A8)** : c'est la propriété `exposition` du point 1, sans propriété nouvelle. Ses valeurs
-   deviennent **internet**, **réseau interne (sur site)** (l'ancien « intranet », repris tel quel) et **partenaires**.
+   deviennent **internet**, **réseau interne (sur site)** (l'ancien « intranet », repris tel quel) et **réseau partenaire**. L'exposition dit
+   d'où l'adresse est joignable, « Pour » (point 7) dit qui l'utilise : « partenaires » y reste une valeur distincte.
 9. **Accès privé (A9)** : deux propriétés du point d'accès, des données du métamodèle (pas de code).
    - `acces-prive` : une liste, **publié**, **à publier** ou **non concerné**. Elle n'a de sens que si l'exposition
      n'est pas « internet ».
