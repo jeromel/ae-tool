@@ -85,6 +85,31 @@ public static class StorageTests
             Equal(5200, d.Store().Load().Journal.Count, "entrées relues");
         });
 
+        Test("écriture annulable (collages, vue en couloirs) : une commande qui modifie puis échoue est rembobinée ; mémoire, fichier et Défaire comme avant", () =>
+        {
+            using var d = new Dir();
+            var ws = d.Workspace(new Clock());
+            AddObject(ws, "o1", "A");
+            var file = File.ReadAllBytes(d.Repository);
+            string State(Repository r) => string.Join("|", r.Objects.Values.OrderBy(o => o.Id).Select(o => $"{o.Id}:{o.Name}:{o.Archived}"));
+            var memory = ws.Read((r, _) => State(r));
+            try
+            {
+                ws.WriteUndoable<int>(repo =>
+                {
+                    repo.Objects["o1"].Name = "A renommé";
+                    repo.Objects["o2"] = new ArchObject { Id = "o2", TypeKey = "application", Name = "B" };
+                    throw new CreationPlan.PasteRefusedException("« B » refusé : essai. Rien n'a été collé.");
+                }, _ => true, "ann", _ => "essai", _ => null);
+                True(false, "l'exception doit sortir");
+            }
+            catch (CreationPlan.PasteRefusedException) { }
+            Equal(memory, ws.Read((r, _) => State(r)), "mémoire comme avant");
+            True(file.SequenceEqual(File.ReadAllBytes(d.Repository)), "fichier comme avant");
+            Equal(memory, d.Workspace(new Clock()).Read((r, _) => State(r)), "relu du disque : comme avant");
+            Equal(null, ws.Undoable("ann"), "« Défaire » n'est pas armé");
+        });
+
         Test("aucune perte si l'application s'arrête entre deux écritures : l'entrée ajoutée seule est là au redémarrage", () =>
         {
             using var d = new Dir();
