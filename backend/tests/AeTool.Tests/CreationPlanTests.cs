@@ -106,6 +106,20 @@ public static class CreationPlanTests
             Equal(again.Problems.Single(), pasted.Problems.Single(), "même message au collage");
         });
 
+        Test("garde de Haussman : une étape partagée (deux parents, venue d'Archi) dit dans quels processus de tête elle sert ; une étape seule n'en dit qu'un", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p = plan.PasteList(new PlanInput { NewProcessName = "P" }, "# Réception\nA\nB", apply: true).Plan.ProcessId!;
+            var q = plan.Apply(new PlanInput { NewProcessName = "Q", Step = new PlanStepInput { Name = "E" } }).ProcessId!;
+            var a = repo.Objects.Values.Single(o => o.Name == "A").Id;
+            var composition = repo.ActiveRelationships.First(r => r.TargetId == a && repo.Metamodel.RelType(r.TypeKey)!.Roles.Contains(Roles.Decomposition));
+            repo.Relationships["comp-q"] = new Relationship { Id = "comp-q", TypeKey = composition.TypeKey, SourceId = q, TargetId = a };
+            var steps = Leaves(repo, p);
+            Equal("P,Q", string.Join(",", steps.Single(s => s.Id == a).InProcesses.Select(i => i.Name)), "A : par sa phase dans P, et directement dans Q");
+            Equal("P", string.Join(",", steps.Single(s => s.Name == "B").InProcesses.Select(i => i.Name)), "B ne sert qu'à P");
+        });
+
         Test("M9, seconde partie : une étape collée est toujours neuve ; une étape de ce nom ou de cet autre nom ailleurs est dite, jamais celle du processus même", () =>
         {
             var repo = new Repository();

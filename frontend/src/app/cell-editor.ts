@@ -3,6 +3,7 @@ import { Api, ApiError } from './api';
 import type { LaneColumn } from './lanes-reading';
 import {
   CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, type InsertResult, insertTitle, pastedList, renameMark, ruptureSides, renameQuestion, renamings, stateMark,
+  sharedNote,
 } from './step-form';
 import { clipboardText } from './paste-reading';
 
@@ -30,6 +31,7 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
   host: { class: 'ce no-print', role: 'dialog', '[attr.aria-label]': 'heading()' },
   template: `
     <p class="ce-head">{{ heading() }}</p>
+    @if (shared(); as s) { <p class="ce-shared" role="note">{{ s }}</p> }
     @if (info().multi) {
       <ul class="ce-values">
         @for (v of values(); track v) {
@@ -109,6 +111,8 @@ export class CellEditor {
   private destroy = inject(DestroyRef);
   processId = input.required<string>();
   target = input.required<CellTarget>();
+  /** Garde de Haussman : une étape partagée le dit avant la saisie ; pas à l'insertion, la nouvelle étape ne sert qu'ici. */
+  shared = computed(() => (this.target().insert ? null : sharedNote(this.target().column, this.processId())));
   saved = output<CellSaved>();
   cancelled = output<void>();
 

@@ -338,6 +338,7 @@ opacity: .35; transform: translateY(-50%); }
 .sl-empty { margin-top: 6px; }
 .sl-empty .sl-sub { margin: 0 0 10px; }
 /* M9 (Colbert, ratifié par Haussman) : une étape collée de même nom qu'une étape d'ailleurs ; elle reste neuve, on le dit. */
+.ce-shared, .sd-shared { margin: 2px 0 6px; padding: 4px 8px; border-left: 3px solid var(--warn); background: var(--warn-soft); color: var(--ink); font-size: 13px; }
 .paste-homonym { display: block; color: var(--muted); font-size: 12px; font-style: italic; }
 .paste-homonym::first-letter { text-transform: uppercase; }
 .empty-other { margin: 8px 0 0; color: var(--muted); font-size: 14px; }

@@ -4,6 +4,7 @@ import type { LanePhase, LaneStep } from './lanes-reading';
 import {
   LIST_FIELDS, type Known, type ListField, type PlanField, type PlanLine, type PlanResult, type StepForm,
   type InsertResult, afterOptions, autoChoices, candidateLabel, insertTitle, lineFor, pastedList, phaseFor, planInput, ruptureSides, renameQuestion, renamings, ruptureAt, stateMark, summary,
+  sharedNote,
 } from './step-form';
 import { clipboardText } from './paste-reading';
 
@@ -19,6 +20,7 @@ import { clipboardText } from './paste-reading';
   template: `
     <header class="sd-head">
       <h2 class="sd-title">{{ title() }}</h2>
+      @if (shared(); as s) { <p class="sd-shared" role="note">{{ s }}</p> }
       <!-- W6 (Camille) : le tiroir d'un processus vide n'a qu'une façon de se fermer, « Annuler ». -->
       @if (steps().length) { <button type="button" class="ghost" (click)="closed.emit()">Fermer</button> }
     </header>
@@ -172,6 +174,8 @@ export class StepDrawer {
   phases = input.required<LanePhase[]>();
   /** Formulaire de départ (prérempli, ou position donnée par le « + »), et les objets déjà reliés à l'étape. */
   start = input.required<{ form: StepForm; known: Known }>();
+  /** Garde de Haussman : « Tout modifier » une étape partagée le dit avant la saisie. */
+  shared = computed(() => { const id = this.form().stepId; return id ? sharedNote(this.steps().find((s) => s.column.id === id)?.column, this.processId()) : null; });
   saved = output<string>();
   closed = output<void>();
 

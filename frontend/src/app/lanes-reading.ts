@@ -18,6 +18,8 @@ export interface LaneColumn {
   tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean; automaticLabel?: string | null; icon?: string | null;
   /** R4 : l'étape ou la phase est « Proposé ». */
   proposed?: boolean;
+  /** Garde de Haussman (03/12) : les processus de tête qui contiennent l'étape ; plus d'un, elle est partagée. */
+  inProcesses?: { id: string; name: string }[];
 }
 
 /** Une phase : son rang (à partir de 0, il donne sa teinte), la première colonne d'étape qu'elle couvre (à partir de 1) et combien. */

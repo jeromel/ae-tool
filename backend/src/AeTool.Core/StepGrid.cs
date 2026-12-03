@@ -40,6 +40,11 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
     public string? AutomaticLabel { get; init; }
     /// <summary>Pictogramme de l'étape (`processus.icone`), clé d'un jeu fermé ; null : aucun.</summary>
     public string? Icon { get; init; }
+    /// <summary>
+    /// Garde décidée par Haussman (03/12) : les processus de tête qui contiennent cette étape, en remontant la décomposition.
+    /// Plus d'un : l'étape est partagée (venue d'Archi), et la modifier la change aussi dans les autres. Vide pour une phase.
+    /// </summary>
+    public List<StepItem> InProcesses { get; init; } = new();
 }
 
 /// <summary>
@@ -438,6 +443,22 @@ public sealed class StepGrid
         return string.Equals(v?.Trim(), FamilyMobile, StringComparison.OrdinalIgnoreCase) ? FamilyMobile : FamilyOffice;
     }
 
+    /// <summary>Processus de tête qui contiennent l'objet : on remonte la décomposition entre processus jusqu'aux sans-parent.</summary>
+    private List<string> TopsOf(string id)
+    {
+        var tops = new List<string>();
+        var seen = new HashSet<string>();
+        var todo = new Stack<string>(new[] { id });
+        while (todo.TryPop(out var x))
+        {
+            if (!seen.Add(x)) continue;
+            var parents = _to[x].Where(r => _decomposition.Contains(r.TypeKey) && Is(r.SourceId, _processes)).Select(r => r.SourceId).ToList();
+            if (parents.Count == 0 && x != id) tops.Add(x);
+            foreach (var p in parents) todo.Push(p);
+        }
+        return tops.Distinct().ToList();
+    }
+
     private StepColumn BuildProcessColumn(string step)
     {
         var who = Linked(step).Where(x => Is(x, _who)).Select(x => Item(x) with { Label = RelLabel(step, x) });
@@ -466,7 +487,7 @@ public sealed class StepGrid
         var automatic = string.Equals(Obj(step).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase);
         var icon = Obj(step).Get(IconProperty)?.Trim();
         return new StepColumn(step, Obj(step).Name, "etape", new List<StepItem>(), layers)
-            { Tasks = tasks, Proposed = Obj(step).ValidationStatus == Validation.Proposed, Automatic = automatic && layers[Who].Count == 0, Icon = string.IsNullOrEmpty(icon) ? null : icon,
+            { Tasks = tasks, InProcesses = TopsOf(step).Select(p => Item(p)).OrderBy(i => i.Name, Text.Order).ToList(), Proposed = Obj(step).ValidationStatus == Validation.Proposed, Automatic = automatic && layers[Who].Count == 0, Icon = string.IsNullOrEmpty(icon) ? null : icon,
               AutomaticLabel = automatic && layers[Who].Count == 0 && Obj(step).Get(AutomaticLabelProperty)?.Trim() is { Length: > 0 } word ? word : null };
     }
 

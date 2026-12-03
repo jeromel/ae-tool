@@ -389,3 +389,12 @@ export const EMPTY_HINT = 'ou collez une liste : une étape par ligne, « # Phas
 /** X2 (Camille, tranché par Haussman) : sous l'invitation, une ligne discrète ; le lien porte sur la fin de la phrase. */
 export const EMPTY_OTHER = 'ou renseignez d\'abord ';
 export const EMPTY_OTHER_LINK = 'ce qui entre, ce qui sort et l\'outil du processus';
+
+/**
+ * Garde décidée par Haussman (03/12, revue de Colbert) : une étape déjà partagée (venue d'Archi) se modifie dans la case ou le
+ * tiroir ; on dit où elle sert aussi, avant la saisie. E3 le dit déjà au retrait. null : l'étape ne sert qu'ici.
+ */
+export function sharedNote(column: { inProcesses?: { id: string; name: string }[] } | null | undefined, processId: string): string | null {
+  const others = (column?.inProcesses ?? []).filter((p) => p.id !== processId).map((p) => `« ${p.name} »`);
+  return others.length ? `Cette étape sert aussi à ${others.join(', ')} : la modifier la change aussi là-bas.` : null;
+}
