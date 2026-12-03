@@ -92,6 +92,40 @@ Il n'y a ni base SQL ni interpréteur de commandes : les injections correspondan
   `node outils/nomenclature.mjs` depuis `frontend/`.
 - Aucune ressource n'est chargée depuis Internet par le navigateur : ni police, ni script, ni feuille de style.
 
+### Exécutable portable (décision 022, EV-19)
+
+- **Origine du runtime.**
+  - Le runtime Windows embarqué vient de nuget.org, et de nulle part ailleurs. Ce sont trois paquets seulement (cadre
+    .NET, ASP.NET Core, hôte win-x64), par correspondance de source (`outils/nuget-portable.config`).
+  - **Signature exigée** (`require`) : seul le certificat de dépôt de nuget.org est reconnu, pour des paquets dont
+    Microsoft est propriétaire.
+  - Un paquet altéré est refusé (NU3008). Un paquet non signé l'est aussi (NU3004) ; le mode par défaut l'aurait
+    accepté. Essais réels du 03/12/2026.
+  - Ce fichier ne sert qu'à la publication de l'exe. La publication serveur reste hors réseau.
+- **Expiration du certificat de dépôt nuget.org** le 18/05/2027. Ensuite, la publication échoue (NU3xxx) tant que la
+  nouvelle empreinte n'est pas ajoutée, selon la procédure écrite dans le fichier. L'échec est sûr : rien ne se publie
+  avec un paquet non vérifié.
+- **Contenu de l'exe.**
+  - Un seul fichier, sans extraction sur le disque. L'interface est servie depuis les ressources
+    (`EmbeddedWebRoot`) : seules les ressources `wwwroot/…` exactement nommées existent, aucun parcours de chemin.
+  - Aucune donnée ni aucun secret incorporés, hors l'exemple fictif Hydréane, vérifié par une garde sur le projet.
+  - Aucun chemin de la machine de construction (`PathMap`). Ni module IIS ni `web.config`.
+  - L'empreinte `.sha256` est jointe.
+- **Écoute** sur `127.0.0.1` seulement : l'outil n'est pas joignable depuis le réseau. Le port est le seul réglage
+  (`ae-tool.json`).
+- **L'exemple Hydréane** (`POST /api/import/exemple`) :
+  - réservé à l'administrateur ;
+  - refusé (409) si le référentiel contient un objet actif, pour qu'il ne se mêle jamais à des données réelles ;
+  - absent (404) hors de l'exe portable.
+- **Clés.** Sous Windows, les clés de protection des données (session, secrets des sources) sont chiffrées par DPAPI
+  pour le compte qui lance l'exe (`KeyStorage`). Elles ne suivent pas une copie de `donnees\` sur un autre poste ou
+  un autre compte : il faut alors se reconnecter et ressaisir les secrets des sources.
+- **Écritures.** Toutes les écritures du dossier de données passent par `AtomicFile`, avec vidage sur disque avant
+  remplacement, sauf les clés, écrites par le cadre. Le remplacement n'est atomique que sur NTFS. Sur FAT32 ou exFAT,
+  formats courants des clés USB, voir les risques résiduels.
+- **Exe non signé** : SmartScreen avertit au premier lancement. L'empreinte prouve l'intégrité du transfert, pas
+  l'origine.
+
 ## 3. Risques résiduels
 
 | Risque | Niveau | Ce qu'il faut faire |
@@ -113,6 +147,8 @@ Il n'y a ni base SQL ni interpréteur de commandes : les injections correspondan
 | Noms de serveurs montrés à un tiers (séance projetée, ligne Serveurs de `/processus/:id`, 0.15.43) : un nom de serveur suffit à orienter une reconnaissance | accepté par le PO le 28/11/2026 | l'API de l'écran ne sert que l'identifiant, le nom et l'application « via » (`StepGrid.ProcessServers`) : aucune version, vérifié le 28/11/2026 sur `45d3617`. Les versions logicielles restent sur la carte du serveur, **à un clic** : chaque nom est un lien vers `/objets/{id}`. Ne pas cliquer un serveur pendant une projection ; un lecteur « métier » ne reçoit pas la ligne (C9). Toute version ajoutée plus tard à cet écran ou à `/chaines` repasse par une décision de sécurité |
 | Code produit par une IA, jamais relu par un humain (ET-13) | élevé | revue humaine des lots 1 à 3 (authentification, entrées hostiles, stockage) avant toute ouverture |
 | Stockage par fichier, une seule instance | accepté pour le pilote | pas de haute disponibilité ; base SQL avant généralisation (décision 004) |
+| Exe portable sur clé FAT32 ou exFAT : une coupure pendant un remplacement de fichier peut laisser `donnees\\` sans le fichier à jour | moyen | le fichier temporaire est vidé sur disque avant le remplacement ; au démarrage, l'outil achève un remplacement interrompu à partir d'un temporaire complet et lisible ; la bannière signale ce format de volume ; arrêter l'outil avant de retirer la clé (`installation.md`) ; formater la clé en NTFS si possible |
+| Cache de paquets de la machine de publication : un paquet déjà présent dans le cache n'est pas revérifié | faible | la publication de l'exe restaure dans un dossier de paquets à elle, peuplé seulement sous `require` |
 | Chaîne de construction npm | faible | les paquets de construction ne sont pas livrés ; construire sur un poste maîtrisé, avec `npm ci` (versions figées par `package-lock.json`) |
 
 ### Durcissement SEC-01 (revue indépendante, demande du PO du 02/12/2026)
