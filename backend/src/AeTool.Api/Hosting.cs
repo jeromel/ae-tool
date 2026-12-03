@@ -174,7 +174,7 @@ public static class Hosting
         if (Portable.Current)
         {
             var url = Portable.BrowserUrl(app.Configuration, app.Urls) ?? app.Urls.FirstOrDefault() ?? "";
-            Console.WriteLine(Portable.Banner(url, paths.Directory));
+            Console.WriteLine(Portable.Banner(url, paths.Directory, Portable.FileSystemOf(paths.Directory)));
             if (Portable.BrowserUrl(app.Configuration, app.Urls) is { } open) Portable.OpenBrowser(open);
         }
         else if (IsUnder(paths.Directory, AppContext.BaseDirectory))

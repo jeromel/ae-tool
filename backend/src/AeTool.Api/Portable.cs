@@ -86,15 +86,27 @@ public static class Portable
     }
 
     /// <summary>Les quelques lignes de la console au démarrage (la place de l'ancien LISEZMOI.txt).</summary>
-    public static string Banner(string url, string dataDirectory) =>
+    public static string Banner(string url, string dataDirectory, string? fileSystem = null) =>
         $"""
 
          Outil d'architecture d'entreprise {Hosting.Version}, prêt : {url}
          Le navigateur s'ouvre sur cette adresse ; sinon, copiez-la dans votre navigateur.
          Vos données : {dataDirectory}
          Pour arrêter : fermez cette fenêtre, ou Ctrl+C. Tout ce qui est enregistré est déjà sur le disque.
-
+        {RemovableWarning(fileSystem)}
         """;
+
+    /// <summary>W9 : FAT32 et exFAT n'ont pas de journal ; la bannière le dit (revue EV-19 de Colbert). Rien ailleurs.</summary>
+    public static string RemovableWarning(string? fileSystem) =>
+        fileSystem is { } fs && (fs.Equals("FAT32", StringComparison.OrdinalIgnoreCase) || fs.Equals("exFAT", StringComparison.OrdinalIgnoreCase))
+            ? $" Disque en {fs} : arrêtez l'outil avant de retirer la clé.\n"
+            : "";
+
+    /// <summary>Le système de fichiers du dossier, ou null s'il ne se lit pas.</summary>
+    public static string? FileSystemOf(string directory)
+    {
+        try { return new DriveInfo(Path.GetFullPath(directory)).DriveFormat; } catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return null; }
+    }
 
     public static void OpenBrowser(string url)
     {

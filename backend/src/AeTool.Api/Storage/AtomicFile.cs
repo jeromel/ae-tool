@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 
 namespace AeTool.Api.Storage;
 
@@ -31,4 +33,56 @@ public static class AtomicFile
     public static void Write(string path, byte[] content, bool ownerOnly = false) => Write(path, s => s.Write(content), ownerOnly);
 
     public static void WriteText(string path, string text, bool ownerOnly = false) => Write(path, new UTF8Encoding(false).GetBytes(text), ownerOnly);
+
+    /// <summary>Ce que la reprise a fait : fichiers rétablis depuis leur temporaire, temporaires laissés parce qu'incomplets.</summary>
+    public sealed record Recovery(List<string> Restored, List<string> Refused);
+
+    /// <summary>
+    /// W9, FAT32 et exFAT (revue EV-19 de Colbert) : sans journal, le remplacement y supprime la cible puis renomme le
+    /// temporaire ; une clé retirée entre les deux laisse le temporaire seul. Au démarrage, pour chaque fichier absent dont le
+    /// temporaire existe et se relit en entier, le temporaire reprend sa place. Un temporaire qui ne se relit pas est laissé là
+    /// et signalé : il ne remplace rien. Un temporaire à côté d'une cible présente est une écriture interrompue avant le
+    /// remplacement : la cible est intacte, la prochaine écriture le réécrit. Les clés (<c>cles</c>) sont l'affaire du cadre.
+    /// </summary>
+    public static Recovery RecoverInterrupted(string directory)
+    {
+        var result = new Recovery(new(), new());
+        if (!Directory.Exists(directory)) return result;
+        var keys = Path.Combine(Path.GetFullPath(directory), "cles") + Path.DirectorySeparatorChar;
+        foreach (var tmp in Directory.EnumerateFiles(directory, "*.tmp", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            if (Path.GetFullPath(tmp).StartsWith(keys, StringComparison.Ordinal)) continue;
+            var target = tmp[..^".tmp".Length];
+            if (File.Exists(target)) continue;
+            if (IsComplete(target, tmp)) { File.Move(tmp, target); result.Restored.Add(target); }
+            else result.Refused.Add(tmp);
+        }
+        return result;
+    }
+
+    /// <summary>Le temporaire se relit-il en entier, selon le format de sa cible ? Un format inconnu ne se reprend pas.</summary>
+    public static bool IsComplete(string target, string tmp)
+    {
+        try
+        {
+            var name = Path.GetFileName(target);
+            if (name.EndsWith(".json.gz", StringComparison.Ordinal))
+            {
+                using var zip = new GZipStream(File.OpenRead(tmp), CompressionMode.Decompress);
+                using var doc = JsonDocument.Parse(zip);
+                return true;
+            }
+            if (name.EndsWith(".jsonl", StringComparison.Ordinal))
+            {
+                var text = File.ReadAllText(tmp);
+                if (text.Length > 0 && !text.EndsWith('\n')) return false;
+                foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries)) JsonDocument.Parse(line).Dispose();
+                return true;
+            }
+            if (name.EndsWith(".json", StringComparison.Ordinal)) { using var doc = JsonDocument.Parse(File.ReadAllBytes(tmp)); return true; }
+            if (name.EndsWith(".txt", StringComparison.Ordinal)) { var t = File.ReadAllText(tmp); return t.Trim().Length > 0 && t.EndsWith('\n'); }
+            return false;
+        }
+        catch (Exception e) when (e is JsonException or InvalidDataException or IOException or DecoderFallbackException) { return false; }
+    }
 }

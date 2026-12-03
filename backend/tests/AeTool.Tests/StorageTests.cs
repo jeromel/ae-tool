@@ -398,5 +398,63 @@ public static class StorageTests
             True(actions.Contains("Objet créé") && actions.Contains("Remise à zéro du référentiel"), "journal conservé : " + string.Join(", ", actions));
             Equal(actions.Count, d.Workspace(clock).Read((repo, _) => repo.Journal.Count), "relu au redémarrage");
         });
+
+        Test("W9, FAT32 : un remplacement interrompu après la suppression de la cible s'achève au démarrage depuis le temporaire complet", () =>
+        {
+            using var d = new Dir();
+            var clock = new Clock();
+            var ws = d.Workspace(clock);
+            AddObject(ws, "id-a", "Annuaire");
+            ws.Backup(BackupReasons.Manual, "ann");
+            var backups = d.BackupNames().Length;
+            var backup = Directory.GetFiles(d.Backups).Order(StringComparer.Ordinal).First();
+            var code = System.IO.Path.Combine(d.Path, "code-installation.txt");
+            File.WriteAllText(code, "ABCD-EFGH\n");
+            // Ce que laisse une clé retirée entre la suppression de la cible et le renommage : le temporaire seul.
+            foreach (var f in new[] { d.Repository, d.Journal, backup, code }) File.Move(f, f + ".tmp");
+            var r = AtomicFile.RecoverInterrupted(d.Path);
+            Equal(4, r.Restored.Count, "quatre fichiers rétablis : " + string.Join(", ", r.Restored));
+            Equal(0, r.Refused.Count, "aucun refus");
+            True(!Directory.EnumerateFiles(d.Path, "*.tmp", SearchOption.AllDirectories).Any(), "plus aucun temporaire");
+            var again = d.Workspace(clock);
+            Equal("Annuaire", again.Read((repo, _) => repo.Objects["id-a"].Name), "le référentiel se relit");
+            True(again.Read((repo, _) => repo.Journal.Count) > 0, "le journal se relit");
+            Equal(backups, d.BackupNames().Length, "la sauvegarde est de retour");
+        });
+
+        Test("W9, FAT32 : un temporaire tronqué ne remplace rien, il est laissé et signalé ; à côté d'une cible présente, rien ne bouge", () =>
+        {
+            using var d = new Dir();
+            var ws = d.Workspace(new Clock());
+            AddObject(ws, "id-a", "Annuaire");
+            ws.Backup(BackupReasons.Manual, "ann");
+            var backups = d.BackupNames().Length;
+            var backup = Directory.GetFiles(d.Backups).Order(StringComparer.Ordinal).First();
+            void Truncate(string f) { var b = File.ReadAllBytes(f); File.Delete(f); File.WriteAllBytes(f + ".tmp", b[..(b.Length / 2)]); }
+            Truncate(d.Repository); Truncate(backup); Truncate(d.Journal);
+            File.WriteAllText(System.IO.Path.Combine(d.Path, "code-installation.txt.tmp"), "ABCD");
+            File.WriteAllText(System.IO.Path.Combine(d.Path, "inconnu.bin.tmp"), "x");
+            Directory.CreateDirectory(System.IO.Path.Combine(d.Path, "cles"));
+            File.WriteAllText(System.IO.Path.Combine(d.Path, "cles", "aleatoire.tmp"), "<key");
+            File.WriteAllText(System.IO.Path.Combine(d.Path, "utilisateurs.json"), "[]");
+            File.WriteAllText(System.IO.Path.Combine(d.Path, "utilisateurs.json.tmp"), "[{\"login\":\"x\"}]");
+            var r = AtomicFile.RecoverInterrupted(d.Path);
+            Equal(0, r.Restored.Count, "rien de rétabli : " + string.Join(", ", r.Restored));
+            Equal(string.Join(",", new[] { "code-installation.txt.tmp", "inconnu.bin.tmp", "journal.jsonl.tmp", "referentiel.json.tmp", System.IO.Path.GetFileName(backup) + ".tmp" }.Order(StringComparer.Ordinal)),
+                string.Join(",", r.Refused.Select(System.IO.Path.GetFileName).Order(StringComparer.Ordinal)), "les temporaires incomplets ou inconnus sont signalés");
+            True(r.Refused.All(File.Exists), "et laissés sur le disque");
+            True(!File.Exists(d.Repository) && !File.Exists(backup), "aucune cible fabriquée");
+            Equal("[]", File.ReadAllText(System.IO.Path.Combine(d.Path, "utilisateurs.json")), "cible présente : intacte");
+            True(File.Exists(System.IO.Path.Combine(d.Path, "cles", "aleatoire.tmp")), "les clés ne sont pas touchées");
+        });
+
+        Test("W9 : la bannière du mode portable dit de couper l'outil avant de retirer une clé FAT32 ou exFAT, et seulement alors", () =>
+        {
+            foreach (var fs in new[] { "FAT32", "exFAT", "EXFAT" })
+                True(Portable.Banner("http://127.0.0.1:5080/", "D:\\donnees", fs).Contains($"Disque en {fs} : arrêtez l'outil avant de retirer la clé."), fs);
+            foreach (var fs in new[] { "NTFS", "ext4", null })
+                True(!Portable.Banner("http://127.0.0.1:5080/", "D:\\donnees", fs).Contains("retirer la clé"), fs ?? "inconnu");
+            True(Portable.FileSystemOf(System.IO.Path.GetTempPath()) is { Length: > 0 }, "le système de fichiers se lit");
+        });
     }
 }

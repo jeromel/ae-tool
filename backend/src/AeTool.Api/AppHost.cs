@@ -23,6 +23,8 @@ public static class AppHost
         builder.AddToolEnvironment(args);
         var dataPath = builder.Configuration["DataPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "referentiel.json");
         var paths = new DataPaths(dataPath);
+        // Avant toute lecture du dossier de données : un remplacement interrompu (FAT32, exFAT) s'achève, ou se signale.
+        var recovery = AeTool.Api.Storage.AtomicFile.RecoverInterrupted(paths.Directory);
         builder.Services.AddSingleton(paths);
         builder.Services.AddSingleton<IRepositoryStore>(new JsonFileStore(paths.RepositoryFile,
             builder.Configuration.GetValue("Storage:BackupsToKeep", BackupStore.DefaultToKeep),
@@ -39,6 +41,9 @@ public static class AppHost
         // EV-19 : l'exe portable sert l'interface incorporée ; rien ne s'extrait sur le disque.
         if (Portable.Current && EmbeddedWebRoot.Of(typeof(AppHost).Assembly) is { IsEmpty: false } embedded)
             app.Environment.WebRootFileProvider = embedded;
+        var installation = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Installation");
+        foreach (var f in recovery.Restored) installation.LogWarning("Écriture interrompue achevée : {File} rétabli depuis son temporaire complet.", f);
+        foreach (var f in recovery.Refused) installation.LogError("Temporaire incomplet laissé tel quel, rien n'est remplacé : {File}. À examiner avant de le supprimer.", f);
         app.Services.GetRequiredService<AeTool.Connectors.SourceDestinations>().Warn = message => app.Logger.LogWarning("{Message}", message);
         // En premier : le reste de la chaîne doit voir l'adresse et le protocole d'origine quand un mandataire est devant.
         app.UseHosting(paths);
