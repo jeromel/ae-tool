@@ -72,7 +72,7 @@ public static class PublicationTests
             Test($"{script} : l'exe portable est autonome, en un seul fichier, sans compression ni extraction, et produit après l'audit", () =>
             {
                 var code = string.Join('\n', File.ReadAllText(Path.Combine(root, script)).Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
-                foreach (var must in new[] { "-r win-x64 --self-contained", "-p:PublishSingleFile=true", "-p:EnableCompressionInSingleFile=false", "-p:ModePortable=true", "nuget-portable.config" })
+                foreach (var must in new[] { "-r win-x64 --self-contained", "-p:PublishSingleFile=true", "-p:EnableCompressionInSingleFile=false", "-p:ModePortable=true", "-p:PathMap=", "nuget-portable.config" })
                     True(code.Contains(must), "attendu : " + must);
                 foreach (var never in new[] { "IncludeNativeLibrariesForSelfExtract", "IncludeAllContentForSelfExtract", "PublishTrimmed", "PublishAot", "EnableCompressionInSingleFile=true" })
                     True(!code.Contains(never), "interdit : " + never);

@@ -6,7 +6,13 @@
     <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
-  <Target Name="RetirerModuleIis" Condition="'$(ModePortable)' == 'true'" AfterTargets="ComputeResolvedFilesToPublishList">
+  <!-- Retiré dès les actifs du runtime : ni à côté de l'exe, ni déclaré dans le manifeste des dépendances incorporé. -->
+  <Target Name="RetirerModuleIis" Condition="'$(ModePortable)' == 'true'" AfterTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <RuntimePackAsset Remove="@(RuntimePackAsset)" Condition="'%(Filename)' == 'aspnetcorev2_inprocess'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="RetirerModuleIisPublie" Condition="'$(ModePortable)' == 'true'" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'aspnetcorev2_inprocess'" />
     </ItemGroup>
