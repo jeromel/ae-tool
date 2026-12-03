@@ -360,6 +360,12 @@ opacity: .35; transform: translateY(-50%); }
 .ce-bad { color: var(--bad); font-weight: 700; }
 .ce-warn { color: var(--warn, var(--bad)); font-weight: 700; }
 .ce-retry { min-height: 0; padding: 0 8px; font-size: 12px; }
+/* E5 : une liste collée dans le nom d'une étape à insérer ; le champ s'efface au profit de l'aperçu. */
+.ce-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ce-list { margin: 4px 0; }
+.ce-list-title { margin: 0 0 4px; font-weight: 700; }
+.ce-list ol { margin: 0 0 6px; padding-left: 22px; font-size: 13px; }
+.ce-list li { margin: 2px 0; }
 /* E1 : en mode, les libellés des lignes « lu » et « écrit » se coupent comme les liens de la lecture : la grille garde sa largeur. */
 .ln-sub span { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 .ce-pending { margin: 4px 0 0; font-size: 12px; }

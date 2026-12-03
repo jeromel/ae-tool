@@ -2,7 +2,7 @@ import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, i
 import { Api, ApiError } from './api';
 import type { LaneColumn } from './lanes-reading';
 import {
-  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, renameMark, renameQuestion, renamings, stateMark,
+  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, type InsertResult, insertTitle, pastedList, renameMark, renameQuestion, renamings, stateMark,
 } from './step-form';
 
 /** Ce que la vue ouvre : une case d'une étape existante, ou le nom d'une étape à insérer (column null). */
@@ -45,7 +45,18 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
     } @else if (target().field === 'tasks') {
       <textarea #box class="ce-input" rows="4" [value]="text()" aria-label="Tâches, une par ligne" (input)="typing($any($event.target).value)" (keydown)="key($event)"></textarea>
     } @else {
-      <input #box type="text" class="ce-input" [value]="text()" autocomplete="off" [attr.aria-label]="heading()" (input)="typing($any($event.target).value)" (keydown)="key($event)" />
+      <input #box type="text" class="ce-input" [value]="text()" autocomplete="off" [attr.aria-label]="heading()" (input)="typing($any($event.target).value)" (keydown)="key($event)"
+        (paste)="paste($event)" [placeholder]="target().insert ? 'Nom, ou collez une liste (une étape par ligne)' : ''" [class.ce-hidden]="list() !== null" />
+      <!-- E5 (M1, §5) : plusieurs lignes collées dans le nom d'une étape à insérer font autant de colonnes, à cet endroit. -->
+      @if (list() !== null) {
+        <div class="ce-list" aria-live="polite">
+          <p class="ce-list-title">{{ title() }}</p>
+          @if (listResult(); as lr) {
+            <ol>@for (s of lr.phases[0]?.steps ?? []; track $index) { <li>{{ s }} <i class="chip info">nouvelle</i></li> }</ol>
+          }
+          <button type="button" class="ce-retry" (click)="dropList()">Saisir un seul nom</button>
+        </div>
+      }
     }
     @for (l of choose(); track l.key) {
       <fieldset class="ce-choose"><legend>Plusieurs « {{ l.typed }} » : lequel ?</legend>
@@ -97,6 +108,10 @@ export class CellEditor {
   text = signal('');
   choices = signal<Record<string, string>>({});
   rupture = signal<'' | 'avant' | 'apres'>('');
+  /** E5 : la liste collée (null : saisie d'un seul nom) et son aperçu par le serveur. */
+  list = signal<string | null>(null);
+  listResult = signal<InsertResult | null>(null);
+  title = computed(() => insertTitle(this.listResult()?.stepCount ?? 0, '')); // l'endroit est déjà dans l'en-tête du cadre
   result = signal<PlanResult | null>(null);
   errors = signal<string[]>([]);
   saving = signal(false);
@@ -119,6 +134,13 @@ export class CellEditor {
   renames = computed(() => renamings(this.result()));
   rename = renameQuestion;
   blocked = computed(() => {
+    if (this.list() !== null) {
+      const lr = this.listResult();
+      if (!lr) return 'lecture de la liste…';
+      if (lr.plan.problems.length) return lr.plan.problems.join(' ; ');
+      if (this.target().insert?.rupture && !this.rupture()) return 'Dites où va la rupture.';
+      return '';
+    }
     const r = this.result();
     if (!r) return '';
     if (this.choose().some((l) => !this.choices()[l.key])) return 'Choisissez d\'abord lequel.';
@@ -179,7 +201,26 @@ export class CellEditor {
   typing(v: string) { this.text.set(v); this.errors.set([]); if (this.info().multi) this.complete(v); this.simulate(); }
   remove(v: string) { this.values.update((xs) => xs.filter((x) => x !== v)); this.simulate(); this.focus(); }
   pick(key: string, id: string) { this.choices.update((c) => ({ ...c, [key]: id })); this.simulate(); }
-  setRupture(r: 'avant' | 'apres') { this.rupture.set(r); this.simulate(); }
+  setRupture(r: 'avant' | 'apres') { this.rupture.set(r); if (this.list() !== null) this.simulateList(); else this.simulate(); }
+
+  /** E5 : un collage de plusieurs lignes dans le nom d'une étape à insérer devient une liste ; une seule ligne reste un nom. */
+  paste(e: ClipboardEvent) {
+    if (!this.target().insert) return;
+    const text = pastedList(e.clipboardData?.getData('text/plain'));
+    if (!text) return;
+    e.preventDefault();
+    this.list.set(this.text().trim() ? `${this.text().trim()}\n${text}` : text);
+    this.errors.set([]);
+    this.simulateList();
+  }
+  dropList() { this.list.set(null); this.listResult.set(null); this.focus(); }
+  private listBody() {
+    const i = this.target().insert!;
+    return { processId: this.processId(), at: { afterStepId: i.after, phase: i.phase, ruptureGoes: this.rupture() || null }, text: this.list(), choices: this.choices() };
+  }
+  private simulateList() {
+    this.api.post('/plan/insertion/simulation', this.listBody()).then((r) => this.listResult.set(r)).catch((e) => this.errors.set([(e as Error).message]));
+  }
   private focus() { (this.host.nativeElement.querySelector('.ce-input') as HTMLElement | null)?.focus(); }
 
   private add(): boolean {
@@ -242,6 +283,7 @@ export class CellEditor {
   async save(move: 0 | 1 | -1) {
     if (this.saving()) return;
     const t = this.target();
+    if (this.list() !== null) { await this.saveList(move); return; }
     if (!t.column && !this.text().trim()) { this.cancelled.emit(); return; }
     if (!this.changed()) { this.saved.emit({ stepId: t.column!.id, move, changed: false, summary: '' }); return; }
     clearTimeout(this.timer);
@@ -253,6 +295,20 @@ export class CellEditor {
       const applied: PlanResult = await this.api.post('/plan/application', this.body());
       const what = t.column ? `${this.info().label.toLowerCase()} de l'étape ${t.number} modifié` : `étape « ${this.text().trim()} » ajoutée`;
       this.saved.emit({ stepId: applied.stepId ?? t.column?.id ?? '', move, changed: true, summary: what });
+    } catch (e) {
+      this.errors.set(e instanceof ApiError && e.problems.length ? e.problems : [(e as Error).message]);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private async saveList(move: 0 | 1 | -1) {
+    if (this.saving() || this.blocked()) return;
+    this.saving.set(true);
+    this.errors.set([]);
+    try {
+      const r: InsertResult = await this.api.post('/plan/insertion/application', this.listBody());
+      this.saved.emit({ stepId: r.plan.stepId ?? '', move, changed: true, summary: `${r.stepCount} étapes collées` });
     } catch (e) {
       this.errors.set(e instanceof ApiError && e.problems.length ? e.problems : [(e as Error).message]);
     } finally {

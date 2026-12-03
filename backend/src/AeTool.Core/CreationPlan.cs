@@ -390,6 +390,39 @@ public sealed class CreationPlan
         return (created with { Lines = head.Lines }, list);
     }
 
+    /// <summary>
+    /// EV-18 E5 (M1, maquette §5) : coller plusieurs étapes dans un processus existant, à l'endroit d'un « + » ou dans la
+    /// première case. La première étape passe par le plan comme une insertion ordinaire (phase, passage, question de la
+    /// rupture, sans réponse d'avance) ; les suivantes s'insèrent à sa suite, dans la même phase. Une rupture qui va
+    /// « après » suit la dernière étape collée ; « avant », elle reste devant la première. Rien n'est écrit si la liste a un
+    /// problème ou si une question attend sa réponse. Les phases (« # ») ne se collent pas ici : elles viennent avec le
+    /// processus, ou une à une.
+    /// </summary>
+    public (PlanResult Plan, PastedList List) InsertList(PlanInput input, string? text, bool apply)
+    {
+        var list = ReadList(text);
+        var problems = list.Problems.ToList();
+        if (list.Phases.Any(p => p.Phase is not null))
+            problems.Add("Ici, collez seulement des étapes : une ligne « # » ouvrirait une phase, ce qui ne se fait pas dans un processus existant.");
+        var names = list.Phases.SelectMany(p => p.Steps).ToList();
+        var at = input.Step ?? new PlanStepInput();
+        PlanStepInput StepAt(string name, string? after) => new() { Name = name, Phase = at.Phase, AfterStepId = after, RuptureGoes = at.RuptureGoes };
+        var head = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(names.FirstOrDefault() ?? "", at.AfterStepId), Choices = input.Choices }, apply: false);
+        if (input.ProcessId is null) problems.Add("Processus introuvable.");
+        problems = head.Problems.Where(p => names.Count > 0 || p != "Nommez l'étape.").Concat(problems).Distinct().ToList();
+        var blocked = problems.Count > 0 || head.Lines.Any(l => l.State == PlanStates.Choose);
+        if (!apply || blocked) return (head with { Problems = problems, Applied = false }, list);
+        var first = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(names[0], at.AfterStepId), Choices = input.Choices }, apply: true);
+        var last = first.StepId;
+        foreach (var name in names.Skip(1))
+        {
+            var r = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(name, last), Choices = input.Choices }, apply: true);
+            if (!r.Applied) throw new InvalidOperationException($"Collage : « {name} » refusé ({string.Join(" ; ", r.Problems)}).");
+            last = r.StepId;
+        }
+        return (first with { Lines = head.Lines }, list);
+    }
+
     // ------------------------------------------------------------ Retrait d'une étape (EV-18 E3, M4)
 
     /// <summary>

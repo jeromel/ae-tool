@@ -441,6 +441,27 @@ public static class WorkflowApiTests
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { stepId, name = "Répondre" }, undoLabel = "acteurs de l'étape 2 vidés" }).StatusCode, "case vidée");
             Equal("acteurs de l'étape 2 vidés", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "libellé de Défaire");
         });
+        Test("API plan, EV-18 E5 : coller deux étapes entre deux autres ; simulation sans écriture, lecteur refusé, un seul « Défaire » les retire", () =>
+        {
+            using var rig = new Rig();
+            var created = Client.Json(rig.Contributor.Post("/api/plan/application", new { newProcessName = "Traiter une demande", step = new { name = "Recevoir" } }));
+            var processId = created.GetProperty("processId").GetString();
+            var first = created.GetProperty("stepId").GetString();
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Clore" } }).StatusCode, "deuxième étape");
+            int Count() => rig.Contributor.GetJson($"/api/processus/{processId}").ToString().Split("\"Instruire").Length - 1;
+            var body = new { processId, at = new { afterStepId = first }, text = "Instruire\nInstruire encore" };
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/insertion/simulation", body).StatusCode, "lecteur refusé");
+            var sim = Client.Json(rig.Contributor.Post("/api/plan/insertion/simulation", body));
+            Equal(2, sim.GetProperty("stepCount").GetInt32(), "deux étapes lues");
+            Equal(0, Count(), "la simulation n'écrit rien");
+            Equal((HttpStatusCode)422, rig.Contributor.Post("/api/plan/insertion/application", new { processId, at = new { afterStepId = first }, text = "# P\nX" }).StatusCode, "phase refusée : 422");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/insertion/application", body).StatusCode, "collé");
+            Equal(2, Count(), "deux étapes");
+            Equal("2 étapes collées", rig.Contributor.GetJson("/api/plan/annulation").GetProperty("label").GetString(), "Défaire");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation", new { }).StatusCode, "défait");
+            Equal(0, Count(), "les deux retirées d'un coup");
+        });
+
         Test("API plan, EV-18 E4 : nom proche, question puis renommage partout ; renommer depuis le menu, dit avant ; « Défaire » le remet", () =>
         {
             using var rig = new Rig();

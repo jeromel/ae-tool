@@ -3,7 +3,7 @@ import { Api, ApiError } from './api';
 import type { LanePhase, LaneStep } from './lanes-reading';
 import {
   LIST_FIELDS, type Known, type ListField, type PlanField, type PlanLine, type PlanResult, type StepForm,
-  afterOptions, autoChoices, candidateLabel, lineFor, phaseFor, planInput, renameQuestion, renamings, ruptureAt, stateMark, summary,
+  type InsertResult, afterOptions, autoChoices, candidateLabel, insertTitle, lineFor, pastedList, phaseFor, planInput, renameQuestion, renamings, ruptureAt, stateMark, summary,
 } from './step-form';
 
 /**
@@ -22,7 +22,8 @@ import {
     </header>
     <form class="sd-grid" (submit)="$event.preventDefault(); save()">
       <label class="sd-f sd-name"><span>Nom de l'étape</span>
-        <input type="text" [value]="form().name" (input)="patch({ name: $any($event.target).value })" required autocomplete="off" /></label>
+        <input type="text" [value]="form().name" (input)="patch({ name: $any($event.target).value })" (paste)="paste($event)" [required]="list() === null" autocomplete="off"
+          [placeholder]="form().stepId ? '' : 'ou collez une liste : une étape par ligne'" /></label>
       @if (!form().stepId) {
         @if (steps().length) {
         <label class="sd-f"><span>Position</span>
@@ -36,6 +37,7 @@ import {
             <datalist id="sd-phases">@for (p of phases(); track p.id) { <option [value]="p.name"></option> }</datalist></label>
         }
       }
+      @if (list() === null) {
       @for (f of listFields; track f.key) {
         <div class="sd-f" role="group" [attr.aria-label]="f.label">
           <span>{{ f.label }}</span>
@@ -85,6 +87,14 @@ import {
             <input type="text" [value]="form().automaticLabel" placeholder="Système (exécution automatique)" (input)="patch({ automaticLabel: $any($event.target).value })" /></label>
         }
       </div>
+      } @else {
+        <!-- E5 (M1, §5) : une liste collée dans le nom fait autant d'étapes, à la position choisie. -->
+        <div class="sd-f sd-list" aria-live="polite">
+          <span>{{ listTitle() }}</span>
+          @if (listResult(); as lr) { <ol>@for (s of lr.phases[0]?.steps ?? []; track $index) { <li>{{ s }} <i class="chip info">nouvelle</i></li> }</ol> }
+          <button type="button" class="ghost" (click)="dropList()">Saisir une seule étape</button>
+        </div>
+      }
       @if (rupture(); as r) {
         <fieldset class="sd-f sd-rupture">
           <legend>Le passage porte la rupture « {{ r }} » : où va-t-elle ?</legend>
@@ -94,7 +104,8 @@ import {
       }
       <footer class="sd-foot">
         <p class="sd-sum" aria-live="polite">
-          @if (busy()) { Calcul… } @else if (result()) { Avant d'enregistrer : <b>{{ bilan() }}</b> }
+          @if (list() !== null) { Les étapes collées entrent « Proposées » ; acteurs, outils et données se remplissent ensuite, case par case. }
+          @else if (busy()) { Calcul… } @else if (result()) { Avant d'enregistrer : <b>{{ bilan() }}</b> }
         </p>
         @if (problems().length) { <ul class="sd-problems" role="alert">@for (p of problems(); track p) { <li>{{ p }}</li> }</ul> }
         <button type="submit" [disabled]="!ready() || saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
@@ -124,6 +135,9 @@ import {
     .chip { font-style: normal; font-size: 12px; white-space: normal; max-width: 100%; }
     .sd-check { display: flex; align-items: center; gap: 6px; font-weight: 700; }
     .sd-rupture { grid-column: 1 / -1; }
+    .sd-list { grid-column: 1 / -1; }
+    .sd-list ol { margin: 4px 0 8px; padding-left: 22px; }
+    .sd-list button { align-self: flex-start; }
     .sd-rename { grid-column: 1 / -1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
     .sd-rename legend { padding: 0 4px; }
     .sd-opt { display: flex; gap: 6px; align-items: baseline; font-weight: 600; margin: 4px 0 0; }
@@ -164,8 +178,12 @@ export class StepDrawer {
   rupture = computed(() => (this.form().stepId ? null : ruptureAt(this.steps(), this.form().after || this.last())));
   bilan = computed(() => summary(this.result()));
   /** « Nommez l'étape » ne s'affiche pas sur un formulaire encore vierge : le bouton désactivé suffit. */
-  problems = computed(() => [...(this.result()?.problems ?? []).filter((p) => this.form().name.trim() || !p.startsWith('Nommez')), ...this.error()]);
+  problems = computed(() => this.list() !== null ? [...(this.listResult()?.plan.problems ?? []), ...this.error()] : [...(this.result()?.problems ?? []).filter((p) => this.form().name.trim() || !p.startsWith('Nommez')), ...this.error()]);
   ready = computed(() => {
+    if (this.list() !== null) {
+      const lr = this.listResult();
+      return !!lr && lr.plan.problems.length === 0 && (!this.rupture() || !!this.form().ruptureGoes);
+    }
     const r = this.result();
     return !!r && !this.busy() && r.problems.length === 0 && r.toChoose === 0 && this.form().name.trim().length > 0;
   });
@@ -183,7 +201,7 @@ export class StepDrawer {
   mark(field: string, typed: string) { return typed.trim() ? stateMark(this.line(field, typed)) : null; }
   tone(t: string): string { return 'chip ' + ({ ok: 'ok', new: 'info', choose: 'warn', auto: '', none: '' } as Record<string, string>)[t]; }
 
-  patch(p: Partial<StepForm>) { this.form.update((f) => ({ ...f, ...p })); this.error.set([]); this.simulate(); }
+  patch(p: Partial<StepForm>) { this.form.update((f) => ({ ...f, ...p })); this.error.set([]); if (this.list() !== null) this.simulateList(); else this.simulate(); }
 
   setAfter(after: string) {
     this.patch({ after, ruptureGoes: '', phase: this.phases().length ? phaseFor(this.steps(), this.phases(), after) : '' });
@@ -234,9 +252,42 @@ export class StepDrawer {
     }, 250);
   }
 
+  // ---------------------------------------------------------------------------------------- E5 : coller une liste
+  list = signal<string | null>(null);
+  listResult = signal<InsertResult | null>(null);
+  listTitle = computed(() => insertTitle(this.listResult()?.stepCount ?? 0, ''));
+  paste(e: ClipboardEvent) {
+    if (this.form().stepId) return;
+    const text = pastedList(e.clipboardData?.getData('text/plain'));
+    if (!text) return;
+    e.preventDefault();
+    this.list.set(this.form().name.trim() ? `${this.form().name.trim()}\n${text}` : text);
+    this.patch({ name: '' });
+    this.simulateList();
+  }
+  dropList() { this.list.set(null); this.listResult.set(null); }
+  private listBody() {
+    const f = this.form();
+    return { processId: this.processId(), at: { afterStepId: f.after || null, phase: f.phase || null, ruptureGoes: f.ruptureGoes || null }, text: this.list(), choices: {} };
+  }
+  private simulateList() {
+    this.api.post('/plan/insertion/simulation', this.listBody()).then((r) => this.listResult.set(r)).catch((e) => this.error.set([(e as Error).message]));
+  }
+
   async save() {
     if (!this.ready()) return;
     this.saving.set(true);
+    if (this.list() !== null) {
+      try {
+        const r: InsertResult = await this.api.post('/plan/insertion/application', this.listBody());
+        this.saved.emit(r.plan.stepId ?? '');
+      } catch (e) {
+        this.error.set(e instanceof ApiError && e.problems.length ? e.problems : [(e as Error).message]);
+      } finally {
+        this.saving.set(false);
+      }
+      return;
+    }
     try {
       const r: PlanResult = await this.api.post('/plan/application', this.body());
       this.saved.emit(r.stepId ?? '');

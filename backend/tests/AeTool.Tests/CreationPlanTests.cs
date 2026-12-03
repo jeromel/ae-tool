@@ -509,5 +509,57 @@ public static class CreationPlanTests
             True(new CreationPlan(repo, "contrib").Apply(input).Applied, "étape modifiée");
             Equal(Validation.Proposed, step.ValidationStatus, "étape : repasse à « Proposé »");
         });
+
+        Test("plan, E5 : coller trois étapes entre la pré-analyse et le contrôle du DICT ; la rupture du passage attend sa réponse, puis suit la dernière ou reste devant la première", () =>
+        {
+            Repository Fresh()
+            {
+                var r = new Repository();
+                using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, r);
+                return r;
+            }
+            const string list = "- Pré-qualifier le dossier\n\n2. Compléter l'emprise\nRelancer le demandeur\n";
+            foreach (var goes in new[] { "apres", "avant" })
+            {
+                var repo = Fresh();
+                var dict = repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux");
+                var plan = new CreationPlan(repo, "banc");
+                var before = Leaves(repo, dict.Id);
+                var at = new PlanStepInput { Phase = "Réception & intégration", AfterStepId = before[3].Id };
+                var input = new PlanInput { ProcessId = dict.Id, Step = at };
+                var (sim, read) = plan.InsertList(input, list, apply: false);
+                Equal(3, read.StepCount, "trois étapes lues, puces et numéros ôtés");
+                Equal("rupture", sim.Lines.Single(l => l.State == PlanStates.Choose).Field, "la rupture du passage est à placer");
+                Equal(false, plan.InsertList(input, list, apply: true).Plan.Applied, "sans réponse, rien n'est écrit");
+                Equal(13, Leaves(repo, dict.Id).Count, "toujours 13 étapes");
+
+                at.RuptureGoes = goes;
+                True(plan.InsertList(input, list, apply: true).Plan.Applied, $"collé ({goes})");
+                var after = Leaves(repo, dict.Id);
+                Equal(16, after.Count, "16 étapes");
+                Equal("Pré-analyse automatique|Pré-qualifier le dossier|Compléter l'emprise|Relancer le demandeur|Contrôle administratif",
+                    string.Join("|", after.Skip(3).Take(5).Select(c => c.Name)), "à leur place, dans l'ordre collé");
+                Equal(7, new StepGrid(repo).Process(dict.Id)!.Columns[0].Steps.Count, "dans la phase 1");
+                for (var i = 3; i < 7; i++) Equal(after[i + 1].Id, after[i].Next?.To, $"enchaîné {i + 1} → {i + 2}");
+                var cut = Enumerable.Range(3, 4).Where(i => after[i].Next?.Rupture is not null).ToList();
+                Equal(goes == "apres" ? 6 : 3, cut.Single(), "une seule rupture, à sa place");
+                Equal("Intégration → dossier", after[cut.Single()].Next!.Rupture, "son titre ne change pas");
+            }
+        });
+
+        Test("plan, E5 : une liste à phases, vide, ou hors processus est refusée, et rien n'est écrit", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p = plan.Apply(new PlanInput { NewProcessName = "P", Step = new PlanStepInput { Name = "A" } }).ProcessId!;
+            var count = repo.Objects.Count;
+            var at = new PlanStepInput { AfterStepId = "debut" };
+            True(plan.InsertList(new PlanInput { ProcessId = p, Step = at }, "# Phase\nB", true).Plan.Problems.Single().StartsWith("Ici, collez seulement des étapes"), "phase refusée");
+            Equal("La liste n'a pas d'étape.", plan.InsertList(new PlanInput { ProcessId = p, Step = at }, " \n- \n", true).Plan.Problems.Single(), "liste vide");
+            True(!plan.InsertList(new PlanInput { ProcessId = "inconnu", Step = at }, "B", true).Plan.Applied, "processus inconnu");
+            Equal(count, repo.Objects.Count, "rien n'est écrit");
+            True(plan.InsertList(new PlanInput { ProcessId = p, Step = at }, "B\nC", true).Plan.Applied, "en tête");
+            Equal("B|C|A", string.Join("|", Leaves(repo, p).Select(c => c.Name)), "B et C devant A");
+        });
     }
 }

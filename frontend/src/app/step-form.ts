@@ -349,3 +349,18 @@ export function renameTargets(c: LaneColumn): { id: string; name: string; word: 
   for (const d of c.layers['donnees'] ?? []) add(d.id, d.name, 'la donnée');
   return out;
 }
+
+// ---------------------------------------------------------------------------------------- EV-18 E5 : coller plusieurs étapes
+
+/** Un collage de plusieurs lignes (au moins deux non vides) devient une liste d'étapes ; une seule ligne reste un nom. */
+export function pastedList(text: string | null | undefined): string | null {
+  const lines = (text ?? '').replace(/\r/g, '').split('\n').filter((l) => l.trim().length > 0);
+  return lines.length >= 2 ? lines.join('\n') : null;
+}
+
+export interface InsertResult { plan: PlanResult; phases: { name: string | null; steps: string[] }[]; stepCount: number; }
+
+/** Titre de l'aperçu : « 3 étapes à insérer entre 4 et 5 » ; « 1 étape » au singulier. */
+export function insertTitle(n: number, between: string | null | undefined): string {
+  return `${n} étape${n > 1 ? 's' : ''} à insérer${between ? ' ' + between : ''}`;
+}

@@ -41,6 +41,17 @@ public static class PlanEndpoints
             return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
         });
 
+        // E5 (M1) : coller plusieurs étapes dans un processus existant, à l'endroit d'un « + » ; un seul « Défaire » les retire.
+        api.MapPost("/plan/insertion/simulation", (Workspace ws, InsertListInput input, HttpRequest req) =>
+            ws.ReadCurrent((repo, _) => Results.Ok(Insert(Plan(repo, req), input, apply: false))));
+
+        api.MapPost("/plan/insertion/application", (Workspace ws, InsertListInput input, HttpRequest req) =>
+        {
+            var result = ws.WriteUndoable(repo => Insert(Plan(repo, req), input, apply: true), r => r.Plan.Applied, User(req),
+                r => $"{r.StepCount} étape{(r.StepCount > 1 ? "s" : "")} collée{(r.StepCount > 1 ? "s" : "")}", _ => input.ProcessId);
+            return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
+        });
+
         // E3 (M4) : retirer une étape ; la simulation dit ce qui en dépend, l'application refuse tant que la rupture n'a pas sa réponse.
         api.MapPost("/plan/retrait/simulation", (Workspace ws, RemovalInput input, HttpRequest req) =>
             ws.ReadCurrent((repo, _) => Results.Ok(Plan(repo, req).Remove(input, apply: false))));
@@ -89,6 +100,21 @@ public static class PlanEndpoints
         public string? Capability { get; set; }
         public string? Text { get; set; }
         public Dictionary<string, string> Choices { get; set; } = new();
+    }
+
+    public sealed class InsertListInput
+    {
+        public string? ProcessId { get; set; }
+        /// <summary>Où insérer : phase, étape d'avant (« debut » en tête), et la réponse à la rupture du passage.</summary>
+        public PlanStepInput? At { get; set; }
+        public string? Text { get; set; }
+        public Dictionary<string, string> Choices { get; set; } = new();
+    }
+
+    private static PasteResult Insert(CreationPlan plan, InsertListInput input, bool apply)
+    {
+        var (result, list) = plan.InsertList(new PlanInput { ProcessId = input.ProcessId, Step = input.At, Choices = input.Choices }, input.Text, apply);
+        return new PasteResult(result, list.Phases.Select(p => new PastePhase(p.Phase, p.Steps)).ToList(), list.StepCount);
     }
 
     public sealed record PastePhase(string? Name, List<string> Steps);
