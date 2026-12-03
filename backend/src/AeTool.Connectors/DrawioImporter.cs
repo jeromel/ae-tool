@@ -75,10 +75,15 @@ public static class DrawioImporter
 
     // ------------------------------------------------------------------ analyse
 
-    public static DrawioAnalysis Analyse(Stream file, string fileName, Repository repo)
+    /// <param name="decisions">
+    /// EV-05 R2 relations : les choix en cours pour les formes. Une forme reliée à la main compte alors comme liée, et les
+    /// flèches qui la touchent sont recalculées (relation existante, ou création). C'est la même analyse que l'import
+    /// applique : l'écran ne la refait jamais de son côté (condition de Colbert, 03/12).
+    /// </param>
+    public static DrawioAnalysis Analyse(Stream file, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null)
     {
         var pages = DrawioReader.Read(file);
-        return Analyse(pages, fileName, repo);
+        return Analyse(pages, fileName, repo, decisions);
     }
 
     private static string RefKey(string fileName, string pageId) => $"{SourceTag}:{FileSlug(fileName)}:{pageId}";
@@ -92,7 +97,7 @@ public static class DrawioImporter
         return Text.Slug(name);
     }
 
-    private static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo)
+    private static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null)
     {
         var meta = repo.Metamodel;
         var transcoder = new Transcoder(meta);
@@ -154,6 +159,11 @@ public static class DrawioImporter
                 }
                 else item.Reason = item.TypeKey is null ? "forme sans concept ArchiMate et sans objet du même nom" : "aucun objet de ce nom au référentiel";
             }
+
+            // Les choix de l'utilisateur pour les formes passent avant les flèches : ce sont eux qui décident des extrémités.
+            if (decisions is not null)
+                foreach (var item in items.Values)
+                    if (decisions.TryGetValue(item.Key, out var d)) Decide(item, d, repo, meta);
 
             foreach (var e in links)
             {
@@ -276,6 +286,20 @@ public static class DrawioImporter
         return true;
     }
 
+    /// <summary>Une forme prend le choix de l'utilisateur ; un objet introuvable ou archivé laisse la proposition de l'analyse.</summary>
+    private static void Decide(DrawioItem item, DrawioDecision d, Repository repo, Metamodel meta)
+    {
+        if (d.Action == DrawioItem.Link)
+        {
+            if (d.TargetId is null || !repo.Objects.TryGetValue(d.TargetId, out var o) || o.Archived) return;
+            if (item.Proposal == DrawioItem.Link && item.TargetId == o.Id) return;
+            item.Proposal = DrawioItem.Link; item.TargetId = o.Id; item.Reason = "choisi par vous";
+            if (!item.Candidates.Any(c => c.Id == o.Id)) item.Candidates.Add(new DrawioCandidate(o.Id, o.Name, meta.Type(o.TypeKey)?.Label));
+        }
+        else if (d.Action == DrawioItem.Drawing) { item.Proposal = DrawioItem.Drawing; item.TargetId = null; }
+        else if (d.Action == DrawioItem.Create) { item.Proposal = DrawioItem.Create; item.TargetId = null; item.TypeKey = d.TypeKey ?? item.TypeKey; }
+    }
+
     private static void Propose(DrawioItem item, string action, ArchObject o, string reason, Metamodel meta)
     {
         item.Proposal = action; item.TargetId = o.Id; item.Reason = reason;
@@ -331,7 +355,7 @@ public static class DrawioImporter
         List<DrawioPage> pages;
         try { pages = DrawioReader.Read(file); }
         catch (InvalidDataException e) { report.Error("fichier-illisible", e.Message); return report; }
-        var analysis = Analyse(pages, fileName, repo);
+        var analysis = Analyse(pages, fileName, repo, decisions);
         report.Anomalies.AddRange(analysis.Anomalies);
         var meta = repo.Metamodel;
         var transcoder = new Transcoder(meta);

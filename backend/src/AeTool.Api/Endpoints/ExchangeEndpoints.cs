@@ -84,6 +84,17 @@ public static class ExchangeEndpoints
             catch (InvalidDataException e) { return Results.BadRequest(new { error = e.Message }); }
         });
 
+        // EV-05 R2 relations : la même analyse, rejouée avec les choix en cours (une forme reliée à la main recalcule ses flèches).
+        api.MapPost("/import/drawio/analyse/choix", (Workspace ws, DrawioImportInput input) =>
+        {
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(input.Content ?? ""); }
+            catch (FormatException) { return Results.BadRequest(new { error = "Contenu du fichier illisible." }); }
+            if (bytes.Length == 0) return Results.BadRequest(new { error = "Fichier vide." });
+            try { return Results.Ok(ws.Read((repo, _) => DrawioImporter.Analyse(new MemoryStream(bytes), FileName(input.Name), repo, input.Decisions))); }
+            catch (InvalidDataException e) { return Results.BadRequest(new { error = e.Message }); }
+        });
+
         api.MapPost("/import/drawio", async (Workspace ws, HttpRequest req, DrawioImportInput input) =>
         {
             byte[] bytes;

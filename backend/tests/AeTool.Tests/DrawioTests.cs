@@ -238,6 +238,40 @@ public static class DrawioTests
             True(c.Candidates.Any(x => x.Id == "id-legacy"), "et présent dans la liste « Avec »");
         });
 
+        Test("EV-05 R2 relations : relier une forme à la main recalcule ses flèches, par la même analyse que l'import", () =>
+        {
+            var repo = Imported(out _);
+            var file = File(("p1", "Vue", Page()));
+            var before = DrawioImporter.Analyse(S(file), "si.drawio", repo);
+            Equal(DrawioItem.Create, Item(before, "p1/e1").Proposal, "sans choix : flux à créer vers « Portail client » à créer");
+            var choices = new Dictionary<string, DrawioDecision> { ["p1/b"] = new() { Action = DrawioItem.Link, TargetId = "id-report" } };
+            var canonical = Canonical(repo);
+            var after = DrawioImporter.Analyse(S(file), "si.drawio", repo, choices);
+            Equal(canonical, Canonical(repo), "l'analyse rejouée n'écrit rien");
+            var e1 = Item(after, "p1/e1");
+            Equal(DrawioItem.Link, e1.Proposal, "la flèche trouve la relation existante"); Equal("id-r3", e1.TargetId);
+            True(e1.Candidates.Any(x => x.Id == "id-r3"), "dans la liste « Avec »");
+            Equal(DrawioItem.Link, Item(after, "p1/b").Proposal, "la forme compte comme liée");
+            // Garder la forme comme dessin rend la flèche au dessin.
+            var drawn = DrawioImporter.Analyse(S(file), "si.drawio", repo, new Dictionary<string, DrawioDecision> { ["p1/b"] = new() { Action = DrawioItem.Drawing } });
+            Equal(DrawioItem.Drawing, Item(drawn, "p1/e1").Proposal, "extrémité gardée comme dessin");
+            // Un objet introuvable ou archivé ne compte pas : la proposition de l'analyse reste.
+            repo.Objects["id-legacy"].Archived = true;
+            var stale = DrawioImporter.Analyse(S(file), "si.drawio", repo, new Dictionary<string, DrawioDecision> { ["p1/b"] = new() { Action = DrawioItem.Link, TargetId = "id-legacy" } });
+            Equal(DrawioItem.Create, Item(stale, "p1/b").Proposal, "objet archivé : la proposition reste"); Equal(DrawioItem.Create, Item(stale, "p1/e1").Proposal);
+        });
+
+        Test("EV-05 R2 relations : l'import applique ce que l'analyse rejouée a proposé, sans relation en double", () =>
+        {
+            var repo = Imported(out _);
+            var relations = repo.Relationships.Count;
+            var report = DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "claire",
+                new Dictionary<string, DrawioDecision> { ["p1/b"] = new() { Action = DrawioItem.Link, TargetId = "id-report" } });
+            Equal(0, report.For("Relations").Added, "aucune relation créée"); Equal(relations, repo.Relationships.Count);
+            var view = repo.Diagrams.Values.Single(d => d.Source == "drawio");
+            Equal("id-r3", view.Connections.Single(c => c.Id.EndsWith("-e1")).RelationshipId, "la flèche est la relation existante");
+        });
+
         Test("EV-05 R2, défaut 5 : un lien proposé vers la seule relation existante l'a dans sa liste « Avec »", () =>
         {
             var repo = Imported(out _);
