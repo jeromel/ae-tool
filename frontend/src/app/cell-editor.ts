@@ -2,15 +2,16 @@ import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, i
 import { Api, ApiError } from './api';
 import type { LaneColumn } from './lanes-reading';
 import {
-  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, type InsertResult, insertTitle, pastedList, renameMark, renameQuestion, renamings, stateMark,
+  CELL_INFO, type CellField, type PlanLine, type PlanResult, autoChoices, candidateLabel, cellForm, cellValues, lineFor, planInput, type InsertResult, insertTitle, pastedList, renameMark, ruptureSides, renameQuestion, renamings, stateMark,
 } from './step-form';
+import { clipboardText } from './paste-reading';
 
 /** Ce que la vue ouvre : une case d'une étape existante, ou le nom d'une étape à insérer (column null). */
 export interface CellTarget {
   column: LaneColumn | null;
   field: CellField;
   number: number;
-  insert: { after: string; phase: string; rupture: string | null; between: string } | null;
+  insert: { after: string; phase: string; rupture: string | null; between: string; phases?: [string, string] | null } | null;
   /** Caractère tapé pour ouvrir la saisie (frappe directe) : il remplace le nom, ou commence une valeur. */
   typed: string;
 }
@@ -52,9 +53,12 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
         <div class="ce-list" aria-live="polite">
           <p class="ce-list-title">{{ title() }}</p>
           @if (listResult(); as lr) {
-            <ol>@for (s of lr.phases[0]?.steps ?? []; track $index) { <li>{{ s }} <i class="chip info">nouvelle</i></li> }</ol>
+            <ol>@for (s of lr.phases[0]?.steps ?? []; track $index; let k = $index) {
+              <li><span class="ce-li"><span>{{ s }}</span><i class="chip info">nouvelle</i></span>
+                @if (lr.phases[0].tasks[k]?.length) { <ul class="ce-tasks">@for (x of lr.phases[0].tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
+            }</ol>
           }
-          <button type="button" class="ce-retry" (click)="dropList()">Saisir un seul nom</button>
+          <button type="button" class="ghost ce-one" (click)="dropList()">Saisir une seule étape</button>
         </div>
       }
     }
@@ -76,10 +80,18 @@ export interface CellSaved { stepId: string; move: 0 | 1 | -1; changed: boolean;
         }
       </fieldset>
     }
+    @if (target().insert?.phases; as ph) {
+      <!-- W2 (Camille, Haussman) : à la frontière de deux phases, laquelle ; sans réponse d'avance. -->
+      <fieldset class="ce-choose ce-phase"><legend>Ce passage est entre deux phases : dans laquelle ?</legend>
+        <label><input type="radio" name="ce-phase" [checked]="phase() === ph[0]" (change)="setPhase(ph[0])" (keydown)="key($event)" /> à la fin de la phase « {{ ph[0] }} »</label>
+        <label><input type="radio" name="ce-phase" [checked]="phase() === ph[1]" (change)="setPhase(ph[1])" (keydown)="key($event)" /> au début de la phase « {{ ph[1] }} »</label>
+      </fieldset>
+    }
     @if (target().insert?.rupture; as r) {
+      @let sides = ruptureSides(list() !== null ? (listResult()?.phases?.[0]?.steps ?? []) : []);
       <fieldset class="ce-choose"><legend>Le passage porte la rupture « {{ r }} » : où va-t-elle ?</legend>
-        <label><input type="radio" name="ce-rupture" [checked]="rupture() === 'avant'" (change)="setRupture('avant')" /> avant la nouvelle étape</label>
-        <label><input type="radio" name="ce-rupture" [checked]="rupture() === 'apres'" (change)="setRupture('apres')" /> après la nouvelle étape</label>
+        <label><input type="radio" name="ce-rupture" [checked]="rupture() === 'avant'" (change)="setRupture('avant')" /> {{ sides.before }}</label>
+        <label><input type="radio" name="ce-rupture" [checked]="rupture() === 'apres'" (change)="setRupture('apres')" /> {{ sides.after }}</label>
       </fieldset>
     }
     <p class="ce-foot" aria-live="polite">
@@ -102,7 +114,10 @@ export class CellEditor {
   info = computed(() => CELL_INFO[this.target().field]);
   heading = computed(() => {
     const t = this.target();
-    return t.column ? `Étape ${t.number} · ${t.column.name} · ${this.info().label}` : `Nouvelle étape ${t.insert?.between ?? ''} · Nom`;
+    if (t.column) return `Étape ${t.number} · ${t.column.name} · ${this.info().label}`;
+    // W2 : le cadre dit la phase où va l'étape ; à une frontière, tant qu'elle n'est pas choisie, il le dit aussi.
+    const phase = t.insert?.phases ? (this.phase() ? ` · phase « ${this.phase()} »` : ' · phase à choisir') : t.insert?.phase ? ` · phase « ${t.insert.phase} »` : '';
+    return `Nouvelle étape ${t.insert?.between ?? ''}${phase} · Nom`;
   });
   values = signal<string[]>([]);
   text = signal('');
@@ -111,7 +126,12 @@ export class CellEditor {
   /** E5 : la liste collée (null : saisie d'un seul nom) et son aperçu par le serveur. */
   list = signal<string | null>(null);
   listResult = signal<InsertResult | null>(null);
-  title = computed(() => insertTitle(this.listResult()?.stepCount ?? 0, '')); // l'endroit est déjà dans l'en-tête du cadre
+  title = computed(() => insertTitle(this.listResult()?.stepCount ?? 0, this.listResult()?.taskCount ?? 0)); // l'endroit est dans l'en-tête du cadre
+  ruptureSides = ruptureSides;
+  /** W2 : la phase choisie à une frontière (vide : pas encore). */
+  phase = signal('');
+  private phaseOf() { const i = this.target().insert; return i?.phases ? this.phase() : (i?.phase ?? ''); }
+  setPhase(p: string) { this.phase.set(p); if (this.list() !== null) this.simulateList(); else this.simulate(); }
   result = signal<PlanResult | null>(null);
   errors = signal<string[]>([]);
   saving = signal(false);
@@ -137,6 +157,8 @@ export class CellEditor {
     if (this.list() !== null) {
       const lr = this.listResult();
       if (!lr) return 'lecture de la liste…';
+      // À une frontière, la phase est demandée ici : le « choisissez la phase » du serveur ne s'affiche pas en plus.
+      if (this.target().insert?.phases && !this.phase()) return 'Dans quelle phase ?';
       if (lr.plan.problems.length) return lr.plan.problems.join(' ; ');
       if (this.target().insert?.rupture && !this.rupture()) return 'Dites où va la rupture.';
       return '';
@@ -145,6 +167,7 @@ export class CellEditor {
     if (!r) return '';
     if (this.choose().some((l) => !this.choices()[l.key])) return 'Choisissez d\'abord lequel.';
     if (this.renames().some((l) => !this.choices()[l.key])) return 'Remplacer pour cette étape, ou renommer partout ?';
+    if (this.target().insert?.phases && !this.phase()) return 'Dans quelle phase ?';
     if (this.target().insert?.rupture && !this.rupture()) return 'Dites où va la rupture.';
     return r.problems.filter((p) => !p.startsWith('Nommez')).join(' ; ');
   });
@@ -194,7 +217,7 @@ export class CellEditor {
   }
   private body() {
     const t = this.target();
-    const { form } = cellForm(t.column, t.field, this.current(), t.insert ? { after: t.insert.after, phase: t.insert.phase, ruptureGoes: this.rupture() } : null);
+    const { form } = cellForm(t.column, t.field, this.current(), t.insert ? { after: t.insert.after, phase: this.phaseOf(), ruptureGoes: this.rupture() } : null);
     return planInput({ processId: this.processId() }, form, this.choices());
   }
 
@@ -206,7 +229,7 @@ export class CellEditor {
   /** E5 : un collage de plusieurs lignes dans le nom d'une étape à insérer devient une liste ; une seule ligne reste un nom. */
   paste(e: ClipboardEvent) {
     if (!this.target().insert) return;
-    const text = pastedList(e.clipboardData?.getData('text/plain'));
+    const text = pastedList(clipboardText(e.clipboardData));
     if (!text) return;
     e.preventDefault();
     this.list.set(this.text().trim() ? `${this.text().trim()}\n${text}` : text);
@@ -216,7 +239,7 @@ export class CellEditor {
   dropList() { this.list.set(null); this.listResult.set(null); this.focus(); }
   private listBody() {
     const i = this.target().insert!;
-    return { processId: this.processId(), at: { afterStepId: i.after, phase: i.phase, ruptureGoes: this.rupture() || null }, text: this.list(), choices: this.choices() };
+    return { processId: this.processId(), at: { afterStepId: i.after, phase: this.phaseOf() || null, ruptureGoes: this.rupture() || null }, text: this.list(), choices: this.choices() };
   }
   private simulateList() {
     this.api.post('/plan/insertion/simulation', this.listBody()).then((r) => this.listResult.set(r)).catch((e) => this.errors.set([(e as Error).message]));

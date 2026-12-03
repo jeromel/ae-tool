@@ -366,6 +366,11 @@ opacity: .35; transform: translateY(-50%); }
 .ce-list-title { margin: 0 0 4px; font-weight: 700; }
 .ce-list ol { margin: 0 0 6px; padding-left: 22px; font-size: 13px; }
 .ce-list li { margin: 2px 0; }
+/* W5 : la pastille toujours en fin de ligne ; le nom passe à la ligne avant elle. M10 : les tâches, petites et grises. */
+.ce-li { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.ce-li .chip { flex-shrink: 0; }
+.ce-tasks { margin: 0 0 2px; padding-left: 14px; color: var(--muted); font-size: 12px; list-style: '· '; }
+.ce-one { min-height: 0; padding: 2px 10px; font-size: 12px; }
 /* E1 : en mode, les libellés des lignes « lu » et « écrit » se coupent comme les liens de la lecture : la grille garde sa largeur. */
 .ln-sub span { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 .ce-pending { margin: 4px 0 0; font-size: 12px; }

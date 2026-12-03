@@ -82,7 +82,7 @@ public static class CreationPlanTests
         {
             var l = CreationPlan.ReadList("# Réception\r\n- Recevoir la demande\n2) Contrôler les pièces\n\n#  Instruction \n• Instruire\n* Décider\n");
             Equal("Réception:Recevoir la demande|Contrôler les pièces / Instruction:Instruire|Décider",
-                string.Join(" / ", l.Phases.Select(p => $"{p.Phase}:{string.Join("|", p.Steps)}")), "phases et étapes");
+                string.Join(" / ", l.Phases.Select(p => $"{p.Phase}:{string.Join("|", p.Steps.Select(s => s.Name))}")), "phases et étapes");
             Equal(0, l.Problems.Count, "sans problème");
             var flat = CreationPlan.ReadList("1. A\n2. B");
             True(flat.Phases.Count == 1 && flat.Phases[0].Phase is null && flat.StepCount == 2, "sans phase : une liste d'étapes");
@@ -560,6 +560,72 @@ public static class CreationPlanTests
             Equal(count, repo.Objects.Count, "rien n'est écrit");
             True(plan.InsertList(new PlanInput { ProcessId = p, Step = at }, "B\nC", true).Plan.Applied, "en tête");
             Equal("B|C|A", string.Join("|", Leaves(repo, p).Select(c => c.Name)), "B et C devant A");
+        });
+
+        Test("plan, M10 : une ligne en retrait est une tâche de l'étape au-dessus ; tabulation, deux espaces, puces et numéros absorbés ; puces de Word en texte brut", () =>
+        {
+            // L'exemple de Camille (§14.1).
+            var l = CreationPlan.ReadList("# Réception\nRecevoir la demande\n    Vérifier la complétude du dossier\n    Horodater la demande\n- Contrôler les pièces\n    - Contrôle de présence des pièces\n# Instruction\n1. Instruire le dossier\n");
+            string Show(CreationPlan.PastedList x) => string.Join(" / ", x.Phases.Select(p => $"{p.Phase}:" + string.Join("|", p.Steps.Select(s => s.Name + (s.Tasks.Count > 0 ? "[" + string.Join(";", s.Tasks) + "]" : "")))));
+            Equal("Réception:Recevoir la demande[Vérifier la complétude du dossier;Horodater la demande]|Contrôler les pièces[Contrôle de présence des pièces] / Instruction:Instruire le dossier", Show(l), "étapes et tâches");
+            Equal("3 étapes, 3 tâches", $"{l.StepCount} étapes, {l.TaskCount} tâches", "comptes");
+            Equal(0, l.Problems.Count, "sans problème");
+            // Tabulation, espaces insécables, « a. », « ◦ », « • » ; une seule espace n'est pas un retrait.
+            Equal("A[t1;t2;t3;t4]|B", Show(CreationPlan.ReadList("A\n\tt1\n\u00a0\u00a0a. t2\n  ◦ t3\n\t• t4\n B")).TrimStart(':'), "retraits et puces");
+            // Word, texte brut : « · » puis tabulation au niveau 1, « o » au niveau 2, « § » au niveau 3.
+            Equal("Recevoir[Vérifier;Horodater;Archiver]|Instruire", Show(CreationPlan.ReadList("·\tRecevoir\no\tVérifier\no\tHorodater\n§\tArchiver\n·\tInstruire")).TrimStart(':'), "puces de Word");
+            Equal("o organiser la tournée", CreationPlan.ReadList("o organiser la tournée\nB").Phases[0].Steps[0].Name, "« o » suivi d'une seule espace : un mot, pas une puce, rien n'est ôté");
+            // Une tâche sans étape au-dessus : la ligne et le remède.
+            Equal("Ligne 2, « Vérifier la complétude » est en retrait, mais aucune étape ne la précède. Ôtez le retrait, ou ajoutez l'étape au-dessus.",
+                CreationPlan.ReadList("# Réception\n    Vérifier la complétude\nRecevoir").Problems.Single(), "tâche orpheline");
+        });
+
+        Test("plan, M10 : les tâches collées vont dans les tâches de l'étape, au collage d'un processus nouveau comme dans la vue", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var (made, _) = plan.PasteList(new PlanInput { NewProcessName = "P" }, "Recevoir\n\tVérifier\n\tHorodater\nInstruire", apply: true);
+            True(made.Applied, "créé");
+            Equal("Recevoir:Vérifier,Horodater|Instruire:", string.Join("|", Leaves(repo, made.ProcessId!).Select(c => $"{c.Name}:{string.Join(",", c.Tasks ?? new())}")), "tâches de l'étape");
+            var at = new PlanStepInput { AfterStepId = Leaves(repo, made.ProcessId!)[0].Id };
+            True(plan.InsertList(new PlanInput { ProcessId = made.ProcessId, Step = at }, "Contrôler\n  - Contrôle de présence des pièces\nQualifier", true).Plan.Applied, "collé dans la vue");
+            Equal("Recevoir|Contrôler:Contrôle de présence des pièces|Qualifier|Instruire", string.Join("|", Leaves(repo, made.ProcessId!).Select(c => c.Name + ((c.Tasks?.Count ?? 0) > 0 && c.Name == "Contrôler" ? ":" + string.Join(",", c.Tasks!) : ""))), "à sa place, avec sa tâche");
+        });
+
+        Test("plan, W3 : dans un processus encore vide, une liste à phases se colle comme à la création ; dans un processus qui a des étapes, refusée", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p = plan.Apply(new PlanInput { NewProcessName = "Vide" }).ProcessId!;
+            var (r, _) = plan.InsertList(new PlanInput { ProcessId = p, Step = new PlanStepInput() }, "# Réception\nRecevoir\n\tHorodater\n# Instruction\nInstruire\nDécider", apply: true);
+            True(r.Applied, string.Join(" ; ", r.Problems));
+            var grid = new StepGrid(repo).Process(p)!;
+            Equal("Réception:Recevoir / Instruction:Instruire,Décider", string.Join(" / ", grid.Columns.Select(c => $"{c.Name}:{string.Join(",", c.Steps.Select(s => s.Name))}")), "phases et étapes");
+            True(plan.InsertList(new PlanInput { ProcessId = p, Step = new PlanStepInput { AfterStepId = "debut", Phase = "Réception" } }, "# Autre\nX", true).Plan.Problems.Single().Contains("processus encore vide"), "refusé quand il a des étapes");
+        });
+
+        Test("API plan, revue E5 de Colbert : une étape refusée au milieu d'un collage rend 422 et dit laquelle", () =>
+        {
+            var result = AeTool.Api.Endpoints.PlanEndpoints.Refusable(() => throw new CreationPlan.PasteRefusedException("« Décider » refusé : Nommez l'étape. Rien n'a été collé."));
+            Equal(422, ((Microsoft.AspNetCore.Http.IStatusCodeHttpResult)result).StatusCode, "422");
+            True(System.Text.Json.JsonSerializer.Serialize(((Microsoft.AspNetCore.Http.IValueHttpResult)result).Value, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).Contains("« Décider » refusé"), "le message dit laquelle");
+            Equal(200, ((Microsoft.AspNetCore.Http.IStatusCodeHttpResult)AeTool.Api.Endpoints.PlanEndpoints.Refusable(() => Microsoft.AspNetCore.Http.Results.Ok())).StatusCode, "sinon, la réponse passe");
+        });
+
+        Test("plan, W2 : au « + » entre la phase 1 et la phase 2 du DICT, l'étape va dans la phase choisie, à cette place", () =>
+        {
+            foreach (var (phase, index) in new[] { ("Réception & intégration", 0), ("Traitement & planification", 1) })
+            {
+                var repo = new Repository();
+                using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, repo);
+                var dict = repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux");
+                var at = new PlanStepInput { Phase = phase, AfterStepId = Leaves(repo, dict.Id)[3].Id, RuptureGoes = "avant" };
+                True(new CreationPlan(repo, "banc").InsertList(new PlanInput { ProcessId = dict.Id, Step = at }, "Pré-qualifier\nQualifier", true).Plan.Applied, phase);
+                var cols = new StepGrid(repo).Process(dict.Id)!.Columns;
+                Equal("Pré-analyse automatique|Pré-qualifier|Qualifier|Contrôle administratif", string.Join("|", Leaves(repo, dict.Id).Skip(3).Take(4).Select(c => c.Name)), $"{phase} : à sa place");
+                True(cols[index].Steps.Any(c => c.Name == "Pré-qualifier") && cols[index].Steps.Any(c => c.Name == "Qualifier"), $"dans la phase « {phase} »");
+                Equal(index == 0 ? "Pré-analyse automatique" : "Pré-qualifier", index == 0 ? cols[0].Steps[3].Name : cols[1].Steps[0].Name, index == 0 ? "phase 1 : à la suite" : "phase 2 : en tête");
+            }
         });
     }
 }

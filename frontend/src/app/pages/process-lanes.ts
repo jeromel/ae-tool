@@ -8,7 +8,7 @@ import { StepDrawer } from '../step-drawer';
 import { CellEditor, type CellSaved, type CellTarget } from '../cell-editor';
 import { StepRemoval } from '../step-removal';
 import { ObjectRename } from '../object-rename';
-import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey, EMPTIABLE, autoChoices, cellForm, cellValues, emptiedNote, emptiedUndo, renameTargets, planInput, type PlanResult } from '../step-form';
+import { type Cell, type CellField, CELL_INFO, type Known, type StepForm, afterValue, anchorRight, arrowCell, emptyForm, nextCell, phaseFor, prefill, ruptureAt, typingKey, EMPTIABLE, autoChoices, cellForm, cellValues, emptiedNote, emptiedUndo, phaseChoice, renameTargets, planInput, type PlanResult } from '../step-form';
 
 interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean; columns: LaneColumn[]; warnings?: string[]; relabels?: string[]; }
 
@@ -514,7 +514,8 @@ export class ProcessLanesPage {
     this.sel.set(null);
     this.place(Math.min(i, steps.length - 1), 'name', i >= steps.length);
     this.cell.set({ column: null, field: 'name', number: i + 1, typed: '',
-      insert: { after, phase: phaseFor(steps, this.layout()?.phases ?? [], after), rupture: ruptureAt(steps, after), between: this.between(i) } });
+      insert: { after, phase: phaseFor(steps, this.layout()?.phases ?? [], after), rupture: ruptureAt(steps, after), between: this.between(i),
+        phases: phaseChoice(steps, this.layout()?.phases ?? [], i) } });
   }
 
   /** A1 : « entre 6 « Affectation au secteur » et 7 « Prise de contact » », « en tête », « à la fin ». */

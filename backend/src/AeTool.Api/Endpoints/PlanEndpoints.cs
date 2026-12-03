@@ -34,23 +34,23 @@ public static class PlanEndpoints
         api.MapPost("/plan/collage/simulation", (Workspace ws, PasteInput input, HttpRequest req) =>
             ws.ReadCurrent((repo, _) => Results.Ok(Paste(Plan(repo, req), input, apply: false))));
 
-        api.MapPost("/plan/collage/application", (Workspace ws, PasteInput input, HttpRequest req) =>
+        api.MapPost("/plan/collage/application", (Workspace ws, PasteInput input, HttpRequest req) => Refusable(() =>
         {
             var result = ws.WriteUndoable(repo => Paste(Plan(repo, req), input, apply: true), r => r.Plan.Applied, User(req),
                 r => $"processus « {input.NewProcessName?.Trim()} » créé avec {r.StepCount} étape{(r.StepCount > 1 ? "s" : "")}", r => r.Plan.ProcessId);
             return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
-        });
+        }));
 
         // E5 (M1) : coller plusieurs étapes dans un processus existant, à l'endroit d'un « + » ; un seul « Défaire » les retire.
         api.MapPost("/plan/insertion/simulation", (Workspace ws, InsertListInput input, HttpRequest req) =>
             ws.ReadCurrent((repo, _) => Results.Ok(Insert(Plan(repo, req), input, apply: false))));
 
-        api.MapPost("/plan/insertion/application", (Workspace ws, InsertListInput input, HttpRequest req) =>
+        api.MapPost("/plan/insertion/application", (Workspace ws, InsertListInput input, HttpRequest req) => Refusable(() =>
         {
             var result = ws.WriteUndoable(repo => Insert(Plan(repo, req), input, apply: true), r => r.Plan.Applied, User(req),
                 r => $"{r.StepCount} étape{(r.StepCount > 1 ? "s" : "")} collée{(r.StepCount > 1 ? "s" : "")}", _ => input.ProcessId);
             return result.Plan.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
-        });
+        }));
 
         // E3 (M4) : retirer une étape ; la simulation dit ce qui en dépend, l'application refuse tant que la rupture n'a pas sa réponse.
         api.MapPost("/plan/retrait/simulation", (Workspace ws, RemovalInput input, HttpRequest req) =>
@@ -80,6 +80,16 @@ public static class PlanEndpoints
         api.MapPost("/plan/annulation", (Workspace ws, HttpRequest req) =>
             ws.Undo(User(req)) is { } label ? Results.Ok(new { Label = label })
                 : Results.Conflict(new { problems = new[] { "Rien à annuler : la dernière modification a déjà été annulée, ou le référentiel a changé depuis." } }));
+    }
+
+    /// <summary>
+    /// Revue E5 de Colbert : une étape refusée au milieu d'un collage (après la simulation, qui ne joue que la première) annule
+    /// toute l'écriture ; l'utilisateur lit laquelle et pourquoi (422), pas une erreur générique.
+    /// </summary>
+    public static IResult Refusable(Func<IResult> write)
+    {
+        try { return write(); }
+        catch (CreationPlan.PasteRefusedException e) { return Results.UnprocessableEntity(new { problems = new[] { e.Message } }); }
     }
 
     /// <summary>Le plan au nom de l'auteur ; valideur ou non, pour la même règle de validation que la fiche (M6).</summary>
@@ -114,15 +124,19 @@ public static class PlanEndpoints
     private static PasteResult Insert(CreationPlan plan, InsertListInput input, bool apply)
     {
         var (result, list) = plan.InsertList(new PlanInput { ProcessId = input.ProcessId, Step = input.At, Choices = input.Choices }, input.Text, apply);
-        return new PasteResult(result, list.Phases.Select(p => new PastePhase(p.Phase, p.Steps)).ToList(), list.StepCount);
+        return Result(result, list);
     }
 
-    public sealed record PastePhase(string? Name, List<string> Steps);
-    public sealed record PasteResult(PlanResult Plan, List<PastePhase> Phases, int StepCount);
+    /// <summary>Une phase collée : ses étapes et, pour chacune, ses tâches (M10), dans le même ordre.</summary>
+    public sealed record PastePhase(string? Name, List<string> Steps, List<List<string>> Tasks);
+    public sealed record PasteResult(PlanResult Plan, List<PastePhase> Phases, int StepCount, int TaskCount = 0);
+
+    private static PasteResult Result(PlanResult plan, CreationPlan.PastedList list) =>
+        new(plan, list.Phases.Select(p => new PastePhase(p.Phase, p.Steps.Select(s => s.Name).ToList(), p.Steps.Select(s => s.Tasks).ToList())).ToList(), list.StepCount, list.TaskCount);
 
     private static PasteResult Paste(CreationPlan plan, PasteInput input, bool apply)
     {
         var (result, list) = plan.PasteList(new PlanInput { NewProcessName = input.NewProcessName, Capability = input.Capability, Choices = input.Choices }, input.Text, apply);
-        return new PasteResult(result, list.Phases.Select(p => new PastePhase(p.Phase, p.Steps)).ToList(), list.StepCount);
+        return Result(result, list);
     }
 }

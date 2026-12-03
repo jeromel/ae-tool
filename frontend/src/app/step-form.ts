@@ -358,9 +358,27 @@ export function pastedList(text: string | null | undefined): string | null {
   return lines.length >= 2 ? lines.join('\n') : null;
 }
 
-export interface InsertResult { plan: PlanResult; phases: { name: string | null; steps: string[] }[]; stepCount: number; }
+export interface InsertResult { plan: PlanResult; phases: { name: string | null; steps: string[]; tasks: string[][] }[]; stepCount: number; taskCount: number; }
 
-/** Titre de l'aperçu : « 3 étapes à insérer entre 4 et 5 » ; « 1 étape » au singulier. */
-export function insertTitle(n: number, between: string | null | undefined): string {
-  return `${n} étape${n > 1 ? 's' : ''} à insérer${between ? ' ' + between : ''}`;
+/** Titre de l'aperçu : « 3 étapes et 2 tâches à insérer » (M10 : les tâches comptent aussi) ; singuliers. */
+export function insertTitle(n: number, tasks = 0, verb = 'à insérer'): string {
+  const s = `${n} étape${n > 1 ? 's' : ''}`;
+  return `${tasks ? `${s} et ${tasks} tâche${tasks > 1 ? 's' : ''}` : s} ${verb}`;
+}
+
+/** W1 (Camille) : la question de rupture, quand on colle plusieurs étapes, nomme les deux bouts. */
+export function ruptureSides(steps: string[]): { before: string; after: string } {
+  if (steps.length < 2) return { before: 'avant la nouvelle étape', after: 'après la nouvelle étape' };
+  return { before: `avant « ${steps[0]} », la première collée`, after: `après « ${steps[steps.length - 1]} », la dernière collée` };
+}
+
+/**
+ * W2 (Camille, sens tranché par Haussman) : un « + » à la frontière de deux phases demande laquelle, sans réponse d'avance.
+ * Null ailleurs (en tête, à la fin, ou au milieu d'une phase).
+ */
+export function phaseChoice(steps: LaneStep[], phases: { name: string; index: number }[], i: number): [string, string] | null {
+  if (i <= 0 || i >= steps.length || steps[i - 1].phase === steps[i].phase) return null;
+  const name = (k: number | null) => phases.find((p) => p.index === k)?.name;
+  const a = name(steps[i - 1].phase), b = name(steps[i].phase);
+  return a && b ? [a, b] : null;
 }

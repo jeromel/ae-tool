@@ -3,8 +3,9 @@ import { Api, ApiError } from './api';
 import type { LanePhase, LaneStep } from './lanes-reading';
 import {
   LIST_FIELDS, type Known, type ListField, type PlanField, type PlanLine, type PlanResult, type StepForm,
-  type InsertResult, afterOptions, autoChoices, candidateLabel, insertTitle, lineFor, pastedList, phaseFor, planInput, renameQuestion, renamings, ruptureAt, stateMark, summary,
+  type InsertResult, afterOptions, autoChoices, candidateLabel, insertTitle, lineFor, pastedList, phaseFor, planInput, ruptureSides, renameQuestion, renamings, ruptureAt, stateMark, summary,
 } from './step-form';
+import { clipboardText } from './paste-reading';
 
 /**
  * Tiroir « Ajouter ou modifier une étape » (lot 3, tranche 1a). Forme de Camille (01/12) : ni fenêtre par-dessus la vue,
@@ -18,7 +19,8 @@ import {
   template: `
     <header class="sd-head">
       <h2 class="sd-title">{{ title() }}</h2>
-      <button type="button" class="ghost" (click)="closed.emit()">Fermer</button>
+      <!-- W6 (Camille) : le tiroir d'un processus vide n'a qu'une façon de se fermer, « Annuler ». -->
+      @if (steps().length) { <button type="button" class="ghost" (click)="closed.emit()">Fermer</button> }
     </header>
     <form class="sd-grid" (submit)="$event.preventDefault(); save()">
       <label class="sd-f sd-name"><span>Nom de l'étape</span>
@@ -91,15 +93,24 @@ import {
         <!-- E5 (M1, §5) : une liste collée dans le nom fait autant d'étapes, à la position choisie. -->
         <div class="sd-f sd-list" aria-live="polite">
           <span>{{ listTitle() }}</span>
-          @if (listResult(); as lr) { <ol>@for (s of lr.phases[0]?.steps ?? []; track $index) { <li>{{ s }} <i class="chip info">nouvelle</i></li> }</ol> }
+          @if (listResult(); as lr) {
+            @for (p of lr.phases; track $index; let pi = $index) {
+              @if (p.name) { <b class="sd-list-phase">{{ p.name }}</b> }
+              <ol [attr.start]="startOf(lr, pi)">@for (s of p.steps; track $index; let k = $index) {
+                <li><span class="sd-li"><span>{{ s }}</span><i class="chip info">nouvelle</i></span>
+                  @if (p.tasks[k]?.length) { <ul class="sd-tasks">@for (x of p.tasks[k]; track $index) { <li>{{ x }}</li> }</ul> }</li>
+              }</ol>
+            }
+          }
           <button type="button" class="ghost" (click)="dropList()">Saisir une seule étape</button>
         </div>
       }
       @if (rupture(); as r) {
         <fieldset class="sd-f sd-rupture">
           <legend>Le passage porte la rupture « {{ r }} » : où va-t-elle ?</legend>
-          <label><input type="radio" name="sd-rupture" value="avant" [checked]="form().ruptureGoes === 'avant'" (change)="patch({ ruptureGoes: 'avant' })" /> avant la nouvelle étape</label>
-          <label><input type="radio" name="sd-rupture" value="apres" [checked]="form().ruptureGoes === 'apres'" (change)="patch({ ruptureGoes: 'apres' })" /> après la nouvelle étape</label>
+          @let sides = ruptureSides(list() !== null ? (listResult()?.phases?.[0]?.steps ?? []) : []);
+          <label><input type="radio" name="sd-rupture" value="avant" [checked]="form().ruptureGoes === 'avant'" (change)="patch({ ruptureGoes: 'avant' })" /> {{ sides.before }}</label>
+          <label><input type="radio" name="sd-rupture" value="apres" [checked]="form().ruptureGoes === 'apres'" (change)="patch({ ruptureGoes: 'apres' })" /> {{ sides.after }}</label>
         </fieldset>
       }
       <footer class="sd-foot">
@@ -110,7 +121,7 @@ import {
         @if (problems().length) { <ul class="sd-problems" role="alert">@for (p of problems(); track p) { <li>{{ p }}</li> }</ul> }
         <button type="submit" [disabled]="!ready() || saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
         <button type="button" class="ghost" (click)="closed.emit()">Annuler</button>
-        <small class="sd-hint">Les objets nouveaux entrent « Proposé » et passent en validation.</small>
+        @if (list() === null) { <small class="sd-hint">Les objets nouveaux entrent « Proposé » et passent en validation.</small> }
       </footer>
     </form>
   `,
@@ -138,6 +149,10 @@ import {
     .sd-list { grid-column: 1 / -1; }
     .sd-list ol { margin: 4px 0 8px; padding-left: 22px; }
     .sd-list button { align-self: flex-start; }
+    .sd-list-phase { display: block; margin-top: 4px; }
+    .sd-li { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; max-width: 560px; }
+    .sd-li .chip { flex-shrink: 0; }
+    .sd-tasks { margin: 0 0 2px; padding-left: 14px; color: var(--muted); font-size: 12px; list-style: '· '; }
     .sd-rename { grid-column: 1 / -1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
     .sd-rename legend { padding: 0 4px; }
     .sd-opt { display: flex; gap: 6px; align-items: baseline; font-weight: 600; margin: 4px 0 0; }
@@ -255,10 +270,13 @@ export class StepDrawer {
   // ---------------------------------------------------------------------------------------- E5 : coller une liste
   list = signal<string | null>(null);
   listResult = signal<InsertResult | null>(null);
-  listTitle = computed(() => insertTitle(this.listResult()?.stepCount ?? 0, ''));
+  listTitle = computed(() => insertTitle(this.listResult()?.stepCount ?? 0, this.listResult()?.taskCount ?? 0));
+  ruptureSides = ruptureSides;
+  /** Numérotation continue d'une phase à l'autre, comme dans la vue. */
+  startOf(lr: InsertResult, pi: number) { return 1 + lr.phases.slice(0, pi).reduce((n, p) => n + p.steps.length, 0); }
   paste(e: ClipboardEvent) {
     if (this.form().stepId) return;
-    const text = pastedList(e.clipboardData?.getData('text/plain'));
+    const text = pastedList(clipboardText(e.clipboardData));
     if (!text) return;
     e.preventDefault();
     this.list.set(this.form().name.trim() ? `${this.form().name.trim()}\n${text}` : text);

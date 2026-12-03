@@ -322,41 +322,71 @@ public sealed class CreationPlan
 
     // ------------------------------------------------------------ Collage d'une liste (tranche 1b)
 
+    /// <summary>Une étape collée et ses tâches (M10 : les lignes en retrait sous elle).</summary>
+    public sealed record PastedStep(string Name, List<string> Tasks);
+
     /// <summary>Une liste collée, lue : les phases dans l'ordre (nom null : pas de phase), chacune avec ses étapes.</summary>
-    public sealed record PastedList(List<(string? Phase, List<string> Steps)> Phases, List<string> Problems)
+    public sealed record PastedList(List<(string? Phase, List<PastedStep> Steps)> Phases, List<string> Problems)
     {
         public int StepCount => Phases.Sum(p => p.Steps.Count);
+        public int TaskCount => Phases.Sum(p => p.Steps.Sum(s => s.Tasks.Count));
+        public List<(string? Phase, PastedStep Step)> Flat => Phases.SelectMany(p => p.Steps.Select(s => (p.Phase, s))).ToList();
     }
 
+    /// <summary>Refus d'une étape au cours d'un collage, après la simulation : l'écriture entière est annulée et le message dit laquelle.</summary>
+    public sealed class PasteRefusedException(string message) : InvalidOperationException(message);
+
+    private static readonly System.Text.RegularExpressions.Regex StepBullet = new(@"^([-*•–◦·]|\d+[.)])\s*");
+    /// <summary>Puces de Word en texte brut, niveaux 2 et 3 (« o », « § », suivis d'une tabulation ou d'espaces) : une tâche (Camille, §14.1).</summary>
+    private static readonly System.Text.RegularExpressions.Regex WordSubBullet = new(@"^[o§▪][\t\u00a0]|^[o§▪] {2,}");
+    private static readonly System.Text.RegularExpressions.Regex TaskBullet = new(@"^([-*•–◦·▪§]|\d+[.)]|[a-zA-Z][.)])\s+|^[-*•–◦·▪§]\s*");
+
     /// <summary>
-    /// Lit une liste collée (tranche 1b) : une ligne « # Phase » ouvre une phase, chaque ligne suivante est une étape. Les
-    /// puces et numéros en tête de ligne (« - », « * », « • », « 1. », « 1) ») et les lignes vides sont ignorés. Si la
-    /// liste a des phases, une étape avant la première est un problème : le processus aurait des étapes hors phase.
+    /// Lit une liste collée (tranche 1b, M10) : une ligne « # Phase » ouvre une phase ; une ligne sans retrait est une étape ;
+    /// une ligne **en retrait** (tabulation, ou deux espaces et plus) est une tâche de l'étape au-dessus, comme une liste à
+    /// puces imbriquées copiée de Word ou d'un courriel. Puces et numéros en tête de ligne et lignes vides sont ignorés. Si la
+    /// liste a des phases, une étape avant la première est un problème ; une tâche sans étape au-dessus aussi, remède dit.
     /// </summary>
     public static PastedList ReadList(string? text)
     {
-        var phases = new List<(string? Phase, List<string> Steps)>();
+        var phases = new List<(string? Phase, List<PastedStep> Steps)>();
         var problems = new List<string>();
-        var lines = (text ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        var hasPhases = lines.Any(l => l.StartsWith('#'));
-        foreach (var line in lines)
+        var raw = (text ?? "").Replace("\r", "").Split('\n');
+        var hasPhases = raw.Any(l => l.Trim().StartsWith('#'));
+        PastedStep? current = null;
+        for (var n = 0; n < raw.Length; n++)
         {
-            if (line.StartsWith('#'))
+            var line = raw[n].Trim();
+            if (line.Length == 0) continue;
+            var lead = raw[n].Length - raw[n].TrimStart().Length;
+            var indented = raw[n][..lead].Contains('\t') || raw[n][..lead].Replace('\u00a0', ' ').Count(c => c == ' ') >= 2 || WordSubBullet.IsMatch(line);
+            if (WordSubBullet.IsMatch(line)) line = line[1..].Trim();
+            if (!indented && line.StartsWith('#'))
             {
                 var name = line.TrimStart('#').Trim();
+                current = null;
                 if (name.Length == 0) { problems.Add("Une ligne « # » sans nom de phase."); continue; }
                 if (phases.Any(p => Text.Key(p.Phase) == Text.Key(name))) problems.Add($"La phase « {name} » apparaît deux fois.");
-                phases.Add((name, new List<string>()));
+                phases.Add((name, new List<PastedStep>()));
                 continue;
             }
-            var step = System.Text.RegularExpressions.Regex.Replace(line, @"^([-*•–]|\d+[.)])\s*", "").Trim();
+            if (indented)
+            {
+                var task = TaskBullet.Replace(line, "").Trim();
+                if (task.Length == 0) continue;
+                if (current is null) { problems.Add($"Ligne {n + 1}, « {task} » est en retrait, mais aucune étape ne la précède. Ôtez le retrait, ou ajoutez l'étape au-dessus."); continue; }
+                current.Tasks.Add(task);
+                continue;
+            }
+            var step = StepBullet.Replace(line, "").Trim();
             if (step.Length == 0) continue;
             if (hasPhases && phases.Count == 0) { problems.Add($"« {step} » vient avant la première phase : ouvrez une phase par « # Nom » avant."); continue; }
-            if (phases.Count == 0) phases.Add((null, new List<string>()));
-            phases[^1].Steps.Add(step);
+            if (phases.Count == 0) phases.Add((null, new List<PastedStep>()));
+            current = new PastedStep(step, new List<string>());
+            phases[^1].Steps.Add(current);
         }
         foreach (var p in phases.Where(p => p.Phase is not null && p.Steps.Count == 0)) problems.Add($"La phase « {p.Phase} » n'a pas d'étape.");
-        if (phases.Sum(p => p.Steps.Count) == 0) problems.Add("La liste n'a pas d'étape.");
+        if (phases.Sum(p => p.Steps.Count) == 0 && !problems.Any(p => p.StartsWith("Ligne "))) problems.Add("La liste n'a pas d'étape.");
         return new PastedList(phases, problems);
     }
 
@@ -369,11 +399,11 @@ public sealed class CreationPlan
     {
         var list = ReadList(text);
         // La simulation porte la première étape : les types d'étape et de phase sont vérifiés avant toute écriture.
-        var flat = list.Phases.SelectMany(p => p.Steps.Select(s => (p.Phase, Step: s))).ToList();
+        var flat = list.Flat;
         PlanInput First(bool withStep) => new()
         {
             NewProcessName = input.NewProcessName, Capability = input.Capability, Choices = input.Choices,
-            Step = withStep && flat.Count > 0 ? new PlanStepInput { Name = flat[0].Step, Phase = flat[0].Phase } : null,
+            Step = withStep && flat.Count > 0 ? new PlanStepInput { Name = flat[0].Step.Name, Phase = flat[0].Phase, Tasks = flat[0].Step.Tasks } : null,
         };
         var head = Run(First(true), apply: false);
         var problems = head.Problems.Concat(list.Problems).Distinct().ToList();
@@ -384,8 +414,8 @@ public sealed class CreationPlan
         var created = Run(First(true), apply: true);
         foreach (var (phase, step) in flat.Skip(1))
         {
-            var r = Run(new PlanInput { ProcessId = created.ProcessId, Step = new PlanStepInput { Name = step, Phase = phase } }, apply: true);
-            if (!r.Applied) throw new InvalidOperationException($"Collage : « {step} » refusé ({string.Join(" ; ", r.Problems)}).");
+            var r = Run(new PlanInput { ProcessId = created.ProcessId, Step = new PlanStepInput { Name = step.Name, Phase = phase, Tasks = step.Tasks } }, apply: true);
+            if (!r.Applied) throw new PasteRefusedException($"« {step.Name} » refusé : {string.Join(" ; ", r.Problems).TrimEnd('.')}. Rien n'a été créé.");
         }
         return (created with { Lines = head.Lines }, list);
     }
@@ -402,22 +432,27 @@ public sealed class CreationPlan
     {
         var list = ReadList(text);
         var problems = list.Problems.ToList();
-        if (list.Phases.Any(p => p.Phase is not null))
-            problems.Add("Ici, collez seulement des étapes : une ligne « # » ouvrirait une phase, ce qui ne se fait pas dans un processus existant.");
-        var names = list.Phases.SelectMany(p => p.Steps).ToList();
+        var empty = _repo.Objects.TryGetValue(input.ProcessId ?? "", out var process) && Shape(process.Id).Leaves.Count == 0;
+        // W3 (Camille, Haussman) : dans un processus encore vide, une liste à phases se colle comme à la création (M1, le DICT
+        // avec ses phases) ; dans un processus qui a des étapes, une phase collée au milieu dirait mal où elle commence.
+        if (!empty && list.Phases.Any(p => p.Phase is not null))
+            problems.Add("Ici, collez seulement des étapes : une ligne « # » ouvrirait une phase, ce qui ne se fait que dans un processus encore vide.");
+        var flat = list.Flat;
         var at = input.Step ?? new PlanStepInput();
-        PlanStepInput StepAt(string name, string? after) => new() { Name = name, Phase = at.Phase, AfterStepId = after, RuptureGoes = at.RuptureGoes };
-        var head = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(names.FirstOrDefault() ?? "", at.AfterStepId), Choices = input.Choices }, apply: false);
-        if (input.ProcessId is null) problems.Add("Processus introuvable.");
-        problems = head.Problems.Where(p => names.Count > 0 || p != "Nommez l'étape.").Concat(problems).Distinct().ToList();
+        PlanStepInput StepAt(int k, string? after) => new()
+        {
+            Name = flat[k].Step.Name, Tasks = flat[k].Step.Tasks, Phase = flat[k].Phase ?? at.Phase, AfterStepId = after, RuptureGoes = at.RuptureGoes,
+        };
+        var head = Run(new PlanInput { ProcessId = input.ProcessId, Step = flat.Count > 0 ? StepAt(0, at.AfterStepId) : new PlanStepInput { Phase = at.Phase, AfterStepId = at.AfterStepId }, Choices = input.Choices }, apply: false);
+        problems = head.Problems.Where(p => flat.Count > 0 || p != "Nommez l'étape.").Concat(problems).Distinct().ToList();
         var blocked = problems.Count > 0 || head.Lines.Any(l => l.State == PlanStates.Choose);
         if (!apply || blocked) return (head with { Problems = problems, Applied = false }, list);
-        var first = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(names[0], at.AfterStepId), Choices = input.Choices }, apply: true);
+        var first = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(0, at.AfterStepId), Choices = input.Choices }, apply: true);
         var last = first.StepId;
-        foreach (var name in names.Skip(1))
+        for (var k = 1; k < flat.Count; k++)
         {
-            var r = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(name, last), Choices = input.Choices }, apply: true);
-            if (!r.Applied) throw new InvalidOperationException($"Collage : « {name} » refusé ({string.Join(" ; ", r.Problems)}).");
+            var r = Run(new PlanInput { ProcessId = input.ProcessId, Step = StepAt(k, last), Choices = input.Choices }, apply: true);
+            if (!r.Applied) throw new PasteRefusedException($"« {flat[k].Step.Name} » refusé : {string.Join(" ; ", r.Problems).TrimEnd('.')}. Rien n'a été collé.");
             last = r.StepId;
         }
         return (first with { Lines = head.Lines }, list);
