@@ -333,6 +333,8 @@ public static class DrawioTests
         Test("EV-05 R4 : « Retenir comme autre nom » écrit ae.alias, le journal dit d'où il vient, le dessin suivant est rapproché seul", () =>
         {
             var repo = Imported(out _);
+            // Comme Hydréane : la définition vient d'Archi, son libellé est la clé ; le journal dit quand même « Autres noms ».
+            repo.Metamodel.PropertyDefinitions.Add(new PropertyDefinition { Key = CreationPlan.AliasProperty, Label = CreationPlan.AliasProperty, Source = "archi" });
             var report = DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "facturation-cible.drawio", repo, "claire", new Dictionary<string, DrawioDecision>
             {
                 ["p1/c"] = new() { Action = DrawioItem.Link, TargetId = "id-legacy", KeepAlias = true },
