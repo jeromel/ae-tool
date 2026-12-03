@@ -81,7 +81,12 @@
      n'est pas « internet ».
    - `acces-prive.solution` : la solution d'accès privé, une liste **ouverte**, tenue dans le métamodèle par
      l'administrateur. Elle est vide par défaut, et Hydréane y met sa propre solution. Aucun produit n'est écrit dans
-     le code : c'est une valeur parmi d'autres.
+     le code : c'est une valeur parmi d'autres. Si la liste n'a qu'une valeur, elle est posée d'office et le champ ne
+     s'affiche pas (forme de Camille, Q7). Plusieurs solutions restent possibles, par exemple un VPN et un service
+     d'accès privé.
+   - **Pas de date nouvelle** : `verifie-le` (point 1) date la dernière vérification, publication comprise.
+   - **Pas de champ « port »** (Q6) : le port fait partie de l'adresse (`https://hote:8443/`), lue en forme normale. Un
+     champ à part ferait deux vérités. Sans port écrit, c'est celui du protocole.
    - **Signaux** (A5) : une valeur d'accès privé posée sur un point « internet » ; un point interne « publié » sans
      solution.
 10. **La liste de travail (A10)** est une vue transverse des points d'accès internes, en trois groupes : **à
@@ -93,8 +98,8 @@
     - La liste A10 est **fermée** (403), comme toutes les vues transverses du point 4.
     - `acces-prive` et `acces-prive.solution` sont **marquées infrastructure** (024) : leurs valeurs ne passent pas
       au « métier ». Nommer la solution d'accès privé et ce qu'elle publie, c'est décrire le périmètre de sécurité.
-    - L'administrateur peut démarquer `acces-prive` s'il veut dire aux agents « joignable à distance » (024 : c'est un
-      réglage du métamodèle, revu dans le journal).
+    - Le « métier » reçoit à la place une **valeur réduite**, nommée dans la décision 025 (point 2 bis) : « depuis
+      l'extérieur : par l'accès privé » ou « non accessible à distance ». Il ne reçoit ni « à publier » ni la solution.
     - Tests de fuite : au « métier », aucune des deux valeurs n'apparaît, et A10 répond 403.
 12. **Coût** : 18 à 26 k, soit 3 à 5 points.
     - Propriétés et valeurs : 1 à 2 k.

@@ -37,6 +37,14 @@
    - le nombre de socles ;
    - le chemin (serveur, logiciel système) ;
    - la source de la date (`fin-support.source`).
+2 bis. **Deuxième valeur nommée : l'accès à distance d'un point d'accès** (EV-20, A9 ; 023, point 11 ; proposé le
+   03/12/2026, à ratifier par le PO). Le « métier » en reçoit **un seul état** :
+   - « par l'accès privé » si `acces-prive` vaut « publié » ;
+   - « non accessible à distance » dans tous les autres cas, dont « à publier », « non concerné » et la valeur vide.
+
+   Il ne reçoit **jamais** l'état « à publier », ni la solution, ni la date de vérification. Un point d'accès exposé
+   sur internet ne reçoit pas cette ligne. La forme réduite est un type à un seul champ, avec le même test de structure
+   que pour l'échéance.
 3. **Calcul.**
    - Un service du cœur calcule l'échéance **sur le référentiel complet**, puis la réduit à cette forme **avant** de la
      joindre à la lecture « métier ».
