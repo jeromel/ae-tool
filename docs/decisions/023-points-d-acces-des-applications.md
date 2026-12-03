@@ -48,6 +48,30 @@
    détection d'intrusion. La fraîcheur vient de l'import (export DNS, pare-feu, CMDB) et de `verifie-le`. Une adresse
    non vérifiée depuis plus d'un an est un signal.
 
+## Complément du 03/12/2026 (EV-20, forme de Camille, P1 et P2) : proposé, à ratifier par le PO
+
+6. **Recherche par adresse exacte au périmètre « métier »** : un écart au point 4, admis parce qu'il ne rend rien que
+   la fiche ne montre déjà.
+   - **Correspondance exacte seulement**, sur la forme normale de l'hôte (point 3). Une application au plus par
+     recherche. Aucune recherche partielle, ni par préfixe, ni par suffixe : « *.hydreane.com » ne s'énumère pas.
+   - **Le résultat ne donne que l'application** (nom, lien vers la fiche et vers l'impact). Il ne donne ni
+     l'exposition, ni le protocole, ni les autres adresses, ni l'IP.
+   - **La recherche se fait sur la projection « métier »** (012, 024). Une adresse portée par un objet retiré au
+     « métier » n'est pas trouvée, et la réponse est la même que pour une adresse inconnue. Une IP n'est jamais
+     trouvée, puisqu'elle est de l'infrastructure.
+   - **Pourquoi cela ne rouvre pas la carte** : le lecteur « métier » lit déjà l'adresse de chaque application sur sa
+     fiche (point 4). Une correspondance exacte ne lui apprend que ce qu'il sait déjà, puisqu'il a collé l'adresse.
+     L'assemblage, la liste et le filtre par exposition restent fermés.
+   - Tests : au « métier », une URL exacte donne l'application ; un préfixe ou un suffixe ne donne rien ; une IP ne
+     donne rien ; une adresse d'un objet retiré donne la même réponse qu'une adresse inconnue ; le résultat ne contient
+     ni l'exposition ni l'IP.
+7. **« Pour » est une propriété** `pour` de l'interface applicative : une liste (usagers, agents, administration, API),
+   facultative, non marquée infrastructure (024).
+   - **Le nom est proposé à la création**, à partir de la propriété (« DICT · usagers »). Il reste ensuite un nom libre.
+   - **On ne range pas une valeur dans le nom** : un nom ne se filtre pas, il change quand l'application est renommée,
+     et un import ne le relit pas de façon sûre. La propriété se filtre (A2), s'exporte, et survit aux renommages.
+   - Coût : une définition de propriété dans le métamodèle (des données, pas du code), plus le nom proposé, ≈ 1 à 2 k.
+
 ## Conséquences
 
 - Pas de type nouveau, pas de changement de la 012 : deux types existants, des propriétés et une relation existante.
