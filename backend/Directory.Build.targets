@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Identifiant de construction (proposition de Colbert, EV-18 E4) : le SDK met déjà le commit dans InformationalVersion
+    (0.15.50+e8ef4eb…). Le commit seul ment quand l'arbre a des changements non commités : on les note ici, à chaque
+    construction de l'API, quel que soit le script (build, lancer, publier). Hors d'un dépôt git, rien n'est ajouté.
+  -->
+  <Target Name="NoterArbreModifie" BeforeTargets="GetAssemblyAttributes" Condition="'$(MSBuildProjectName)' == 'AeTool.Api'">
+    <Exec Command="git status --porcelain --untracked-files=no" WorkingDirectory="$(MSBuildThisFileDirectory).." ConsoleToMSBuild="true"
+          IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_ChangementsGit" />
+      <Output TaskParameter="ExitCode" PropertyName="_SortieGit" />
+    </Exec>
+    <ItemGroup Condition="'$(_SortieGit)' == '0' And '$(_ChangementsGit)' != ''">
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>ConstructionModifiee</_Parameter1>
+        <_Parameter2>true</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+</Project>

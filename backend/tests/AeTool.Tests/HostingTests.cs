@@ -31,7 +31,18 @@ public static class HostingTests
             Equal("ok", body.GetProperty("status").GetString(), "état");
             Equal(Hosting.Version, body.GetProperty("version").GetString(), "version livrée");
             True(Version.TryParse(Hosting.Version, out _), "la version est un numéro, sans suffixe de construction");
+            Equal(Hosting.Construction, body.GetProperty("construction").GetString(), "construction");
+            True(Hosting.Construction is { Length: >= 7 }, "construit dans le dépôt : le commit est connu");
             Equal(HttpStatusCode.Unauthorized, server.Client.GetAsync("/api/summary").GetAwaiter().GetResult().StatusCode, "le reste exige toujours une session");
+        });
+
+        Test("construction : 7 caractères du commit, « modifié » si l'arbre l'était ; rien hors d'un dépôt git", () =>
+        {
+            Equal("e8ef4eb", Hosting.BuildOf("0.15.50+e8ef4eb1234567890abcdef", false), "commit");
+            Equal("e8ef4eb modifié", Hosting.BuildOf("0.15.50+e8ef4eb1234567890abcdef", true), "arbre modifié");
+            Equal<string?>(null, Hosting.BuildOf("0.15.50", true), "hors dépôt : la version seule");
+            Equal<string?>(null, Hosting.BuildOf(null, false), "sans version");
+            Equal<string?>(null, Hosting.BuildOf("0.15.50+local", false), "suffixe qui n'est pas un commit");
         });
 
         Test("réglages par variables d'environnement préfixées AETOOL_ ; la ligne de commande garde le dernier mot", () =>

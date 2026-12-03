@@ -91,6 +91,23 @@ public static class Hosting
         (typeof(Hosting).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
 
     /// <summary>
+    /// Construction : les 7 premiers caractères du commit, suivis de « modifié » si l'arbre avait des changements non
+    /// commités (Directory.Build.targets). Null hors d'un dépôt git : la version seule fait foi (exe d'une Release).
+    /// </summary>
+    public static string? Construction { get; } = BuildOf(
+        typeof(Hosting).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+        typeof(Hosting).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(m => m.Key == "ConstructionModifiee" && m.Value == "true"));
+
+    public static string? BuildOf(string? informationalVersion, bool modified)
+    {
+        var plus = informationalVersion?.IndexOf('+') ?? -1;
+        if (plus < 0) return null;
+        var commit = informationalVersion![(plus + 1)..];
+        if (commit.Length < 7 || !commit.All(Uri.IsHexDigit)) return null;
+        return commit[..7] + (modified ? " modifié" : "");
+    }
+
+    /// <summary>
     /// Derrière un mandataire inverse (nginx, IIS hors processus…), l'adresse du client et le protocole d'origine
     /// arrivent dans les en-têtes X-Forwarded-*. Ils ne sont lus que si Proxy:Trusted est renseigné, et crus seulement
     /// quand ils viennent d'une adresse de cette liste ou de la machine elle-même : sans cela, n'importe quel client
@@ -137,7 +154,7 @@ public static class Hosting
 
     /// <summary>Sonde de disponibilité pour la supervision : ne dit rien du contenu, ne demande pas de session.</summary>
     public static void MapHealth(RouteGroupBuilder api) =>
-        api.MapGet("/health", () => Results.Ok(new { status = "ok", version = Version }));
+        api.MapGet("/health", () => Results.Ok(new { status = "ok", version = Version, construction = Construction }));
 
     private static List<IPAddress> ProxyAddresses(IConfiguration configuration)
     {

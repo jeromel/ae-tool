@@ -204,7 +204,8 @@ export class App {
         this.refreshStates();
       }
     });
-    this.api.get('/health').then((h) => this.version.set(h.version)).catch(() => undefined);
+    // « 0.15.50 · e8ef4eb » : le PO voit sur quel commit il essaie (« modifié » : arbre non commité, à ne pas essayer).
+    this.api.get('/health').then((h) => this.version.set(h.construction ? `${h.version} · ${h.construction}` : h.version)).catch(() => undefined);
   }
 
   private async refreshCount(): Promise<void> {
