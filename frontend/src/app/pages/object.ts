@@ -10,7 +10,7 @@ import { ObjectValidation } from '../object-validation';
 import { HistoryRefresh, ObjectHistory } from '../object-history';
 import { cardProperties } from '../object-card';
 import { decisionTone } from '../decision-tone';
-import { NOT_YET, scoreAction } from '../notation';
+import { decisionHint, scoreAction } from '../notation';
 import { NotFoundPage } from './not-found';
 
 /**
@@ -81,8 +81,8 @@ import { NotFoundPage } from './not-found';
               <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
             }
             @if (d.decision) { <dt>Décision</dt><dd><span [class]="tone(d.decision)">{{ d.decision }}</span></dd> }
-            @else if (d.scorable) {
-              <dt>Décision</dt><dd><i class="muted">{{ notYet }}</i>@if (canEdit()) { · <a [routerLink]="['/portefeuille', d.brief.id]">Noter</a> }</dd>
+            @else if (hint(d); as h) {
+              <dt>Décision</dt><dd><i class="muted">{{ h }}</i>@if (canEdit()) { · <a [routerLink]="['/portefeuille', d.brief.id]">{{ d.hasAssessment ? 'Compléter' : 'Noter' }}</a> }</dd>
             }
             @if (d.aliases?.length) {
               <dt>Autres noms</dt>
@@ -194,7 +194,7 @@ export class ObjectPage {
   notice = signal('');
   // Droit serveur : AccessRules.cs, écriture sous /api/objects → contributeur.
   canEdit = computed(() => this.session.can('contributeur') && !this.d()?.object.archived);
-  notYet = NOT_YET;
+  hint(d: { scorable?: boolean; hasAssessment: boolean }): string | null { return decisionHint(!!d.scorable, d.hasAssessment); }
   score(d: { scorable?: boolean; hasAssessment: boolean }): string | null { return scoreAction(!!d.scorable, d.hasAssessment, this.canEdit()); }
   // EV-05 R4 : les autres noms (ae.alias) ont leur ligne, avec leur provenance ; pas en propriété brute.
   props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias'), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));

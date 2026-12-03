@@ -13,6 +13,15 @@ export function scoreAction(scorable: boolean, hasAssessment: boolean, canEdit: 
 /** La ligne « Décision » d'une application sans notation (charte §5 : un vide dit quoi faire). */
 export const NOT_YET = 'pas encore notée';
 
+/**
+ * Ce que dit la ligne « Décision » quand le calcul ne donne pas de décision : « pas encore notée » sans notation,
+ * « notation incomplète » quand elle existe mais qu'il manque des preuves ou le besoin (vu à la recette du 03/12).
+ */
+export function decisionHint(scorable: boolean, hasAssessment: boolean): string | null {
+  if (hasAssessment) return 'notation incomplète';
+  return scorable ? NOT_YET : null;
+}
+
 /** « 3 applications pas encore notées ». */
 export function unratedLine(n: number): string {
   return `${n} application${n > 1 ? 's' : ''} pas encore notée${n > 1 ? 's' : ''}`;
