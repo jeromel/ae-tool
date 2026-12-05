@@ -104,7 +104,7 @@ public static class ObjectEndpoints
             if (PropertyProblems(repo.Metamodel, input.Properties, null) is { Count: > 0 } problems) return InvalidValues(problems);
             // Un objet créé dans l'outil a la source « saisie » et aucun concept ArchiMate d'origine.
             // Un objet créé dans l'outil entre en brouillon : il faut le proposer, puis un valideur le valide.
-            var o = new ArchObject { Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = input.TypeKey!, Name = input.Name.Trim(), Source = "saisie",
+            var o = new ArchObject { Id = StableIds.Object(repo, "saisie", input.TypeKey!, input.Name.Trim()), TypeKey = input.TypeKey!, Name = input.Name.Trim(), Source = "saisie",
                 UpdatedAt = DateTime.UtcNow, UpdatedBy = User(req), ValidationStatus = Validation.Draft };
             Dto.Apply(o, input);
             CatalogueModel.AssignCode(repo, o);
@@ -215,7 +215,7 @@ public static class ObjectEndpoints
             if (!repo.Objects.TryGetValue(input.SourceId, out var s) || !repo.Objects.TryGetValue(input.TargetId, out var t))
                 return Results.BadRequest(new { error = "Source ou cible inconnue." });
             if (repo.Metamodel.CheckRelationship(input.TypeKey, s.TypeKey, t.TypeKey) is string problem) return Results.BadRequest(new { error = problem });
-            var r = new Relationship { Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = input.TypeKey, SourceId = s.Id, TargetId = t.Id, Name = input.Name };
+            var r = new Relationship { Id = StableIds.Relation(repo, input.TypeKey, s.Id, t.Id, input.Name), TypeKey = input.TypeKey, SourceId = s.Id, TargetId = t.Id, Name = input.Name };
             repo.Relationships[r.Id] = r;
             repo.Log(User(req), "Relation créée", JournalKinds.Relationship, r.Id, ChangeSet.Between(repo.Metamodel, null, ChangeSet.Capture(repo, r)), $"{s.Name} -[{r.TypeKey}]-> {t.Name}");
             OnRelationChange(repo, r, Validation.RelationAdded, null, RelationPhrase(repo, r), req);

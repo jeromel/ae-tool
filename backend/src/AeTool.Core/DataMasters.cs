@@ -78,7 +78,7 @@ public static class DataMasters
                     return new Outcome { Status = Status.Invalid, Error = problem, Before = before, After = before };
                 link = new Relationship
                 {
-                    Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = access, SourceId = appId, TargetId = dataId, AccessType = "write",
+                    Id = StableIds.Relation(repo, access, appId, dataId), TypeKey = access, SourceId = appId, TargetId = dataId, AccessType = "write",
                 };
                 repo.Relationships[link.Id] = link;
                 outcome.Created = link;

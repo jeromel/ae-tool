@@ -866,7 +866,7 @@ public sealed class CreationPlan
     {
         var o = new ArchObject
         {
-            Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = typeKey, Name = name, Source = "saisie",
+            Id = StableIds.Object(_repo, "saisie", typeKey, name), TypeKey = typeKey, Name = name, Source = "saisie",
             TypeOrigin = TypeOrigins.Manual, UpdatedAt = _now, UpdatedBy = _user,
         };
         Validation.Enter(o, Validation.Proposed, _user, _now);
@@ -877,9 +877,10 @@ public sealed class CreationPlan
 
     private Relationship Link(string concept, string source, string target, string? access = null)
     {
+        var type = RelFor(concept) ?? throw new InvalidOperationException($"Pas de type de relation pour {concept}.");
         var r = new Relationship
         {
-            Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = RelFor(concept) ?? throw new InvalidOperationException($"Pas de type de relation pour {concept}."),
+            Id = StableIds.Relation(_repo, type, source, target), TypeKey = type,
             SourceId = source, TargetId = target, AccessType = access, Source = "saisie", TypeOrigin = TypeOrigins.Manual,
         };
         _repo.Relationships[r.Id] = r;

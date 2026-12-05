@@ -614,7 +614,7 @@ public static class DrawioImporter
                 var cell = page.Cells.First(c => c.Id == cellId);
                 var o = new ArchObject
                 {
-                    Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = typeKey, Name = item.Label, Source = SourceTag,
+                    Id = StableIds.Object(repo, SourceTag, typeKey, item.Label), TypeKey = typeKey, Name = item.Label, Source = SourceTag,
                     ArchimateType = item.Concept, Properties = transcoder.Values(Raw(cell)),
                     ValidationStatus = "Proposé", ProposedBy = user, ProposedAt = now, UpdatedAt = now, UpdatedBy = user,
                 };
@@ -652,7 +652,7 @@ public static class DrawioImporter
             if (same is not null) { resolved[item.Key] = same.Id; relations.Unchanged++; continue; }
             var relation = new Relationship
             {
-                Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = typeKey, SourceId = from, TargetId = to,
+                Id = StableIds.Relation(repo, typeKey, from, to, item.Label), TypeKey = typeKey, SourceId = from, TargetId = to,
                 Name = item.Label.Length > 0 ? item.Label : null, Source = SourceTag,
                 ArchimateType = item.Concept,
             };
