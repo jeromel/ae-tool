@@ -39,6 +39,23 @@ dans le nouveau format. Le choix entre A et B est au PO.
   - l'appel aux API REST.
   L'historique, la validation et les sauvegardes passent à Git.
 
+**Seconde révision (05/12/2026, exigence du PO : toutes les pages de lecture, rien de réduit).**
+- **Les pages Angular actuelles sont gardées, servies sans serveur.** Toute lecture passe par un seul `fetch`
+  (`api.ts`). En mode statique, il lit des réponses calculées d'avance (`data/<jalon>/<clé>.js`, scripts classiques
+  chargés à la demande). Les gestes d'écriture sont masqués.
+- **Le générateur est fait des routes GET existantes.** Elles sont appelées pour chaque objet et chaque jalon, et sous
+  le périmètre « métier » pour le site « métier » (G3, même projection que l'API).
+- **SI projeté** : il est calculé d'avance, un jeu par jalon. Le calculer dans le navigateur ferait une seconde vérité.
+- **Exploration libre et matrices à axes libres** : elles sont calculées dans le navigateur, sur les données
+  incorporées.
+- **CMDB par REST** : elle est gardée (019). G7 interdit seulement internet, le cloud et la télémétrie.
+- Le point 6 du texte du 04/12 (pages en HTML généré) ne vaut plus que **si la maquette `file://` de l'interface
+  échoue**. Cette maquette se fait d'abord.
+- **Coût** :
+  - A : 170 à 270 k ;
+  - B : 420 à 640 k.
+  En B, il faut réécrire en Python toute la lecture de l'API.
+
 Le texte ci-dessous est celui du 04/12. Il reste valable pour la structure, les contrats de saisie, G3, le
 déterminisme et le site lisible par double-clic.
 
