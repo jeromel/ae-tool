@@ -1,6 +1,6 @@
 # 026 — Refonte : un référentiel agrégé par scripts, publié en tables et en deux sites statiques
 
-**État : Proposée** (04/12/2026 ; révisée le 05/12/2026). La demande du PO, relayée par Haussman, n'est plus un essai
+**État : Acceptée** (option A, ratifiée par le PO le 05/12/2026, avec le métamodèle fixe et sa compatibilité BPMN simple ; proposée le 04/12/2026, révisée le 05/12/2026). La demande du PO, relayée par Haussman, n'est plus un essai
 mais une **refonte de toute l'application**, sur la branche `refonte/statique`
 (`note-branche-agregation-statique-haussman.md`). `main` reste intacte et utilisable. EV-20, EV-21 et EV-22 se font
 dans le nouveau format. Le choix entre A et B est au PO.
@@ -55,6 +55,23 @@ dans le nouveau format. Le choix entre A et B est au PO.
   - A : 170 à 270 k ;
   - B : 420 à 640 k.
   En B, il faut réécrire en Python toute la lecture de l'API.
+
+**Compatibilité BPMN simple (PO, 05/12/2026)**, dans le contrat des tables :
+- Deux types de la couche métier : `evenement` (nature : début, fin, intermédiaire ; déclencheur : aucun, message,
+  minuterie) et `passerelle` (nature : exclusive, parallèle). Ils entrent dans l'enchaînement des étapes d'un
+  processus.
+- La relation `suit` porte une colonne `condition` (texte, vide par défaut).
+- Un connecteur BPMN 2.0 XML, dans les deux sens. Il suit la correspondance de `note-metamodele-fixe-haussman.md`.
+  - L'**import** lit le XML par `SafeXml`. Les identifiants BPMN deviennent `id_source`, et ce qui n'a pas de
+    correspondance va dans « à décider ».
+  - L'**export** produit le diagramme (BPMNDI) à partir de la géométrie des couloirs (`StepGrid`). Les applications
+    passent dans une extension `ae`, ignorée par les autres outils.
+  - Hors périmètre : compensation, transaction, erreur, escalade, chorégraphie. À l'import, ils sont dits « non
+    repris ».
+- **Existant** (EV-01, 0.11.0) : seule la **reconnaissance d'un BPMN dessiné dans draw.io** existe (`DrawioBpmn` :
+  pool, couloir, tâche, passerelle, événement). Passerelles et événements y restent du dessin. Il n'y a aucun
+  connecteur BPMN 2.0 XML. On reprend sa table de correspondance, et le reste est neuf.
+- **Test d'aller-retour** : export puis import donnent des tables identiques à l'octet.
 
 Le texte ci-dessous est celui du 04/12. Il reste valable pour la structure, les contrats de saisie, G3, le
 déterminisme et le site lisible par double-clic.
