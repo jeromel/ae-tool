@@ -72,7 +72,7 @@
      et un import ne le relit pas de façon sûre. La propriété se filtre (A2), s'exporte, et survit aux renommages.
    - Coût : une définition de propriété dans le métamodèle (des données, pas du code), plus le nom proposé, ≈ 1 à 2 k.
 
-## Complément du 03/12/2026 (EV-20, A8 à A11 : internet ou sur site, accès privé) : proposé, à ratifier par le PO
+## Complément du 03/12/2026 (EV-20, A8 à A11 : internet ou sur site, accès privé) : accepté (ratifié par le PO le 04/12/2026)
 
 8. **Internet ou sur site (A8)** : c'est la propriété `exposition` du point 1, sans propriété nouvelle. Ses valeurs
    deviennent **internet**, **réseau interne (sur site)** (l'ancien « intranet », repris tel quel) et **réseau partenaire**. L'exposition dit

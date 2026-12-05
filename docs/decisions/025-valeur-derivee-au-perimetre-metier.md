@@ -38,7 +38,7 @@
    - le chemin (serveur, logiciel système) ;
    - la source de la date (`fin-support.source`).
 2 bis. **Deuxième valeur nommée : l'accès à distance d'un point d'accès** (EV-20, A9 ; 023, point 11 ; proposé le
-   03/12/2026, à ratifier par le PO). Le « métier » en reçoit **un seul état** :
+   03/12/2026, ratifié par le PO le 04/12/2026). Le « métier » en reçoit **un seul état** :
    - « par l'accès privé » si `acces-prive` vaut « publié » ;
    - « non accessible à distance » dans tous les autres cas, dont « à publier », « non concerné » et la valeur vide.
 
