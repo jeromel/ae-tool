@@ -1,8 +1,46 @@
-# 026 — Essai : un référentiel agrégé par scripts, publié en deux sites statiques
+# 026 — Refonte : un référentiel agrégé par scripts, publié en tables et en deux sites statiques
 
-**État : Proposée, essai sur branche** (04/12/2026, demande du PO relayée par Haussman,
-`note-branche-agregation-statique-haussman.md`). Rien de la branche `essai/agregation-statique` ne va sur `main` sans
-décision du PO. L'application continue sur `main`.
+**État : Proposée** (04/12/2026 ; révisée le 05/12/2026). La demande du PO, relayée par Haussman, n'est plus un essai
+mais une **refonte de toute l'application**, sur la branche `refonte/statique`
+(`note-branche-agregation-statique-haussman.md`). `main` reste intacte et utilisable. EV-20, EV-21 et EV-22 se font
+dans le nouveau format. Le choix entre A et B est au PO.
+
+**Inventaire fonction par fonction** (ce que chaque fonction devient, ou pourquoi elle est perdue) et **coût par lot** :
+`team/shared/notes/note-inventaire-refonte-statique-colbert.md`.
+
+## Révision du 05/12/2026 : refonte et « data product »
+
+- **Le produit, ce sont les tables publiées.** Il y a deux produits de données, « tout » et « métier », publiés
+  séparément. Chaque table a :
+  - un **contrat** (`contrats/<table>.json` : colonnes, sens, clés, version) ;
+  - une **fraîcheur** (`fraicheur.csv` : la date de chaque source reflétée) ;
+  - un **propriétaire** (qui tient la source ou la saisie) ;
+  - une **qualité** (les résultats des contrôles, et les écarts « à décider »).
+- Les sites sont des **consommateurs** des tables, au même titre qu'Excel ou un outil de tableaux de bord. Ils sont
+  construits depuis les seules tables publiées. EV-21 est absorbé par les contrats.
+- **A, puis B par module** (remplace le point 1 ci-dessous) :
+  - On part du moteur existant (A).
+  - Chaque étape peut ensuite être réécrite en Python **seule**, quand elle doit changer. Un test vérifie que la
+    nouvelle étape produit, à l'octet, la même table que l'ancienne (le contrat le permet).
+  - Les fonctions nouvelles (EV-20, EV-22) s'écrivent **directement en Python**, sur les tables publiées.
+  - Comme `main` ne bouge plus, l'argument des « deux vérités » tombe. Le choix se fait entre le **coût immédiat** (A
+    moins cher de 150 à 230 k) et des **transformations lisibles** par ceux qui tiennent les données (B).
+- **Coût de la refonte complète** (détail dans la note) :
+  - A : 215 à 340 k (37 à 59 points) ;
+  - B : 380 à 590 k (66 à 102 points).
+  Le chiffrage d'essai ci-dessous (75 à 120 k) ne vaut plus.
+- **Perdus pour de bon** :
+  - la saisie en séance et « Annuler » ;
+  - le circuit de validation, les comptes et la connexion ;
+  - l'éditeur du métamodèle ;
+  - le déplacement d'une boîte dans une vue ;
+  - l'exploration libre et les matrices à axes libres ;
+  - le SI projeté rejoué dans tous les écrans ;
+  - l'appel aux API REST.
+  L'historique, la validation et les sauvegardes passent à Git.
+
+Le texte ci-dessous est celui du 04/12. Il reste valable pour la structure, les contrats de saisie, G3, le
+déterminisme et le site lisible par double-clic.
 
 ## Contexte
 
