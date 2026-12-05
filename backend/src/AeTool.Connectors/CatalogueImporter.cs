@@ -344,7 +344,7 @@ public static class CatalogueImporter
                 if (typeKey is null) { report.Error("type-absent", $"Aucun type du métamodèle ne convient pour « {item.Label} » ; ligne non reprise.", item.Code); continue; }
                 obj = new ArchObject
                 {
-                    Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = typeKey, Name = item.Label, Source = SourceTag,
+                    Id = StableIds.Object(repo, SourceTag, typeKey, item.Label), TypeKey = typeKey, Name = item.Label, Source = SourceTag,
                     ValidationStatus = Validation.Proposed, ProposedBy = user, ProposedAt = now, UpdatedAt = now, UpdatedBy = user,
                 };
                 if (item.Kind == "flux-technique") obj.Set(CatalogueModel.Subtype, CatalogueModel.TechnicalFlowSubtype);
@@ -372,7 +372,7 @@ public static class CatalogueImporter
         {
             var found = repo.ActiveRelationships.FirstOrDefault(r => any is not null ? any(r) : r.TypeKey == typeKey && r.SourceId == from && r.TargetId == to);
             if (found is not null) { relTally.Unchanged++; return found; }
-            var r = new Relationship { Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = typeKey, SourceId = from, TargetId = to, Source = SourceTag };
+            var r = new Relationship { Id = StableIds.Relation(repo, typeKey, from, to), TypeKey = typeKey, SourceId = from, TargetId = to, Source = SourceTag };
             repo.Relationships[r.Id] = r;
             relTally.Added++;
             return r;
@@ -440,7 +440,7 @@ public static class CatalogueImporter
                 var added = flow is null;
                 if (flow is null)
                 {
-                    flow = new Relationship { Id = "id-" + Guid.NewGuid().ToString("N"), TypeKey = flowType, SourceId = from, TargetId = to, Name = item.Label, Source = SourceTag };
+                    flow = new Relationship { Id = StableIds.Relation(repo, flowType, from, to, item.Label), TypeKey = flowType, SourceId = from, TargetId = to, Name = item.Label, Source = SourceTag };
                     repo.Relationships[flow.Id] = flow;
                 }
                 var before = System.Text.Json.JsonSerializer.Serialize(flow.Properties) + flow.Name;
