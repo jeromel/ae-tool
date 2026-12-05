@@ -173,6 +173,17 @@ public static class ObjectEndpoints
             {
                 var o = DataMasters.Designate(repo, id, input.ApplicationId ?? "", mode);
                 if (o.Status == DataMasters.Status.Done) LogMaster(repo, id, o, "Maître désigné", req);
+                // D5 : le maître saisi en texte, repris sur geste, est retiré : il n'y a qu'une vérité.
+                if (input.FromText == true && o.Status is DataMasters.Status.Done or DataMasters.Status.Unchanged
+                    && repo.Objects[id].Get(DataMasters.LegacyText) is string text)
+                {
+                    var data = repo.Objects[id];
+                    data.Properties.RemoveAll(p => p.Key == DataMasters.LegacyText);
+                    repo.Log(User(req), "Objet modifié", JournalKinds.Object, id,
+                        new[] { new FieldChange(PropertyLabels.LabelOf(DataMasters.LegacyText) ?? DataMasters.LegacyText, text, null) },
+                        $"{data.Name} : maître saisi en texte « {text} » repris");
+                    o.Status = DataMasters.Status.Done;
+                }
                 return o;
             }, o => o.Status == DataMasters.Status.Done, User(req), o => $"Maître : {DataMasters.Names(o.After)}", _ => null);
             return MasterResult(outcome);
@@ -284,6 +295,7 @@ public static class ObjectEndpoints
         DataMasters.Status.Question => Results.Conflict(new
         {
             question = "masters",
+            error = $"La donnée a déjà pour maître {DataMasters.Names(o.Before)} : remplacer ou ajouter ?",
             message = $"La donnée a déjà pour maître {DataMasters.Names(o.Before)}. Remplacer (l'ancien devient une copie, en relais) ou ajouter un second maître ?",
             masters = o.Before.Select(m => new { m.AppId, m.AppName }),
         }),
@@ -346,7 +358,7 @@ public static class ObjectEndpoints
 
 /// <summary>EV-05 R4 : l'autre nom à retirer.</summary>
 /// <param name="Mode">« remplacer », « ajouter », ou rien : la question est rendue s'il y a déjà un maître.</param>
-public sealed record MasterInput(string? ApplicationId, string? Mode = null);
+public sealed record MasterInput(string? ApplicationId, string? Mode = null, bool? FromText = null);
 public sealed record AliasInput(string? Name);
 
 /// <summary>Propriété telle que la fiche la montre (libellé, valeur affichée, droits d'affichage).</summary>

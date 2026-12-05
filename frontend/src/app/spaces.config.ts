@@ -119,7 +119,8 @@ export const DATA: SpaceConfig = {
     { key: 'personnelles', label: 'Lesquelles sont des données personnelles ?', to: '/donnees-personnelles' },
     {
       key: 'maitre', label: 'Quelle application fait référence pour chaque donnée ?',
-      missing: 'Le référentiel maître d\'une donnée n\'est pas modélisé. Les accès existent, mais rien ne distingue l\'application qui fait foi de celles qui lisent.',
+      // EV-23 : le maître est modélisé (rôle « Maître » sur l'accès) ; il se lit et se désigne sur la fiche de chaque donnée.
+      missing: 'Le maître de chaque donnée se lit et se désigne sur sa fiche, ligne « Maître ». Le parcours d\'une donnée le montre aussi, avec ses copies.',
     },
   ],
 };

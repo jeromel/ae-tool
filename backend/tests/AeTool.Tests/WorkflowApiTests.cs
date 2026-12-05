@@ -464,6 +464,16 @@ public static class WorkflowApiTests
             Equal("FINEO", Masters(), "le maître revient");
             Equal(HttpStatusCode.BadRequest, rig.Contributor.Put($"/api/objects/{data}/maitre", new { applicationId = data }).StatusCode, "le maître est une application");
             Equal(HttpStatusCode.NotFound, rig.Contributor.Put($"/api/objects/{crm}/maitre", new { applicationId = fineo }).StatusCode, "une application n'a pas de maître");
+
+            // D5 : « FINEO » saisi en texte sur Écritures comptables est reconnu à l'identique ; confirmé, il devient le maître et le texte part.
+            var entries = Id("Écritures comptables");
+            var legacy = rig.Contributor.GetJson($"/api/objects/{entries}").GetProperty("dataMaster").GetProperty("legacy");
+            Equal("FINEO", legacy.GetProperty("text").GetString(), "le texte est montré");
+            Equal(fineo, legacy.GetProperty("exactId").GetString(), "reconnu à l'identique");
+            Equal(HttpStatusCode.OK, rig.Contributor.Put($"/api/objects/{entries}/maitre", new { applicationId = fineo, fromText = true }).StatusCode, "confirmé");
+            var after = rig.Contributor.GetJson($"/api/objects/{entries}");
+            Equal(JsonValueKind.Null, after.GetProperty("dataMaster").GetProperty("legacy").ValueKind, "le texte repris est retiré");
+            Equal("FINEO", after.GetProperty("dataMaster").GetProperty("masters")[0].GetProperty("appName").GetString(), "le maître est la relation");
         });
         Test("API plan, EV-18 E2 : annuler la dernière modification ; son auteur seul, une fois, et pas si quelqu'un a écrit depuis", () =>
         {

@@ -20,7 +20,7 @@ public static class DataMasters
     /// <summary>Résultat d'une désignation ou d'un retrait : ce qu'il faut journaliser.</summary>
     public sealed class Outcome
     {
-        public Status Status { get; init; }
+        public Status Status { get; set; }
         public string? Error { get; init; }
         public List<Master> Before { get; init; } = new();
         public List<Master> After { get; set; } = new();

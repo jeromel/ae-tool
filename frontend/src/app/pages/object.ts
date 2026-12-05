@@ -12,6 +12,8 @@ import { cardProperties } from '../object-card';
 import { decisionTone } from '../decision-tone';
 import { decisionHint, scoreAction } from '../notation';
 import { NotFoundPage } from './not-found';
+import { DataMaster } from '../data-master';
+import { DrawioLinkSearch } from '../drawio-link-search';
 
 /**
  * Fiche d'un objet (maquette carte objet §6, addendum du 27/11) : titre, type et provenance, actions, propriétés de premier
@@ -19,7 +21,7 @@ import { NotFoundPage } from './not-found';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage],
+  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -76,6 +78,7 @@ import { NotFoundPage } from './not-found';
           }
           @if (d.object.documentation) { <p class="doc">{{ d.object.documentation }}</p> }
           <dl class="kv">
+            @if (d.dataMaster) { <div appDataMaster [dataId]="d.brief.id" [dataName]="d.brief.name" [card]="d.dataMaster" [canEdit]="canEdit()" [appType]="appType()" (changed)="changed()"></div> }
             @if (d.object.owner) { <dt>Responsable applicatif</dt><dd>{{ d.object.owner }}</dd> }
             @for (p of props().front; track p.key) {
               <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
@@ -123,6 +126,26 @@ import { NotFoundPage } from './not-found';
           }
         }
       </div>
+      @if (d.masterOf && (d.masterOf.length || canEdit())) {
+        <!-- EV-23 D2 (maquette de Camille §3) : les données dont l'application fait foi ; repliée au-delà de 6. -->
+        <details class="card" [open]="d.masterOf.length <= 6">
+          <summary>Données dont elle est maître ({{ d.masterOf.length }})</summary>
+          @for (x of d.masterOf; track x.id; let last = $last) { <a [routerLink]="['/objets', x.id]">{{ x.name }}</a>@if (!last) { · } }
+          @if (!d.masterOf.length) { <i class="muted">aucune déclarée</i> }
+          @if (canEdit()) {
+            @if (masterSearch()) {
+              <app-drawio-link-search [label]="d.brief.name" [typeKey]="dataType()" typeLabel="donnée" (picked)="masterFor($event.object)" (cancelled)="masterSearch.set(false)" />
+            } @else { · <button type="button" class="link" (click)="masterSearch.set(true)">Désigner une donnée…</button> }
+            @if (masterAsk(); as q) {
+              <div class="note" role="group" aria-label="Remplacer ou ajouter">{{ q.text }}
+                <div class="ma-actions"><button type="button" (click)="masterFor(q.data, 'remplacer')">Remplacer (l'ancien devient une copie, en relais)</button>
+                  <button type="button" (click)="masterFor(q.data, 'ajouter')">Ajouter un maître de plus</button>
+                  <button type="button" class="ghost" (click)="masterAsk.set(null)">Annuler</button></div>
+              </div>
+            }
+          }
+        </details>
+      }
       @if ($any(d).scopeTrimmed) { <app-scope-note text="Des relations vers l'infrastructure ne sont pas affichées." /> }
       @if (meta(); as m) {
         <app-object-relations id="relations" [objectId]="d.brief.id" [objectName]="d.brief.name" [objectTypeKey]="d.brief.typeKey" [archived]="d.object.archived"
@@ -152,6 +175,8 @@ import { NotFoundPage } from './not-found';
     }
   `,
   styles: `
+    .link { background: none; border: 0; padding: 0; margin-left: 6px; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+    .ma-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .aliases { display: flex; flex-wrap: wrap; gap: 4px 14px; }
     .alias { white-space: nowrap; }
     .alias-x { background: none; border: 0; padding: 0 4px; color: var(--muted); line-height: 1; cursor: pointer; vertical-align: middle; }
@@ -197,7 +222,31 @@ export class ObjectPage {
   hint(d: { scorable?: boolean; hasAssessment: boolean }): string | null { return decisionHint(!!d.scorable, d.hasAssessment); }
   score(d: { scorable?: boolean; hasAssessment: boolean }): string | null { return scoreAction(!!d.scorable, d.hasAssessment, this.canEdit()); }
   // EV-05 R4 : les autres noms (ae.alias) ont leur ligne, avec leur provenance ; pas en propriété brute.
-  props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias'), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
+  /** EV-23 : premier type au rôle donné, pour filtrer la recherche (« tous les types » reste possible). */
+  private typeWith(role: string): string | null {
+    return (this.meta()?.objectTypes as any[] | undefined)?.find((t) => !t.archived && t.roles.includes(role))?.key ?? null;
+  }
+  appType = computed(() => this.typeWith('application'));
+  dataType = computed(() => this.typeWith('donnee'));
+  masterSearch = signal(false);
+  masterAsk = signal<{ text: string; data: { id: string; name: string } } | null>(null);
+
+  /** EV-23 D1, depuis la fiche de l'application : la même route ; s'il y a déjà un maître, la question du serveur, sans défaut. */
+  async masterFor(data: { id: string; name: string }, mode?: 'remplacer' | 'ajouter'): Promise<void> {
+    this.masterSearch.set(false);
+    this.masterAsk.set(null);
+    try {
+      const r = await this.api.put(`/objects/${data.id}/maitre`, { applicationId: this.id(), mode });
+      this.notice.set(`${data.name} : ${r.message}`);
+      this.changed();
+    } catch (e) {
+      const text = e instanceof Error ? e.message : 'La désignation a échoué.';
+      if (!mode && text.includes('remplacer ou ajouter')) this.masterAsk.set({ text: `${data.name} : ${text}`, data });
+      else this.say(text);
+    }
+  }
+  // EV-23 : « Source maîtresse » en texte a sa ligne « Maître » ; pas en propriété brute.
+  props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias' && !(this.d()?.dataMaster && p.key === 'data.master')), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
   sources = SOURCE_LABELS;
   shapes = ['rectangle', 'arrondi', 'ellipse'];
 
