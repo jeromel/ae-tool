@@ -277,6 +277,10 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
             "serveur;Partage Exploitation;partage-fichiers;J. Martin;2026-12-05;modifier",
             "autre;Information des autorités;application;J. Martin;2026-12-05;modifier",
             "acteur;Salarié;flux;J. Martin;2026-12-05;modifier"]) + "\n", encoding="utf-8")
+        (cls.projet / "sources" / "catalogue").mkdir()
+        shutil.copy(EXEMPLES / "hydreane-catalogue-donnees-flux.xlsx", cls.projet / "sources" / "catalogue")
+        (s / "correspondances.csv").write_text(BOM + "fichier;page;forme;mot;decision;objet;aussi_autre;par;le;action\n"
+                                              "hydreane-catalogue-donnees-flux.xlsx;;DO-003;;créer;;;J. Martin;2026-12-06;ajouter\n", encoding="utf-8")
         cls.avant = {f.name: f.read_bytes() for f in s.iterdir()}
         run_all.construire(cls.projet, Path(os.environ["AETOOL_MOTEUR"]))
         cls.publie = cls.projet / "publie"
@@ -340,12 +344,34 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertNotIn("flux", {t for (n, _), t in types.items() if n == "Salarié"}, "reclassement impossible : rien ne change")
         self.assertTrue(any("type « flux » : pas un reclassement possible" in x[3] for x in self.lignes_ecarts))
 
+    def test_catalogue_certain_applique_incertain_a_decider_sauf_decision_saisie(self):
+        a_decider = [x for x in self.lignes_ecarts if x[0] == "a-decider-catalogue"]
+        self.assertEqual(len(a_decider), 18, "19 propositions incertaines dans Hydréane, dont une décidée")
+        self.assertFalse([x for x in a_decider if "DO-003" in x[3]], "DO-003 décidée par saisie")
+        do5 = next(x for x in a_decider if "DO-005" in x[3])
+        self.assertTrue(do5[4].startswith("hydreane-catalogue-donnees-flux.xlsx;;DO-005;Référentiel ouvrages réseau;créer;"), do5[4])
+        self.assertIn("Factures abonnés", self.objets(), "DO-003 créée")
+        self.assertNotIn("Référentiel ouvrages réseau", self.objets(), "DO-005 non importée")
+        self.assertEqual(len(lire(self.publie / "tout" / "tables" / "flux-techniques.csv")[1]), 11, "flux techniques certains")
+        corr = lire(self.publie / "tout" / "tables" / "correspondances.csv")[1]
+        self.assertEqual([x[3:6] for x in corr], [["DO-003", "Factures abonnés", "créer"]])
+
+    def test_z_deux_passages_avec_saisies_et_catalogue_identiques(self):
+        avant = {p.relative_to(self.publie): p.read_bytes() for p in self.publie.rglob("*") if p.is_file()}
+        run_all.construire(self.projet, Path(os.environ["AETOOL_MOTEUR"]))
+        apres = {p.relative_to(self.publie): p.read_bytes() for p in self.publie.rglob("*") if p.is_file()}
+        self.assertEqual(sorted(avant), sorted(apres))
+        self.assertEqual([k for k in avant if avant[k] != apres[k]], [])
+
     def test_saisies_jamais_reecrites_ni_publiees(self):
         apres = {f.name: f.read_bytes() for f in (self.projet / "saisies").iterdir()}
         self.assertEqual(self.avant, apres)
         for p in self.publie.rglob("*.csv"):
             if p.parent.name == "tables":
-                self.assertNotIn("J. Martin", p.read_text(encoding="utf-8"), f"{p} : une saisie publiée telle quelle")
+                entete = lire(p)[0]
+                self.assertFalse({"par", "le", "action"} <= set(entete), f"{p} : une saisie publiée telle quelle")
+                if "par" not in entete:  # seule une table dont le contrat porte « par » dit qui a décidé (correspondances)
+                    self.assertNotIn("J. Martin", p.read_text(encoding="utf-8"), f"{p} : une saisie publiée telle quelle")
         self.assertTrue((self.publie / "tout" / "contrats" / "saisies" / "objets.json").exists())
 
 

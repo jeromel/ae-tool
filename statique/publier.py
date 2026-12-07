@@ -112,7 +112,7 @@ PLUS_TARD = {
     "vues": ([("origine", "générée, draw.io, Archi", None), ("fichier", "", None), ("page", "", None), ("auteur", "", None),
               ("date", "date", None), ("jalon", "", None)], "lot 3 (schémas)"),
     "correspondances": ([("fichier", "", None), ("page", "", None), ("forme", "", None), ("mot", "", None), ("decision", "", None),
-                         ("objet", "", None), ("aussi_autre", "", None), ("par", "", None), ("le", "date", None)], "lot 1 (saisies)"),
+                         ("objet", "", None), ("aussi_autre", "", None), ("par", "", None), ("le", "date", None)], None),
 }
 TABLES_MARQUEES = {TABLE[t] for t in MARQUES}
 COLONNES_MARQUEES = {"points-acces": {"acces_prive", "acces_prive_solution", "verifie_le"}}
@@ -477,9 +477,13 @@ ECARTS = [("regle", "code de la règle"), ("gravite", "erreur, avertissement, in
 QUALITE = [("regle", "code de la règle"), ("gravite", ""), ("nombre", "entier")]
 
 
-def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(), contrats_saisies=None, forces=None):
+def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(), contrats_saisies=None, forces=None, correspondances=()):
     """Écrit publie/tout et publie/metier dans `sortie` (qui doit être vide)."""
     tables = lignes(etat, dates, masques, forces)
+    # Correspondances (027 §5) : les décisions saisies, appliquées par un import. Au « métier », celles d'un objet qu'il garde.
+    cols, _, cle = tables["correspondances"]
+    tables["correspondances"] = (cols, [([h("corresp", f, p, fo), f, p, fo, mot, dec, obj, aussi, par, le], False)
+                                        for f, p, fo, mot, dec, obj, aussi, par, le in correspondances], cle)
     visibles = {d["Key"]: d.get("Infrastructure") for d in etat["Metamodel"]["PropertyDefinitions"]}
     absents = {v[0] for v, m in tables["objets"][1] if m}
     absents_rel = {v[0] for v, m in tables["relations"][1] if m or v[2] in absents or v[3] in absents}
@@ -497,6 +501,8 @@ def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(
             gardees = []
             for v, m in rangees:
                 if m or v[0] in absents or v[0] in absents_rel:
+                    continue
+                if nom == "correspondances" and v[6] and v[6] in absents:
                     continue
                 if nom == "relations" and (v[2] in absents or v[3] in absents):
                     continue

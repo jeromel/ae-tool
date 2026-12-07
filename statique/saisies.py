@@ -28,6 +28,7 @@ FICHIERS = {
     "objets": ["description", "cycle_de_vie", "statut_info", "proprietaire"],
     "relations": ["de", "vers", "statut_info"],
     "reclassements": ["nouveau_type"],
+    "correspondances": ["fichier", "page", "forme", "mot", "decision", "objet", "aussi_autre"],
     "proprietes-libres": ["cle", "valeur"],
     "autres-noms": ["autre_nom"],
     "maitres-donnees": ["application", "role"],
@@ -35,6 +36,8 @@ FICHIERS = {
 }
 SENS = {
     "objets": "Objets saisis : créer (source saisie), modifier, retirer (masqué s'il vient d'une autre source).",
+    "correspondances": "Décision sur une ligne de source à rapprocher (catalogue : forme = code de la ligne ; dessin : page et "
+                       "forme) : lier (objet = id ou nom d'un seul objet), créer, ignorer. Lue par l'import, avant les autres saisies.",
     "reclassements": "Type fixe corrigé : acteur ou organisation (à la publication), partage de fichiers (route du catalogue), "
                      "autre type (dans le moteur) ; retirer : rendu à la matrice de transcodification.",
     "relations": "Relations saisies : type fixe (027 §4) ; de et vers = id, ou nom d'un seul objet ; retirer par id ou type, de, vers.",
@@ -43,7 +46,9 @@ SENS = {
     "maitres-donnees": "Application maître d'une donnée (EV-23) : désigne la donnée ; application = id ou nom.",
     "proprietes-metier": "Marque 024 d'une propriété : visible_au_metier = oui (classée non infrastructure) ou non (marquée).",
 }
-SANS_DESIGNATION = {"proprietes-metier"}
+SANS_DESIGNATION = {"proprietes-metier", "correspondances"}
+# Lues par un import, pas appliquées avec les autres saisies.
+LUES_PAR_IMPORT = {"correspondances"}
 # Colonnes de désignation propres à un fichier (sinon DESIGNATION) : une relation se désigne par id, ou par type, de et vers.
 DESIGNATION_DE = {"relations": ["id", "type"]}
 
@@ -80,6 +85,7 @@ class Saisies:
         self.m, self.projet = moteur, projet
         self.ecarts = []  # [regle, gravite, objet, detail, ligne_a_copier, fichier_saisie]
         self.masques = set()
+        self.appliquees = []  # décisions de correspondances.csv appliquées par un import : la table publiée correspondances
         self.forces = {}  # id -> type fixe imposé à la publication (acteur ou organisation, 027 §2)
         self.recharger(etat)
 
@@ -137,6 +143,8 @@ class Saisies:
         """Ce que vise une ligne : l'objet, et pour les fichiers à plusieurs valeurs par objet, la clé, le nom ou l'application."""
         if nom == "proprietes-metier":
             return ("cle", v.get("cle", ""))
+        if nom == "correspondances":
+            return ("forme", v.get("fichier", "").casefold(), v.get("page", ""), v.get("forme", ""))
         if nom == "relations":
             return ("id", v["id"]) if v.get("id") else ("rel", v.get("type", ""), v.get("de", "").casefold(), v.get("vers", "").casefold())
         objet = ("id", v["id"]) if v.get("id") else ("nom", v.get("type", ""), (v.get("nom", "")).casefold())
@@ -429,11 +437,72 @@ class Saisies:
                 self.ecart("saisie-fichier-inconnu", "erreur", f.stem, 0,
                            f"fichier non lu : les saisies connues sont {', '.join(sorted(FICHIERS))}")
 
+    # ---------------------------------------------------------------- imports à rapprocher (027 §8, G5)
+    @staticmethod
+    def certaine(item) -> bool:
+        """Proposition qu'on applique sans geste : un seul candidat, ou une création sans nom proche. Le moteur ne marque
+        pas l'incertitude : on la lit sur les candidats et le motif (nom proche, à choisir, rapproché, à vérifier, externe)."""
+        motif = item.get("reason") or ""
+        if item.get("kind") == "externe" or any(w in motif for w in ("proche", "à choisir", "rapproché", "à vérifier")):
+            return False
+        if item.get("proposal") == "lier":
+            return len(item.get("candidates") or []) == 1
+        return item.get("proposal") == "créer"
+
+    def correspondances(self):
+        if not hasattr(self, "_corresp"):
+            self._corresp = {}
+            for numero, v, copie in self.contraires("correspondances", self.lire("correspondances")):
+                cle = (v.get("fichier", "").casefold(), v.get("page", ""), v.get("forme", ""))
+                if v["action"] == "retirer":
+                    self._corresp.pop(cle, None)
+                elif v.get("decision") not in ("lier", "créer", "ignorer", "garder comme dessin"):
+                    self.ecart("saisie-valeur", "erreur", "correspondances", numero, "decision : lier, créer, ignorer ou garder comme dessin", copie)
+                else:
+                    self._corresp[cle] = (numero, v, copie)
+        return self._corresp
+
+    def catalogue(self, fichier: Path, nom_fichier: str):
+        """Import du catalogue : propositions certaines appliquées, incertaines ignorées et mises « à décider » (G5), sauf
+        décision saisie dans correspondances.csv."""
+        import base64
+        contenu = fichier.read_bytes()
+        analyse = self.m.send("POST", f"/import/catalogue/analyse?name={urllib.parse.quote(fichier.name)}", contenu, "application/octet-stream")
+        decisions = {}
+        for item in analyse.get("items", []):
+            saisie = self.correspondances().get((nom_fichier.casefold(), "", item["code"]))
+            if saisie:
+                numero, v, copie = saisie
+                if v["decision"] == "lier":
+                    cible = self.extremite("correspondances", numero, v.get("objet", ""), copie)
+                    if not cible:
+                        decisions[item["code"]] = {"action": "ignorer"}
+                        continue
+                    decisions[item["code"]] = {"action": "lier", "targetId": cible}
+                else:
+                    decisions[item["code"]] = {"action": "créer" if v["decision"] == "créer" else "ignorer"}
+                self.appliquees.append((nom_fichier, "", item["code"], item.get("label"), v["decision"],
+                                        decisions[item["code"]].get("targetId"), None, v.get("par"), v.get("le")))
+            elif self.certaine(item):
+                decisions[item["code"]] = {"action": item["proposal"], "targetId": item.get("targetId")}
+            else:
+                decisions[item["code"]] = {"action": "ignorer"}
+                proposee = item.get("targetId") or ""
+                self.ecarts.append(["a-decider-catalogue", "avertissement", proposee,
+                                    f"{item['code']} « {item.get('label')} » : {item.get('reason')} ; non importé, à décider",
+                                    f"{nom_fichier};;{item['code']};{item.get('label')};{item.get('proposal')};{proposee};;<qui>;<date>;ajouter",
+                                    "saisies/correspondances.csv"])
+        rapport = self.m.send("POST", "/import/catalogue", json.dumps({"name": fichier.name, "content": base64.b64encode(contenu).decode(),
+                                                                       "decisions": decisions}).encode(), "application/json") or {}
+        return rapport
+
     def appliquer(self):
         self.inconnus()
         faire = {"objets": self.objets, "relations": self.relations, "reclassements": self.reclassements, "proprietes-libres": self.proprietes_libres, "autres-noms": self.autres_noms,
                  "maitres-donnees": self.maitres, "proprietes-metier": self.marques}
         for nom in FICHIERS:
+            if nom in LUES_PAR_IMPORT:
+                continue
             lignes = self.contraires(nom, self.lire(nom))
             for numero, v, copie in lignes:
                 faire[nom](numero, v, copie)
