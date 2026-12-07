@@ -141,16 +141,15 @@ jamais `suit` ni `enchaine` : leur sens est l'ordre. Lectures retenues :
 | agrégation, serveur → socle | `porte-socle` |
 | réalisation, objet de données → objet métier fusionné | retirée : elle est devenue l'autre nom |
 
-Quatre cas sortaient en `lien` et reçoivent une relation fixe, parce qu'une page ou un calcul s'en sert :
+Trois cas sortaient en `lien`. Ils sont tranchés à la recette du lot 0 (07/12/2026), pour le lot 1 :
 
-| Moteur, de → vers | Relation fixe | Pourquoi |
+| Moteur, de → vers | Devient | Pourquoi |
 |---|---|---|
-| réalisation ou service, chaîne → capacité (ou capacité → chaîne, inversée) | `sert` | la carte des capacités montre les chaînes qui les servent |
-| association ou influence, projet → capacité | `vise` | les adhérences et la trajectoire (lot 5) |
-| affectation ou agrégation, site → serveur ou équipement ✱ | `situe` | l'impact d'un site perdu |
-| agrégation ou composition, zone réseau → serveur ou équipement ✱ | `contient` | l'exposition (023) |
+| toute relation, projet → capacité | relation fixe `sert`, projet → capacité | le métamodèle fixe : « un projet sert des capacités » |
+| affectation ou agrégation, site → serveur ou équipement | **propriété** `serveurs.site` et `equipements.site` (nom du site), pas de relation | le site est une propriété du serveur, pas un objet |
+| agrégation ou composition, zone réseau → serveur ou équipement ✱ | relation fixe `dans-zone`, serveur ou équipement → zone réseau, inversée | l'exposition (023) ; infrastructure, absente du « métier » |
 
-Restent en `lien` : serveur → serveur et acteur → acteur. Ils n'alimentent aucune page ni aucun calcul.
+Restent en `lien` pour l'instant : capacité → chaîne, serveur → serveur, acteur → acteur.
 
 ### 5. Tables par type, pour « tout »
 
@@ -199,7 +198,7 @@ seulement en cas d'ambiguïté.
   - `partages-fichiers` : `id ; serveur`
   - `profils-poste` : `id ; population ; nombre_postes`
   - `zones-reseau` : `id ; vlan`
-  - `equipements` : `id ; nature ; domaine ; code ; sous_type`
+  - `equipements` : `id ; nature ; domaine ; site ; code ; sous_type`
 - Tables de liens :
   - `autres-noms` : `id ; autre_nom`. Clé : (`id`, `autre_nom`).
   - `proprietes-libres` : `id ; cle ; valeur ; infrastructure`. Clé : (`id`, `cle`).
