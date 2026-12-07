@@ -157,6 +157,23 @@ class Publication(unittest.TestCase):
         self.assertIn("acces_distance", entete_pa)
         self.assertEqual(lire(metier / "tables" / "proprietes-libres.csv")[1], [], "aucune propriété classée : aucune ne passe")
 
+    def test_relations_fixes_de_la_027_sur_hydreane(self):
+        from collections import Counter
+        tout = self.tables("tout")
+        types = {r[0]: r[1] for r in tout["objets"][1]}
+        par = Counter((r[1], types[r[2]], types[r[3]]) for r in tout["relations"][1])
+        for attendu in [("sert", "projet", "capacite"), ("dans-zone", "serveur", "zone-reseau"), ("dans-zone", "equipement", "zone-reseau"),
+                        ("range", "bloc-fonctionnel", "application"),
+                        ("repose-sur", "application", "socle"), ("porte", "flux", "donnee"), ("heberge", "serveur", "application")]:
+            self.assertGreater(par[attendu], 0, attendu)
+        liens = {(d, v) for (t, d, v) in par if t == "lien"}
+        self.assertFalse([k for k in par if k[1] == "site" and k[2] in ("serveur", "equipement")], "site : plus de relation")
+        self.assertIn(("capacite", "chaine-valeur"), liens)
+        entete, rangees = tout["serveurs"]
+        self.assertGreater(sum(1 for r in rangees if r[entete.index("site")]), 10, "serveurs.site rempli")
+        entete, rangees = tout["equipements"]
+        self.assertGreater(sum(1 for r in rangees if r[entete.index("site")]), 10, "equipements.site rempli")
+
     def test_deux_passages_donnent_des_fichiers_identiques(self):
         avant = {p.relative_to(self.publie): p.read_bytes() for p in self.publie.rglob("*") if p.is_file()}
         run_all.construire(self.projet, Path(os.environ["AETOOL_MOTEUR"]))

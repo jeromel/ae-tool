@@ -86,14 +86,14 @@ COLONNES = {
     "flux-techniques": [("etape_technique", "", "p:tech.step"), ("format", "", "p:tech.format"), ("orchestration", "", "p:tech.orchestration"),
                         ("zone", "", "p:tech.zone"), ("compte_service", "", "p:tech.account"), ("supervision", "", "p:tech.monitoring")],
     "ips-publiques": [("adresse", "", "p:adresse-ip")],
-    "serveurs": [("nature", "physique, virtuel, conteneur", None), ("environnement", "", None), ("site", "id du site", None),
+    "serveurs": [("nature", "physique, virtuel, conteneur", None), ("environnement", "", None), ("site", "nom du site", "@site"),
                  ("code", "", "p:asset.code"), ("perimetre_run", "", "p:run.perimeter")],
     "socles": [("categorie", "", None), ("editeur", "", "p:vendor.name"), ("produit", "", None), ("version", "", "p:product.version"),
                ("fin_support", "date", None), ("fin_support_source", "", None)],
     "partages-fichiers": [("serveur", "id du serveur", None)],
     "profils-poste": [("population", "", None), ("nombre_postes", "entier", None)],
     "zones-reseau": [("vlan", "", "p:vlan.id")],
-    "equipements": [("nature", "", None), ("domaine", "IT, OT", "@domaine"), ("code", "", "p:asset.code"), ("sous_type", "", "p:asset.subtype")],
+    "equipements": [("nature", "", None), ("domaine", "IT, OT", "@domaine"), ("site", "nom du site", "@site"), ("code", "", "p:asset.code"), ("sous_type", "", "p:asset.subtype")],
 }
 # Tables de la 027 dont la source arrive avec un autre lot : publiées vides, avec leur contrat, pour que le format soit entier.
 PLUS_TARD = {
@@ -214,7 +214,7 @@ def relation_fixe_sens(moteur: str, de: str, vers: str) -> tuple:
     t = relation_fixe(moteur, de, vers)
     if t.endswith(":inverse"):
         return t[:-8], True
-    if t == "lien" and moteur not in ("declenchement", "flux"):
+    if t in ("lien",) and moteur not in ("declenchement", "flux"):
         r = relation_fixe(moteur, vers, de)
         if r != "lien" and not r.endswith(":inverse"):
             return r, True
@@ -256,7 +256,7 @@ def relation_fixe(moteur: str, de: str, vers: str) -> str:
         return "materialise"
     if moteur == "association" and (de, vers) == ("flux", "donnee"):
         return "porte"
-    # Lecture ArchiMate (Emmett, à ratifier par Colbert) : le serveur et le socle « servent » l'application.
+    # Lecture ArchiMate (ratifiée par Colbert, 027 §4) : le serveur et le socle « servent » l'application.
     if moteur == "service" and (de, vers) == ("serveur", "application"):
         return "heberge"
     if moteur == "service" and (de, vers) == ("socle", "application"):
@@ -274,6 +274,14 @@ def relation_fixe(moteur: str, de: str, vers: str) -> str:
         return "utilise-ip"
     if moteur == "affectation" and (de, vers) == ("profil-poste", "application"):
         return "accede"
+    # 027 §4, tranché à la recette du lot 0 (07/12).
+    if (de, vers) == ("projet", "capacite"):
+        return "sert"
+    if moteur in ("affectation", "agregation") and de == "site" and vers in ("serveur", "equipement"):
+        return "*site"  # pas de relation : la colonne site du serveur ou de l'équipement
+    # Hydréane relie la zone réseau par une association : acceptée avec l'agrégation et la composition.
+    if moteur in ("agregation", "composition", "association") and de in ("serveur", "equipement") and vers == "zone-reseau":
+        return "dans-zone"
     return "lien"
 
 
@@ -294,6 +302,12 @@ def lignes(etat: dict, dates: dict) -> dict:
             and fixe.get(r["SourceId"]) == "application" and fixe.get(r["TargetId"]) == "application"}
     fixe.update({i: "flux" for i in flux})
     infra = {i: marque(mo, mo.objets[i], f) if i in mo.objets else False for i, f in fixe.items()}
+    # Site d'un serveur ou d'un équipement (027 §4) : le nom du site qui le contient, le premier dans l'ordre des noms.
+    site_de = {}
+    for r in sorted(mo.relations.values(), key=lambda r: mo.objets.get(r["SourceId"], {}).get("Name", "")):
+        de, vers = r["SourceId"], r["TargetId"]
+        if fixe.get(de) and fixe.get(vers) and relation_fixe(r["TypeKey"], fixe[de], fixe[vers]) == "*site":
+            site_de.setdefault(vers, mo.objets[de]["Name"])
 
     def date(o):
         return dates.get(o.get("Source"), "")
@@ -335,6 +349,8 @@ def lignes(etat: dict, dates: dict) -> dict:
             return mo.types.get(o["TypeKey"], {}).get("LayerKey")
         if nom == "infra":
             return "oui" if infra[i] else "non"
+        if nom == "site":
+            return site_de.get(i)
         if nom == "domaine":
             return "OT" if o["TypeKey"] in OT else None
         raise KeyError(nom)
@@ -377,6 +393,8 @@ def lignes(etat: dict, dates: dict) -> dict:
         if de == vers and r["TypeKey"] == "realisation" and r["SourceId"] in alias_de:
             continue  # objet de données fusionné dans son objet métier : la relation est devenue l'autre nom
         t, inverse = relation_fixe_sens(r["TypeKey"], fixe[de], fixe[vers])
+        if t == "*site":
+            continue  # devenue la colonne site
         if inverse:
             de, vers = vers, de
         m = infra.get(de, False) or infra.get(vers, False)
