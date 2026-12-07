@@ -43,6 +43,14 @@ public static class AccessRulesTests
             Expect(Roles.Contributor, "POST", "/api/diagrams/parcours/id-1");
         });
 
+        Test("029 §5, « Tout importer » : administrateur, lecture comprise (la liste dit les chemins, le fichier se relit)", () =>
+        {
+            foreach (var (method, path) in new[] { ("GET", "/api/import/tout/sources"), ("PUT", "/api/import/tout/sources"), ("POST", "/api/import/tout"),
+                                                   ("GET", "/api/import/tout"), ("GET", "/api/import/tout/fichier/0") })
+                Expect(Roles.Administrator, method, path);
+            Expect(Roles.Reader, "GET", "/api/import/toutes");
+        });
+
         Test("autres routes d'authentification : lecteur", () =>
         {
             Expect(Roles.Reader, "POST", "/api/auth/logout");

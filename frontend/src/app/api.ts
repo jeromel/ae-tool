@@ -50,6 +50,20 @@ export class Api {
     return this.send<T>('POST', path, file, 'application/octet-stream');
   }
 
+  /** Relit un fichier servi par l'application (« Tout importer » : le fichier d'une source), avec son nom. */
+  async file(path: string): Promise<File> {
+    const response = await fetch(this.base + path);
+    if (!response.ok) {
+      let message = response.status === 403 ? DENIED : `Erreur ${response.status}`;
+      try { message = (await response.json()).error ?? message; } catch { /* sans corps JSON */ }
+      throw new ApiError(message);
+    }
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+    const name = star ? decodeURIComponent(star) : (/filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'fichier');
+    return new File([await response.blob()], name);
+  }
+
   url(path: string): string {
     return this.base + path;
   }

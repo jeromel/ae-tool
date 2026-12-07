@@ -19,6 +19,8 @@ public static class AccessRules
         if (read && p == "/api/health") return null;
         if (IsUnder(p, "/api/auth")) return IsAnonymousAuth(method, p) ? null : Roles.Reader;
         if (IsUnder(p, "/api/users") || IsUnder(p, "/api/admin") || IsUnder(p, "/api/sources")) return Roles.Administrator;
+        // « Tout importer » : la liste dit les chemins du poste ou du serveur, et le fichier se relit tel quel.
+        if (IsUnder(p, "/api/import/tout")) return Roles.Administrator;
         // L'export JSON contient tout l'état du référentiel, journal compris.
         if (read && p == "/api/export/json") return Roles.Administrator;
         // Le journal dit qui a fait quoi : il se consulte à partir du rôle valideur.

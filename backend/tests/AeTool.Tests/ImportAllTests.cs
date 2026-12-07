@@ -1,0 +1,146 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using static AeTool.Tests.Harness;
+
+namespace AeTool.Tests;
+
+/// <summary>« Tout importer » (029 §5) : sources par fichier, lancement dans l'ordre, compte rendu unique, arrêt sur erreur bloquante.</summary>
+public static class ImportAllTests
+{
+    private static (HttpStatusCode Status, string Body) Send(ApiTests.Server server, HttpMethod method, string path, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (body is not null) request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+        var response = server.Client.SendAsync(request).GetAwaiter().GetResult();
+        return (response.StatusCode, response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+    }
+
+    private static object Entry(string nature, string path, bool included = true, string? sourceKey = null) =>
+        new { nature, path, included, sourceKey };
+
+    private static void Configure(ApiTests.Server server, params object[] entries)
+    {
+        var (status, text) = Send(server, HttpMethod.Put, "/api/import/tout/sources", entries);
+        Equal(HttpStatusCode.NoContent, status, $"liste des sources : {text}");
+    }
+
+    private static JsonElement Run(ApiTests.Server server)
+    {
+        var (status, text) = Send(server, HttpMethod.Post, "/api/import/tout");
+        Equal(HttpStatusCode.OK, status, $"tout importer : {text}");
+        return JsonDocument.Parse(text).RootElement;
+    }
+
+    private static string Statuses(JsonElement run) =>
+        string.Join(",", run.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("status").GetString()));
+
+    private static int Objects(ApiTests.Server server) => server.GetJson("/api/export/json").GetProperty("Objects").EnumerateObject().Count();
+
+    public static void Run()
+    {
+        Console.WriteLine("Tout importer");
+        var dir = ExampleDatasetTests.Locate();
+        if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable, contrôles ignorés)"); return; }
+        string F(string name) => Path.Combine(dir, name);
+
+        Test("tout importer : les sources incluses, dans l'ordre, en un compte rendu ; le douteux du catalogue est « à décider »", () =>
+        {
+            using var server = new ApiTests.Server();
+            Configure(server,
+                Entry("archi", F("hydreane-referentiel.xml")),
+                Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")),
+                Entry("drawio", F("releve-cible.drawio"), included: false),
+                Entry("catalogue", F("hydreane-catalogue-donnees-flux.xlsx")),
+                Entry("drawio", F("facturation-cible.drawio")));
+            var run = Run(server);
+            var sections = run.GetProperty("sections").EnumerateArray().ToList();
+            Equal("archi,urbanisation,catalogue,drawio", string.Join(",", sections.Select(s => s.GetProperty("nature").GetString())), "ordre, sans la source exclue");
+            // Un dessin aux formes douteuses n'est pas importé : il attend sur son écran, la suite continue.
+            Equal("importé,importé,importé,à décider", Statuses(run), "statuts");
+            True(sections[3].GetProperty("toDecideTotal").GetInt32() > 0 && sections[3].GetProperty("report").ValueKind == JsonValueKind.Null, "dessin à décider, non importé");
+            Equal(0, server.GetJson("/api/export/json").GetProperty("Diagrams").EnumerateObject().Count(d => d.Value.GetProperty("Source").GetString() == "drawio"), "aucune vue du dessin");
+            True(run.GetProperty("stopped").ValueKind == JsonValueKind.Null, "aucun arrêt");
+            Equal(3, sections[2].GetProperty("index").GetInt32(), "la ligne de la liste");
+            True(sections[0].GetProperty("report").GetProperty("counts").EnumerateObject().Any(), "compte rendu d'Archi");
+            var catalogue = sections[2];
+            True(catalogue.GetProperty("toDecideTotal").GetInt32() > 0, "le catalogue a des cas à décider");
+            var first = catalogue.GetProperty("toDecide")[0];
+            True(first.GetProperty("ref").GetString()!.Length > 0 && first.GetProperty("reason").GetString()!.Length > 0, "cas à décider : la ligne et la raison");
+            // Le douteux n'est pas appliqué : aucun objet ne porte son code catalogue.
+            var codes = catalogue.GetProperty("toDecide").EnumerateArray().Select(x => x.GetProperty("ref").GetString()).ToHashSet();
+            var json = server.GetJson("/api/export/json").GetProperty("Objects").EnumerateObject()
+                .SelectMany(o => o.Value.GetProperty("Properties").EnumerateArray())
+                .Where(p => p.GetProperty("Key").GetString() == "asset.code").Select(p => p.GetProperty("Value").GetString()).ToHashSet();
+            True(json.Count > 0, "le certain est appliqué");
+            True(!codes.Overlaps(json), "le douteux n'est pas appliqué : " + string.Join(", ", codes.Intersect(json).Take(5)));
+            var notes = sections[2].GetProperty("report").GetProperty("notes").EnumerateArray().Select(n => n.GetString()!).ToList();
+            True(notes.Any(n => n.Contains("laissé « à décider » par Tout importer")) && !notes.Any(n => n.Contains("à votre demande")), "le rapport ne dit pas « à votre demande »");
+            // Les cas listés sont ceux que l'écran du catalogue montrera : une nouvelle analyse les retrouve tous, et rien d'autre.
+            var again = Send(server, HttpMethod.Post, "/api/import/tout");
+            Equal(HttpStatusCode.OK, again.Status, again.Body);
+            var second = JsonDocument.Parse(again.Body).RootElement.GetProperty("sections")[2];
+            Equal(catalogue.GetProperty("toDecideTotal").GetInt32(), second.GetProperty("toDecideTotal").GetInt32(), "relancé, le même nombre de cas");
+            // Le dernier compte rendu se relit, et chaque import reste aussi dans la liste ordinaire des imports.
+            Equal(4, server.GetJson("/api/import/tout").GetProperty("sections").GetArrayLength(), "dernier compte rendu");
+            True(server.GetJson("/api/import/reports").GetArrayLength() >= 4, "rapports d'import ordinaires");
+        });
+
+        Test("tout importer : arrêt à la première erreur bloquante, ce qui précède est gardé, la suite n'est pas lancée", () =>
+        {
+            using var server = new ApiTests.Server();
+            var garbage = Path.Combine(server.DataDirectory, "pas-du-xml.xml");
+            File.WriteAllText(garbage, "ceci n'est pas un modèle");
+            Configure(server,
+                Entry("archi", F("hydreane-referentiel.xml")),
+                Entry("catalogue", Path.Combine(server.DataDirectory, "absent.xlsx")),
+                Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")));
+            var run = Run(server);
+            Equal("importé,bloqué,non lancé", Statuses(run), "statuts");
+            var stopped = run.GetProperty("stopped").GetString()!;
+            True(stopped.Contains("Catalogue") && stopped.Contains("introuvable"), "l'arrêt dit laquelle et pourquoi : " + stopped);
+            True(Objects(server) > 600, "le modèle Archi importé avant est gardé");
+
+            Configure(server, Entry("archi", garbage), Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")));
+            run = Run(server);
+            Equal("bloqué,non lancé", Statuses(run), "un fichier refusé en entier bloque");
+            True(run.GetProperty("sections")[0].GetProperty("error").GetString()!.Contains("illisible"), "message du connecteur");
+        });
+
+        Test("tout importer : la liste refuse un chemin incomplet, une nature ou une source inconnue ; un lancement sans source incluse", () =>
+        {
+            using var server = new ApiTests.Server();
+            foreach (var bad in new[] { Entry("archi", "modele.xml"), Entry("archi", ""), Entry("tableur", F("hydreane-referentiel.xml")), Entry("source", "", sourceKey: "cmdb") })
+            {
+                var (status, text) = Send(server, HttpMethod.Put, "/api/import/tout/sources", new[] { bad });
+                Equal(HttpStatusCode.BadRequest, status, text);
+                True(text.Contains("Ligne 1"), "le message dit la ligne : " + text);
+            }
+            Configure(server, Entry("archi", F("hydreane-referentiel.xml"), included: false));
+            var list = server.GetJson("/api/import/tout/sources");
+            True(list.GetProperty("entries")[0].GetProperty("exists").GetBoolean(), "le fichier est trouvé");
+            Equal(5, list.GetProperty("natures").GetArrayLength(), "natures");
+            Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, "/api/import/tout").Status, "aucune source incluse");
+            Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, "/api/import/tout/fichier/7").Status, "ligne inconnue");
+            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "fichier d'une ligne");
+        });
+
+        Test("tout importer : une source externe par fichier se rapproche sans rien écrire ; ses cas ouverts sont « à décider »", () =>
+        {
+            using var server = new ApiTests.Server();
+            var csv = Path.Combine(server.DataDirectory, "cmdb.csv");
+            File.WriteAllText(csv, "id;nom\n1;SRV-INCONNU-01\n2;SRV-INCONNU-02\n");
+            var profile = JsonSerializer.Serialize(new { label = "CMDB d'essai", kind = "fichier", sourceIsMaster = false, mapping = new { idField = "id", nameField = "nom", defaultTypeKey = "noeud", types = Array.Empty<object>(), fields = Array.Empty<object>() } });
+            var put = server.Client.PutAsync("/api/sources/cmdb", new StringContent(profile, Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+            Equal(HttpStatusCode.OK, put.StatusCode, put.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            var before = Objects(server);
+            Configure(server, Entry("source", csv, sourceKey: "cmdb"));
+            var run = Run(server);
+            Equal("importé", Statuses(run), "statut");
+            var s = run.GetProperty("sections")[0];
+            True(s.GetProperty("label").GetString()!.Contains("CMDB d'essai"), "libellé de la source");
+            Equal(2, s.GetProperty("toDecideTotal").GetInt32(), "deux lignes nouvelles à décider");
+            Equal(before, Objects(server), "rien n'est écrit");
+        });
+    }
+}

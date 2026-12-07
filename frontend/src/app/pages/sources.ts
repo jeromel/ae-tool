@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { SourcePage } from './source';
+import { ImportAllSources } from './import-all-sources';
 
 interface Template { name: string; description: string; profile: any; }
 interface Row { profile: any; counts: Record<string, number> | null; }
@@ -12,7 +13,7 @@ const NATURE: Record<string, string> = { fichier: 'Fichier CSV ou Excel', api: '
 
 /** Sources externes : la liste des profils quand aucune clé n'est dans l'adresse, la page d'une source sinon. */
 @Component({
-  imports: [RouterLink, DatePipe, SourcePage],
+  imports: [RouterLink, DatePipe, SourcePage, ImportAllSources],
   template: `
     @if (key(); as k) {
       <app-source [key]="k" [onglet]="onglet()" />
@@ -100,6 +101,7 @@ const NATURE: Record<string, string> = { fichier: 'Fichier CSV ou Excel', api: '
           </div>
         </div>
       }
+      <app-import-all-sources />
     }
   `,
   styles: `

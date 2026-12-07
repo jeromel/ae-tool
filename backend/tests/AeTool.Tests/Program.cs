@@ -28,6 +28,7 @@ DecompressionTests.Run();
 XmlLimitsTests.Run();
 RestSourceClientTests.Run();
 SourcesApiTests.Run();
+ImportAllTests.Run();
 HostingTests.Run();
 PublicationTests.Run();
 AccessRulesTests.Run();

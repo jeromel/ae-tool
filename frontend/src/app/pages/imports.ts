@@ -10,6 +10,60 @@ import { Api } from '../api';
     <h1>Imports et exports</h1>
     <p class="lead">Les imports sont rejouables : le même fichier importé deux fois ne crée aucun doublon. Les anomalies sont signalées, jamais corrigées en silence.</p>
     @if (error()) { <div class="error">{{ error() }}</div> }
+    <div class="card all">
+      <div class="tools" style="margin: 0">
+        <div>
+          <h2 style="margin: 0">Tout importer</h2>
+          <p class="muted small" style="margin: 4px 0 0">Lit les fichiers réglés sur l'écran <a routerLink="/sources" fragment="tout-importer">Sources</a>, dans l'ordre,
+            puis ouvre ce qui reste à décider. S'arrête à la première erreur bloquante et garde ce qui a été importé avant.</p>
+        </div>
+        <button type="button" (click)="runAll()" [disabled]="busy()">Tout importer</button>
+      </div>
+    </div>
+    @if (all(); as run) {
+      <div class="card" id="compte-rendu" tabindex="-1">
+        <h2>Compte rendu de « Tout importer » <span class="muted small">· {{ run.at | date: 'dd/MM/yyyy HH:mm' }}, {{ run.user }}</span></h2>
+        @if (run.stopped) { <div class="error" role="alert"><b>Arrêté :</b> {{ run.stopped }}. Ce qui précède est importé ; la suite n'a pas été lancée.</div> }
+        @for (s of run.sections; track s.index) {
+          <section class="part">
+            <h3>{{ s.index + 1 }}. {{ s.label }}
+              <span class="chip" [class.ok]="s.status === 'importé'" [class.bad]="s.status === 'bloqué'" [class.info]="s.status === 'non lancé'" [class.warn]="s.status === 'à décider'">{{ s.status }}</span></h3>
+            @if (s.path) { <div class="muted small path">{{ s.path }}</div> }
+            @if (s.error) { <div class="error">{{ s.error }}</div> }
+            @if (s.status === 'à décider') { <p class="small" style="margin: 4px 0">Dessin non importé : ses formes douteuses se décident d'abord, une fois, sur son écran. La suite a continué.</p> }
+            @if (s.report; as r) {
+              @if (entries(r.counts).length) {
+                <table class="counts">
+                  <tr><th>Catégorie</th><th class="num">Ajoutés</th><th class="num">Modifiés</th><th class="num">Inchangés</th><th class="num">Archivés</th></tr>
+                  @for (c of entries(r.counts); track c[0]) {
+                    <tr><td>{{ c[0] }}</td><td class="num">{{ c[1].added }}</td><td class="num">{{ c[1].updated }}</td><td class="num">{{ c[1].unchanged }}</td><td class="num">{{ c[1].archived }}</td></tr>
+                  }
+                </table>
+              }
+              @if (r.anomalies.length) {
+                <details><summary>{{ r.anomalies.length }} anomalie(s), dont {{ errors(r) }} erreur(s)</summary>
+                  @for (a of r.anomalies.slice(0, 50); track $index) { <div class="small" [class.error]="a.severity === 'erreur'">{{ a.code }} : {{ a.message }}</div> }
+                  @if (r.anomalies.length > 50) { <div class="small muted">… et {{ r.anomalies.length - 50 }} autre(s), dans le rapport ci-dessous.</div> }
+                </details>
+              }
+            }
+            @if (s.reconciliation; as c) {
+              <p class="small">Rapprochement : @for (k of entries(c); track k[0]; let last = $last) { {{ k[1] }} {{ k[0] }}{{ last ? '.' : ',' }} } Rien n'est écrit sans votre décision.</p>
+            }
+            @if (s.toDecideTotal > 0) {
+              <div class="decide">
+                <b>{{ s.toDecideTotal }} cas à décider</b>
+                @if (decideLink(s); as link) { <a class="btn" [routerLink]="link.path" [queryParams]="link.query">Ouvrir les cas à décider</a> }
+                <ul class="small">
+                  @for (d of s.toDecide.slice(0, 8); track $index) { <li>@if (s.nature !== 'drawio') { <b>{{ d.ref }}</b> } {{ d.label }} <span class="muted">· {{ d.reason }}</span></li> }
+                  @if (s.toDecideTotal > 8) { <li class="muted">… et {{ s.toDecideTotal - 8 }} autre(s).</li> }
+                </ul>
+              </div>
+            } @else if (s.status === 'importé') { <p class="small muted">Rien à décider.</p> }
+          </section>
+        }
+      </div>
+    }
     <div class="row">
       <div class="card">
         <h2>Modèle Archi</h2>
@@ -97,6 +151,16 @@ import { Api } from '../api';
       </div>
     </div>
   `,
+  styles: `
+    .all .tools { align-items: flex-start; justify-content: space-between; }
+    .part { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+    .part h3 { margin: 0 0 4px; display: flex; gap: 8px; align-items: center; }
+    .path { overflow-wrap: anywhere; margin-bottom: 6px; }
+    .counts { max-width: 760px; margin: 6px 0; }
+    .decide { margin-top: 8px; }
+    .decide .btn { margin-left: 10px; }
+    .decide ul { margin: 6px 0 0; }
+  `,
 })
 export class ImportsPage {
   api = inject(Api);
@@ -107,8 +171,37 @@ export class ImportsPage {
   busy = signal(false);
   error = signal('');
 
+  all = signal<any | null>(null);
+
   constructor() {
     this.refresh();
+    this.api.get('/import/tout').then((r) => this.all.set(r ?? null)).catch(() => undefined);
+  }
+
+  errors(r: any): number {
+    return r.anomalies.filter((a: any) => a.severity === 'erreur').length;
+  }
+
+  /** Où se décident les cas : l'écran d'import du catalogue ou de draw.io, sur le fichier de la ligne ; la page d'une source externe. */
+  decideLink(s: any): { path: string[]; query: Record<string, string> } | null {
+    if (s.nature === 'catalogue') return { path: ['/import-catalogue'], query: { tout: String(s.index) } };
+    if (s.nature === 'drawio') return { path: ['/import-drawio'], query: { tout: String(s.index) } };
+    if (s.nature === 'source' && s.sourceKey) return { path: ['/sources', s.sourceKey], query: {} };
+    return null;
+  }
+
+  async runAll(): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      this.all.set(await this.api.post('/import/tout', {}));
+      setTimeout(() => document.getElementById('compte-rendu')?.focus());
+    } catch (e) {
+      this.error.set((e as Error).message);
+    } finally {
+      this.busy.set(false);
+      this.refresh();
+    }
   }
 
   refresh(): void {

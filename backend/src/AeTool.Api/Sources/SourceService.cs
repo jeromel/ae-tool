@@ -25,6 +25,7 @@ public static class SourceServices
         services.AddSingleton(new RestSourceClient(new HttpClient(destinations.CreateHandler())
         { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = RestSourceClient.MaxPageBytes }, destinations));
         services.AddSingleton<SourceService>();
+        services.AddSingleton<ImportAll>();
         return services;
     }
 }

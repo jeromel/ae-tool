@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, effect, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 
@@ -174,10 +174,33 @@ export class CatalogueImportPage {
   sheetEntries(a: Analysis): [string, number][] { return Object.entries(a.sheets); }
   entries(counts: Record<string, any>): [string, any][] { return Object.entries(counts); }
 
+  /** « Tout importer » : ses cas à décider s'ouvrent ici, sur le fichier de la source (029 §5). */
+  tout = input<string>();
+  private readonly fromImportAll = effect(() => {
+    const index = this.tout();
+    if (index !== undefined && /^\d+$/.test(index)) void this.fromSource(index);
+  });
+
+  private async fromSource(index: string): Promise<void> {
+    try {
+      await this.analyseFile(await this.api.file('/import/tout/fichier/' + index));
+    } catch (e) {
+      this.error.set((e as Error).message);
+    }
+  }
+
   async analyse(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    try {
+      await this.analyseFile(file);
+    } finally {
+      input.value = '';
+    }
+  }
+
+  private async analyseFile(file: File): Promise<void> {
     this.busy.set(true);
     this.error.set('');
     this.report.set(null);
@@ -192,7 +215,6 @@ export class CatalogueImportPage {
     } catch (e) {
       this.error.set((e as Error).message);
     } finally {
-      input.value = '';
       this.busy.set(false);
     }
   }
