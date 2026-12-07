@@ -1,6 +1,6 @@
 # 029 — Recentrage : l'application pour le PO, des points de vue livrés aux autres
 
-**État : Proposée** (07/12/2026, demande du PO, `shared/notes/note-points-de-vue-haussman.md`). **Amende la
+**État : Acceptée** (ratifiée par le PO le 07/12/2026). **L'écran de composition des points de vue et des vues (§6 point 2, « Copier », ajouts et retraits à la main) est reporté** : il viendra après le retour d'un lecteur réel. Ordre et coût des lots : section « Lots ».
 [026](026-essai-agregation-par-scripts-et-sites-statiques.md)** : sa refonte complète en statique s'arrête.
 **Abandonne la [028](028-construction-en-un-geste.md).** Restreint la [027](027-contrat-des-tables-publiees.md) à son
 rôle de format d'export.
@@ -200,6 +200,36 @@ Les pages existent déjà : chaînes, processus en couloirs, données et maître
 | Pièce | Tokens |
 |---|---|
 | Sources par fichier sur l'écran Sources (chemin, ordre, inclusion), bouton « Tout importer », compte rendu unique, arrêt sur erreur bloquante, tests | 6 à 10 k |
+
+## Lots (décision du PO, 07/12/2026)
+
+| Lot | Contenu | Tokens |
+|---|---|---|
+| 1 | « Tout importer » (§5) | 6 à 10 k |
+| 2 | Reprise depuis la branche (§1) | 8 à 12 k |
+| 3 | Vue Métier sur les cinq points de vue de base, **sans écran de composition** (détail ci-dessous) | **42 à 65 k**, soit 5 à 8 points |
+| 4 | Livraison à un lecteur réel, puis la suite selon son retour | selon le retour |
+| 5 | Ménage pour un utilisateur seul : inventaire de Colbert, sans code | — |
+
+**Lot 3 sans écran de composition** :
+- Les cinq points de vue de base sont des données livrées avec le métamodèle, non modifiables dans l'application.
+- Une vue se choisit au moment de l'aperçu ou de l'export, dans un petit formulaire : un point de vue parmi les cinq,
+  et un périmètre, « tout » ou « ce dont O est responsable », avec O choisi dans la liste des organisations. Aucune
+  vue n'est enregistrée, et il n'y a ni ajout ni retrait à la main.
+
+| Pièce | Tokens |
+|---|---|
+| Projection d'une vue (types, objets, propriétés), qui généralise `ReadScope` ; menu restreint ; revue des pages Métier | 12 à 17 k |
+| Les cinq points de vue de base, en données | 2 à 3 k |
+| Périmètre « ce dont O est responsable », bandeau avec ses critères, sans ajout ni retrait | 3 à 6 k |
+| Responsable en texte : résolution, constat qualité, autre nom proposé | 3 à 5 k |
+| Aperçu réservé au PO, avec le formulaire point de vue × périmètre | 4 à 6 k |
+| Export zippé, fouille en C#, « diffusion restreinte » | 16 à 24 k |
+| Recette : vue « Finances et achats », en aperçu et par double-clic | 2 à 4 k |
+| **Total** | **42 à 65 k** |
+
+L'écran reporté vaudra environ 12 à 18 k le jour où il sera demandé : composition, « Copier », vues enregistrées,
+ajouts et retraits.
 
 ## Conséquences
 
