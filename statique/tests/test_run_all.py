@@ -284,7 +284,8 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
             "type;nom;description;cycle_de_vie;statut_info;proprietaire;par;le;action",
             "application;Portail travaux;Suivi des chantiers;en projet;à confirmer;DSI;J. Martin;2026-12-01;ajouter",
             "application;Flotte;;;;;J. Martin;2026-12-03;retirer",
-            "application;CRM Usagers;;;constaté;;J. Martin;2026-12-02;modifier"]) + "\n", encoding="utf-8")
+            "application;CRM Usagers;;;constaté;;J. Martin;2026-12-02;modifier",
+            "application;ONDINE;Facturation des abonnés (saisie);;;;J. Martin;2026-12-04;modifier"]) + "\n", encoding="utf-8")
         (s / "proprietes-libres.csv").write_text(BOM + "type;nom;cle;valeur;par;le;action\napplication;Portail travaux;note.salle;B204;J. Martin;2026-12-05;ajouter\n", encoding="utf-8")
         (s / "autres-noms.csv").write_text("type,nom,autre_nom,par,le,action\napplication,CRM Usagers,Relation usagers,J. Martin,2026-12-05,ajouter\n", encoding="utf-8")
         (s / "maitres-donnees.csv").write_text(BOM + "type;nom;application;role;par;le;action\ndonnee;Abonné;CRM Usagers;;J. Martin;2026-12-05;ajouter\n", encoding="utf-8")
@@ -336,7 +337,9 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertNotIn("Flotte", o, "objet d'Archi retiré par saisie : masqué")
         regles = [(x[0], x[5]) for x in self.lignes_ecarts]
         self.assertIn(("saisie-masque", "saisies/objets.csv"), regles)
-        self.assertIn(("saisie-refusee-par-le-moteur", "saisies/objets.csv"), regles, "info.status d'un objet d'Archi : maîtrisé")
+        self.assertIn(("saisie-source-fait-foi", "saisies/objets.csv"), regles, "info.status : tenue par le catalogue, qui fait foi (027 §8.4)")
+        self.assertEqual(o["ONDINE"]["description"], "Facturation des abonnés (saisie)", "la saisie l'emporte sur Archi")
+        self.assertTrue(any("« ONDINE » : remplace ce que dit Archi (Documentation) ; à reporter dans la source" in x[3] for x in self.lignes_ecarts))
         self.assertIn(("saisie-virgule", "saisies/autres-noms.csv"), regles)
         self.assertIn(("saisie-sans-bom", "saisies/autres-noms.csv"), regles)
 
@@ -409,10 +412,34 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
             sans = [x[0] for x in lignes if noms.get(x[0], ("", ""))[0] != genre or not noms[x[0]][1]]
             self.assertEqual(sans, [], f"{table} : chaque ligne a son objet, libellé dans nom (027 §5)")
 
-    def test_etapes_et_taches_d_une_etape_d_archi_refusees_par_le_moteur(self):
+    def test_etapes_et_taches_d_une_etape_d_archi_l_emportent_avec_avertissement(self):
+        e, r = lire(self.publie / "tout" / "tables" / "objets.csv")
+        noms = {x[0]: x[e.index("nom")] for x in r}
+        etape = next(x[0] for x in r if x[e.index("type")] == "etape" and x[e.index("nom")] == "Relever sur le terrain")
+        et, t = lire(self.publie / "tout" / "tables" / "taches.csv")
+        taches = [noms[x[0]] for x in sorted((x for x in t if x[et.index("etape")] == etape), key=lambda x: int(x[et.index("ordre")]))]
+        self.assertEqual(taches, ["Lecture et photo du compteur", "Photo en cas de doute", "Signalement d'anomalie", "Clôture de la tournée"])
         details = [x[3] for x in self.lignes_ecarts if x[5] == "saisies/etapes-et-taches.csv"]
-        self.assertEqual(sum("maîtrisée dans Archi" in d for d in details), 3, details)
+        self.assertEqual(sum("remplace ce que dit Archi" in d for d in details), 3, details)
         self.assertTrue(any("aucune étape « Inexistante »" in d for d in details), details)
+        q = (self.publie / "tout" / "calcule" / "qualite.csv").read_text(encoding="utf-8-sig")
+        self.assertIn("saisie-remplace-la-source;avertissement;4", q, "compté dans qualite.csv, détail dans les écarts")
+
+    def test_la_saisie_est_dans_les_reponses_du_moteur(self):
+        """Les pages lisent les réponses du moteur : la surcharge doit y être, pas seulement dans publie/."""
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "saisies").mkdir()
+            (d / "saisies" / "objets.csv").write_text(BOM + "type;nom;description;cycle_de_vie;statut_info;proprietaire;par;le;action\n"
+                                                     "application;ONDINE;Décrite par saisie;;;;J. Martin;2026-12-04;modifier\n", encoding="utf-8")
+            with run_all.Moteur(Path(os.environ["AETOOL_MOTEUR"]), d) as m:
+                m.send("POST", "/import/archimate", (EXEMPLES / "hydreane-referentiel.xml").read_bytes(), "application/xml")
+                s = run_all.saisies.Saisies(m, m.get("/export/json"), d)
+                s.appliquer()
+                i = next(k for k, o in s.mo.objets.items() if o["Name"] == "ONDINE")
+                fiche = m.get(f"/objects/{i}")
+                self.assertIn("Décrite par saisie", json.dumps(fiche, ensure_ascii=False), sorted(fiche))
+                self.assertEqual(m.get("/export/json")["Objects"][i]["Source"], "archi", "l'objet reste d'Archi")
 
     def test_dessins_certain_applique_nom_proche_a_decider_sauf_decision_saisie(self):
         a_decider = [x for x in self.lignes_ecarts if x[0] == "a-decider-dessin"]
