@@ -279,8 +279,13 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
             "acteur;Salarié;flux;J. Martin;2026-12-05;modifier"]) + "\n", encoding="utf-8")
         (cls.projet / "sources" / "catalogue").mkdir()
         shutil.copy(EXEMPLES / "hydreane-catalogue-donnees-flux.xlsx", cls.projet / "sources" / "catalogue")
+        (cls.projet / "sources" / "dessins").mkdir()
+        for d in ("facturation-cible.drawio", "hydreane-facturation-saas.drawio"):
+            shutil.copy(EXEMPLES / d, cls.projet / "sources" / "dessins")
         (s / "correspondances.csv").write_text(BOM + "fichier;page;forme;mot;decision;objet;aussi_autre;par;le;action\n"
-                                              "hydreane-catalogue-donnees-flux.xlsx;;DO-003;;créer;;;J. Martin;2026-12-06;ajouter\n", encoding="utf-8")
+                                              "hydreane-catalogue-donnees-flux.xlsx;;DO-003;;créer;;;J. Martin;2026-12-06;ajouter\n"
+                                              "facturation-cible.drawio;Facturation cible;kQ7vR2xN9pLm4sT8wYb1-1;;lier;ONDINE;;J. Martin;2026-12-06;ajouter\n",
+                                              encoding="utf-8")
         cls.avant = {f.name: f.read_bytes() for f in s.iterdir()}
         run_all.construire(cls.projet, Path(os.environ["AETOOL_MOTEUR"]))
         cls.publie = cls.projet / "publie"
@@ -354,7 +359,19 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertNotIn("Référentiel ouvrages réseau", self.objets(), "DO-005 non importée")
         self.assertEqual(len(lire(self.publie / "tout" / "tables" / "flux-techniques.csv")[1]), 11, "flux techniques certains")
         corr = lire(self.publie / "tout" / "tables" / "correspondances.csv")[1]
-        self.assertEqual([x[3:6] for x in corr], [["DO-003", "Factures abonnés", "créer"]])
+        self.assertEqual(sorted(x[3:6] for x in corr), [["DO-003", "Factures abonnés", "créer"],
+                                                        ["kQ7vR2xN9pLm4sT8wYb1-1", "Ondine (à décommissionner)", "lier"]])
+
+    def test_dessins_certain_applique_nom_proche_a_decider_sauf_decision_saisie(self):
+        a_decider = [x for x in self.lignes_ecarts if x[0] == "a-decider-dessin"]
+        self.assertEqual(len(a_decider), 6, "7 formes ou flèches incertaines dans ces deux dessins, dont une décidée")
+        self.assertFalse([x for x in a_decider if "kQ7vR2xN9pLm4sT8wYb1-1" in x[3]], "forme décidée par saisie")
+        crm = next(x for x in a_decider if "« CRM »" in x[3])
+        self.assertTrue(crm[4].startswith("facturation-cible.drawio;Facturation cible;kQ7vR2xN9pLm4sT8wYb1-3;CRM;lier;id-"), crm[4])
+        e, r = lire(self.publie / "tout" / "tables" / "autres-noms.csv")
+        self.assertIn("Ondine (à décommissionner)", [x[e.index("autre_nom")] for x in r], "le libellé lié devient un autre nom (EV-05 R4)")
+        interne = (self.projet / "calcule" / "tables" / "relations.csv").read_text(encoding="utf-8-sig")
+        self.assertEqual(interne.count(";drawio;"), 4, "relations absentes du référentiel : créées")
 
     def test_z_deux_passages_avec_saisies_et_catalogue_identiques(self):
         avant = {p.relative_to(self.publie): p.read_bytes() for p in self.publie.rglob("*") if p.is_file()}

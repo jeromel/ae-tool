@@ -447,7 +447,7 @@ class Saisies:
             return False
         if item.get("proposal") == "lier":
             return len(item.get("candidates") or []) == 1
-        return item.get("proposal") == "créer"
+        return item.get("proposal") in ("créer", "dessin")
 
     def correspondances(self):
         if not hasattr(self, "_corresp"):
@@ -490,11 +490,58 @@ class Saisies:
                 proposee = item.get("targetId") or ""
                 self.ecarts.append(["a-decider-catalogue", "avertissement", proposee,
                                     f"{item['code']} « {item.get('label')} » : {item.get('reason')} ; non importé, à décider",
-                                    f"{nom_fichier};;{item['code']};{item.get('label')};{item.get('proposal')};{proposee};;<qui>;<date>;ajouter",
+                                    self.a_copier(nom_fichier, "", item["code"], item.get("label"), item.get("proposal"), proposee, "",
+                                                  "<qui>", "<date>", "ajouter"),
                                     "saisies/correspondances.csv"])
         rapport = self.m.send("POST", "/import/catalogue", json.dumps({"name": fichier.name, "content": base64.b64encode(contenu).decode(),
                                                                        "decisions": decisions}).encode(), "application/json") or {}
         return rapport
+
+    @staticmethod
+    def a_copier(*champs) -> str:
+        return ";".join(str(c or "").replace(";", ",").replace("\n", " ") for c in champs)
+
+    def dessin(self, fichier: Path, nom_fichier: str):
+        """Import d'un dessin draw.io : formes d'abord (certaines appliquées, nom proche gardé comme dessin et « à décider »,
+        sauf décision saisie), puis flèches, recalculées par le moteur avec ces choix. Version d'une page : la suggestion du
+        moteur (plus de la moitié reprise)."""
+        import base64
+        contenu = base64.b64encode(fichier.read_bytes()).decode()
+        corps = lambda d: json.dumps({"name": fichier.name, "content": contenu, "decisions": d}).encode()
+        analyse = self.m.send("POST", "/import/drawio/analyse/choix", corps({}), "application/json")
+        decisions = {}
+        for genre in ("objet", "relation"):
+            if genre == "relation":
+                analyse = self.m.send("POST", "/import/drawio/analyse/choix", corps(decisions), "application/json")
+            for item in [i for i in analyse.get("items", []) if i.get("kind") == genre]:
+                page, forme = item.get("page") or "", item["key"].split("/", 1)[-1]
+                saisie = self.correspondances().get((nom_fichier.casefold(), page, forme))
+                if saisie:
+                    numero, v, copie = saisie
+                    d = {"action": "dessin"}
+                    if v["decision"] == "lier":
+                        cible = self.extremite("correspondances", numero, v.get("objet", ""), copie)
+                        if cible:
+                            d = {"action": "lier", "targetId": cible, "keepAlias": genre == "objet", "alsoOther": v.get("aussi_autre") == "oui"}
+                    elif v["decision"] == "créer":
+                        if item.get("typeKey"):
+                            d = {"action": "créer", "typeKey": item["typeKey"]}
+                        else:
+                            self.ecart("saisie-type", "erreur", "correspondances", numero,
+                                       "créer : la forme n'a pas de concept ArchiMate ; la lier, ou la garder comme dessin", copie)
+                    decisions[item["key"]] = d
+                    self.appliquees.append((nom_fichier, page, forme, item.get("label"), v["decision"], d.get("targetId"),
+                                            v.get("aussi_autre") or None, v.get("par"), v.get("le")))
+                elif self.certaine(item):
+                    decisions[item["key"]] = {"action": item["proposal"], "targetId": item.get("targetId"), "typeKey": item.get("typeKey")}
+                else:
+                    decisions[item["key"]] = {"action": "dessin"}
+                    proposee = item.get("targetId") or next((x["id"] for x in (item.get("candidates") or []) + (item.get("suggestions") or [])), "")
+                    self.ecarts.append(["a-decider-dessin", "avertissement", proposee,
+                                        f"{page}, forme {forme} « {item.get('label')} » : {item.get('reason')} ; gardée comme dessin, à décider",
+                                        self.a_copier(nom_fichier, page, forme, item.get("label"), "lier" if proposee else "créer", proposee, "",
+                                                      "<qui>", "<date>", "ajouter"), "saisies/correspondances.csv"])
+        return self.m.send("POST", "/import/drawio", corps(decisions), "application/json") or {}
 
     def appliquer(self):
         self.inconnus()

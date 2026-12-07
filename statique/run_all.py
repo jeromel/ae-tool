@@ -11,6 +11,7 @@ Dossier du projet :
   sources/archi/*.xml              modèles Archi (format d'échange Open Exchange)
   sources/urbanisation/*.xlsx      classeurs d'urbanisation
   sources/catalogue/*.xlsx         catalogues des données et des flux
+  sources/dessins/*.drawio         dessins draw.io
   saisies/*.csv                    saisies tenues à la main (027 §8), jamais réécrites
   calcule/                         produit ici : tables internes (pas le produit publié), contrats, fraîcheur
   publie/tout/, publie/metier/      produit ici : tables du métamodèle fixe et leurs contrats (décision 027)
@@ -183,7 +184,7 @@ def construire(projet: Path, dll: Path) -> Path:
         raise Arret(f"projet : pas de dossier sources/ dans {projet}.")
     fichiers = [(etape, f, route, ct) for etape, sous, motif, route, ct in STEPS for f in sorted((sources / sous).glob(motif))]
     if not fichiers:
-        raise Arret("projet : aucune source déposée (sources/archi/*.xml, sources/urbanisation/*.xlsx, sources/catalogue/*.xlsx).")
+        raise Arret("projet : aucune source déposée (sources/archi/*.xml, sources/urbanisation/*.xlsx, sources/catalogue/*.xlsx, sources/dessins/*.drawio).")
 
     sortie = projet / "calcule"
     neuf = Path(tempfile.mkdtemp(prefix="calcule-", dir=projet))
@@ -209,22 +210,25 @@ def construire(projet: Path, dll: Path) -> Path:
                 fraicheur.append([etape, nom,
                                   datetime.datetime.fromtimestamp(stat.st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
                                   hashlib.sha256(f.read_bytes()).hexdigest(), stat.st_size])
-            # Catalogue (027 §8, G5) : propositions certaines appliquées, incertaines « à décider » sauf décision saisie.
+            # Catalogue puis dessins (027 §8, G5) : propositions certaines appliquées, incertaines « à décider » sauf
+            # décision saisie dans correspondances.csv. Les dessins viennent après : ils se rapprochent aussi du catalogue.
             s = saisies.Saisies(m, m.get("/export/json"), projet)
-            for f in sorted((sources / "catalogue").glob("*.xlsx")):
-                print(f"  catalogue : {f.name}", flush=True)
-                nom = str(f.relative_to(projet)).replace(os.sep, "/")
-                try:
-                    rapport = s.catalogue(f, f.name)
-                except Arret as e:
-                    raise Arret(f"étape catalogue, fichier {nom} : {e}")
-                for a in rapport.get("anomalies") or []:
-                    if a.get("severity") == "erreur":
-                        raise Arret(f"étape catalogue, fichier {nom} : {a.get('message')} ({a.get('code')})")
-                    anomalies.append(["catalogue", nom, a.get("severity"), a.get("code"), a.get("message"), a.get("ref")])
-                stat = f.stat()
-                fraicheur.append(["catalogue", nom, datetime.datetime.fromtimestamp(stat.st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
-                                  hashlib.sha256(f.read_bytes()).hexdigest(), stat.st_size])
+            for etape, motif, faire in (("catalogue", "catalogue/*.xlsx", s.catalogue), ("drawio", "dessins/*.drawio", s.dessin)):
+                for f in sorted(sources.glob(motif)):
+                    print(f"  {etape} : {f.name}", flush=True)
+                    nom = str(f.relative_to(projet)).replace(os.sep, "/")
+                    s.recharger(m.get("/export/json"))
+                    try:
+                        rapport = faire(f, f.name)
+                    except Arret as e:
+                        raise Arret(f"étape {etape}, fichier {nom} : {e}")
+                    for a in rapport.get("anomalies") or []:
+                        if a.get("severity") == "erreur":
+                            raise Arret(f"étape {etape}, fichier {nom} : {a.get('message')} ({a.get('code')})")
+                        anomalies.append([etape, nom, a.get("severity"), a.get("code"), a.get("message"), a.get("ref")])
+                    stat = f.stat()
+                    fraicheur.append([etape, nom, datetime.datetime.fromtimestamp(stat.st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
+                                      hashlib.sha256(f.read_bytes()).hexdigest(), stat.st_size])
             # Saisies (027 §8) : après les sources, avant la lecture de l'état ; elles ne sont jamais réécrites.
             s.recharger(m.get("/export/json"))
             etat = s.appliquer()
@@ -244,7 +248,7 @@ def construire(projet: Path, dll: Path) -> Path:
             ("code", "code de l'anomalie"), ("message", "en clair"), ("ref", "élément de la source concerné"),
         ], anomalies, ["fichier", "code", "ref", "message"], "Anomalies non bloquantes des imports ; une erreur arrête la construction.")
         # Tables publiées (027) : date de chaque source = la plus récente de ses fichiers.
-        etiquette = {"archi": "archi", "urbanisation": "urba", "saisie": "saisie", "catalogue": "catalogue"}
+        etiquette = {"archi": "archi", "urbanisation": "urba", "saisie": "saisie", "catalogue": "catalogue", "drawio": "drawio"}
         dates = {}
         for etape, _, date, _, _ in fraicheur:
             dates[etiquette[etape]] = max(dates.get(etiquette[etape], ""), date)
