@@ -15,6 +15,7 @@ StorageTests.Run();
 ConformityTests.Run();
 MasteryTests.Run();
 StableIdsTests.Run();
+InfrastructureMarkTests.Run();
 SpacesTests.Run();
 DrawingTests.Run();
 ScoringTests.Run();

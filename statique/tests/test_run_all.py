@@ -157,6 +157,21 @@ class Publication(unittest.TestCase):
         self.assertIn("acces_distance", entete_pa)
         self.assertEqual(lire(metier / "tables" / "proprietes-libres.csv")[1], [], "aucune propriété classée : aucune ne passe")
 
+    def test_proprietes_libres_au_metier_seulement_classees_visibles(self):
+        etat = {"Metamodel": {"ObjectTypes": [{"Key": "application", "LayerKey": "applicative", "Roles": ["application"]}],
+                              "RelationshipTypes": [], "PropertyDefinitions": [
+                                  {"Key": "visible", "Infrastructure": False}, {"Key": "marquee", "Infrastructure": True},
+                                  {"Key": "jamais", "Infrastructure": None}]},
+                "Objects": {"a": {"Id": "a", "TypeKey": "application", "Name": "CRM", "Properties": [
+                    {"Key": k, "Value": "V-" + k} for k in ("visible", "marquee", "jamais", "vlan.id")]}},
+                "Relationships": {}}
+        with tempfile.TemporaryDirectory() as d:
+            run_all.publier.publier(etat, {}, Path(d))
+            metier = lire(Path(d) / "metier" / "tables" / "proprietes-libres.csv")[1]
+            tout = lire(Path(d) / "tout" / "tables" / "proprietes-libres.csv")[1]
+        self.assertEqual([r[1] for r in metier], ["visible"])
+        self.assertEqual({r[1]: r[3] for r in tout}, {"visible": "non", "marquee": "oui", "jamais": "non"})
+
     def test_relations_fixes_de_la_027_sur_hydreane(self):
         from collections import Counter
         tout = self.tables("tout")

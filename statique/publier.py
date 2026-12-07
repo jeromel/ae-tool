@@ -118,6 +118,8 @@ TABLES_MARQUEES = {TABLE[t] for t in MARQUES}
 COLONNES_MARQUEES = {"points-acces": {"acces_prive", "acces_prive_solution", "verifie_le"}}
 
 # Propriétés lues par une colonne, ou de dessin (§1 point 5) : elles ne vont pas dans proprietes-libres.
+# PropertyDefinition.DefaultInfrastructure (024 point 3, sans asset.code).
+DEFAUT_INFRA = {"vlan.id", "asset.subtype", "product.version", "run.perimeter", "adresse-ip"}
 DESSIN = {"processus.icone", "pos.niveau", "pos.order", "pos.fill"}
 CONSOMMEES = DESSIN | {"ae.alias", "lifecycle.state", "info.status", "data.role", "processus.taches"} | {
     src[2:] for cols in COLONNES.values() for _, _, src in cols if src and src.startswith("p:")}
@@ -309,6 +311,13 @@ def lignes(etat: dict, dates: dict) -> dict:
         if fixe.get(de) and fixe.get(vers) and relation_fixe(r["TypeKey"], fixe[de], fixe[vers]) == "*site":
             site_de.setdefault(vers, mo.objets[de]["Name"])
 
+    definitions = {d["Key"]: d.get("Infrastructure") for d in etat["Metamodel"]["PropertyDefinitions"]}
+
+    def marquee(cle):
+        """Marque effective de la 024 : celle posée, sinon le défaut du moteur (PropertyDefinition.DefaultInfrastructure)."""
+        posee = definitions.get(cle)
+        return posee if posee is not None else cle in DEFAUT_INFRA
+
     def date(o):
         return dates.get(o.get("Source"), "")
 
@@ -376,7 +385,7 @@ def lignes(etat: dict, dates: dict) -> dict:
                 alias.append(([i, a.strip()], infra[i]))
         for pr in o.get("Properties", []):
             if pr["Key"] not in CONSOMMEES and pr["Key"] not in DESSIN and pr.get("Value") not in (None, ""):
-                libres.append(([i, pr["Key"], pr["Value"]], infra[i]))
+                libres.append(([i, pr["Key"], pr["Value"]], infra[i] or marquee(pr["Key"])))
     for i, r in flux.items():
         objets.append(([i, "flux", r.get("Name") or "", r.get("Documentation"), None, None, r.get("Source"), i, "flux",
                         dates.get(r.get("Source"), ""), None], False))
@@ -412,7 +421,7 @@ def lignes(etat: dict, dates: dict) -> dict:
                 par_rel[table].append(([i] + vals, m))
         for pr in r.get("Properties", []):
             if pr["Key"] not in CONSOMMEES and pr.get("Value") not in (None, ""):
-                libres.append(([i, pr["Key"], pr["Value"]], m))
+                libres.append(([i, pr["Key"], pr["Value"]], m or marquee(pr["Key"])))
 
     out["objets"] = (COMMUNES_OBJETS, objets, ["id"])
     out["relations"] = (COMMUNES_RELATIONS, rels, ["id"])
@@ -459,6 +468,7 @@ def ecrire(dossier: Path, nom: str, colonnes, rangees, cle, perimetre: str, orig
 def publier(etat: dict, dates: dict, sortie: Path):
     """Écrit publie/tout et publie/metier dans `sortie` (qui doit être vide)."""
     tables = lignes(etat, dates)
+    visibles = {d["Key"]: d.get("Infrastructure") for d in etat["Metamodel"]["PropertyDefinitions"]}
     absents = {v[0] for v, m in tables["objets"][1] if m}
     absents_rel = {v[0] for v, m in tables["relations"][1] if m or v[2] in absents or v[3] in absents}
     for perimetre in ("tout", "metier"):
@@ -480,9 +490,9 @@ def publier(etat: dict, dates: dict, sortie: Path):
                     continue
                 gardees.append(v)
             if nom == "proprietes-libres":
-                # 027 §1 point 4 : au « métier », seules les propriétés classées non infrastructure (024). Le moteur ne
-                # porte pas encore cette marque : aucune n'est classée, aucune ne passe (défaut fermé).
-                gardees = []
+                # 027 §1 point 4 : au « métier », seules les propriétés classées non infrastructure (024, marque false).
+                # Jamais classée (null) ou marquée : elle ne passe pas (défaut fermé).
+                gardees = [v for v in gardees if visibles.get(v[1]) is False]
             retirees = set(COLONNES_MARQUEES.get(nom, set()))
             if nom in ("autres", "proprietes-libres"):
                 retirees.add("infrastructure")

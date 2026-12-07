@@ -57,12 +57,23 @@ public static class ReadScope
             foreach (var n in d.AllNodes().Where(n => n.ViewRefId is not null && !diagrams.ContainsKey(n.ViewRefId))) n.ViewRefId = null;
 
         var keep = (string id) => !Gone(id) && (!source.Diagrams.ContainsKey(id) || diagrams.ContainsKey(id));
+        // 024 : une valeur de propriété marquée « infrastructure » ne passe pas. L'objet ou la relation qui en porte une est
+        // copié sans elle ; la source n'est jamais touchée, les autres restent partagés.
+        var marked = source.Metamodel.PropertyDefinitions.Where(d => d.EffectiveInfrastructure == true).Select(d => d.Key)
+            .Concat(PropertyDefinition.DefaultInfrastructure.Where(k => source.Metamodel.Property(k) is null)).ToHashSet();
+        T Clean<T>(T item, List<PropertyValue> props) where T : class
+        {
+            if (!props.Any(p => marked.Contains(p.Key))) return item;
+            var copy = System.Text.Json.JsonSerializer.Deserialize<T>(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(item))!;
+            (copy switch { ArchObject o => o.Properties, Relationship r => r.Properties, _ => new List<PropertyValue>() }).RemoveAll(p => marked.Contains(p.Key));
+            return copy;
+        }
         return new Repository
         {
             SchemaVersion = source.SchemaVersion, ModelId = source.ModelId, ModelName = source.ModelName, Language = source.Language,
             SchemaLocation = source.SchemaLocation, Metamodel = source.Metamodel,
-            Objects = source.Objects.Where(kv => !removedObjects.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
-            Relationships = source.Relationships.Where(kv => !removedRelations.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
+            Objects = source.Objects.Where(kv => !removedObjects.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => Clean(kv.Value, kv.Value.Properties)),
+            Relationships = source.Relationships.Where(kv => !removedRelations.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => Clean(kv.Value, kv.Value.Properties)),
             Diagrams = diagrams,
             Folders = source.Folders.Select(f => Filter(f, keep)).ToList(),
             Impacts = source.Impacts.Where(i => keep(i.ObjectId) && keep(i.ProjectId))

@@ -77,6 +77,23 @@ public sealed class PropertyDefinition
     public string? ArchiName { get; set; }
 
     public string ArchiPropertyName => string.IsNullOrEmpty(ArchiName) ? Key : ArchiName;
+
+    /// <summary>
+    /// Décision 024 : marque « infrastructure ». true : la valeur est retirée au périmètre « métier » ; false : classée
+    /// visible au « métier » (seule valeur qui passe au jeu « métier » publié, 027 §1 point 4) ; null : jamais classée.
+    /// </summary>
+    public bool? Infrastructure { get; set; }
+
+    /// <summary>
+    /// Marquées par défaut (024 point 3) : sans marque posée, ces clés valent « infrastructure ». Sauf `asset.code`, qui est
+    /// aussi le code catalogue des applications et des données (`CatalogueModel.Code`) : marqué, il vidait les contrôles du
+    /// catalogue au « métier » (à ratifier par Colbert).
+    /// </summary>
+    public static readonly IReadOnlySet<string> DefaultInfrastructure =
+        new HashSet<string> { "vlan.id", "asset.subtype", "product.version", "run.perimeter", "adresse-ip" };
+
+    /// <summary>Marque effective : celle posée à la main, sinon le défaut de la 024. Un référentiel ancien l'a sans migration.</summary>
+    public bool? EffectiveInfrastructure => Infrastructure ?? (DefaultInfrastructure.Contains(Key) ? true : null);
     public bool AppliesToType(string typeKey) => AppliesTo.Count == 0 || AppliesTo.Contains(typeKey);
 }
 
