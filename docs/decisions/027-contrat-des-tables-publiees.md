@@ -28,6 +28,8 @@
    **classées non infrastructure** (024).
    - C'est plus strict que la 024, où une propriété importée et jamais classée passait en étant signalée. Le site
      statique ne doit rien **contenir** d'incertain (G3).
+   - **Accepté** (ratifié par le PO le 05/12/2026) : une propriété libre jamais classée est retirée du « métier » par
+     défaut. Elle n'y apparaît qu'une fois classée « visible ».
 5. **Les propriétés de dessin** (`pos.*`, `processus.icone`) ne sortent pas. `pos.niveau` sert seulement à classer les
    regroupements, et `pos.order` donne `ordre`.
 
@@ -123,6 +125,32 @@ correspond à rien sort en `lien`, avec `type_source`.
 | tout autre cas | | `lien` | — |
 
 ✱ : la relation est marquée, puisqu'une de ses extrémités l'est.
+
+**Sens** (lecture du lot 0, ratifiée le 07/12/2026). Chaque relation fixe a **un** sens, celui du tableau. Une source
+qui écrit la relation dans l'autre sens (ArchiMate, en particulier) est lue en inversant `de` et `vers`. On n'inverse
+jamais `suit` ni `enchaine` : leur sens est l'ordre. Lectures retenues :
+
+| Moteur, de → vers | Relation fixe |
+|---|---|
+| association, donnée → flux | `porte`, inversée |
+| affectation, application → bloc | `range`, inversée |
+| réalisation, application → service | `expose` |
+| service, socle → application | `repose-sur`, inversée |
+| accès, processus ou phase → donnée | `lit-produit` (comme pour l'étape) |
+| service, serveur → application | `heberge` |
+| agrégation, serveur → socle | `porte-socle` |
+| réalisation, objet de données → objet métier fusionné | retirée : elle est devenue l'autre nom |
+
+Quatre cas sortaient en `lien` et reçoivent une relation fixe, parce qu'une page ou un calcul s'en sert :
+
+| Moteur, de → vers | Relation fixe | Pourquoi |
+|---|---|---|
+| réalisation ou service, chaîne → capacité (ou capacité → chaîne, inversée) | `sert` | la carte des capacités montre les chaînes qui les servent |
+| association ou influence, projet → capacité | `vise` | les adhérences et la trajectoire (lot 5) |
+| affectation ou agrégation, site → serveur ou équipement ✱ | `situe` | l'impact d'un site perdu |
+| agrégation ou composition, zone réseau → serveur ou équipement ✱ | `contient` | l'exposition (023) |
+
+Restent en `lien` : serveur → serveur et acteur → acteur. Ils n'alimentent aucune page ni aucun calcul.
 
 ### 5. Tables par type, pour « tout »
 
