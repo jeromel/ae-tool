@@ -1,102 +1,113 @@
-# 028 — Construire en un geste : un lanceur, une fenêtre pour les décisions, l'outil écrit les saisies
+# 028 — Construire en un geste : tout construire, corriger dans le site « tout », une veille relance la chaîne
 
-**État : Proposée** (07/12/2026, demande du PO, `shared/features/feature-construction-en-un-geste.md`). Elle complète
-la 026 (chaîne `run_all.py`) et la 027 §8 (fichiers de saisie). À faire après le lot 6 de la refonte, avant les pages
-(lot 2).
+**État : Proposée, révisée** (07/12/2026). Elle suit la demande du PO et sa révision du même jour
+(`shared/features/feature-construction-en-un-geste.md`, section « Révision du PO »). Elle complète la 026 (chaîne
+`run_all.py`) et la 027 §8 (fichiers de saisie). Elle se fait après le lot 6 de la refonte, avant les pages (lot 2).
+**Rien ne commence avant la ratification du PO.**
 
 ## Contexte
 
-- Le PO ne veut jamais éditer de CSV. Il lance, une fenêtre lui pose les cas « à décider », il valide, et la chaîne
-  repart et publie.
-- La 027 §8 garde les fichiers de saisie comme mémoire des décisions. Ce qui change, c'est qui les écrit.
+- Le PO ne veut jamais éditer de CSV. Il construit tout d'abord, puis il corrige ou complète **sur un écran du site
+  « tout »**. « Valider » produit un fichier de saisie, et la chaîne repart.
+- Le site est statique, ouvert en `file://`. Il ne peut ni lancer un programme ni écrire où il veut.
 - G7 : Python de la bibliothèque standard, aucun téléchargement, aucun appel extérieur.
+- La première version (fenêtre tkinter) est remplacée. Le lanceur, l'ajout seulement (027 §8.5) et l'écart de dbt
+  restent.
 
 ## Décision
 
-### 1. Trois pièces séparées, et la fenêtre ne décide rien
+### 1. Les pièces
 
-| Pièce | Rôle | Ce qu'elle ne fait pas |
-|---|---|---|
-| **La chaîne** (`run_all.py`, existant) | Construit, publie, et écrit `a-decider.json` : un cas par ligne, avec son identifiant stable, la ligne de la source, les candidats déjà calculés et les choix permis | Elle n'ouvre aucune fenêtre |
-| **L'écrivain de saisies** (`saisies.py`, existant, plus une fonction `ajouter`) | Transforme une réponse en lignes de saisie conformes au contrat `contrats/saisies/` | Il ne lit pas l'écran |
-| **La fenêtre** (`fenetre.py`, tkinter) | Montre les cas, recueille les choix, appelle l'écrivain, relance la chaîne | Elle ne calcule ni candidat ni règle |
+| Pièce | Rôle |
+|---|---|
+| **La chaîne** (`run_all.py`) | Construit et publie. Écrit aussi les cas « à décider » comme donnée du site (`a-decider.js`), avec un identifiant stable par cas (hachage de la source, de la clé et de la nature) |
+| **L'écran « À décider et corriger »** (site « tout » seulement) | Liste les cas : écarts, données sans maître, propriétés jamais classées. Sur chaque fiche, « corriger » : nom, description, autre nom, maître. Les propriétés tenues par une source « fait foi » n'y sont pas proposées (017 §1, 027 §8.4). « Valider » produit **un** fichier de saisie |
+| **La veille** (`construire.py`, lancé par `construire.cmd`) | Construit, ouvre le site, puis attend un fichier. Elle le contrôle, ajoute ses lignes à `saisies/`, relance la chaîne et signale au site qu'il peut se recharger |
 
-- Toute la logique reste testable sans écran : `a-decider.json` et l'écrivain se testent comme le reste de la chaîne.
-  La fenêtre n'est qu'un affichage, testé par un essai manuel et un test qui la pilote sans l'afficher.
-- **Identifiant de cas** : un hachage de la source, de la clé de la ligne et de la nature du cas. Un cas tranché ne
-  revient pas. Un cas « plus tard » revient au lancement suivant, avec le même identifiant.
+L'écran ne calcule ni candidat ni règle. Il montre ce que la chaîne a calculé et il met en forme la réponse.
 
-### 2. Le lanceur
+### 2. Du site au dossier : écriture directe si Edge la permet, téléchargement sinon
 
-- **Windows : `construire.cmd`**, pas `.ps1`. Un double-clic sur un `.ps1` l'ouvre dans le bloc-notes, et la politique
-  d'exécution de PowerShell bloque souvent les scripts sur un poste d'entreprise. Un `.cmd` se lance au double-clic
-  partout. Il cherche `py -3`, puis `python`, et appelle `construire.py`.
-- **Linux : `construire.sh`**, qui appelle `python3 construire.py`.
-- `construire.py` trouve le moteur et le dossier du projet **par rapport à son propre emplacement**. Il n'y a aucun
-  argument à taper.
-- **Sans tkinter** (Python embarqué, ou paquet `python3-tk` absent sous Linux), il passe en `--sans-dialogue` et le
-  dit en une phrase. Il n'installe rien.
+1. **Écriture directe.** L'API d'accès aux fichiers des navigateurs Chromium (`showDirectoryPicker`) est l'essai à
+   faire en premier.
+   - Le PO choisit **une fois** le dossier `saisies/entrantes/`. Le navigateur garde l'autorisation et y écrit le
+     fichier à chaque « Valider ».
+   - Deux incertitudes, à lever par un essai sur l'Edge du PO **avant** le reste (≈ 1 à 2 k) :
+     - que l'API soit ouverte en `file://` ;
+     - qu'une stratégie de l'entreprise ne bloque pas l'écriture de fichiers par les pages.
+   - L'autorisation peut aussi être redemandée à chaque ouverture du navigateur. C'est un clic, acceptable.
+2. **Téléchargement, à défaut.** « Valider » enregistre `ae-saisie-<date-heure>-<n>.csv` dans le dossier de
+   téléchargement, et la veille surveille aussi ce dossier.
+3. Le navigateur n'écrit **jamais** dans `saisies/`. Il dépose dans `saisies/entrantes/` (ou dans le dossier de
+   téléchargement). Seule la veille ajoute à `saisies/`, après contrôle.
 
-### 3. Le déroulé
+### 3. La sécurité de la veille
 
-1. Premier passage de la chaîne.
-2. Si `a-decider.json` est vide, publier et ouvrir le site, ou le dossier `publie/` tant que le site n'existe pas.
-3. Sinon, la fenêtre liste les cas un par un :
-   - la ligne de la source ;
-   - les candidats ;
-   - les choix **lier à… / créer / garder comme dessin / plus tard**, plus les deux autres natures de cas (C5) :
-     maître d'une donnée sans maître, et propriété libre « visible au métier » ou non.
+- **Aucun port, aucune socket.** La veille regarde deux dossiers toutes les deux secondes (`os.scandir`, bibliothèque
+  standard). Elle ne parle à rien d'autre que le système de fichiers et le moteur local.
+- **Le dossier de téléchargement est le point faible.** N'importe quelle page web peut y déposer un fichier. La veille
+  n'y prend donc qu'un fichier :
+  - au nom attendu (`ae-saisie-*.csv`) ;
+  - de moins de 1 Mo ;
+  - qui porte le **jeton de la construction en cours**. La chaîne tire ce jeton au hasard à chaque construction
+    (`secrets`), et l'écrit dans le site local et dans la veille. Une page extérieure ne peut pas le lire. Un fichier
+    sans le bon jeton est refusé.
+- **Dans `saisies/entrantes/`**, un fichier est pris sans jeton. Le déposer là est un acte du PO : c'est le circuit
+  des contributions (S4). Un chef de projet envoie son fichier, le PO le dépose ou non.
+- **Tout fichier passe par le contrat de sa saisie** (027 §8.6) avant qu'une ligne soit ajoutée. Une colonne inconnue,
+  une valeur hors liste ou une ligne ambiguë le font refuser **en entier**. Il est déplacé dans
+  `saisies/entrantes/refusees/`, avec un fichier `.motif.txt` à côté. Rien n'est ajouté à moitié.
+- **Une valeur qui commence par `=`, `+`, `-` ou `@` est refusée.** Ouverte dans Excel, une saisie ou une table publiée
+  pourrait sinon exécuter une formule.
+- **Une seule veille à la fois**, par un fichier verrou dans le projet. Fermer la fenêtre de console arrête la veille.
+- Le fichier pris est déplacé dans `saisies/entrantes/traitees/`. Il n'est jamais lu deux fois.
 
-   Rien n'est choisi par défaut, et « Valider » reste grisé tant qu'aucun cas n'est tranché.
-4. « Valider » écrit les réponses, puis relance la chaîne. « Plus tard » n'écrit rien.
-5. **La boucle s'arrête** quand un tour ne tranche aucun cas. Une relance qui fait apparaître de nouveaux cas, par
-   exemple ceux d'un objet créé, rouvre la fenêtre. Sinon, la chaîne publie et s'arrête.
-6. Un arrêt de la chaîne (fichier illisible, moteur absent, règle bloquante) s'affiche dans la fenêtre avec sa phrase
-   G6. La pile d'appels va dans `journal/construire.log`, jamais à l'écran.
+### 4. Le rechargement du site
 
-### 4. Écrire les saisies
+Une page en `file://` ne peut pas interroger un fichier (`fetch` y est refusé). La chaîne écrit donc
+`publie/tout/etat.js`, qui contient l'identifiant de la construction. La page recharge ce script toutes les deux
+secondes, par une balise `<script>` qui fonctionne en `file://`. Quand l'identifiant change, la page se recharge.
+Pendant la construction, elle affiche « construction en cours ».
 
-- **Ajout seulement.** L'écrivain ajoute des lignes en fin de fichier. Il ne modifie ni ne retire jamais une ligne
-  existante. La 027 §8 point 5 devient : « le script ne **modifie** jamais une ligne écrite ». L'administrateur peut
-  toujours corriger à la main.
-- `par` est l'utilisateur de la session du poste (`getpass.getuser()`), `le` la date du jour. Rien ne sort du poste.
-- **Écriture atomique.** L'écrivain écrit dans un fichier temporaire du même dossier, puis le renomme. C'est la même
-  règle qu'`AtomicFile` dans le moteur. Une coupure ne laisse pas de fichier à moitié écrit.
-- Les lignes écrites passent par le contrat de leur fichier **avant** l'écriture. Une réponse que le contrat
-  refuserait n'est pas écrite. La fenêtre le dit.
+### 5. Ce qui ne change pas de la première version
 
-### 5. dbt : non
+- **Lanceur `construire.cmd`, pas `.ps1`.** Un double-clic sur un `.ps1` l'ouvre dans le bloc-notes, et la politique
+  d'exécution le bloque souvent. `construire.sh` sous Linux. Python, le moteur et le projet se trouvent par rapport au
+  script. Aucun argument à taper.
+- **L'outil ajoute des lignes de saisie, sans jamais en modifier une** (027 §8.5, amendé). `par` est l'utilisateur
+  de la session (`getpass.getuser()`) et `le` la date. L'écriture est atomique : un fichier temporaire, puis un
+  renommage.
+- Un arrêt de la chaîne s'affiche **dans le site** (page d'état) avec sa phrase G6. La pile d'appels va dans
+  `journal/construire.log`.
+- `--sans-veille` construit une fois et s'arrête, pour un serveur ou la CI.
+- **dbt : non.** Il n'y a pas de SQL à exécuter. Son installation compte une trentaine de dépendances à télécharger
+  (contre G7). On ne le reverrait que pour un entrepôt SQL en aval.
 
-- La chaîne ne transforme pas du SQL. Elle appelle le moteur et des scripts Python. dbt n'aurait rien à exécuter.
-- dbt et son adaptateur s'installent avec une trentaine de dépendances, ce qui demande des téléchargements et
-  contredit G7.
-- dbt ne pose aucune question à l'utilisateur, alors que c'est le besoin.
-- On ne rouvre la question que si les tables publiées partent un jour dans un entrepôt SQL. Ce serait alors pour la
-  partie aval, pas pour la construction.
+### 6. Le site « métier »
 
-### 6. Hors champ
-
-- Pas de saisie libre dans la fenêtre (nom, description, propriétés). Les corrections ponctuelles restent un fichier
-  pour l'administrateur (feature, contraintes).
-- Pas de serveur web local pour la fenêtre : il faudrait un port ouvert sur le poste, et tkinter suffit.
+- Il n'a ni l'écran, ni `a-decider.js`, ni le jeton, ni `etat.js` (S5).
+- Le test de fouille de la 026 le vérifie : aucune de ces chaînes ne doit figurer dans `publie/metier/`.
 
 ## Coût
 
 | Pièce | Tokens |
 |---|---|
-| `construire.cmd`, `construire.sh`, `construire.py` (recherche de Python et du moteur, repli sans tkinter) | 3 à 5 k |
-| `a-decider.json` dans la chaîne : identifiant stable, candidats, choix permis, trois natures de cas | 4 à 7 k |
-| Écrivain : ajout, écriture atomique, contrôle par le contrat | 3 à 5 k |
-| Fenêtre tkinter : liste, détail d'un cas, choix, validation, affichage des arrêts G6 | 8 à 12 k |
-| Boucle de relance et arrêt, journal | 2 à 4 k |
-| Tests (sans écran) et recette Hydréane (27 cas, 3 tranchés, 24 reposés) | 4 à 6 k |
-| **Total** | **≈ 24 à 39 k**, soit 3 à 5 points |
+| Essai de l'écriture directe sous Edge en `file://`, à faire en premier | 1 à 2 k |
+| `a-decider.js` et jeton dans la chaîne | 3 à 5 k |
+| Écran « À décider et corriger » et « corriger » sur la fiche (Angular), production du fichier, écriture directe ou téléchargement | 14 à 22 k |
+| Veille : deux dossiers, jeton, contrat, refus entier, verrou, ajout atomique, relance | 6 à 9 k |
+| Rechargement (`etat.js`) et page d'état des arrêts | 2 à 3 k |
+| Lanceurs `construire.cmd` et `construire.sh` | 2 à 3 k |
+| Tests (veille sans navigateur, fouille du « métier ») et recette Hydréane | 5 à 8 k |
+| **Total** | **≈ 33 à 52 k**, soit 4 à 7 points |
 
-L'essai sous Windows par le PO est hors de ce compte.
+C'est environ 10 à 13 k de plus que la fenêtre tkinter, car l'écran vit dans le site et la veille doit se défendre
+du dossier de téléchargement. L'essai sous Windows par le PO est hors de ce compte.
 
 ## Conséquences
 
-- Le chemin ordinaire ne passe plus par un éditeur de CSV. Les fichiers de saisie restent lisibles et versionnables.
-- `a-decider.json` devient une interface de la chaîne. Il a son contrat dans `contrats/`, comme les tables.
-- Risque : tkinter absent ou mal rendu sur un poste verrouillé. Le repli `--sans-dialogue` garde la chaîne
-  utilisable, et la recette Windows du PO le vérifie.
+- On décide sur la fiche, avec les voisins et les candidats sous les yeux.
+- Le site « tout » devient un lieu de saisie. Il reste local au poste du PO et ne se publie pas tel quel à d'autres :
+  le jeton et l'écran n'y ont pas de sens.
+- Risque : le dossier de téléchargement, couvert par le jeton, le nom, la taille et le contrat. Si l'écriture directe
+  marche sous Edge, ce dossier n'est plus surveillé du tout. C'est la raison de faire l'essai en premier.
