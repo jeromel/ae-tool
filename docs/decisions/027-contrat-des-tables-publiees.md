@@ -146,8 +146,8 @@ Trois cas sortaient en `lien`. Ils sont tranchés à la recette du lot 0 (07/12/
 | Moteur, de → vers | Devient | Pourquoi |
 |---|---|---|
 | toute relation, projet → capacité | relation fixe `sert`, projet → capacité | le métamodèle fixe : « un projet sert des capacités » |
-| affectation ou agrégation, site → serveur ou équipement | **propriété** `serveurs.site` et `equipements.site` (nom du site), pas de relation | le site est une propriété du serveur, pas un objet |
-| agrégation ou composition, zone réseau → serveur ou équipement ✱ | relation fixe `dans-zone`, serveur ou équipement → zone réseau, inversée | l'exposition (023) ; infrastructure, absente du « métier » |
+| affectation, agrégation ou association, site → serveur, équipement ou partage de fichiers | **propriété** `serveurs.site`, `equipements.site` et `partages-fichiers.site` (nom du site), pas de relation | le site est une propriété du serveur, pas un objet |
+| agrégation, composition ou association, zone réseau → serveur ou équipement ✱ | relation fixe `dans-zone`, serveur ou équipement → zone réseau, inversée | l'exposition (023) ; infrastructure, absente du « métier » |
 
 Restent en `lien` pour l'instant : capacité → chaîne, serveur → serveur, acteur → acteur.
 
@@ -195,7 +195,7 @@ seulement en cas d'ambiguïté.
   - `ips-publiques` : `id ; adresse`
   - `serveurs` : `id ; nature ; environnement ; site ; code ; perimetre_run`
   - `socles` : `id ; categorie ; editeur ; produit ; version ; fin_support ; fin_support_source`
-  - `partages-fichiers` : `id ; serveur`
+  - `partages-fichiers` : `id ; serveur ; site`
   - `profils-poste` : `id ; population ; nombre_postes`
   - `zones-reseau` : `id ; vlan`
   - `equipements` : `id ; nature ; domaine ; site ; code ; sous_type`
@@ -237,6 +237,30 @@ C'est celui de `review-metamodele-fixe-colbert.md`, §2 :
 - UTF-8 avec BOM, séparateur `;`, guillemets à la RFC 4180, fin de ligne LF ;
 - lignes triées par clé ;
 - dates ISO 8601, `oui` et `non`, vide = inconnu.
+
+### 8. Fichiers de saisie (`saisies/*.csv`)
+
+Ce que les personnes saisissent à la main (objets, relations, propriétés, notations, autres noms, maîtres des données,
+correspondances des dessins, reclassements, étapes et tâches, marque « visible au métier ») suit les règles suivantes
+(07/12/2026, pour le lot 1) :
+1. **Colonnes.** Un fichier de saisie reprend les colonnes de sa table publiée, plus `par ; le ; action`. `action`
+   vaut `ajouter`, `modifier` ou `retirer`. `le` est une date ISO 8601.
+2. **Désignation.** Un objet est désigné par son `id` ou, à défaut, par `type` et `nom`. Si `type` et `nom` désignent
+   plusieurs objets, ou aucun, la ligne est **refusée** : elle va dans `qualite.csv`, avec le fichier et le numéro de
+   ligne. On ne devine jamais.
+3. **Ordre.** Les lignes s'appliquent par `le`, puis dans l'ordre du fichier. Deux lignes contraires sur le même objet
+   à la même date sont refusées toutes les deux.
+4. **Source.** Une saisie est une source comme les autres (`source` = `saisie`). Retirer un objet venu d'une autre
+   source le masque dans les tables publiées. Il n'est pas supprimé de sa source. Le masquage figure dans
+   `qualite.csv`, pour que le propriétaire de la source le reporte.
+5. **Le script ne réécrit jamais un fichier de saisie.** Il lit, publie et signale. Ce que les personnes ont écrit
+   reste tel qu'elles l'ont écrit.
+6. **Contrat.** Il y a un contrat par fichier de saisie, dans `contrats/saisies/`, de même forme que ceux des tables
+   publiées. Une colonne inconnue refuse le fichier entier, avec un message qui la nomme.
+7. **Encodage.** Celui du §7. Un fichier enregistré par Excel sans BOM, ou avec `,` comme séparateur, est accepté à la
+   lecture, et le fait est signalé.
+8. **Périmètre.** Les fichiers de saisie ne sont **jamais** publiés, ni au « tout », ni au « métier ». Seul leur effet
+   l'est.
 
 ## Conséquences
 
