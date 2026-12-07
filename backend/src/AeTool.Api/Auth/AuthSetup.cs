@@ -77,7 +77,7 @@ public static class AuthSetup
         app.UseAuthentication();
         app.Use(async (context, next) =>
         {
-            if (settings.IsOpen) context.User = OpenPrincipal();
+            if (settings.IsOpen) context.User = OpenPrincipal(context.Request.Headers[OpenScopeHeader] == AeTool.Core.ReadScope.Business);
             await next();
         });
         app.Use(Authorize);
@@ -97,10 +97,16 @@ public static class AuthSetup
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "ae", ClaimTypes.Name, ClaimTypes.Role));
     }
 
-    private static ClaimsPrincipal OpenPrincipal() => Principal(new UserAccount
-    {
-        Id = "ouvert", Login = OpenLogin, DisplayName = "Anonyme", Role = Roles.Administrator,
-    });
+    /// <summary>
+    /// Refonte statique (026, G3) : en mode ouvert seulement, le moteur de construction lit au périmètre « métier » quand
+    /// la requête porte cet en-tête. Il ne fait que restreindre : la requête est celle d'un lecteur au périmètre « métier »,
+    /// avec ses routes fermées. Hors du mode ouvert, l'en-tête est ignoré.
+    /// </summary>
+    public const string OpenScopeHeader = "X-Perimetre";
+
+    private static ClaimsPrincipal OpenPrincipal(bool business) => Principal(business
+        ? new UserAccount { Id = "ouvert", Login = OpenLogin, DisplayName = "Anonyme", Role = Roles.Reader, ReadScope = AeTool.Core.ReadScope.Business }
+        : new UserAccount { Id = "ouvert", Login = OpenLogin, DisplayName = "Anonyme", Role = Roles.Administrator });
 
     // ---- Services ----------------------------------------------------------------------------------------------------
 

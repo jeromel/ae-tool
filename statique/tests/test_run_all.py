@@ -3,16 +3,20 @@
 Les tests avec le moteur ne tournent que si AETOOL_MOTEUR désigne AeTool.Api.dll (sinon ils sont ignorés, et le disent).
 """
 import csv
+import html
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+import urllib.parse
+from collections import Counter
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI.parent))
+import fouille  # noqa: E402
 import run_all  # noqa: E402
 
 EXEMPLES = ICI.parent.parent / "exemples" / "hydreane"
@@ -138,25 +142,53 @@ class Publication(unittest.TestCase):
         self.assertEqual(sorted(types - set(run_all.publier.FIXE)), [], "types du moteur sans ligne (027 §2)")
 
     def test_g3_le_jeu_metier_ne_contient_rien_d_infrastructure(self):
-        tout = self.tables("tout")
-        marques = {r[0]: r[2] for r in tout["objets"][1] if r[1] in run_all.publier.MARQUES}
-        autres = dict(zip(*[[r[0] for r in tout["autres"][1]], [r[-1] for r in tout["autres"][1]]]))
-        noms_obj = {r[0]: r[2] for r in tout["objets"][1]}
-        marques.update({i: noms_obj[i] for i, infra in autres.items() if infra == "oui"})
-        self.assertGreater(len(marques), 50, "le jeu Hydréane doit avoir de l'infrastructure")
-        gardes = {r[2] for r in tout["objets"][1] if r[0] not in marques}
+        cherches = fouille.secrets(self.publie / "tout")
+        quoi = Counter(q.split(" ")[0] for q in cherches.values())
+        self.assertGreater(quoi["identifiant"], 100, "le jeu Hydréane doit avoir de l'infrastructure")
+        self.assertGreater(quoi["nom"], 50)
+        self.assertGreaterEqual(quoi["valeur"], 2, "valeurs des tables retirées (socles.editeur…)")
+        self.assertEqual(fouille.fouiller(self.publie / "tout", self.publie / "metier"), [])
         metier = self.publie / "metier"
         self.assertEqual(sorted(run_all.publier.TABLES_MARQUEES & {p.stem for p in (metier / "tables").glob("*.csv")}), [])
-        texte = "\n".join(p.read_text(encoding="utf-8") for p in sorted((metier / "tables").glob("*.csv")))
-        for i, nom in marques.items():
-            self.assertNotIn(i, texte, f"identifiant d'infrastructure au métier : {nom}")
-            if len(nom) >= 4 and nom not in gardes:
-                self.assertNotIn(nom, texte, f"nom d'infrastructure au métier : {nom}")
         entete_pa = lire(metier / "tables" / "points-acces.csv")[0]
         for c in ("acces_prive", "acces_prive_solution", "verifie_le"):
             self.assertNotIn(c, entete_pa)
         self.assertIn("acces_distance", entete_pa)
         self.assertEqual(lire(metier / "tables" / "proprietes-libres.csv")[1], [], "aucune propriété classée : aucune ne passe")
+
+    def test_g3_la_fouille_est_rouge_sur_le_jeu_complet_et_sous_chaque_forme(self):
+        with tempfile.TemporaryDirectory() as d:
+            faux = Path(d) / "metier"
+            shutil.copytree(self.publie / "tout", faux)
+            fuites = fouille.fouiller(self.publie / "tout", faux)
+            self.assertGreater(len({s for _, s, _ in fuites}), 150, "construit depuis « tout », le « métier » doit être rouge")
+            nom = next(s for s, q in fouille.secrets(self.publie / "tout").items() if q.startswith("nom") and " " in s)
+            for forme in (html.escape(nom), urllib.parse.quote(nom), json.dumps(nom)):
+                propre = Path(d) / "propre"
+                shutil.rmtree(propre, ignore_errors=True)
+                shutil.copytree(self.publie / "metier", propre)
+                (propre / "page.html").write_text(f"<p>{forme}</p>", encoding="utf-8")
+                self.assertEqual([s for _, s, _ in fouille.fouiller(self.publie / "tout", propre)], [nom], forme)
+
+    def test_g3_le_metier_ne_se_construit_que_sur_la_projection_du_moteur(self):
+        etat = {"Metamodel": {"ObjectTypes": [{"Key": "application", "LayerKey": "applicative", "Roles": ["application"]},
+                                              {"Key": "noeud", "LayerKey": "technique", "Roles": []}],
+                              "RelationshipTypes": [], "PropertyDefinitions": []},
+                "Objects": {"a": {"Id": "a", "TypeKey": "application", "Name": "CRM", "Properties": []},
+                            "s": {"Id": "s", "TypeKey": "noeud", "Name": "SRV-CRM-01", "Properties": []}},
+                "Relationships": {}}
+        projete = json.loads(json.dumps(etat))
+        del projete["Objects"]["s"]
+        marque = json.loads(json.dumps(projete))
+        marque["Objects"]["a"]["Properties"] = [{"Key": "vlan.id", "Value": "VLAN-42"}]
+        for metier, attendu in ((None, "pas d'état"), (etat, "SRV-CRM-01"), (marque, "vlan.id")):
+            with tempfile.TemporaryDirectory() as d, self.assertRaises(KeyError) as e:
+                run_all.publier.publier(etat, {}, Path(d), etat_metier=metier)
+            self.assertIn(attendu, str(e.exception))
+            self.assertIn("G3", str(e.exception))
+        with tempfile.TemporaryDirectory() as d:
+            run_all.publier.publier(etat, {}, Path(d), etat_metier=projete)
+            self.assertEqual([r[2] for r in lire(Path(d) / "metier" / "tables" / "objets.csv")[1]], ["CRM"])
 
     def test_proprietes_libres_au_metier_seulement_classees_visibles(self):
         etat = {"Metamodel": {"ObjectTypes": [{"Key": "application", "LayerKey": "applicative", "Roles": ["application"]}],
@@ -167,7 +199,9 @@ class Publication(unittest.TestCase):
                     {"Key": k, "Value": "V-" + k} for k in ("visible", "marquee", "jamais", "vlan.id")]}},
                 "Relationships": {}}
         with tempfile.TemporaryDirectory() as d:
-            run_all.publier.publier(etat, {}, Path(d))
+            metier = json.loads(json.dumps(etat))
+            metier["Objects"]["a"]["Properties"] = [x for x in metier["Objects"]["a"]["Properties"] if x["Key"] in ("visible", "jamais")]
+            run_all.publier.publier(etat, {}, Path(d), etat_metier=metier)
             metier = lire(Path(d) / "metier" / "tables" / "proprietes-libres.csv")[1]
             tout = lire(Path(d) / "tout" / "tables" / "proprietes-libres.csv")[1]
         self.assertEqual([r[1] for r in metier], ["visible"])

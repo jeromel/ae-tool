@@ -501,21 +501,42 @@ ECARTS = [("regle", "code de la règle"), ("gravite", "erreur, avertissement, in
 QUALITE = [("regle", "code de la règle"), ("gravite", ""), ("nombre", "entier")]
 
 
-def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(), contrats_saisies=None, forces=None, correspondances=()):
-    """Écrit publie/tout et publie/metier dans `sortie` (qui doit être vide)."""
-    tables = lignes(etat, dates, masques, forces)
-    # Correspondances (027 §5) : les décisions saisies, appliquées par un import. Au « métier », celles d'un objet qu'il garde.
-    cols, _, cle = tables["correspondances"]
-    tables["correspondances"] = (cols, [([h("corresp", f, p, fo), f, p, fo, mot, dec, obj, aussi, par, le], False)
-                                        for f, p, fo, mot, dec, obj, aussi, par, le in correspondances], cle)
-    visibles = {d["Key"]: d.get("Infrastructure") for d in etat["Metamodel"]["PropertyDefinitions"]}
-    absents = {v[0] for v, m in tables["objets"][1] if m}
-    absents_rel = {v[0] for v, m in tables["relations"][1] if m or v[2] in absents or v[3] in absents}
+def garde_metier(etat_metier: dict):
+    """G3 (026 point 4) : le jeu « métier » se construit sur la projection « métier » du moteur, jamais sur l'état complet.
+    Un objet d'infrastructure ou une valeur marquée (024) dans l'état reçu dit que la projection manque : arrêt."""
+    mo = Modele(etat_metier)
+    posees = {d["Key"]: d.get("Infrastructure") for d in etat_metier["Metamodel"]["PropertyDefinitions"]}
+    for o in list(mo.objets.values()) + list(mo.relations.values()):
+        if o.get("TypeKey") in mo.types and mo.infra_type(o["TypeKey"]):
+            raise KeyError(f"jeu « métier » : l'état reçu contient l'objet d'infrastructure « {o.get('Name')} » : ce n'est pas la projection « métier » du moteur (G3)")
+        for pr in o.get("Properties") or []:
+            if posees.get(pr["Key"]) is True or (posees.get(pr["Key"]) is None and pr["Key"] in DEFAUT_INFRA):
+                raise KeyError(f"jeu « métier » : l'état reçu porte la propriété marquée « {pr['Key']} » : ce n'est pas la projection « métier » du moteur (G3)")
+
+
+def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(), contrats_saisies=None, forces=None, correspondances=(),
+            etat_metier: dict | None = None):
+    """Écrit publie/tout depuis `etat`, et publie/metier depuis `etat_metier` seul, la projection « métier » du moteur (G3).
+    `sortie` doit être vide."""
+    if etat_metier is None:
+        raise KeyError("jeu « métier » : pas d'état au périmètre « métier » ; il ne se construit jamais depuis l'état complet (G3)")
+    garde_metier(etat_metier)
+    par_perimetre = {"tout": lignes(etat, dates, masques, forces), "metier": lignes(etat_metier, dates, masques, forces)}
+    for tables in par_perimetre.values():
+        # Correspondances (027 §5) : les décisions saisies, appliquées par un import. Au « métier », celles d'un objet qu'il garde.
+        cols, _, cle = tables["correspondances"]
+        tables["correspondances"] = (cols, [([h("corresp", f, p, fo), f, p, fo, mot, dec, obj, aussi, par, le], False)
+                                            for f, p, fo, mot, dec, obj, aussi, par, le in correspondances], cle)
+    visibles = {d["Key"]: d.get("Infrastructure") for d in etat_metier["Metamodel"]["PropertyDefinitions"]}
+    tables_metier = par_perimetre["metier"]
+    absents = {v[0] for v, m in tables_metier["objets"][1] if m}
+    absents_rel = {v[0] for v, m in tables_metier["relations"][1] if m or v[2] in absents or v[3] in absents}
+    gardes = {v[0] for v, m in tables_metier["objets"][1] if not m}
     for perimetre in ("tout", "metier"):
         d = sortie / perimetre
         (d / "tables").mkdir(parents=True)
         (d / "contrats").mkdir()
-        for nom, (cols, rangees, cle) in sorted(tables.items()):
+        for nom, (cols, rangees, cle) in sorted(par_perimetre[perimetre].items()):
             origine = PLUS_TARD.get(nom, (None, None))[1]
             if perimetre == "tout":
                 ecrire(d, nom, cols, [v for v, _ in rangees], cle, perimetre, origine)
@@ -526,7 +547,7 @@ def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(
             for v, m in rangees:
                 if m or v[0] in absents or v[0] in absents_rel:
                     continue
-                if nom == "correspondances" and v[6] and v[6] in absents:
+                if nom == "correspondances" and v[6] and v[6] not in gardes:
                     continue
                 if nom == "relations" and (v[2] in absents or v[3] in absents):
                     continue
@@ -552,7 +573,6 @@ def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(
         (d / "calcule").mkdir()
         (d / "contrats" / "calcule").mkdir()
         if perimetre == "metier":
-            gardes = {v[0] for v, m in tables["objets"][1] if not m and v[0] not in absents}
             liste = [list(e) for e in ecarts if e[2] and e[2] in gardes]
         else:
             liste = [list(e) for e in ecarts]

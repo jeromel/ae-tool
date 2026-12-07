@@ -141,6 +141,12 @@ public static class ExchangeEndpoints
             return Results.File(ms.ToArray(), "application/xml", "pas-encore-dans-archi.xml");
         }));
 
+        // Refonte statique (026, G3) : l'état du référentiel au périmètre de la requête, pour le moteur de construction. En
+        // mode ouvert seulement (jetable, développement) : ailleurs la route n'existe pas. Au périmètre « métier », c'est la
+        // projection 012 et 024 du moteur ; la construction du jeu « métier » ne lit que cela.
+        api.MapGet("/construction/etat", (Workspace ws, Auth.AuthSettings settings) => !settings.IsOpen ? Results.NotFound() : ws.Read((repo, _) =>
+            Results.File(JsonSerializer.SerializeToUtf8Bytes(repo), "application/json")));
+
         api.MapGet("/export/json", (Workspace ws) => ws.Read((repo, _) =>
             Results.File(JsonSerializer.SerializeToUtf8Bytes(repo), "application/json", "referentiel-complet.json")));
 

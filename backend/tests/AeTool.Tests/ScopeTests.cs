@@ -30,6 +30,50 @@ public static class ScopeTests
         var repo = Bench(dir);
         RunProjection(repo);
         RunApi(repo);
+        RunBuild(repo);
+    }
+
+    /// <summary>
+    /// Refonte statique (026, G3) : le moteur de construction, en mode ouvert, lit au périmètre « métier » par l'en-tête
+    /// <c>X-Perimetre</c>. L'état qu'il sert alors est la projection 012 et 024 : ni objet d'infrastructure, ni valeur marquée.
+    /// </summary>
+    private static void RunBuild(Repository bench)
+    {
+        using var server = new ApiTests.Server(path => new JsonFileStore(path).Save(bench));
+        var infra = Infrastructure(bench);
+        JsonElement Etat(bool metier)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "/api/construction/etat");
+            if (metier) req.Headers.Add("X-Perimetre", ReadScope.Business);
+            var res = server.Client.SendAsync(req).GetAwaiter().GetResult();
+            Equal(HttpStatusCode.OK, res.StatusCode, "état de construction");
+            return JsonDocument.Parse(res.Content.ReadAsStringAsync().GetAwaiter().GetResult()).RootElement.Clone();
+        }
+        static IEnumerable<string> Keys(JsonElement etat) => etat.GetProperty("Objects").EnumerateObject()
+            .SelectMany(o => o.Value.GetProperty("Properties").EnumerateArray().Select(p => p.GetProperty("Key").GetString()!));
+
+        Test("construction : sans l'en-tête, l'état est complet ; avec « métier », c'est la projection (012, 024)", () =>
+        {
+            var tout = Etat(false);
+            var metier = Etat(true);
+            var idsTout = tout.GetProperty("Objects").EnumerateObject().Select(o => o.Name).ToHashSet();
+            var idsMetier = metier.GetProperty("Objects").EnumerateObject().Select(o => o.Name).ToHashSet();
+            True(infra.Count > 50 && infra.IsSubsetOf(idsTout), "l'état complet contient l'infrastructure");
+            True(!idsMetier.Overlaps(infra), "aucun objet d'infrastructure au « métier »");
+            True(idsMetier.Count > 100 && idsMetier.IsSubsetOf(idsTout), "le « métier » garde le reste");
+            True(Keys(tout).Contains("vlan.id") || Keys(tout).Contains("asset.subtype"), "l'état complet a des propriétés marquées");
+            True(!Keys(metier).Any(k => PropertyDefinition.DefaultInfrastructure.Contains(k)), "aucune propriété marquée au « métier »");
+        });
+
+        Test("construction : au « métier », les routes fermées le restent et rien ne s'écrit", () =>
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "/api/export/json");
+            req.Headers.Add("X-Perimetre", ReadScope.Business);
+            Equal(HttpStatusCode.Forbidden, server.Client.SendAsync(req).GetAwaiter().GetResult().StatusCode, "export complet");
+            using var put = new HttpRequestMessage(HttpMethod.Post, "/api/objects") { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            put.Headers.Add("X-Perimetre", ReadScope.Business);
+            Equal(HttpStatusCode.Forbidden, server.Client.SendAsync(put).GetAwaiter().GetResult().StatusCode, "écriture d'un lecteur");
+        });
     }
 
     /// <summary>Modèle, classeur, catalogue (DO-003 lié), dessin draw.io, et un scénario qui envisage un serveur.</summary>
@@ -227,6 +271,9 @@ public static class ScopeTests
         infra.Add("env-vm");
         var vm = Id(bench, "VM-FACT-01");
         var ondine = Id(bench, "ONDINE");
+
+        Test("construction : hors du mode ouvert, la route de construction n'existe pas", () =>
+            Equal(HttpStatusCode.NotFound, admin.Get("/api/construction/etat").StatusCode, "administrateur, mode local"));
 
         Test("périmètre : un nouveau lecteur est « sans l'infrastructure », l'administrateur l'ouvre, les autres rôles voient tout", () =>
         {

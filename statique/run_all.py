@@ -36,6 +36,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fouille  # noqa: E402
 import publier  # noqa: E402
 import saisies  # noqa: E402
 
@@ -98,10 +99,12 @@ class Moteur:
         except OSError:
             return ""
 
-    def send(self, method: str, path: str, body: bytes | None = None, content_type: str | None = None):
+    def send(self, method: str, path: str, body: bytes | None = None, content_type: str | None = None, perimetre: str | None = None):
         req = urllib.request.Request(self.base + path, data=body, method=method)
         if content_type:
             req.add_header("Content-Type", content_type)
+        if perimetre:
+            req.add_header("X-Perimetre", perimetre)  # mode ouvert seulement : lecture au périmètre « métier » (G3)
         try:
             with self.opener.open(req, timeout=600) as r:
                 raw = r.read()
@@ -232,6 +235,8 @@ def construire(projet: Path, dll: Path) -> Path:
             # Saisies (027 §8) : après les sources, avant la lecture de l'état ; elles ne sont jamais réécrites.
             s.recharger(m.get("/export/json"))
             etat = s.appliquer()
+            # G3 : le jeu « métier » se construit sur la projection « métier » du moteur (012, 024), lue à part.
+            etat_metier = m.send("GET", "/construction/etat", perimetre="metier")
             for f in sorted((projet / "saisies").glob("*.csv")) if (projet / "saisies").is_dir() else []:
                 print(f"  saisie : {f.name}", flush=True)
                 stat = f.stat()
@@ -253,9 +258,14 @@ def construire(projet: Path, dll: Path) -> Path:
         for etape, _, date, _, _ in fraicheur:
             dates[etiquette[etape]] = max(dates.get(etiquette[etape], ""), date)
         try:
-            publier.publier(etat, dates, neuf_publie, s.masques, s.ecarts, saisies.contrats(), s.forces, s.appliquees)
+            publier.publier(etat, dates, neuf_publie, s.masques, s.ecarts, saisies.contrats(), s.forces, s.appliquees, etat_metier)
         except KeyError as e:
             raise Arret(f"publication : {e.args[0]}")
+        # G3 : le test de fouille passe sur chaque construction ; une fuite arrête tout, et rien n'est remplacé.
+        fuites = fouille.fouiller(neuf_publie / "tout", neuf_publie / "metier")
+        if fuites:
+            raise Arret("publication : le jeu « métier » contient de l'infrastructure (G3) :\n"
+                        + "\n".join(f"  {f} : « {s} » ({q})" for f, s, q in fuites[:20]))
         # Les dossiers précédents ne sont remplacés qu'une fois tout réussi.
         for ancien, nouveau in ((sortie, neuf), (projet / "publie", neuf_publie)):
             if ancien.exists():
