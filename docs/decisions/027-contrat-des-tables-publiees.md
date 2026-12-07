@@ -253,6 +253,11 @@ correspondances des dessins, reclassements, étapes et tâches, marque « visibl
 4. **Source.** Une saisie est une source comme les autres (`source` = `saisie`). Retirer un objet venu d'une autre
    source le masque dans les tables publiées. Il n'est pas supprimé de sa source. Le masquage figure dans
    `qualite.csv`, pour que le propriétaire de la source le reporte.
+   - **Une saisie l'emporte sur la source** (017 §1 : l'outil est maître, rien n'est verrouillé parce qu'il vient
+     d'Archi). Elle s'applique, avec un avertissement « à reporter dans la source » dans `qualite.csv`. Une
+     modification d'une étape d'Archi ou de ses tâches s'applique donc, elle aussi.
+   - **Seule exception :** une propriété tenue par une source déclarée « fait foi » (catalogue, CMDB ; 005, 017 §1).
+     La saisie y est refusée et signalée, puisque la source la réécrirait au passage suivant.
 5. **Le script ne réécrit jamais un fichier de saisie.** Il lit, publie et signale. Ce que les personnes ont écrit
    reste tel qu'elles l'ont écrit.
 6. **Contrat.** Il y a un contrat par fichier de saisie, dans `contrats/saisies/`, de même forme que ceux des tables
