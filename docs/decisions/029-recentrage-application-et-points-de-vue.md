@@ -123,6 +123,17 @@ Les mots fixés par Haussman (`note-points-de-vue-haussman.md`, section 42010) :
      - les **données** lues ou produites par ces étapes, ou dont une de ces applications est maître ;
      - les **chaînes** qui enchaînent ces processus ;
      - O, ses sous-organisations et leurs acteurs.
+   - **« Responsable » se lit sur un lien, ou sur un texte résolu sans ambiguïté.** Dans Hydréane,
+     `responsable_metier` d'une application est un texte (« DAF »), pas un lien vers une organisation.
+     - Un texte compte s'il désigne **une seule** organisation, par son nom ou un de ses autres noms, à la casse et
+       aux accents près. Le bandeau dit alors « responsable métier (texte « DAF », autre nom de Finances et achats) ».
+     - Un texte qui ne désigne aucune organisation, ou plusieurs, ne retient rien. Il sort dans la qualité sous le
+       constat **« responsable métier sans organisation »**, avec l'application et le texte.
+     - Le constat propose d'en faire un **autre nom** : le PO choisit l'organisation dans une liste et valide. Il
+       passe par la route `autres-noms` existante, sans rien deviner, puisqu'un sigle ne ressemble pas à un nom
+       (« DAF » et « Finances et achats »). Une fois l'autre nom posé, le texte est résolu, et la vue le retient au
+       calcul suivant.
+     - Même traitement pour un responsable de processus écrit en texte.
    - **Pas de cascade.** On ne repart pas d'une application retenue pour chercher d'autres processus.
    - **La règle se calcule à la lecture.** La vue suit le référentiel sans être redéfinie. Les ajouts et retraits à la
      main sont gardés par identifiant. Un objet ajouté puis supprimé du référentiel est signalé sur l'écran de la vue.
@@ -134,11 +145,13 @@ Les mots fixés par Haussman (`note-points-de-vue-haussman.md`, section 42010) :
    pas.
 6. **Un point de vue qui inclut l'infrastructure** (sécurité, exploitation) produit un export marqué « diffusion
    restreinte » sur chaque page. La fouille n'y retire que les propriétés que le point de vue exclut.
-7. **Recette** : la vue « DCF » (point de vue Métier × ce qui concerne le DCF) sur Hydréane, en aperçu et en export
-   zippé ouvert par double-clic.
-   - **Écart constaté** : Hydréane n'a pas d'organisation nommée DCF ou DAF. On y trouve « Finances et achats »,
-     « Comptabilité et trésorerie », l'acteur « Comptable ». Il faut choisir : faire la recette sur l'organisation
-     existante la plus proche, ou ajouter DAF et DCF au jeu d'exemple (jeu modifié, à dire au PO).
+7. **Recette** : la vue « Finances et achats » (point de vue Métier × ce qui concerne « Finances et achats » et ses
+   sous-organisations, dont « Comptabilité et trésorerie ») sur Hydréane, en aperçu et en export zippé ouvert par
+   double-clic. Le jeu d'exemple ne change pas (choix de Haussman). Hydréane n'a pas d'organisation DCF.
+   - Elle passe en deux temps :
+     - avant l'autre nom « DAF », les applications dont `responsable_metier` vaut « DAF » sont absentes et figurent
+       dans la qualité ;
+     - après que le PO a posé « DAF » comme autre nom de « Finances et achats » depuis le constat, elles apparaissent.
    - Le résultat dépend aussi des relations « responsable » et « intervient » présentes dans Hydréane. Le bandeau
      montre ce que la règle a trouvé, critère par critère.
 
@@ -159,13 +172,14 @@ Les pages existent déjà : chaînes, processus en couloirs, données et maître
 | **Commun** : modèle et stockage du point de vue, du périmètre et de la vue ; projection d'une vue (types, objets, propriétés), qui généralise `ReadScope` ; menu restreint ; revue des pages Métier (rien d'infrastructure à l'écran) | 14 à 20 k |
 | **Écran de définition** (points de vue et vues, ajouts et retraits) et les cinq points de vue fournis | 10 à 16 k |
 | **Périmètre « ce qui concerne »** : règle, sous-organisations, bandeau avec ses listes et ses critères, objets disparus signalés, tests | 8 à 12 k |
+| **Responsable en texte** : résolution par nom et autres noms, constat « responsable métier sans organisation », proposition d'autre nom depuis le constat | 3 à 5 k |
 | **Sortie A, aperçu réservé au PO** : bascule de session, routes fermées, tests | 3 à 5 k |
 | **Sortie B, export zippé** : instantanés des routes au périmètre de la vue, interface embarquée, fouille en C#, refus sur fuite, marque « diffusion restreinte » | 16 à 24 k |
 | **Recette** : vue DCF sur Hydréane, en aperçu et par double-clic | 2 à 4 k |
-| **Total** | **≈ 53 à 81 k**, soit 7 à 10 points |
+| **Total** | **≈ 56 à 86 k**, soit 7 à 11 points |
 
 - Avec la reprise depuis la branche (8 à 12 k) et les connecteurs en un geste (6 à 10 k), l'ensemble de la 029 coûte
-  **≈ 67 à 103 k**.
+  **≈ 70 à 108 k**.
 - Les quatre autres points de vue sont livrés comme définitions. Leur recette page par page (sécurité, exploitation,
   portefeuille, projet) vient ensuite, à raison d'environ 3 à 6 k chacun.
 - **Hors compte** : une diffusion par « voir en tant que » à des lecteurs. Elle demanderait un serveur interne, des
