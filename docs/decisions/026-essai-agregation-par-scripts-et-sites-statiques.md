@@ -149,6 +149,17 @@ déterminisme et le site lisible par double-clic.
        recherche), en clair, échappée en HTML et encodée en URL ;
      - il exclut les noms identiques à celui d'un objet gardé (homonymes), ainsi que les chaînes de moins de 4
        caractères ;
+     - **valeur retirée prise dans un texte gardé** (lot 6, ratifié le 07/12/2026). On retire la structure de
+       l'infrastructure, pas un mot dans une phrase :
+       - une valeur retirée (éditeur, version, VLAN…) qui apparaît **à l'intérieur** d'un texte gardé n'est pas une
+         fuite. C'est le cas d'« Oracle » dans le protocole « Oracle Net » d'un flux ou dans une description ;
+       - la même valeur, si elle forme **à elle seule** un champ (cellule d'une table, valeur JSON, attribut ou nœud
+         de texte HTML entier), reste une fuite ;
+       - chaque valeur ignorée est listée dans le rapport de la fouille, avec le fichier et le champ où elle figure,
+         pour qu'une personne puisse la relire ;
+     - **sans exception** pour les noms, autres noms et identifiants d'objets et de relations d'infrastructure : ils
+       restent cherchés partout, y compris à l'intérieur d'un texte gardé. Seule l'exclusion des homonymes s'y
+       applique ;
      - il est rouge si l'on construit le site « métier » depuis `normalise/tout/`.
 5. **Déterminisme (G1).**
    - Les identifiants créés par l'outil (`id-` + GUID, en 8 endroits du cœur et des connecteurs) passent par un
