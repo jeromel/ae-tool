@@ -28,6 +28,8 @@
    **classées non infrastructure** (024).
    - C'est plus strict que la 024, où une propriété importée et jamais classée passait en étant signalée. Le site
      statique ne doit rien **contenir** d'incertain (G3).
+   - **Accepté** (ratifié par le PO le 05/12/2026) : une propriété libre jamais classée est retirée du « métier » par
+     défaut. Elle n'y apparaît qu'une fois classée « visible ».
 5. **Les propriétés de dessin** (`pos.*`, `processus.icone`) ne sortent pas. `pos.niveau` sert seulement à classer les
    regroupements, et `pos.order` donne `ordre`.
 
