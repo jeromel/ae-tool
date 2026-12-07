@@ -27,6 +27,7 @@ ACTIONS = {"ajouter", "modifier", "retirer"}
 FICHIERS = {
     "objets": ["description", "cycle_de_vie", "statut_info", "proprietaire"],
     "relations": ["de", "vers", "statut_info"],
+    "reclassements": ["nouveau_type"],
     "proprietes-libres": ["cle", "valeur"],
     "autres-noms": ["autre_nom"],
     "maitres-donnees": ["application", "role"],
@@ -34,6 +35,8 @@ FICHIERS = {
 }
 SENS = {
     "objets": "Objets saisis : créer (source saisie), modifier, retirer (masqué s'il vient d'une autre source).",
+    "reclassements": "Type fixe corrigé : acteur ou organisation (à la publication), partage de fichiers (route du catalogue), "
+                     "autre type (dans le moteur) ; retirer : rendu à la matrice de transcodification.",
     "relations": "Relations saisies : type fixe (027 §4) ; de et vers = id, ou nom d'un seul objet ; retirer par id ou type, de, vers.",
     "proprietes-libres": "Propriétés libres d'un objet : poser ou retirer une valeur.",
     "autres-noms": "Autres noms d'un objet (EV-05 R4).",
@@ -77,12 +80,13 @@ class Saisies:
         self.m, self.projet = moteur, projet
         self.ecarts = []  # [regle, gravite, objet, detail, ligne_a_copier, fichier_saisie]
         self.masques = set()
+        self.forces = {}  # id -> type fixe imposé à la publication (acteur ou organisation, 027 §2)
         self.recharger(etat)
 
     def recharger(self, etat):
         self.etat = etat
         self.mo = publier.Modele(etat)
-        self.fixe = {i: publier.classer(self.mo, o) for i, o in self.mo.objets.items()}
+        self.fixe = {i: self.forces.get(i) or publier.classer(self.mo, o) for i, o in self.mo.objets.items()}
 
     def ecart(self, regle, gravite, fichier, numero, detail, ligne="", objet=""):
         nom = fichier if "." in fichier else f"{fichier}.csv"
@@ -375,6 +379,34 @@ class Saisies:
                    else f"aucune relation « {v.get('type')} » de « {v.get('de')} » vers « {v.get('vers')} »", copie)
         return None
 
+    def reclassements(self, numero, v, copie):
+        nom = "reclassements"
+        i = self.designer(nom, numero, v, copie)
+        if not i:
+            return
+        if v["action"] == "retirer":
+            self.forces.pop(i, None)
+            self.appeler(nom, numero, copie, "POST", "/metamodel/transcoding/rendre", {"kind": "objet", "id": i}, i)
+            return
+        voulu, actuel = v.get("nouveau_type", ""), self.fixe[i]
+        if voulu == actuel:
+            return
+        if {voulu, actuel} == {"acteur", "organisation"}:
+            self.forces[i] = voulu
+        elif voulu == "partage-fichiers" and actuel == "serveur":
+            try:
+                r = self.m.send("POST", "/catalogue/partages/reclasser", json.dumps({"ids": [i]}).encode(), "application/json") or {}
+            except Exception as e:
+                self.ecart("saisie-refusee-par-le-moteur", "erreur", nom, numero, str(e).split(" : ", 2)[-1], copie, i)
+                return
+            if not (r.get("moved") or r.get("reclassified") or r.get("count")):
+                self.ecart("saisie-refusee-par-le-moteur", "erreur", nom, numero,
+                           "le moteur ne reclasse en partage qu'un nœud dont le nom commence par « Partage »", copie, i)
+        elif voulu in VERS_MOTEUR:
+            self.appeler(nom, numero, copie, "PUT", f"/objects/{i}", {"typeKey": VERS_MOTEUR[voulu][0]}, i)
+        else:
+            self.ecart("saisie-type", "erreur", nom, numero, f"type « {voulu} » : pas un reclassement possible", copie, i)
+
     def marques(self, numero, v, copie):
         nom = "proprietes-metier"
         cle, visible = v.get("cle", ""), v.get("visible_au_metier", "")
@@ -399,7 +431,7 @@ class Saisies:
 
     def appliquer(self):
         self.inconnus()
-        faire = {"objets": self.objets, "relations": self.relations, "proprietes-libres": self.proprietes_libres, "autres-noms": self.autres_noms,
+        faire = {"objets": self.objets, "relations": self.relations, "reclassements": self.reclassements, "proprietes-libres": self.proprietes_libres, "autres-noms": self.autres_noms,
                  "maitres-donnees": self.maitres, "proprietes-metier": self.marques}
         for nom in FICHIERS:
             lignes = self.contraires(nom, self.lire(nom))

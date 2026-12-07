@@ -288,10 +288,10 @@ def relation_fixe(moteur: str, de: str, vers: str) -> str:
 
 
 # ------------------------------------------------------------------ construction des lignes
-def lignes(etat: dict, dates: dict, masques=frozenset()) -> dict:
+def lignes(etat: dict, dates: dict, masques=frozenset(), forces=None) -> dict:
     """Toutes les tables « tout », en mémoire : {table: (colonnes, lignes, clé, marquée par ligne)}."""
     mo = Modele(etat)
-    fixe = {i: classer(mo, o) for i, o in mo.objets.items()}
+    fixe = {i: (forces or {}).get(i) or classer(mo, o) for i, o in mo.objets.items()}
     # Fusion des données (§2) : un objet de données qui réalise un objet métier devient un autre nom de celui-ci.
     alias_de = {}
     for r in mo.relations.values():
@@ -477,9 +477,9 @@ ECARTS = [("regle", "code de la règle"), ("gravite", "erreur, avertissement, in
 QUALITE = [("regle", "code de la règle"), ("gravite", ""), ("nombre", "entier")]
 
 
-def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(), contrats_saisies=None):
+def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(), contrats_saisies=None, forces=None):
     """Écrit publie/tout et publie/metier dans `sortie` (qui doit être vide)."""
-    tables = lignes(etat, dates, masques)
+    tables = lignes(etat, dates, masques, forces)
     visibles = {d["Key"]: d.get("Infrastructure") for d in etat["Metamodel"]["PropertyDefinitions"]}
     absents = {v[0] for v, m in tables["objets"][1] if m}
     absents_rel = {v[0] for v, m in tables["relations"][1] if m or v[2] in absents or v[3] in absents}

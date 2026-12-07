@@ -232,7 +232,7 @@ def construire(projet: Path, dll: Path) -> Path:
         for etape, _, date, _, _ in fraicheur:
             dates[etiquette[etape]] = max(dates.get(etiquette[etape], ""), date)
         try:
-            publier.publier(etat, dates, neuf_publie, s.masques, s.ecarts, saisies.contrats())
+            publier.publier(etat, dates, neuf_publie, s.masques, s.ecarts, saisies.contrats(), s.forces)
         except KeyError as e:
             raise Arret(f"publication : {e.args[0]}")
         # Les dossiers précédents ne sont remplacés qu'une fois tout réussi.

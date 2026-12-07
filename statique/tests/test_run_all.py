@@ -271,6 +271,12 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
             ";range;Relève et télérelève;CAPTA;;J. Martin;2026-12-05;retirer",
             ";range;Services informatiques;Inconnue;;J. Martin;2026-12-05;ajouter",
             ";tient;Services informatiques;Portail travaux;;J. Martin;2026-12-05;ajouter"]) + "\n", encoding="utf-8")
+        (s / "reclassements.csv").write_text(BOM + "\n".join([
+            "type;nom;nouveau_type;par;le;action",
+            "acteur;Fournisseur;organisation;J. Martin;2026-12-05;modifier",
+            "serveur;Partage Exploitation;partage-fichiers;J. Martin;2026-12-05;modifier",
+            "autre;Information des autorités;application;J. Martin;2026-12-05;modifier",
+            "acteur;Salarié;flux;J. Martin;2026-12-05;modifier"]) + "\n", encoding="utf-8")
         cls.avant = {f.name: f.read_bytes() for f in s.iterdir()}
         run_all.construire(cls.projet, Path(os.environ["AETOOL_MOTEUR"]))
         cls.publie = cls.projet / "publie"
@@ -323,6 +329,16 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertTrue(any("relation venue de archi : masquée" in d for d in details), details)
         self.assertTrue(any("aucun objet « Inconnue »" in d for d in details), details)
         self.assertTrue(any("relation « tient » impossible de bloc-fonctionnel vers application" in d for d in details), details)
+
+    def test_reclassements(self):
+        o = self.objets()
+        e, r = lire(self.publie / "tout" / "tables" / "objets.csv")
+        types = {(x[e.index("nom")], x[e.index("type_source")]): x[e.index("type")] for x in r}
+        self.assertEqual(types[("Fournisseur", "acteur")], "organisation", "acteur → organisation, à la publication")
+        self.assertEqual(o["Partage Exploitation"]["type"], "partage-fichiers", "route du catalogue")
+        self.assertEqual(o["Information des autorités"]["type"], "application", "changement de type dans le moteur")
+        self.assertNotIn("flux", {t for (n, _), t in types.items() if n == "Salarié"}, "reclassement impossible : rien ne change")
+        self.assertTrue(any("type « flux » : pas un reclassement possible" in x[3] for x in self.lignes_ecarts))
 
     def test_saisies_jamais_reecrites_ni_publiees(self):
         apres = {f.name: f.read_bytes() for f in (self.projet / "saisies").iterdir()}
