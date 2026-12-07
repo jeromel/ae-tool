@@ -163,14 +163,14 @@ seulement en cas d'ambiguïté.
 - `processus` : `id ; declencheur ; resultat ; automatique`
 - `phases` : `id ; processus ; ordre`
 - `etapes` : `id ; processus ; phase ; ordre ; automatique ; automatique_libelle`
-- `taches` : `id ; etape ; ordre ; nature`
+- `taches` : `id ; etape ; ordre ; nature`. Le texte de la tâche est son `nom` dans `objets.csv` (§1 point 1)
 - `evenements` : `id ; processus ; nature ; declencheur`
 - `passerelles` : `id ; processus ; nature`
 - `acteurs` : `id ; nature ; organisation`
 - `organisations` : `id ; parent ; niveau`
 - `donnees` : `id ; categorie ; classification ; sensibilite ; personnelles ; duree_conservation ; pivot ; data_owner ;
   data_steward`
-- `attributs` : `id ; donnee ; nature ; personnel ; sensibilite ; application_source ; table_source ; champ_source`
+- `attributs` (le nom de l'attribut est son `nom` dans `objets.csv`, §1 point 1) : `id ; donnee ; nature ; personnel ; sensibilite ; application_source ; table_source ; champ_source`
 - `supports` : `id ; nature`
 - `flux` : `id ; de ; vers ; nature ; protocole ; chiffrement ; frequence ; mode ; ordre ; dependances`
 - `applications` : `id ; code ; editeur ; origine ; criticite ; domaine ; besoin ; responsable_metier ; responsable_si ;
