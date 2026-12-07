@@ -14,6 +14,7 @@ ValidationTests.Run(args);
 StorageTests.Run();
 ConformityTests.Run();
 MasteryTests.Run();
+InfrastructureMarkTests.Run();
 SpacesTests.Run();
 DrawingTests.Run();
 ScoringTests.Run();
