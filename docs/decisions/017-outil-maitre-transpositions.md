@@ -239,6 +239,12 @@ Le marqueur n'est pas une règle de propriétés, et la table de valeurs ne s'y 
 - ◐ [blind_spot] **Tant que C n'est pas livré, Archi reste maître en pratique** (014 et 015 dans le code). Pendant ce
   temps, un objet créé par le guide puis exporté devient un objet d'Archi au réimport, et se verrouille. C'est le
   comportement actuel, il est connu. Il faut seulement ne pas annoncer « l'outil est maître » avant C.
+  - **07/12/2026, refonte (026, 027 §8 point 4)** : le point 1 y est tenu par construction. Une saisie est rejouée à
+    chaque construction, donc un réimport d'Archi ne l'écrase plus en silence. Le verrou « venu d'Archi » de
+    `Mastery` est retiré **dans la branche de refonte seulement**, et les verrous « fait foi » restent.
+  - **Sur `main`, on ne touche pas à `Mastery`.** Sans le rejeu des saisies, retirer le verrou ferait écraser une
+    modification au prochain import d'Archi, sans prévenir : c'est le risque que le verrou couvre. `main` garde la
+    014 jusqu'à ce que la refonte le remplace.
 - Les objets déjà importés d'Archi sont « Validé » (valeur par défaut de `ArchiImportStatus`). Ils n'ont donc pas à
   être repris : la règle 5 ne s'applique qu'aux imports suivants.
 - ~ [contestable] **Le premier import en « Proposé »** charge le valideur de quelque 440 objets (443 éléments sur
