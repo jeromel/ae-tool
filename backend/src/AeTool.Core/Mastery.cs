@@ -1,11 +1,10 @@
 namespace AeTool.Core;
 
 /// <summary>
-/// « Une donnée a un seul maître. » Le nom, la description et les propriétés d'un objet venu d'Archi se modifient dans Archi ;
-/// une propriété alimentée par une source externe se modifie dans cette source. L'outil refuse d'y toucher : le prochain
-/// import écraserait la modification sans prévenir. L'écran grise ces champs ; cette règle est celle qui fait foi.
-/// Le maître se juge objet par objet (décision 014) : une propriété déclarée par Archi n'est maîtrisée par Archi que sur un
-/// objet venu d'Archi. Sur un objet créé ici, Archi n'a aucune valeur : l'outil fait foi.
+/// « Une donnée a un seul maître. » Refonte statique (017, 027 §8.4) : plus rien n'est verrouillé parce qu'il vient
+/// d'Archi ; une saisie l'emporte, rejouée à chaque construction, et la source n'est jamais modifiée. Seule une propriété
+/// tenue par une source déclarée « fait foi » (catalogue, CMDB) se modifie dans cette source : l'outil refuse d'y toucher,
+/// le prochain import l'écraserait sans prévenir. (Sur main, la 014 garde le verrou d'Archi jusqu'à la refonte.)
 /// </summary>
 public static class Mastery
 {
@@ -17,12 +16,9 @@ public static class Mastery
     /// <summary>Source qui maîtrise cette propriété de cet objet, ou null si elle se saisit dans l'outil.</summary>
     public static string? MasterOfProperty(Metamodel metamodel, ArchObject o, string key)
     {
-        // Propriété déclarée : sa définition dit d'où elle vient. Non déclarée : elle suit l'objet, venu d'Archi ou non.
-        var source = metamodel.Property(key) is { } def
-            ? (string.IsNullOrEmpty(def.Source) ? "saisie" : def.Source)
-            : (o.Source == Archi ? Archi : null);
-        if (source == Archi && o.Source != Archi) return null;
-        return source is null || Editable.Contains(source) ? null : source;
+        // Propriété déclarée : sa définition dit d'où elle vient. Archi n'est plus un maître (017) ; non déclarée : saisie ici.
+        var source = metamodel.Property(key)?.Source;
+        return string.IsNullOrEmpty(source) || source == Archi || Editable.Contains(source) ? null : source;
     }
 
     /// <summary>
@@ -33,11 +29,6 @@ public static class Mastery
     public static List<string> Violations(Metamodel metamodel, ArchObject current, string? name, string? documentation, IReadOnlyList<PropertyValue>? properties)
     {
         var problems = new List<string>();
-        if (current.Source == Archi)
-        {
-            if (!string.IsNullOrWhiteSpace(name) && Plain(name) != Plain(current.Name)) problems.Add("Le nom est maîtrisé dans Archi : il se modifie dans Archi.");
-            if (documentation is not null && Plain(documentation) != Plain(current.Documentation)) problems.Add("La description est maîtrisée dans Archi : elle se modifie dans Archi.");
-        }
         foreach (var wanted in Last(properties))
         {
             if (MasterOfProperty(metamodel, current, wanted.Key) is not { } master) continue;
@@ -45,7 +36,7 @@ public static class Mastery
             var existing = current.Properties.Where(p => p.Key == wanted.Key).Select(p => Plain(p.Value)).ToList();
             if (existing.Count == 0 ? Plain(wanted.Value) == "" : existing.Contains(Plain(wanted.Value))) continue;
             var label = metamodel.Property(wanted.Key)?.Label is { Length: > 0 } l ? l : wanted.Key;
-            problems.Add($"« {label} » est maîtrisée dans {(master == Archi ? "Archi" : $"la source « {master} »")} : elle ne se modifie pas ici.");
+            problems.Add($"« {label} » est maîtrisée dans la source « {master} », qui fait foi : elle ne se modifie pas ici.");
         }
         return problems;
     }

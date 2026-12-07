@@ -30,23 +30,20 @@ public static class MasteryTests
     {
         Console.WriteLine("Un seul maître par donnée");
 
-        Test("objet venu d'Archi : nom et description ne changent pas ici ; les renvoyer tels quels ou les omettre est permis", () =>
+        // Refonte (017, 027 §8.4) : plus rien n'est verrouillé parce qu'il vient d'Archi ; la saisie l'emporte.
+        Test("017 : nom et description d'un objet venu d'Archi se modifient ici", () =>
         {
             var (m, archi, _) = Rig();
-            Equal(2, Mastery.Violations(m, archi, "Autre nom", "Autre description", null).Count, "nom et description modifiés");
-            Equal(0, Mastery.Violations(m, archi, " Portail ", "Venu d'Archi", null).Count, "valeurs identiques, aux espaces près");
+            Equal(0, Mastery.Violations(m, archi, "Autre nom", "Autre description", null).Count, "nom et description modifiés");
             Equal(0, Mastery.Violations(m, archi, null, null, null).Count, "champs absents");
         });
 
-        Test("propriété venue d'Archi, déclarée ou non : sa valeur ne change pas ici", () =>
+        Test("017 : propriété venue d'Archi, déclarée ou non, se modifie ici", () =>
         {
             var (m, archi, _) = Rig();
-            Equal("archi", Mastery.MasterOfProperty(m, archi, "pos.niveau"), "déclarée, source Archi");
-            Equal("archi", Mastery.MasterOfProperty(m, archi, "libre.archi"), "non déclarée, sur un objet venu d'Archi");
-            var problems = Mastery.Violations(m, archi, null, null, Props(("pos.niveau", "quartier"), ("libre.archi", "autre")));
-            Equal(2, problems.Count, "deux valeurs modifiées");
-            True(problems[0].Contains("Niveau") && problems[0].Contains("Archi"), "le message nomme la propriété et son maître : " + problems[0]);
-            Equal(0, Mastery.Violations(m, archi, null, null, Props(("pos.niveau", " zone "))).Count, "renvoyée telle quelle");
+            Equal(null, Mastery.MasterOfProperty(m, archi, "pos.niveau"), "déclarée, source Archi");
+            Equal(null, Mastery.MasterOfProperty(m, archi, "libre.archi"), "non déclarée, sur un objet venu d'Archi");
+            Equal(0, Mastery.Violations(m, archi, null, null, Props(("pos.niveau", "quartier"), ("libre.archi", "autre"))).Count, "deux valeurs modifiées");
         });
 
         Test("propriété d'une source externe : même règle, y compris sur un objet saisi dans l'outil", () =>
@@ -57,14 +54,13 @@ public static class MasteryTests
             True(problems.Count == 1 && problems[0].Contains("cmdb"), "refus qui nomme la source");
         });
 
-        // Décision 014 : le maître se juge objet par objet. Archi n'a aucune valeur sur un objet créé ici.
         Test("propriété déclarée par Archi sur un objet créé ici : elle se saisit dans l'outil", () =>
         {
             var (m, archi, typed) = Rig();
             Equal(null, Mastery.MasterOfProperty(m, typed, "pos.niveau"), "objet saisi : l'outil fait foi");
             Equal(0, Mastery.Violations(m, typed, null, null, Props(("pos.niveau", "zone"))).Count, "ajout accepté");
             True(Mastery.Keep(m, typed, Props(("pos.niveau", "zone")))!.Any(p => p.Key == "pos.niveau" && p.Value == "zone"), "valeur enregistrée");
-            Equal("archi", Mastery.MasterOfProperty(m, archi, "pos.niveau"), "objet venu d'Archi : toujours Archi");
+            Equal(null, Mastery.MasterOfProperty(m, archi, "pos.niveau"), "objet venu d'Archi : se saisit aussi (017)");
         });
 
         Test("ce qui se saisit dans l'outil reste libre : propriété saisie d'un objet Archi, tout un objet saisi", () =>
@@ -76,29 +72,27 @@ public static class MasteryTests
             Equal(0, Mastery.Violations(m, typed, "Nouveau nom", "Nouvelle description", Props(("libre", "x"))).Count, "objet saisi");
         });
 
-        Test("omettre une propriété maîtrisée ailleurs ne l'efface pas ; omettre une propriété saisie la retire", () =>
+        Test("omettre une propriété tenue par une source qui fait foi ne l'efface pas ; omettre une autre la retire", () =>
         {
             var (m, archi, _) = Rig();
             Equal(null, Mastery.Keep(m, archi, null), "demande qui ne touche pas aux propriétés");
             var kept = Mastery.Keep(m, archi, Props(("cout", "15")))!;
-            Equal("cmdb.site,cout,libre.archi,pos.niveau", string.Join(",", kept.Select(p => p.Key).Order()), "propriétés conservées");
+            Equal("cmdb.site,cout", string.Join(",", kept.Select(p => p.Key).Order()), "la propriété de la CMDB est conservée");
             Equal("15", kept.Single(p => p.Key == "cout").Value, "valeur saisie prise en compte");
             var emptied = Mastery.Keep(m, archi, Props())!;
-            Equal("cmdb.site,libre.archi,pos.niveau", string.Join(",", emptied.Select(p => p.Key).Order()), "liste vide : seule la propriété saisie disparaît");
+            Equal("cmdb.site", string.Join(",", emptied.Select(p => p.Key).Order()), "liste vide : seule la propriété de la CMDB reste");
         });
 
-        Test("deux propriétés de même nom venues d'Archi : l'une ou l'autre valeur est acceptée, et les deux sont conservées", () =>
+        Test("deux valeurs de même nom tenues par une source qui fait foi : l'une ou l'autre est acceptée, et les deux sont conservées", () =>
         {
             var (m, archi, _) = Rig();
-            archi.Properties.Add(new PropertyValue { Key = "vendor.name", Value = "Éditeur X" });
-            archi.Properties.Add(new PropertyValue { Key = "vendor.name", Value = "Éditeur X SA" });
-            Equal(0, Mastery.Violations(m, archi, null, null, Props(("vendor.name", "Éditeur X SA"))).Count, "la seconde valeur, que l'écran renvoie");
-            Equal(0, Mastery.Violations(m, archi, null, null, Props(("vendor.name", "Éditeur X"))).Count, "la première valeur");
-            Equal(1, Mastery.Violations(m, archi, null, null, Props(("vendor.name", "Autre"))).Count, "une autre valeur");
-            Equal(1, Mastery.Violations(m, archi, null, null, Props(("vendor.name", ""))).Count, "vider la valeur");
-            var kept = Mastery.Keep(m, archi, Props(("vendor.name", "Éditeur X SA"), ("cout", "15")))!;
-            Equal(2, kept.Count(p => p.Key == "vendor.name"), "les deux propriétés restent");
-            Equal("Éditeur X|Éditeur X SA", string.Join("|", kept.Where(p => p.Key == "vendor.name").Select(p => p.Value)), "dans leur ordre et avec leurs valeurs");
+            archi.Properties.Add(new PropertyValue { Key = "cmdb.site", Value = "Site A bis" });
+            Equal(0, Mastery.Violations(m, archi, null, null, Props(("cmdb.site", "Site A bis"))).Count, "la seconde valeur, que l'écran renvoie");
+            Equal(0, Mastery.Violations(m, archi, null, null, Props(("cmdb.site", "Site A"))).Count, "la première valeur");
+            Equal(1, Mastery.Violations(m, archi, null, null, Props(("cmdb.site", "Autre"))).Count, "une autre valeur");
+            Equal(1, Mastery.Violations(m, archi, null, null, Props(("cmdb.site", ""))).Count, "vider la valeur");
+            var kept = Mastery.Keep(m, archi, Props(("cmdb.site", "Site A bis"), ("cout", "15")))!;
+            Equal("Site A|Site A bis", string.Join("|", kept.Where(p => p.Key == "cmdb.site").Select(p => p.Value)), "les deux restent, dans leur ordre");
         });
     }
 }

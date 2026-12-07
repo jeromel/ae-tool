@@ -73,7 +73,7 @@ public static class ImportTests
             Equal("APP-001", repo.Objects["id-itsm"].Get("urba:ID")); Equal("#ff0000", repo.Objects["id-itsm"].VisualOverride!.Fill);
         });
         // Décision 014 : un objet revenu d'Archi devient un objet d'Archi ; Archi gagne, et le compte rendu le montre.
-        Test("décision 014 : un objet créé ici qui revient d'Archi bascule ; nom verrouillé, valeur effacée signalée, archivé s'il disparaît", () =>
+        Test("décision 014 : un objet créé ici qui revient d'Archi bascule ; valeur effacée signalée, archivé s'il disparaît (nom libre, 017)", () =>
         {
             var repo = Imported(out _);
             var created = new ArchObject { Id = "id-new", Name = "Nouvelle appli", TypeKey = "application", Source = "saisie" };
@@ -85,7 +85,7 @@ public static class ImportTests
                 "<element identifier=\"id-new\" xsi:type=\"ApplicationComponent\"><name xml:lang=\"fr\">Nouvelle appli</name></element></elements>");
             var report = ArchimateExchange.Import(Fixtures.Stream(back), repo);
             Equal("archi", created.Source, "source après le retour");
-            Equal(1, Mastery.Violations(repo.Metamodel, created, "Autre nom", null, null).Count, "nom verrouillé ici");
+            Equal(0, Mastery.Violations(repo.Metamodel, created, "Autre nom", null, null).Count, "017 : le nom se modifie encore ici");
             var line = report.Overwrites.SingleOrDefault(o => o.ObjectId == "id-new" && o.Property == "pos.order");
             True(line is { Before: "3", After: null }, "valeur saisie effacée au premier retour : une ligne");
             True(report.Notes.Any(n => n.Contains("revenu") && n.Contains("Nouvelle appli")), "le retour est annoncé");

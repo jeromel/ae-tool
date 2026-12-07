@@ -339,7 +339,7 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertIn(("saisie-masque", "saisies/objets.csv"), regles)
         self.assertIn(("saisie-source-fait-foi", "saisies/objets.csv"), regles, "info.status : tenue par le catalogue, qui fait foi (027 §8.4)")
         self.assertEqual(o["ONDINE"]["description"], "Facturation des abonnés (saisie)", "la saisie l'emporte sur Archi")
-        self.assertTrue(any("« ONDINE » : remplace ce que dit Archi (Documentation) ; à reporter dans la source" in x[3] for x in self.lignes_ecarts))
+        self.assertTrue(any("« ONDINE » : remplace ce que dit Archi (documentation) ; à reporter dans la source" in x[3] for x in self.lignes_ecarts))
         self.assertIn(("saisie-virgule", "saisies/autres-noms.csv"), regles)
         self.assertIn(("saisie-sans-bom", "saisies/autres-noms.csv"), regles)
 
@@ -426,7 +426,7 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertIn("saisie-remplace-la-source;avertissement;4", q, "compté dans qualite.csv, détail dans les écarts")
 
     def test_la_saisie_est_dans_les_reponses_du_moteur(self):
-        """Les pages lisent les réponses du moteur : la surcharge doit y être, pas seulement dans publie/."""
+        """Les pages lisent les réponses du moteur : la saisie doit y être, pas seulement dans publie/."""
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / "saisies").mkdir()

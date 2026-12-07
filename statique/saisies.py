@@ -12,8 +12,6 @@ source. Règles (027 §8) :
 Tout refus devient un écart (`ecarts`, avec le fichier et la ligne), jamais un arrêt : les autres lignes s'appliquent.
 """
 import csv
-import datetime
-import gzip
 import json
 import re
 import urllib.parse
@@ -91,12 +89,10 @@ class Saisies:
         self.ecarts = []  # [regle, gravite, objet, detail, ligne_a_copier, fichier_saisie]
         self.masques = set()
         self.appliquees = []  # décisions de correspondances.csv appliquées par un import : la table publiée correspondances
-        self.surcharges = {}  # id -> {"Name", "Documentation", "props": {clé: valeur ou None}} : la saisie l'emporte sur Archi (027 §8.4)
         self.forces = {}  # id -> type fixe imposé à la publication (acteur ou organisation, 027 §2)
         self.recharger(etat)
 
     def recharger(self, etat):
-        self.surcharger(etat)
         self.etat = etat
         self.mo = publier.Modele(etat)
         self.fixe = {i: self.forces.get(i) or publier.classer(self.mo, o) for i, o in self.mo.objets.items()}
@@ -215,69 +211,32 @@ class Saisies:
     MODIFIABLES = {"saisie", "urba"}  # comme Mastery.Editable du moteur
 
     def maitre(self, o, cle):
-        """Source qui tient cette propriété de cet objet (même lecture que Mastery.MasterOfProperty), None si saisie ici."""
+        """Source qui fait foi pour cette propriété (même lecture que Mastery.MasterOfProperty), None si elle se saisit ici."""
         d = next((x for x in self.etat["Metamodel"]["PropertyDefinitions"] if x["Key"] == cle), None)
-        source = (d.get("Source") or "saisie") if d else ("archi" if o.get("Source") == "archi" else None)
-        if source == "archi" and o.get("Source") != "archi":
-            return None
-        return None if source is None or source in self.MODIFIABLES else source
-
-    def surcharger(self, etat):
-        for i, sur in self.surcharges.items():
-            o = etat["Objects"].get(i)
-            if o is None:
-                continue
-            for champ in ("Name", "Documentation"):
-                if champ in sur:
-                    o[champ] = sur[champ]
-            o["Properties"] = [p for p in o.get("Properties", []) if p["Key"] not in sur["props"]] + \
-                              [{"Key": k, "Value": x} for k, x in sur["props"].items() if x not in (None, "")]
-
-    def reporter_dans_le_moteur(self):
-        """Les surcharges passent dans l'état du moteur de construction (dossier jetable), par une sauvegarde restaurée : les
-        réponses précalculées des pages les montrent comme publie/. Ni le code du moteur ni la source ne changent."""
-        if not self.surcharges or not hasattr(self.m, "travail"):
-            return
-        etat = self.m.get("/export/json")
-        self.surcharger(etat)
-        dossier = self.m.travail / "sauvegardes"
-        dossier.mkdir(exist_ok=True)
-        nom = "referentiel-" + datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S") + "-saisies.json.gz"
-        with gzip.open(dossier / nom, "wb") as f:
-            f.write(json.dumps(etat, ensure_ascii=False).encode("utf-8"))
-        self.m.send("POST", f"/admin/backups/{nom}/restore", b"", "application/json")
-        self.recharger(self.m.get("/export/json"))
+        source = (d or {}).get("Source")
+        return None if not source or source == "archi" or source in self.MODIFIABLES else source
 
     def poser(self, nom, numero, copie, i, changements: dict, corps=None):
+        """Écrit dans le moteur. Sur un objet d'Archi, la saisie l'emporte (017 refonte, 027 §8.4) et le dit ; une propriété
+        tenue par une source qui fait foi est refusée, avec sa raison."""
         o = self.mo.objets[i]
-        corps, changements, sur = dict(corps or {}), dict(changements), {}
-        if o.get("Source") == "archi":
-            for champ, cle in (("name", "Name"), ("documentation", "Documentation")):
-                if champ in corps:
-                    sur[cle] = corps.pop(champ)
-        props_sur = {}
+        corps, changements = dict(corps or {}), dict(changements)
         for k in list(changements):
-            m = self.maitre(o, k)
-            if m == "archi":
-                props_sur[k] = changements.pop(k)
-            elif m:
+            if m := self.maitre(o, k):
                 changements.pop(k)
                 self.ecart("saisie-source-fait-foi", "erreur", nom, numero,
                            f"« {k} » est tenue par la source « {m} », qui fait foi : à modifier dans cette source", copie, i)
-        if sur or props_sur:
-            entree = self.surcharges.setdefault(i, {"props": {}})
-            entree.update(sur)
-            entree["props"].update(props_sur)
-            self.ecart("saisie-remplace-la-source", "avertissement", nom, numero,
-                       f"« {o['Name']} » : remplace ce que dit Archi ({', '.join(list(sur) + list(props_sur))}) ; à reporter dans la source", copie, i)
-            self.surcharger(self.etat)
-            self.recharger(self.etat)
         if not changements and not corps:
             return True
         # Une propriété tenue ailleurs n'est pas renvoyée : le moteur la garde (Mastery.Keep).
         props = [p for p in self.proprietes(i) if p["Key"] not in changements and self.maitre(o, p["Key"]) is None]
         props += [{"Key": k, "Value": x} for k, x in changements.items() if x not in (None, "")]
-        return self.appeler(nom, numero, copie, "PUT", f"/objects/{i}", dict(corps or {}, properties=props), i)
+        fait = self.appeler(nom, numero, copie, "PUT", f"/objects/{i}", dict(corps, properties=props), i)
+        if fait and o.get("Source") == "archi":
+            quoi = [c for c in ("name", "documentation") if c in corps] + list(changements)
+            self.ecart("saisie-remplace-la-source", "avertissement", nom, numero,
+                       f"« {o['Name']} » : remplace ce que dit Archi ({', '.join(quoi)}) ; à reporter dans la source", copie, i)
+        return fait
 
     def objets(self, numero, v, copie):
         nom = "objets"
@@ -674,7 +633,6 @@ class Saisies:
                 if nom in ("objets", "relations", "etapes-et-taches"):
                     self.recharger(self.m.get("/export/json"))
             self.recharger(self.m.get("/export/json"))
-        self.reporter_dans_le_moteur()
         return self.etat
 
 
