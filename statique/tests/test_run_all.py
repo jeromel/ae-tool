@@ -211,6 +211,30 @@ class SaisiesSansMoteur(unittest.TestCase):
                               "RelationshipTypes": [], "PropertyDefinitions": []},
                 "Objects": {"a": app("a", "CRM"), "b": app("b", "crm"), "c": app("c", "Flotte")}, "Relationships": {}}
 
+    def test_etapes_et_taches_ajouter_modifier_retirer(self):
+        proc = lambda i, n, t="": {"Id": i, "TypeKey": "processus", "Name": n, "Source": "urbanisation",  # noqa: E731
+                                   "Properties": [{"Key": "processus.taches", "Value": t}] if t else []}
+        etat = {"Metamodel": {"ObjectTypes": [{"Key": "processus", "LayerKey": "metier", "Roles": []}],
+                              "RelationshipTypes": [{"Key": "composition", "Roles": ["decomposition"]}], "PropertyDefinitions": []},
+                "Objects": {"p": proc("p", "Relève"), "e": proc("e", "Relever", "Lecture\nPhoto\nSignalement")},
+                "Relationships": {"r": {"Id": "r", "TypeKey": "composition", "SourceId": "p", "TargetId": "e"}}}
+
+        class Faux:
+            def send(self, methode, route, corps, _):
+                etat["Objects"][route.rsplit("/", 1)[-1]]["Properties"] = json.loads(corps)["properties"]
+        s = run_all.saisies.Saisies(Faux(), etat, Path("."))
+        lignes = [{"etape": "relever", "ordre": "2", "nom": "Lecture et photo", "action": "modifier"},
+                  {"etape": "Relever", "ordre": "1", "action": "retirer"},
+                  {"etape": "e", "nom": "Clôture", "action": "ajouter"},
+                  {"etape": "Relever", "ordre": "1", "nom": "Préparer", "action": "ajouter"},
+                  {"etape": "Relever", "ordre": "9", "action": "retirer"},
+                  {"etape": "Relève", "nom": "X", "action": "ajouter"}]
+        for n, v in enumerate(lignes, 2):
+            s.etapes_et_taches(n, v, "copie")
+            s.recharger(etat)
+        self.assertEqual(s.taches_de("e"), ["Préparer", "Lecture et photo", "Signalement", "Clôture"])
+        self.assertEqual([e[3] for e in s.ecarts], ["ligne 6 : l'étape a 4 tâches : pas de tâche 9", "ligne 7 : aucune étape « Relève »"])
+
     def test_designation_ambigue_ou_introuvable_refusee_sans_deviner(self):
         s = run_all.saisies.Saisies(None, self.etat(), Path("."))
         self.assertIsNone(s.designer("objets", 3, {"type": "application", "nom": "Crm"}, "x"))
@@ -286,6 +310,12 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
                                               "hydreane-catalogue-donnees-flux.xlsx;;DO-003;;créer;;;J. Martin;2026-12-06;ajouter\n"
                                               "facturation-cible.drawio;Facturation cible;kQ7vR2xN9pLm4sT8wYb1-1;;lier;ONDINE;;J. Martin;2026-12-06;ajouter\n",
                                               encoding="utf-8")
+        (s / "etapes-et-taches.csv").write_text(BOM + "\n".join([
+            "id;etape;ordre;nom;nature;par;le;action",
+            ";Relever sur le terrain;2;Lecture et photo du compteur;;J. Martin;2026-12-05;modifier",
+            ";Relever sur le terrain;1;;;J. Martin;2026-12-06;retirer",
+            ";Relever sur le terrain;;Clôture de la tournée;;J. Martin;2026-12-06;ajouter",
+            ";Inexistante;;Rien;;J. Martin;2026-12-06;ajouter"]) + "\n", encoding="utf-8")
         cls.avant = {f.name: f.read_bytes() for f in s.iterdir()}
         run_all.construire(cls.projet, Path(os.environ["AETOOL_MOTEUR"]))
         cls.publie = cls.projet / "publie"
@@ -378,6 +408,11 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
             self.assertTrue(lignes, table)
             sans = [x[0] for x in lignes if noms.get(x[0], ("", ""))[0] != genre or not noms[x[0]][1]]
             self.assertEqual(sans, [], f"{table} : chaque ligne a son objet, libellé dans nom (027 §5)")
+
+    def test_etapes_et_taches_d_une_etape_d_archi_refusees_par_le_moteur(self):
+        details = [x[3] for x in self.lignes_ecarts if x[5] == "saisies/etapes-et-taches.csv"]
+        self.assertEqual(sum("maîtrisée dans Archi" in d for d in details), 3, details)
+        self.assertTrue(any("aucune étape « Inexistante »" in d for d in details), details)
 
     def test_dessins_certain_applique_nom_proche_a_decider_sauf_decision_saisie(self):
         a_decider = [x for x in self.lignes_ecarts if x[0] == "a-decider-dessin"]

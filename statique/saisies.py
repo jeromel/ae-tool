@@ -27,6 +27,7 @@ ACTIONS = {"ajouter", "modifier", "retirer"}
 FICHIERS = {
     "objets": ["description", "cycle_de_vie", "statut_info", "proprietaire"],
     "relations": ["de", "vers", "statut_info"],
+    "etapes-et-taches": ["etape", "ordre", "nom", "nature"],
     "reclassements": ["nouveau_type"],
     "correspondances": ["fichier", "page", "forme", "mot", "decision", "objet", "aussi_autre"],
     "proprietes-libres": ["cle", "valeur"],
@@ -38,6 +39,8 @@ SENS = {
     "objets": "Objets saisis : créer (source saisie), modifier, retirer (masqué s'il vient d'une autre source).",
     "correspondances": "Décision sur une ligne de source à rapprocher (catalogue : forme = code de la ligne ; dessin : page et "
                        "forme) : lier (objet = id ou nom d'un seul objet), créer, ignorer. Lue par l'import, avant les autres saisies.",
+    "etapes-et-taches": "Tâches d'une étape : etape = id ou nom d'une seule étape ; ajouter (à ordre, sinon à la fin), "
+                        "modifier le libellé (nom), retirer ; une tâche se désigne par id, ou par etape et ordre.",
     "reclassements": "Type fixe corrigé : acteur ou organisation (à la publication), partage de fichiers (route du catalogue), "
                      "autre type (dans le moteur) ; retirer : rendu à la matrice de transcodification.",
     "relations": "Relations saisies : type fixe (027 §4) ; de et vers = id, ou nom d'un seul objet ; retirer par id ou type, de, vers.",
@@ -50,7 +53,7 @@ SANS_DESIGNATION = {"proprietes-metier", "correspondances"}
 # Lues par un import, pas appliquées avec les autres saisies.
 LUES_PAR_IMPORT = {"correspondances"}
 # Colonnes de désignation propres à un fichier (sinon DESIGNATION) : une relation se désigne par id, ou par type, de et vers.
-DESIGNATION_DE = {"relations": ["id", "type"]}
+DESIGNATION_DE = {"relations": ["id", "type"], "etapes-et-taches": ["id"]}
 
 
 def designation(nom):
@@ -145,6 +148,8 @@ class Saisies:
             return ("cle", v.get("cle", ""))
         if nom == "correspondances":
             return ("forme", v.get("fichier", "").casefold(), v.get("page", ""), v.get("forme", ""))
+        if nom == "etapes-et-taches":
+            return ("id", v["id"]) if v.get("id") else ("tache", v.get("etape", "").casefold(), v.get("ordre", ""))
         if nom == "relations":
             return ("id", v["id"]) if v.get("id") else ("rel", v.get("type", ""), v.get("de", "").casefold(), v.get("vers", "").casefold())
         objet = ("id", v["id"]) if v.get("id") else ("nom", v.get("type", ""), (v.get("nom", "")).casefold())
@@ -415,6 +420,51 @@ class Saisies:
         else:
             self.ecart("saisie-type", "erreur", nom, numero, f"type « {voulu} » : pas un reclassement possible", copie, i)
 
+    def taches_de(self, i):
+        return [x.strip() for x in (next((p["Value"] for p in self.proprietes(i) if p["Key"] == "processus.taches"), "") or "").splitlines()
+                if x.strip()]
+
+    def etapes_et_taches(self, numero, v, copie):
+        nom = "etapes-et-taches"
+        if v.get("nature"):
+            self.ecart("saisie-non-portee", "avertissement", nom, numero, "nature : pas encore portée par le moteur, ignorée", copie)
+        if v.get("id"):
+            trouve = next(((i, r) for i, t in self.fixe.items() if t == "etape"
+                           for r in range(1, len(self.taches_de(i)) + 1) if publier.h("tache", i, r) == v["id"]), None)
+            if not trouve:
+                self.ecart("saisie-introuvable", "erreur", nom, numero, f"tâche « {v['id']} » introuvable", copie)
+                return
+            etape, rang = trouve
+        else:
+            valeur = v.get("etape", "")
+            etapes = [i for i, t in self.fixe.items() if t == "etape" and i not in self.masques
+                      and (i == valeur or self.mo.objets[i].get("Name", "").casefold() == valeur.casefold())]
+            if len(etapes) != 1:
+                self.ecart("saisie-ambigue" if etapes else "saisie-introuvable", "erreur", nom, numero,
+                           f"« {valeur} » : {len(etapes)} étapes portent ce nom (donner l'id)" if etapes else f"aucune étape « {valeur} »", copie)
+                return
+            etape = etapes[0]
+            try:
+                rang = int(v["ordre"]) if v.get("ordre") else None
+            except ValueError:
+                self.ecart("saisie-valeur", "erreur", nom, numero, f"ordre « {v['ordre']} » : un entier attendu", copie, etape)
+                return
+        taches = self.taches_de(etape)
+        if v["action"] == "ajouter":
+            if not v.get("nom"):
+                self.ecart("saisie-valeur", "erreur", nom, numero, "nom : le libellé de la tâche manque", copie, etape)
+                return
+            taches.insert(len(taches) if rang is None else max(rang - 1, 0), v["nom"].strip())
+        else:
+            if rang is None or not 1 <= rang <= len(taches):
+                self.ecart("saisie-introuvable", "erreur", nom, numero, f"l'étape a {len(taches)} tâches : pas de tâche {rang}", copie, etape)
+                return
+            if v["action"] == "retirer":
+                del taches[rang - 1]
+            elif v.get("nom"):
+                taches[rang - 1] = v["nom"].strip()
+        self.poser(nom, numero, copie, etape, {"processus.taches": "\n".join(taches)})
+
     def marques(self, numero, v, copie):
         nom = "proprietes-metier"
         cle, visible = v.get("cle", ""), v.get("visible_au_metier", "")
@@ -545,7 +595,7 @@ class Saisies:
 
     def appliquer(self):
         self.inconnus()
-        faire = {"objets": self.objets, "relations": self.relations, "reclassements": self.reclassements, "proprietes-libres": self.proprietes_libres, "autres-noms": self.autres_noms,
+        faire = {"objets": self.objets, "relations": self.relations, "etapes-et-taches": self.etapes_et_taches, "reclassements": self.reclassements, "proprietes-libres": self.proprietes_libres, "autres-noms": self.autres_noms,
                  "maitres-donnees": self.maitres, "proprietes-metier": self.marques}
         for nom in FICHIERS:
             if nom in LUES_PAR_IMPORT:
@@ -554,7 +604,7 @@ class Saisies:
             for numero, v, copie in lignes:
                 faire[nom](numero, v, copie)
                 # L'état relu après chaque fichier suffit, sauf pour les objets : une ligne peut viser l'objet créé juste avant.
-                if nom in ("objets", "relations"):
+                if nom in ("objets", "relations", "etapes-et-taches"):
                     self.recharger(self.m.get("/export/json"))
             self.recharger(self.m.get("/export/json"))
         return self.etat
