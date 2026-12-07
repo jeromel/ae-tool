@@ -283,6 +283,8 @@ public static class MetamodelEndpoints
             def.Required = input.Required;
             def.Displayable = input.Displayable;
             def.ArchiName = Clean(input.ArchiName);
+            // 024 : la marque ne change que si elle est donnée (l'écran du métamodèle ne l'envoie pas).
+            if (input.Infrastructure is not null) def.Infrastructure = input.Infrastructure;
             repo.Log(User(req), "Métamodèle : propriété modifiée", key);
             return Results.Ok(def);
         }));

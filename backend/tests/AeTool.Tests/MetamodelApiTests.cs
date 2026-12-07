@@ -126,6 +126,17 @@ public static class MetamodelApiTests
             Send(server, HttpMethod.Put, "/api/objects/id-itsm", new { properties = Array.Empty<object>() });
             Equal(HttpStatusCode.NoContent, Send(server, HttpMethod.Delete, "/api/metamodel/properties?key=niveau").Status, "suppression sans valeur");
         });
+        Test("024 : la marque « infrastructure » se pose par la route des propriétés, et une modification sans marque la garde", () =>
+        {
+            using var server = Loaded();
+            Send(server, HttpMethod.Post, "/api/metamodel/properties", new { key = "note.salle", label = "Salle" });
+            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Put, "/api/metamodel/properties?key=note.salle", new { key = "note.salle", label = "Salle", dataType = "texte", infrastructure = false }).Status, "classée");
+            bool? Mark() => server.GetJson("/api/metamodel").GetProperty("propertyDefinitions").EnumerateArray()
+                .Single(p => p.GetProperty("key").GetString() == "note.salle").GetProperty("infrastructure") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : null;
+            Equal<bool?>(false, Mark(), "visible au métier");
+            Send(server, HttpMethod.Put, "/api/metamodel/properties?key=note.salle", new { key = "note.salle", label = "Salle (pièce)", dataType = "texte" });
+            Equal<bool?>(false, Mark(), "gardée par une modification qui ne la donne pas");
+        });
         Test("matrice de transcodification : refusée si une règle vise un type inconnu, acceptée sinon ; contrôles et réapplication", () =>
         {
             using var server = Loaded();
