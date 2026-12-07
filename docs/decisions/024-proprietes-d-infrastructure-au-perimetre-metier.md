@@ -36,6 +36,10 @@ le futur serveur MCP).
 3. **Marquées par défaut** dans le métamodèle livré : `vlan.id`, `asset.code`, `asset.subtype`, `product.version`,
    `run.perimeter`, ainsi que `adresse-ip` (023). Une mise à niveau pose la marque sur un référentiel existant, sans
    toucher une marque déjà posée à la main.
+   - **Correction du 07/12/2026** (refonte, lot 1) : `asset.code` sort des défauts. C'est aussi le code du catalogue,
+     porté par les applications et les données. Marqué, il vidait les contrôles du catalogue au « métier ». Le code
+     d'un serveur ne fuit pas pour autant, puisque l'objet d'infrastructure est retiré en entier. Si un modèle client
+     porte un code technique sur une application, l'administrateur pose la marque à la main.
 4. **Les propriétés importées ne sont pas marquées d'office** : on ne devine pas, sur son nom, qu'une propriété est de
    l'infrastructure. En revanche :
    - l'espace Métamodèle signale « N propriétés importées jamais classées » ;
