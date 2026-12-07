@@ -200,5 +200,113 @@ class Publication(unittest.TestCase):
             self.assertEqual(avant[k], apres[k], str(k))
 
 
+BOM = "\ufeff"
+
+
+class SaisiesSansMoteur(unittest.TestCase):
+    def etat(self):
+        app = lambda i, n: {"Id": i, "TypeKey": "application", "Name": n, "Properties": [], "Source": "archi"}  # noqa: E731
+        return {"Metamodel": {"ObjectTypes": [{"Key": "application", "LayerKey": "applicative", "Roles": ["application"]}],
+                              "RelationshipTypes": [], "PropertyDefinitions": []},
+                "Objects": {"a": app("a", "CRM"), "b": app("b", "crm"), "c": app("c", "Flotte")}, "Relationships": {}}
+
+    def test_designation_ambigue_ou_introuvable_refusee_sans_deviner(self):
+        s = run_all.saisies.Saisies(None, self.etat(), Path("."))
+        self.assertIsNone(s.designer("objets", 3, {"type": "application", "nom": "Crm"}, "x"))
+        self.assertIsNone(s.designer("objets", 4, {"type": "application", "nom": "Absente"}, "y"))
+        self.assertEqual(s.designer("objets", 5, {"type": "application", "nom": "FLOTTE"}, "z"), "c")
+        self.assertEqual([(e[0], e[3]) for e in s.ecarts], [
+            ("saisie-ambigue", "ligne 3 : application « Crm » : 2 objets portent ce nom"),
+            ("saisie-introuvable", "ligne 4 : aucun application ne s'appelle « Absente »")])
+
+    def test_colonne_inconnue_refuse_le_fichier_et_la_nomme(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "saisies").mkdir()
+            (Path(d) / "saisies" / "objets.csv").write_text(BOM + "type;nom;couleur;par;le;action\napplication;X;bleu;A;2026-12-01;ajouter\n", encoding="utf-8")
+            s = run_all.saisies.Saisies(None, self.etat(), Path(d))
+            self.assertEqual(s.lire("objets"), [])
+            self.assertIn("« couleur »", s.ecarts[0][3])
+            self.assertEqual(s.ecarts[0][0], "saisie-colonne-inconnue")
+
+    def test_ordre_par_date_puis_fichier_et_lignes_contraires(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "saisies").mkdir()
+            (Path(d) / "saisies" / "proprietes-libres.csv").write_text(BOM + "\n".join([
+                "id;cle;valeur;par;le;action",
+                "a;note;tard;A;2026-12-05;modifier",
+                "a;note;tot;A;2026-12-01;ajouter",
+                "c;note;un;A;2026-12-03;modifier",
+                "c;note;deux;B;2026-12-03;modifier",
+                "c;autre;ok;B;2026-12-03;modifier"]) + "\n", encoding="utf-8")
+            s = run_all.saisies.Saisies(None, self.etat(), Path(d))
+            lignes = s.contraires("proprietes-libres", s.lire("proprietes-libres"))
+            self.assertEqual([n for n, _, _ in lignes], [3, 6, 2], "par date, puis ordre du fichier ; les contraires retirées")
+            self.assertEqual(sorted(e[3][:7] for e in s.ecarts if e[0] == "saisie-contraire"), ["ligne 4", "ligne 5"])
+
+
+@unittest.skipUnless(os.environ.get("AETOOL_MOTEUR"), "AETOOL_MOTEUR non défini : tests avec le moteur ignorés")
+class SaisiesAvecLeMoteur(unittest.TestCase):
+    """027 §8 sur Hydréane : création, masque, refus du moteur, marque visible au métier, autre nom, maître, rien réécrit."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.projet = Path(tempfile.mkdtemp(prefix="projet-"))
+        (cls.projet / "sources" / "archi").mkdir(parents=True)
+        shutil.copy(EXEMPLES / "hydreane-referentiel.xml", cls.projet / "sources" / "archi")
+        s = cls.projet / "saisies"
+        s.mkdir()
+        (s / "objets.csv").write_text(BOM + "\n".join([
+            "type;nom;description;cycle_de_vie;statut_info;proprietaire;par;le;action",
+            "application;Portail travaux;Suivi des chantiers;en projet;à confirmer;DSI;J. Martin;2026-12-01;ajouter",
+            "application;Flotte;;;;;J. Martin;2026-12-03;retirer",
+            "application;CRM Usagers;;;constaté;;J. Martin;2026-12-02;modifier"]) + "\n", encoding="utf-8")
+        (s / "proprietes-libres.csv").write_text(BOM + "type;nom;cle;valeur;par;le;action\napplication;Portail travaux;note.salle;B204;J. Martin;2026-12-05;ajouter\n", encoding="utf-8")
+        (s / "autres-noms.csv").write_text("type,nom,autre_nom,par,le,action\napplication,CRM Usagers,Relation usagers,J. Martin,2026-12-05,ajouter\n", encoding="utf-8")
+        (s / "maitres-donnees.csv").write_text(BOM + "type;nom;application;role;par;le;action\ndonnee;Abonné;CRM Usagers;;J. Martin;2026-12-05;ajouter\n", encoding="utf-8")
+        (s / "proprietes-metier.csv").write_text(BOM + "cle;visible_au_metier;par;le;action\nnote.salle;oui;J. Martin;2026-12-06;modifier\n", encoding="utf-8")
+        cls.avant = {f.name: f.read_bytes() for f in s.iterdir()}
+        run_all.construire(cls.projet, Path(os.environ["AETOOL_MOTEUR"]))
+        cls.publie = cls.projet / "publie"
+        cls.lignes_ecarts = lire(cls.publie / "tout" / "calcule" / "ecarts.csv")[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.projet)
+
+    def objets(self, perimetre="tout"):
+        e, r = lire(self.publie / perimetre / "tables" / "objets.csv")
+        return {x[e.index("nom")]: dict(zip(e, x)) for x in r}
+
+    def test_creation_masque_et_refus_du_moteur(self):
+        o = self.objets()
+        self.assertEqual((o["Portail travaux"]["source"], o["Portail travaux"]["cycle_de_vie"], o["Portail travaux"]["statut_info"]),
+                         ("saisie", "en projet", "à confirmer"))
+        self.assertNotIn("Flotte", o, "objet d'Archi retiré par saisie : masqué")
+        regles = [(x[0], x[5]) for x in self.lignes_ecarts]
+        self.assertIn(("saisie-masque", "saisies/objets.csv"), regles)
+        self.assertIn(("saisie-refusee-par-le-moteur", "saisies/objets.csv"), regles, "info.status d'un objet d'Archi : maîtrisé")
+        self.assertIn(("saisie-virgule", "saisies/autres-noms.csv"), regles)
+        self.assertIn(("saisie-sans-bom", "saisies/autres-noms.csv"), regles)
+
+    def test_autre_nom_maitre_et_marque_visible_au_metier(self):
+        o = self.objets()
+        noms = lire(self.publie / "tout" / "tables" / "autres-noms.csv")[1]
+        self.assertIn([o["CRM Usagers"]["id"], "Relation usagers"], noms)
+        tient = {x[0]: x[1] for x in lire(self.publie / "tout" / "tables" / "relations-tient.csv")[1]}
+        rel = [x for x in lire(self.publie / "tout" / "tables" / "relations.csv")[1]
+               if x[1] == "tient" and x[2] == o["CRM Usagers"]["id"] and x[3] == o["Abonné"]["id"]]
+        self.assertIn("maître", [tient.get(x[0]) for x in rel])
+        metier = lire(self.publie / "metier" / "tables" / "proprietes-libres.csv")[1]
+        self.assertIn([o["Portail travaux"]["id"], "note.salle", "B204"], metier)
+
+    def test_saisies_jamais_reecrites_ni_publiees(self):
+        apres = {f.name: f.read_bytes() for f in (self.projet / "saisies").iterdir()}
+        self.assertEqual(self.avant, apres)
+        for p in self.publie.rglob("*.csv"):
+            if p.parent.name == "tables":
+                self.assertNotIn("J. Martin", p.read_text(encoding="utf-8"), f"{p} : une saisie publiée telle quelle")
+        self.assertTrue((self.publie / "tout" / "contrats" / "saisies" / "objets.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

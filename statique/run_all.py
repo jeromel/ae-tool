@@ -10,6 +10,7 @@ Usage : python3 run_all.py --projet <dossier> --moteur <AeTool.Api.dll>
 Dossier du projet :
   sources/archi/*.xml              modèles Archi (format d'échange Open Exchange)
   sources/urbanisation/*.xlsx      classeurs d'urbanisation
+  saisies/*.csv                    saisies tenues à la main (027 §8), jamais réécrites
   calcule/                         produit ici : tables internes (pas le produit publié), contrats, fraîcheur
   publie/tout/, publie/metier/      produit ici : tables du métamodèle fixe et leurs contrats (décision 027)
 Sans dépendance : la bibliothèque standard de Python seule.
@@ -34,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publier  # noqa: E402
+import saisies  # noqa: E402
 
 # Étapes d'import, dans l'ordre : (étape, dossier sous sources/, motif, route, type de contenu).
 STEPS = [
@@ -206,7 +208,15 @@ def construire(projet: Path, dll: Path) -> Path:
                 fraicheur.append([etape, nom,
                                   datetime.datetime.fromtimestamp(stat.st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
                                   hashlib.sha256(f.read_bytes()).hexdigest(), stat.st_size])
-            etat = m.get("/export/json")
+            # Saisies (027 §8) : après les sources, avant la lecture de l'état ; elles ne sont jamais réécrites.
+            s = saisies.Saisies(m, m.get("/export/json"), projet)
+            etat = s.appliquer()
+            for f in sorted((projet / "saisies").glob("*.csv")) if (projet / "saisies").is_dir() else []:
+                print(f"  saisie : {f.name}", flush=True)
+                stat = f.stat()
+                fraicheur.append(["saisie", str(f.relative_to(projet)).replace(os.sep, "/"),
+                                  datetime.datetime.fromtimestamp(stat.st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
+                                  hashlib.sha256(f.read_bytes()).hexdigest(), stat.st_size])
         n_obj, n_rel = tables(etat, neuf)
         ecrire_table(neuf, "fraicheur", [
             ("etape", "étape d'import"), ("fichier", "chemin sous le projet"), ("date_source", "date du fichier, ISO, UTC"),
@@ -217,12 +227,12 @@ def construire(projet: Path, dll: Path) -> Path:
             ("code", "code de l'anomalie"), ("message", "en clair"), ("ref", "élément de la source concerné"),
         ], anomalies, ["fichier", "code", "ref", "message"], "Anomalies non bloquantes des imports ; une erreur arrête la construction.")
         # Tables publiées (027) : date de chaque source = la plus récente de ses fichiers.
-        etiquette = {"archi": "archi", "urbanisation": "urba"}
+        etiquette = {"archi": "archi", "urbanisation": "urba", "saisie": "saisie"}
         dates = {}
         for etape, _, date, _, _ in fraicheur:
             dates[etiquette[etape]] = max(dates.get(etiquette[etape], ""), date)
         try:
-            publier.publier(etat, dates, neuf_publie)
+            publier.publier(etat, dates, neuf_publie, s.masques, s.ecarts, saisies.contrats())
         except KeyError as e:
             raise Arret(f"publication : {e.args[0]}")
         # Les dossiers précédents ne sont remplacés qu'une fois tout réussi.

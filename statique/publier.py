@@ -288,7 +288,7 @@ def relation_fixe(moteur: str, de: str, vers: str) -> str:
 
 
 # ------------------------------------------------------------------ construction des lignes
-def lignes(etat: dict, dates: dict) -> dict:
+def lignes(etat: dict, dates: dict, masques=frozenset()) -> dict:
     """Toutes les tables « tout », en mémoire : {table: (colonnes, lignes, clé, marquée par ligne)}."""
     mo = Modele(etat)
     fixe = {i: classer(mo, o) for i, o in mo.objets.items()}
@@ -372,6 +372,8 @@ def lignes(etat: dict, dates: dict) -> dict:
     out = {}
     objets, par_table, alias, libres = [], defaultdict(list), [], []
     for i, o in mo.objets.items():
+        if i in masques:
+            continue  # retiré par une saisie, venu d'une autre source (027 §8.4) : masqué, signalé dans les écarts
         if i in alias_de:
             alias.append(([canon(i), o["Name"]], infra[canon(i)]))
             continue
@@ -397,7 +399,7 @@ def lignes(etat: dict, dates: dict) -> dict:
         if i in flux:
             continue
         de, vers = canon(r["SourceId"]), canon(r["TargetId"])
-        if de not in fixe or vers not in fixe:
+        if de not in fixe or vers not in fixe or de in masques or vers in masques:
             continue
         if de == vers and r["TypeKey"] == "realisation" and r["SourceId"] in alias_de:
             continue  # objet de données fusionné dans son objet métier : la relation est devenue l'autre nom
@@ -449,25 +451,35 @@ SENS = {"objets": "Tout objet, colonnes communes (027 §3).", "relations": "Tout
 
 
 def ecrire(dossier: Path, nom: str, colonnes, rangees, cle, perimetre: str, origine: str | None = None):
+    ecrire_dans(dossier / "tables", dossier / "contrats", nom, colonnes, rangees, cle, perimetre, origine)
+
+
+def ecrire_dans(tables: Path, contrats: Path, nom: str, colonnes, rangees, cle, perimetre: str, origine: str | None = None):
     noms = [c[0] for c in colonnes]
     rangees = sorted(rangees, key=lambda l: [str(l[noms.index(k)] if l[noms.index(k)] is not None else "") for k in cle])
     tampon = io.StringIO()
     w = csv.writer(tampon, delimiter=";", lineterminator="\n")
     w.writerow(noms)
     w.writerows([["" if v is None else v for v in l] for l in rangees])
-    (dossier / "tables" / f"{nom}.csv").write_text("﻿" + tampon.getvalue(), encoding="utf-8", newline="")
+    (tables / f"{nom}.csv").write_text("﻿" + tampon.getvalue(), encoding="utf-8", newline="")
     contrat = {"table": nom, "perimetre": perimetre, "version": VERSION_CONTRAT, "sens": SENS.get(nom, ""),
                "format": {"separateur": ";", "encodage": "UTF-8 avec BOM", "fin_de_ligne": "LF", "dates": "ISO 8601",
                           "booleens": "oui, non", "vide": "inconnu", "tri": cle},
                "cle": cle, "colonnes": [{"nom": c, "sens": s} for c, s in colonnes]}
     if origine:
         contrat["a_venir"] = f"source au {origine} : table vide jusque-là"
-    (dossier / "contrats" / f"{nom}.json").write_text(json.dumps(contrat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (contrats / f"{nom}.json").write_text(json.dumps(contrat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def publier(etat: dict, dates: dict, sortie: Path):
+ECARTS = [("regle", "code de la règle"), ("gravite", "erreur, avertissement, information"), ("objet", "objets.id, ou vide"),
+          ("detail", "en clair, avec la ligne du fichier de saisie"), ("ligne_a_copier", "la ligne telle que saisie"),
+          ("fichier_saisie", "chemin du fichier de saisie")]
+QUALITE = [("regle", "code de la règle"), ("gravite", ""), ("nombre", "entier")]
+
+
+def publier(etat: dict, dates: dict, sortie: Path, masques=frozenset(), ecarts=(), contrats_saisies=None):
     """Écrit publie/tout et publie/metier dans `sortie` (qui doit être vide)."""
-    tables = lignes(etat, dates)
+    tables = lignes(etat, dates, masques)
     visibles = {d["Key"]: d.get("Infrastructure") for d in etat["Metamodel"]["PropertyDefinitions"]}
     absents = {v[0] for v, m in tables["objets"][1] if m}
     absents_rel = {v[0] for v, m in tables["relations"][1] if m or v[2] in absents or v[3] in absents}
@@ -503,3 +515,22 @@ def publier(etat: dict, dates: dict, sortie: Path):
                 cols2 = cols2 + [("acces_distance", "par l'accès privé, non accessible à distance ; vide si exposé sur internet (025)")]
                 gardees = [v + [None] for v in gardees]
             ecrire(d, nom, cols2, gardees, cle, perimetre, origine)
+    # Tables calculées (027 §5) : écarts et qualité. Au « métier », seuls les écarts d'un objet qu'il contient.
+    from collections import Counter
+    for perimetre in ("tout", "metier"):
+        d = sortie / perimetre
+        (d / "calcule").mkdir()
+        (d / "contrats" / "calcule").mkdir()
+        if perimetre == "metier":
+            gardes = {v[0] for v, m in tables["objets"][1] if not m and v[0] not in absents}
+            liste = [list(e) for e in ecarts if e[2] and e[2] in gardes]
+        else:
+            liste = [list(e) for e in ecarts]
+        compte = Counter((e[0], e[1]) for e in liste)
+        for nom, cols, rangees, cle in (("ecarts", ECARTS, liste, ["fichier_saisie", "regle", "detail"]),
+                                        ("qualite", QUALITE, [[r, g, n] for (r, g), n in compte.items()], ["regle", "gravite"])):
+            ecrire_dans(d / "calcule", d / "contrats" / "calcule", nom, cols, rangees, cle, perimetre)
+    if contrats_saisies:
+        (sortie / "tout" / "contrats" / "saisies").mkdir()
+        for nom, c in contrats_saisies.items():
+            (sortie / "tout" / "contrats" / "saisies" / f"{nom}.json").write_text(json.dumps(c, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
