@@ -11,6 +11,7 @@ Dossier du projet :
   sources/archi/*.xml              modèles Archi (format d'échange Open Exchange)
   sources/urbanisation/*.xlsx      classeurs d'urbanisation
   calcule/                         produit ici : tables internes (pas le produit publié), contrats, fraîcheur
+  publie/tout/, publie/metier/      produit ici : tables du métamodèle fixe et leurs contrats (décision 027)
 Sans dépendance : la bibliothèque standard de Python seule.
 """
 import argparse
@@ -30,6 +31,9 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import publier  # noqa: E402
 
 # Étapes d'import, dans l'ordre : (étape, dossier sous sources/, motif, route, type de contenu).
 STEPS = [
@@ -180,6 +184,7 @@ def construire(projet: Path, dll: Path) -> Path:
 
     sortie = projet / "calcule"
     neuf = Path(tempfile.mkdtemp(prefix="calcule-", dir=projet))
+    neuf_publie = Path(tempfile.mkdtemp(prefix="publie-", dir=projet))
     try:
         (neuf / "tables").mkdir()
         (neuf / "contrats").mkdir()
@@ -211,15 +216,26 @@ def construire(projet: Path, dll: Path) -> Path:
             ("etape", "étape d'import"), ("fichier", "chemin sous le projet"), ("gravite", "avertissement ou information"),
             ("code", "code de l'anomalie"), ("message", "en clair"), ("ref", "élément de la source concerné"),
         ], anomalies, ["fichier", "code", "ref", "message"], "Anomalies non bloquantes des imports ; une erreur arrête la construction.")
-        # Le dossier précédent n'est remplacé qu'une fois tout réussi.
-        if sortie.exists():
-            shutil.rmtree(sortie)
-        neuf.rename(sortie)
+        # Tables publiées (027) : date de chaque source = la plus récente de ses fichiers.
+        etiquette = {"archi": "archi", "urbanisation": "urba"}
+        dates = {}
+        for etape, _, date, _, _ in fraicheur:
+            dates[etiquette[etape]] = max(dates.get(etiquette[etape], ""), date)
+        try:
+            publier.publier(etat, dates, neuf_publie)
+        except KeyError as e:
+            raise Arret(f"publication : {e.args[0]}")
+        # Les dossiers précédents ne sont remplacés qu'une fois tout réussi.
+        for ancien, nouveau in ((sortie, neuf), (projet / "publie", neuf_publie)):
+            if ancien.exists():
+                shutil.rmtree(ancien)
+            nouveau.rename(ancien)
         print(f"  tables : {n_obj} objets, {n_rel} relations -> {sortie}")
         return sortie
     finally:
-        if neuf.exists():
-            shutil.rmtree(neuf)
+        for reste in (neuf, neuf_publie):
+            if reste.exists():
+                shutil.rmtree(reste)
 
 
 def main(argv=None) -> int:
