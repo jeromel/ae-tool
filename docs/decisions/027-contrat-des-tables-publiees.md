@@ -258,7 +258,7 @@ correspondances des dessins, reclassements, étapes et tâches, marque « visibl
      modification d'une étape d'Archi ou de ses tâches s'applique donc, elle aussi.
    - **Seule exception :** une propriété tenue par une source déclarée « fait foi » (catalogue, CMDB ; 005, 017 §1).
      La saisie y est refusée et signalée, puisque la source la réécrirait au passage suivant.
-5. **Le script ne réécrit jamais un fichier de saisie.** Il lit, publie et signale. Ce que les personnes ont écrit
+5. **Le script ne réécrit jamais un fichier de saisie.** (028 : l'outil peut y **ajouter** des lignes, jamais en modifier une.) Il lit, publie et signale. Ce que les personnes ont écrit
    reste tel qu'elles l'ont écrit.
 6. **Contrat.** Il y a un contrat par fichier de saisie, dans `contrats/saisies/`, de même forme que ceux des tables
    publiées. Une colonne inconnue refuse le fichier entier, avec un message qui la nomme.
