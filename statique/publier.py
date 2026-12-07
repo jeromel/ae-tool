@@ -90,7 +90,7 @@ COLONNES = {
                  ("code", "", "p:asset.code"), ("perimetre_run", "", "p:run.perimeter")],
     "socles": [("categorie", "", None), ("editeur", "", "p:vendor.name"), ("produit", "", None), ("version", "", "p:product.version"),
                ("fin_support", "date", None), ("fin_support_source", "", None)],
-    "partages-fichiers": [("serveur", "id du serveur", None)],
+    "partages-fichiers": [("serveur", "id du serveur", None), ("site", "nom du site", "@site")],
     "profils-poste": [("population", "", None), ("nombre_postes", "entier", None)],
     "zones-reseau": [("vlan", "", "p:vlan.id")],
     "equipements": [("nature", "", None), ("domaine", "IT, OT", "@domaine"), ("site", "nom du site", "@site"), ("code", "", "p:asset.code"), ("sous_type", "", "p:asset.subtype")],
@@ -279,7 +279,7 @@ def relation_fixe(moteur: str, de: str, vers: str) -> str:
     # 027 §4, tranché à la recette du lot 0 (07/12).
     if (de, vers) == ("projet", "capacite"):
         return "sert"
-    if moteur in ("affectation", "agregation") and de == "site" and vers in ("serveur", "equipement"):
+    if moteur in ("affectation", "agregation") and de == "site" and vers in ("serveur", "equipement", "partage-fichiers"):
         return "*site"  # pas de relation : la colonne site du serveur ou de l'équipement
     # Hydréane relie la zone réseau par une association : acceptée avec l'agrégation et la composition.
     if moteur in ("agregation", "composition", "association") and de in ("serveur", "equipement") and vers == "zone-reseau":

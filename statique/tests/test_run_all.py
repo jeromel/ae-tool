@@ -182,7 +182,9 @@ class Publication(unittest.TestCase):
                         ("repose-sur", "application", "socle"), ("porte", "flux", "donnee"), ("heberge", "serveur", "application")]:
             self.assertGreater(par[attendu], 0, attendu)
         liens = {(d, v) for (t, d, v) in par if t == "lien"}
-        self.assertFalse([k for k in par if k[1] == "site" and k[2] in ("serveur", "equipement")], "site : plus de relation")
+        self.assertFalse([k for k in par if k[1] == "site" and k[2] in ("serveur", "equipement", "partage-fichiers")], "site : plus de relation")
+        entete, rangees = tout["partages-fichiers"]
+        self.assertTrue(any(r[entete.index("site")] for r in rangees), "partages-fichiers.site rempli")
         self.assertIn(("capacite", "chaine-valeur"), liens)
         entete, rangees = tout["serveurs"]
         self.assertGreater(sum(1 for r in rangees if r[entete.index("site")]), 10, "serveurs.site rempli")
