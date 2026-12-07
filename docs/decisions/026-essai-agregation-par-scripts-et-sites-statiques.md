@@ -1,6 +1,8 @@
 # 026 — Refonte : un référentiel agrégé par scripts, publié en tables et en deux sites statiques
 
 **État : Acceptée** (option A, ratifiée par le PO le 05/12/2026, avec le métamodèle fixe et sa compatibilité BPMN simple ; proposée le 04/12/2026, révisée le 05/12/2026). La demande du PO, relayée par Haussman, n'est plus un essai
+
+**Amendée par la [029](029-recentrage-application-et-points-de-vue.md) (07/12/2026)** : la refonte complète s'arrête. L'application reste le lieu de saisie, et les points de vue sont livrés depuis elle.
 mais une **refonte de toute l'application**, sur la branche `refonte/statique`
 (`note-branche-agregation-statique-haussman.md`). `main` reste intacte et utilisable. EV-20, EV-21 et EV-22 se font
 dans le nouveau format. Le choix entre A et B est au PO.

@@ -1,6 +1,8 @@
 # 027 — Contrat des tables publiées et correspondance des types du moteur
 
 **État : Proposée** (05/12/2026, lot 0 de la refonte, décision 026). Elle complète le métamodèle fixe
+
+**Restreinte par la [029](029-recentrage-application-et-points-de-vue.md) (07/12/2026)** : les §2 à §4 (correspondances) deviennent le vocabulaire des points de vue, et les §5 à §7 le format des tableaux exportés. Le §8 (fichiers de saisie) s'abandonne.
 (`note-metamodele-fixe-haussman.md`, validé par le PO le 05/12/2026) et la relecture
 `review-metamodele-fixe-colbert.md`.
 

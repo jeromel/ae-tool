@@ -1,6 +1,8 @@
 # 028 — Construire en un geste : tout construire, corriger dans le site « tout », une veille relance la chaîne
 
 **État : Acceptée** (ratifiée par le PO le 07/12/2026, version révisée, précision S4 comprise). Elle suit la demande du PO et sa révision du même jour
+
+**Abandonnée par la [029](029-recentrage-application-et-points-de-vue.md) (07/12/2026)**, avant toute ligne de code : la saisie reste dans l'application.
 (`shared/features/feature-construction-en-un-geste.md`, section « Révision du PO »). Elle complète la 026 (chaîne
 `run_all.py`) et la 027 §8 (fichiers de saisie). Elle se fait après le lot 6 de la refonte, avant les pages (lot 2).
 
