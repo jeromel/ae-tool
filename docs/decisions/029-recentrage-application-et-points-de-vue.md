@@ -79,20 +79,23 @@ La branche n'est pas supprimée. Elle reste lisible, mais on n'y développe plus
     l'application les traduit à la lecture. Si l'on passe un jour au métamodèle fixe, les définitions restent justes.
 - On le reverra quand un second référentiel, ou un client, arrivera avec ses propres types.
 
-### 5. Les connecteurs : dans l'application, lancés par l'exécutable
+### 5. Les connecteurs : dans l'application, un bouton « Tout importer »
 
 - **Ils vivent déjà dans l'application** (`AeTool.Connectors`) : Archi, draw.io, catalogue (xlsx), import
   d'urbanisation, CMDB par REST. Chacun a son rapport d'import et ses cas « à décider ». On ne les réécrit pas en
   scripts.
-- **Un geste sous Windows** : `importer.cmd`, posé à côté de l'exécutable portable (022).
-  - Il lance `ae-tool.exe importer`, qui lit `sources.json` dans le dossier de données. Ce fichier liste chaque
-    source (nature, chemin du fichier ou adresse de la CMDB), dans l'ordre.
-  - L'outil importe tout, puis ouvre l'application sur la page des imports, avec les cas « à décider ».
-  - Sans argument, l'exécutable reste l'application, comme aujourd'hui.
-- **Pas de Python** sur le poste du PO. Le PO n'a rien à installer, et l'exécutable porte déjà la sécurité de la
-  022 (paquets signés, clés DPAPI).
-- **Les dessins (Archi, draw.io) restent des sources légitimes**, lues par connecteur. C'est la lecture de Haussman,
-  à confirmer par le PO.
+- **Tout passe par l'application** (correction du PO) : pas de `.cmd`, pas de ligne de commande.
+  - **La liste des sources se configure dans l'application**, sur l'écran Sources existant (005), qui reçoit aussi les
+    sources par fichier : nature, chemin du fichier, ordre, et « inclus dans Tout importer » oui ou non.
+  - **Un bouton « Tout importer »** sur la page des imports lance les sources dans l'ordre. Il produit un seul compte
+    rendu, une section par source. Il s'arrête à la première erreur bloquante, en disant laquelle, et garde ce qui a
+    été importé avant. Il ouvre ensuite les cas « à décider ».
+  - **Le chemin est lu par l'exécutable.** Sur le poste du PO (exécutable portable, 022), c'est un chemin local ou un
+    partage réseau. Si l'application est un jour sur un serveur, le chemin est celui du serveur, et l'écran le dit.
+  - L'import fichier par fichier reste possible, comme aujourd'hui.
+- **Pas de Python** sur le poste du PO, rien à installer.
+- **Les dessins (Archi, draw.io) restent des sources** : l'application ne devient pas un éditeur de schémas
+  (réponse du PO).
 
 ### 6. Point de vue, périmètre, vue (ISO 42010) : le PO compose les siens
 
@@ -101,13 +104,17 @@ Les mots fixés par Haussman (`note-points-de-vue-haussman.md`, section 42010) :
 | Mot | Ce que c'est | Où il vit |
 |---|---|---|
 | **Point de vue** | Pour qui, quelles questions, quels **types fixes** (027 §2), quelles propriétés, quelles pages. L'infrastructure est exclue par défaut (024) | Avec le métamodèle, exporté avec lui : il ne cite aucun objet |
-| **Périmètre** | Quels **objets** : tout, « ce qui concerne » une organisation, ou une liste choisie, plus des ajouts et des retraits à la main | Avec le référentiel, sauvegardé avec lui : il cite des identifiants |
+| **Périmètre** | Quels **objets** : tout, « ce dont O est responsable », ou une liste choisie, plus des ajouts et des retraits à la main | Avec le référentiel, sauvegardé avec lui : il cite des identifiants |
 | **Vue** | Un point de vue appliqué à un périmètre, avec un nom. C'est elle qu'on prévisualise et qu'on exporte | Avec le référentiel |
 
-1. **Les cinq points de vue livrés** (métier, sécurité, exploitation, portefeuille, projet) sont fournis tout faits,
-   et modifiables comme les autres.
+1. **Les cinq points de vue de base** (métier, sécurité, exploitation, portefeuille, projet) sont fournis tout faits.
+   - Le PO peut les **copier** pour les ajuster, ou créer un point de vue de zéro.
+   - Une copie est indépendante : une mise à niveau de l'outil peut mettre à jour un point de vue de base, jamais sa
+     copie.
+   - Le DCF n'est pas un point de vue. C'est le point de vue Métier appliqué au périmètre d'une organisation.
 2. **L'écran de définition** (Administration, « Points de vue et vues ») :
-   - un point de vue se compose en cochant des types fixes, des propriétés et des pages ;
+   - un point de vue se compose en cochant des types fixes, des propriétés et des pages. Un bouton **« Copier »** en
+     crée un nouveau à partir de celui qu'on regarde ;
    - une vue se compose en choisissant un point de vue et un périmètre, puis en ajoutant ou retirant des objets par la
      recherche existante.
 
@@ -116,13 +123,14 @@ Les mots fixés par Haussman (`note-points-de-vue-haussman.md`, section 42010) :
 3. **La projection d'une vue** généralise celle de la 012. On garde un objet s'il est d'un type du point de vue **et**
    dans le périmètre. On garde une relation si ses deux extrémités sont gardées. On retire les propriétés hors du point
    de vue. Les étapes et les tâches d'un processus gardé sont gardées avec lui.
-4. **Le périmètre « ce qui concerne une organisation O »**, avec ses sous-organisations :
-   - **Départ** : les **processus** dont une étape fait intervenir un acteur de O, ou dont O est responsable.
-   - **Un pas, depuis ce départ** :
-     - les **applications** dont O est responsable métier, ou qui outillent une étape de ces processus ;
-     - les **données** lues ou produites par ces étapes, ou dont une de ces applications est maître ;
-     - les **chaînes** qui enchaînent ces processus ;
-     - O, ses sous-organisations et leurs acteurs.
+4. **Le périmètre « ce dont O est responsable »**, pour une organisation O et ses sous-organisations (correction du
+   PO : la règle large « ce qui concerne » n'est pas faite) :
+   - les **processus** dont O ou une sous-organisation est responsable ;
+   - les **applications** dont O ou une sous-organisation est responsable métier ;
+   - les **données** dont une de ces applications est maître (EV-23) ;
+   - O et ses sous-organisations.
+
+   Les étapes et les tâches des processus retenus viennent avec eux (point 3).
    - **« Responsable » se lit sur un lien, ou sur un texte résolu sans ambiguïté.** Dans Hydréane,
      `responsable_metier` d'une application est un texte (« DAF »), pas un lien vers une organisation.
      - Un texte compte s'il désigne **une seule** organisation, par son nom ou un de ses autres noms, à la casse et
@@ -134,25 +142,26 @@ Les mots fixés par Haussman (`note-points-de-vue-haussman.md`, section 42010) :
        (« DAF » et « Finances et achats »). Une fois l'autre nom posé, le texte est résolu, et la vue le retient au
        calcul suivant.
      - Même traitement pour un responsable de processus écrit en texte.
-   - **Pas de cascade.** On ne repart pas d'une application retenue pour chercher d'autres processus.
+   - **Pas de cascade.** On ne repart pas d'une application retenue pour chercher d'autres processus ou d'autres
+     applications.
    - **La règle se calcule à la lecture.** La vue suit le référentiel sans être redéfinie. Les ajouts et retraits à la
      main sont gardés par identifiant. Un objet ajouté puis supprimé du référentiel est signalé sur l'écran de la vue.
-   - **En tête de la vue**, un bandeau la décrit : « Comprend ce qui concerne le DCF : 6 processus, 9 applications,
-     14 données, 2 chaînes ; 1 ajout et 2 retraits à la main ». Chaque nombre ouvre sa liste, avec le critère qui a
+   - **En tête de la vue**, un bandeau la décrit : « Comprend ce dont Finances et achats est responsable :
+     6 processus, 9 applications, 14 données ; 1 ajout et 2 retraits à la main ». Chaque nombre ouvre sa liste, avec le critère qui a
      retenu chaque objet.
 5. **La fouille de l'export** (§3, sortie B) cherche ce que le **point de vue** retire : l'infrastructure et les
    propriétés marquées. Un objet hors du périmètre n'est pas un secret, seulement hors sujet, et elle ne le cherche
    pas.
 6. **Un point de vue qui inclut l'infrastructure** (sécurité, exploitation) produit un export marqué « diffusion
    restreinte » sur chaque page. La fouille n'y retire que les propriétés que le point de vue exclut.
-7. **Recette** : la vue « Finances et achats » (point de vue Métier × ce qui concerne « Finances et achats » et ses
+7. **Recette** : la vue « Finances et achats » (point de vue Métier × ce dont « Finances et achats » est responsable, avec ses
    sous-organisations, dont « Comptabilité et trésorerie ») sur Hydréane, en aperçu et en export zippé ouvert par
    double-clic. Le jeu d'exemple ne change pas (choix de Haussman). Hydréane n'a pas d'organisation DCF.
    - Elle passe en deux temps :
      - avant l'autre nom « DAF », les applications dont `responsable_metier` vaut « DAF » sont absentes et figurent
        dans la qualité ;
      - après que le PO a posé « DAF » comme autre nom de « Finances et achats » depuis le constat, elles apparaissent.
-   - Le résultat dépend aussi des relations « responsable » et « intervient » présentes dans Hydréane. Le bandeau
+   - Le résultat dépend aussi des liens « responsable » et des rôles de maître présents dans Hydréane. Le bandeau
      montre ce que la règle a trouvé, critère par critère.
 
 ## Coût
@@ -170,30 +179,31 @@ Les pages existent déjà : chaînes, processus en couloirs, données et maître
 | Pièce | Tokens |
 |---|---|
 | **Commun** : modèle et stockage du point de vue, du périmètre et de la vue ; projection d'une vue (types, objets, propriétés), qui généralise `ReadScope` ; menu restreint ; revue des pages Métier (rien d'infrastructure à l'écran) | 14 à 20 k |
-| **Écran de définition** (points de vue et vues, ajouts et retraits) et les cinq points de vue fournis | 10 à 16 k |
-| **Périmètre « ce qui concerne »** : règle, sous-organisations, bandeau avec ses listes et ses critères, objets disparus signalés, tests | 8 à 12 k |
+| **Écran de définition** (points de vue et vues, « Copier », ajouts et retraits) et les cinq points de vue de base | 11 à 17 k |
+| **Périmètre « ce dont O est responsable »** : processus, applications, données maîtrisées, sous-organisations, bandeau avec ses listes et ses critères, objets disparus signalés, tests | 4 à 7 k |
 | **Responsable en texte** : résolution par nom et autres noms, constat « responsable métier sans organisation », proposition d'autre nom depuis le constat | 3 à 5 k |
 | **Sortie A, aperçu réservé au PO** : bascule de session, routes fermées, tests | 3 à 5 k |
 | **Sortie B, export zippé** : instantanés des routes au périmètre de la vue, interface embarquée, fouille en C#, refus sur fuite, marque « diffusion restreinte » | 16 à 24 k |
-| **Recette** : vue DCF sur Hydréane, en aperçu et par double-clic | 2 à 4 k |
-| **Total** | **≈ 56 à 86 k**, soit 7 à 11 points |
+| **Recette** : vue « Finances et achats » sur Hydréane, en aperçu et par double-clic | 2 à 4 k |
+| **Total** | **≈ 53 à 82 k**, soit 7 à 10 points |
 
-- Avec la reprise depuis la branche (8 à 12 k) et les connecteurs en un geste (6 à 10 k), l'ensemble de la 029 coûte
-  **≈ 70 à 108 k**.
+- Avec la reprise depuis la branche (8 à 12 k) et « Tout importer » (6 à 10 k), l'ensemble de la 029 coûte
+  **≈ 67 à 104 k**.
+- La règle réduite fait gagner 4 à 5 k. « Copier » en coûte environ 1 k.
 - Les quatre autres points de vue sont livrés comme définitions. Leur recette page par page (sécurité, exploitation,
   portefeuille, projet) vient ensuite, à raison d'environ 3 à 6 k chacun.
 - **Hors compte** : une diffusion par « voir en tant que » à des lecteurs. Elle demanderait un serveur interne, des
   comptes et une revue de `securite.md`. L'aperçu réservé au PO n'en demande pas.
 
-### Connecteurs en un geste
+### Connecteurs : « Tout importer »
 
 | Pièce | Tokens |
 |---|---|
-| `ae-tool.exe importer`, `sources.json`, `importer.cmd`, ouverture sur les imports, tests | 6 à 10 k |
+| Sources par fichier sur l'écran Sources (chemin, ordre, inclusion), bouton « Tout importer », compte rendu unique, arrêt sur erreur bloquante, tests | 6 à 10 k |
 
 ## Conséquences
 
-- Ce qui reste a un seul lieu de saisie, un seul langage (C# et Angular) et un seul exécutable. La maintenance
+- Ce qui reste a un seul lieu de saisie, un seul langage (C# et Angular) et un seul exécutable, sans script autour. La maintenance
   redevient celle d'avant la refonte.
 - Les lots 0, 1 et 6 ne sont pas perdus : la marque 024, la projection, la fouille, les identifiants stables et la
   lecture `file://` reviennent sur `main`. Les correspondances de la 027 deviennent le vocabulaire des points de vue.
