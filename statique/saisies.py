@@ -26,6 +26,7 @@ ACTIONS = {"ajouter", "modifier", "retirer"}
 # Fichier → colonnes propres (en plus de la désignation et des colonnes communes), dans l'ordre d'application.
 FICHIERS = {
     "objets": ["description", "cycle_de_vie", "statut_info", "proprietaire"],
+    "relations": ["de", "vers", "statut_info"],
     "proprietes-libres": ["cle", "valeur"],
     "autres-noms": ["autre_nom"],
     "maitres-donnees": ["application", "role"],
@@ -33,12 +34,19 @@ FICHIERS = {
 }
 SENS = {
     "objets": "Objets saisis : créer (source saisie), modifier, retirer (masqué s'il vient d'une autre source).",
+    "relations": "Relations saisies : type fixe (027 §4) ; de et vers = id, ou nom d'un seul objet ; retirer par id ou type, de, vers.",
     "proprietes-libres": "Propriétés libres d'un objet : poser ou retirer une valeur.",
     "autres-noms": "Autres noms d'un objet (EV-05 R4).",
     "maitres-donnees": "Application maître d'une donnée (EV-23) : désigne la donnée ; application = id ou nom.",
     "proprietes-metier": "Marque 024 d'une propriété : visible_au_metier = oui (classée non infrastructure) ou non (marquée).",
 }
 SANS_DESIGNATION = {"proprietes-metier"}
+# Colonnes de désignation propres à un fichier (sinon DESIGNATION) : une relation se désigne par id, ou par type, de et vers.
+DESIGNATION_DE = {"relations": ["id", "type"]}
+
+
+def designation(nom):
+    return [] if nom in SANS_DESIGNATION else DESIGNATION_DE.get(nom, DESIGNATION)
 
 # Type fixe → type du moteur, pour créer (027 §2 lu à l'envers) ; un type absent ne se crée pas par saisie.
 VERS_MOTEUR = {
@@ -56,7 +64,7 @@ def contrats():
     """Contrat de chaque fichier de saisie (contrats/saisies/), de même forme que ceux des tables publiées."""
     out = {}
     for nom, propres in FICHIERS.items():
-        cols = ([] if nom in SANS_DESIGNATION else DESIGNATION) + propres + COMMUNES
+        cols = designation(nom) + propres + COMMUNES
         out[nom] = {"fichier": f"saisies/{nom}.csv", "sens": SENS[nom], "version": publier.VERSION_CONTRAT,
                     "format": {"separateur": ";", "encodage": "UTF-8 avec BOM", "dates": "ISO 8601", "vide": "inconnu"},
                     "colonnes": [{"nom": c, "obligatoire": c in ("le", "action")} for c in cols],
@@ -98,7 +106,7 @@ class Saisies:
         if not rangees:
             return []
         entete = [c.strip() for c in rangees[0]]
-        permises = ([] if nom in SANS_DESIGNATION else DESIGNATION) + FICHIERS[nom] + COMMUNES
+        permises = designation(nom) + FICHIERS[nom] + COMMUNES
         inconnues = [c for c in entete if c not in permises]
         if inconnues:
             self.ecart("saisie-colonne-inconnue", "erreur", nom, 0,
@@ -125,6 +133,8 @@ class Saisies:
         """Ce que vise une ligne : l'objet, et pour les fichiers à plusieurs valeurs par objet, la clé, le nom ou l'application."""
         if nom == "proprietes-metier":
             return ("cle", v.get("cle", ""))
+        if nom == "relations":
+            return ("id", v["id"]) if v.get("id") else ("rel", v.get("type", ""), v.get("de", "").casefold(), v.get("vers", "").casefold())
         objet = ("id", v["id"]) if v.get("id") else ("nom", v.get("type", ""), (v.get("nom", "")).casefold())
         precision = {"proprietes-libres": "cle", "autres-noms": "autre_nom", "maitres-donnees": "application"}.get(nom)
         return objet + ((v.get(precision, "").casefold(),) if precision else ())
@@ -271,6 +281,100 @@ class Saisies:
             self.appeler(nom, numero, copie, "PUT", f"/objects/{i}/maitre",
                          {"applicationId": app, "mode": "remplacer" if v["action"] == "modifier" else "ajouter"}, i)
 
+    def extremite(self, nom, numero, valeur, copie):
+        """De ou vers : un id, sinon le nom d'un seul objet, tous types confondus ; ambigu ou introuvable : refusé."""
+        if valeur in self.fixe:
+            return valeur
+        trouves = [i for i in self.fixe if self.mo.objets.get(i, {}).get("Name", "").casefold() == valeur.casefold() and i not in self.masques]
+        if len(trouves) == 1:
+            return trouves[0]
+        self.ecart("saisie-ambigue" if trouves else "saisie-introuvable", "erreur", nom, numero,
+                   f"« {valeur} » : {len(trouves)} objets portent ce nom (donner l'id)" if trouves else f"aucun objet « {valeur} »", copie)
+        return None
+
+    def ecriture_moteur(self, fixe_rel, de, vers):
+        """(type du moteur, inversé ?) le plus fréquent dans le référentiel pour cette relation fixe entre ces types fixes."""
+        from collections import Counter
+        vu = Counter()
+        for r in self.mo.relations.values():
+            a, b = r["SourceId"], r["TargetId"]
+            if a not in self.fixe or b not in self.fixe:
+                continue
+            t, inv = publier.relation_fixe_sens(r["TypeKey"], self.fixe[a], self.fixe[b])
+            ends = (self.fixe[b], self.fixe[a]) if inv else (self.fixe[a], self.fixe[b])
+            if t == fixe_rel and ends == (de, vers):
+                vu[(r["TypeKey"], inv)] += 1
+        if vu:
+            return sorted(vu.items(), key=lambda x: (-x[1], x[0]))[0][0]
+        for moteur in ("composition", "agregation", "affectation", "realisation", "service", "acces", "declenchement", "association"):
+            t, inv = publier.relation_fixe_sens(moteur, de, vers)
+            if t == fixe_rel:
+                return moteur, inv
+        return None
+
+    def relations(self, numero, v, copie):
+        nom = "relations"
+        if v["action"] == "ajouter":
+            de, vers = self.extremite(nom, numero, v.get("de", ""), copie), self.extremite(nom, numero, v.get("vers", ""), copie)
+            if not de or not vers:
+                return
+            ecriture = self.ecriture_moteur(v.get("type", ""), self.fixe[de], self.fixe[vers])
+            if ecriture is None:
+                self.ecart("saisie-type", "erreur", nom, numero,
+                           f"relation « {v.get('type')} » impossible de {self.fixe[de]} vers {self.fixe[vers]} (027 §4)", copie, de)
+                return
+            moteur, inverse = ecriture
+            source, cible = (vers, de) if inverse else (de, vers)
+            try:
+                cree = self.m.send("POST", "/relationships", json.dumps({"typeKey": moteur, "sourceId": source, "targetId": cible}).encode(), "application/json")
+            except Exception as e:
+                self.ecart("saisie-refusee-par-le-moteur", "erreur", nom, numero, str(e).split(" : ", 2)[-1], copie, de)
+                return
+            if v.get("statut_info") and cree:
+                self.appeler(nom, numero, copie, "PUT", f"/relationships/{cree['id']}",
+                             {"properties": [{"key": "info.status", "value": v["statut_info"]}]}, de)
+            return
+        i = self.relation(nom, numero, v, copie)
+        if not i:
+            return
+        r = self.mo.relations[i]
+        if v["action"] == "retirer":
+            if r.get("Source") == "saisie":
+                self.appeler(nom, numero, copie, "DELETE", f"/relationships/{i}", objet=r["SourceId"])
+            else:
+                self.masques.add(i)
+                self.ecart("saisie-masque", "avertissement", nom, numero,
+                           f"relation venue de {r.get('Source')} : masquée, à retirer dans sa source", copie, r["SourceId"])
+            return
+        props = [{"key": p["Key"], "value": p.get("Value")} for p in r.get("Properties", []) if p["Key"] != "info.status"]
+        if v.get("statut_info"):
+            props.append({"key": "info.status", "value": v["statut_info"]})
+        self.appeler(nom, numero, copie, "PUT", f"/relationships/{i}", {"properties": props}, r["SourceId"])
+
+    def relation(self, nom, numero, v, copie):
+        if v.get("id"):
+            if v["id"] in self.mo.relations:
+                return v["id"]
+            self.ecart("saisie-introuvable", "erreur", nom, numero, f"relation « {v['id']} » introuvable", copie)
+            return None
+        de, vers = self.extremite(nom, numero, v.get("de", ""), copie), self.extremite(nom, numero, v.get("vers", ""), copie)
+        if not de or not vers:
+            return None
+        trouves = []
+        for i, r in self.mo.relations.items():
+            a, b = r["SourceId"], r["TargetId"]
+            if {a, b} != {de, vers} or a not in self.fixe or b not in self.fixe:
+                continue
+            t, inv = publier.relation_fixe_sens(r["TypeKey"], self.fixe[a], self.fixe[b])
+            if t == v.get("type") and ((b, a) if inv else (a, b)) == (de, vers):
+                trouves.append(i)
+        if len(trouves) == 1:
+            return trouves[0]
+        self.ecart("saisie-ambigue" if trouves else "saisie-introuvable", "erreur", nom, numero,
+                   f"{len(trouves)} relations « {v.get('type')} » de « {v.get('de')} » vers « {v.get('vers')} » (donner l'id)" if trouves
+                   else f"aucune relation « {v.get('type')} » de « {v.get('de')} » vers « {v.get('vers')} »", copie)
+        return None
+
     def marques(self, numero, v, copie):
         nom = "proprietes-metier"
         cle, visible = v.get("cle", ""), v.get("visible_au_metier", "")
@@ -295,14 +399,14 @@ class Saisies:
 
     def appliquer(self):
         self.inconnus()
-        faire = {"objets": self.objets, "proprietes-libres": self.proprietes_libres, "autres-noms": self.autres_noms,
+        faire = {"objets": self.objets, "relations": self.relations, "proprietes-libres": self.proprietes_libres, "autres-noms": self.autres_noms,
                  "maitres-donnees": self.maitres, "proprietes-metier": self.marques}
         for nom in FICHIERS:
             lignes = self.contraires(nom, self.lire(nom))
             for numero, v, copie in lignes:
                 faire[nom](numero, v, copie)
                 # L'état relu après chaque fichier suffit, sauf pour les objets : une ligne peut viser l'objet créé juste avant.
-                if nom == "objets":
+                if nom in ("objets", "relations"):
                     self.recharger(self.m.get("/export/json"))
             self.recharger(self.m.get("/export/json"))
         return self.etat

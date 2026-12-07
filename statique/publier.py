@@ -300,7 +300,7 @@ def lignes(etat: dict, dates: dict, masques=frozenset()) -> dict:
             alias_de.setdefault(s["Id"], c["Id"])
     canon = lambda i: alias_de.get(i, i)  # noqa: E731
     # La relation flux devient un objet (§2).
-    flux = {i: r for i, r in mo.relations.items() if r["TypeKey"] == "flux"
+    flux = {i: r for i, r in mo.relations.items() if r["TypeKey"] == "flux" and i not in masques
             and fixe.get(r["SourceId"]) == "application" and fixe.get(r["TargetId"]) == "application"}
     fixe.update({i: "flux" for i in flux})
     infra = {i: marque(mo, mo.objets[i], f) if i in mo.objets else False for i, f in fixe.items()}
@@ -396,7 +396,7 @@ def lignes(etat: dict, dates: dict, masques=frozenset()) -> dict:
 
     rels, par_rel = [], defaultdict(list)
     for i, r in mo.relations.items():
-        if i in flux:
+        if i in flux or i in masques:
             continue
         de, vers = canon(r["SourceId"]), canon(r["TargetId"])
         if de not in fixe or vers not in fixe or de in masques or vers in masques:

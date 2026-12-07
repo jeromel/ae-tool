@@ -2,6 +2,7 @@
 
 Les tests avec le moteur ne tournent que si AETOOL_MOTEUR désigne AeTool.Api.dll (sinon ils sont ignorés, et le disent).
 """
+import csv
 import json
 import os
 import shutil
@@ -264,6 +265,12 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         (s / "autres-noms.csv").write_text("type,nom,autre_nom,par,le,action\napplication,CRM Usagers,Relation usagers,J. Martin,2026-12-05,ajouter\n", encoding="utf-8")
         (s / "maitres-donnees.csv").write_text(BOM + "type;nom;application;role;par;le;action\ndonnee;Abonné;CRM Usagers;;J. Martin;2026-12-05;ajouter\n", encoding="utf-8")
         (s / "proprietes-metier.csv").write_text(BOM + "cle;visible_au_metier;par;le;action\nnote.salle;oui;J. Martin;2026-12-06;modifier\n", encoding="utf-8")
+        (s / "relations.csv").write_text(BOM + "\n".join([
+            "id;type;de;vers;statut_info;par;le;action",
+            ";range;Services informatiques;Portail travaux;à confirmer;J. Martin;2026-12-05;ajouter",
+            ";range;Relève et télérelève;CAPTA;;J. Martin;2026-12-05;retirer",
+            ";range;Services informatiques;Inconnue;;J. Martin;2026-12-05;ajouter",
+            ";tient;Services informatiques;Portail travaux;;J. Martin;2026-12-05;ajouter"]) + "\n", encoding="utf-8")
         cls.avant = {f.name: f.read_bytes() for f in s.iterdir()}
         run_all.construire(cls.projet, Path(os.environ["AETOOL_MOTEUR"]))
         cls.publie = cls.projet / "publie"
@@ -298,6 +305,24 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertIn("maître", [tient.get(x[0]) for x in rel])
         metier = lire(self.publie / "metier" / "tables" / "proprietes-libres.csv")[1]
         self.assertIn([o["Portail travaux"]["id"], "note.salle", "B204"], metier)
+
+    def test_relations_saisies(self):
+        o = self.objets()
+        rel = lire(self.publie / "tout" / "tables" / "relations.csv")
+        e = rel[0]
+        rangs = {(x[e.index("de")], x[e.index("vers")]): x for x in rel[1] if x[e.index("type")] == "range"}
+        cree = rangs.get((o["Services informatiques"]["id"], o["Portail travaux"]["id"]))
+        self.assertIsNotNone(cree, "range ajoutée, écrite comme dans le référentiel")
+        self.assertEqual((cree[e.index("source")], cree[e.index("statut_info")]), ("saisie", "à confirmer"))
+        # Écrite dans le moteur comme Hydréane écrit range : affectation, de l'application vers le bloc.
+        interne = {x[0]: x for x in csv.reader(
+            (self.projet / "calcule" / "tables" / "relations.csv").read_text(encoding="utf-8-sig").splitlines()[1:], delimiter=";")}
+        self.assertEqual(interne[cree[0]][1:4], ["affectation", o["Portail travaux"]["id"], o["Services informatiques"]["id"]])
+        self.assertNotIn((o["Relève et télérelève"]["id"], o["CAPTA"]["id"]), rangs, "relation d'Archi retirée : masquée")
+        details = [x[3] for x in self.lignes_ecarts if x[5] == "saisies/relations.csv"]
+        self.assertTrue(any("relation venue de archi : masquée" in d for d in details), details)
+        self.assertTrue(any("aucun objet « Inconnue »" in d for d in details), details)
+        self.assertTrue(any("relation « tient » impossible de bloc-fonctionnel vers application" in d for d in details), details)
 
     def test_saisies_jamais_reecrites_ni_publiees(self):
         apres = {f.name: f.read_bytes() for f in (self.projet / "saisies").iterdir()}
