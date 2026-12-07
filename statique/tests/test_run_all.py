@@ -362,6 +362,14 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertEqual(sorted(x[3:6] for x in corr), [["DO-003", "Factures abonnés", "créer"],
                                                         ["kQ7vR2xN9pLm4sT8wYb1-1", "Ondine (à décommissionner)", "lier"]])
 
+    def test_attributs_du_catalogue(self):
+        e, r = lire(self.publie / "tout" / "tables" / "attributs.csv")
+        self.assertEqual(len(r), 63, "87 attributs, dont 24 de données non importées (à décider)")
+        ids = {x[0] for x in lire(self.publie / "tout" / "tables" / "objets.csv")[1]}
+        self.assertTrue(all(x[e.index("donnee")] in ids for x in r), "chaque attribut désigne une donnée publiée")
+        self.assertEqual(sum(1 for x in r if x[e.index("application_source")] in ids), 63, "application source reconnue, par son id")
+        self.assertEqual({x[e.index("personnel")] for x in r}, {"oui", "non"})
+
     def test_dessins_certain_applique_nom_proche_a_decider_sauf_decision_saisie(self):
         a_decider = [x for x in self.lignes_ecarts if x[0] == "a-decider-dessin"]
         self.assertEqual(len(a_decider), 6, "7 formes ou flèches incertaines dans ces deux dessins, dont une décidée")

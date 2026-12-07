@@ -99,7 +99,7 @@ COLONNES = {
 PLUS_TARD = {
     "taches": ([("etape", "id de l'étape", None), ("ordre", "rang", None), ("nature", "contrôle, vérification, saisie, autre", None)], None),
     "attributs": ([("donnee", "", None), ("nature", "", None), ("personnel", "oui, non", None), ("sensibilite", "", None),
-                   ("application_source", "", None), ("table_source", "", None), ("champ_source", "", None)], "lot 1 (catalogue)"),
+                   ("application_source", "", None), ("table_source", "", None), ("champ_source", "", None)], None),
     "notations": ([("application", "", None), ("critere", "", None), ("sous_critere", "", None), ("note", "", None),
                    ("reference", "", None), ("qui", "", None), ("le", "date", None)], "lot 4 (portefeuille)"),
     "decisions": ([("application", "", None), ("verdict", "tolérer, investir, migrer, éliminer", None), ("justification", "", None),
@@ -438,6 +438,25 @@ def lignes(etat: dict, dates: dict, masques=frozenset(), forces=None) -> dict:
             for rang, tache in enumerate([x.strip() for x in (p(o, "processus.taches") or "").splitlines() if x.strip()], 1):
                 taches.append(([h("tache", i, rang), i, rang, None], infra[i]))
     out["taches"] = (out["taches"][0], taches, ["id"])
+    # Attributs (catalogue, onglet Attributs) : une ligne par attribut, dans l'ordre de l'onglet. La donnée fusionnée
+    # dans un objet métier y porte ses attributs ; l'application source se désigne par son id (nom ou code reconnu).
+    apps = defaultdict(set)
+    for i, o in mo.objets.items():
+        if fixe[i] == "application" and i not in masques:
+            for n in (o.get("Name"), p(o, "asset.code")):
+                if n:
+                    apps[n.strip().casefold()].add(i)
+    oui_non = lambda v: {"oui": "oui", "non": "non"}.get((v or "").strip().casefold())  # noqa: E731
+    attributs = []
+    for d, liste in sorted((etat.get("DataAttributes") or {}).items()):
+        if d not in mo.objets or d in masques:
+            continue
+        donnee = canon(d)
+        for rang, a in enumerate(liste, 1):
+            source = apps.get((a.get("SourceApplication") or "").strip().casefold(), set())
+            attributs.append(([h("attribut", d, rang), donnee, a.get("Nature"), oui_non(a.get("Personal")), a.get("Sensitivity"),
+                               next(iter(source)) if len(source) == 1 else None, a.get("SourceTable"), a.get("SourceField")], infra[donnee]))
+    out["attributs"] = (out["attributs"][0], attributs, ["id"])
     for t, (cols, _) in TABLES_RELATIONS.items():
         out[t] = ([("id", "relations.id")] + [(c, s) for c, s, _ in cols], par_rel[t], ["id"])
     out["autres-noms"] = ([("id", "objets.id"), ("autre_nom", "autre nom retenu")], alias, ["id", "autre_nom"])
