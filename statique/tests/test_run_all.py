@@ -370,6 +370,15 @@ class SaisiesAvecLeMoteur(unittest.TestCase):
         self.assertEqual(sum(1 for x in r if x[e.index("application_source")] in ids), 63, "application source reconnue, par son id")
         self.assertEqual({x[e.index("personnel")] for x in r}, {"oui", "non"})
 
+    def test_taches_et_attributs_sont_des_objets_avec_leur_libelle(self):
+        e, r = lire(self.publie / "tout" / "tables" / "objets.csv")
+        noms = {x[0]: (x[e.index("type")], x[e.index("nom")]) for x in r}
+        for table, genre in (("taches", "tache"), ("attributs", "attribut")):
+            lignes = lire(self.publie / "tout" / "tables" / f"{table}.csv")[1]
+            self.assertTrue(lignes, table)
+            sans = [x[0] for x in lignes if noms.get(x[0], ("", ""))[0] != genre or not noms[x[0]][1]]
+            self.assertEqual(sans, [], f"{table} : chaque ligne a son objet, libellé dans nom (027 §5)")
+
     def test_dessins_certain_applique_nom_proche_a_decider_sauf_decision_saisie(self):
         a_decider = [x for x in self.lignes_ecarts if x[0] == "a-decider-dessin"]
         self.assertEqual(len(a_decider), 6, "7 formes ou flèches incertaines dans ces deux dessins, dont une décidée")

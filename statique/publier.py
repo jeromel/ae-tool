@@ -437,6 +437,9 @@ def lignes(etat: dict, dates: dict, masques=frozenset(), forces=None) -> dict:
         if fixe[i] == "etape":
             for rang, tache in enumerate([x.strip() for x in (p(o, "processus.taches") or "").splitlines() if x.strip()], 1):
                 taches.append(([h("tache", i, rang), i, rang, None], infra[i]))
+                # La tâche est un objet (027 §1.1, §5) : son libellé est dans objets.nom.
+                objets.append(([h("tache", i, rang), "tache", tache, None, None, None, o.get("Source"), f"{i}#{rang}",
+                                "processus.taches", date(o), None], infra[i]))
     out["taches"] = (out["taches"][0], taches, ["id"])
     # Attributs (catalogue, onglet Attributs) : une ligne par attribut, dans l'ordre de l'onglet. La donnée fusionnée
     # dans un objet métier y porte ses attributs ; l'application source se désigne par son id (nom ou code reconnu).
@@ -454,6 +457,8 @@ def lignes(etat: dict, dates: dict, masques=frozenset(), forces=None) -> dict:
         donnee = canon(d)
         for rang, a in enumerate(liste, 1):
             source = apps.get((a.get("SourceApplication") or "").strip().casefold(), set())
+            objets.append(([h("attribut", d, rang), "attribut", a.get("Name") or "", a.get("Comment"), None, None, "catalogue",
+                            f"{d}#{rang}", "attribut", dates.get("catalogue", ""), None], infra[donnee]))
             attributs.append(([h("attribut", d, rang), donnee, a.get("Nature"), oui_non(a.get("Personal")), a.get("Sensitivity"),
                                next(iter(source)) if len(source) == 1 else None, a.get("SourceTable"), a.get("SourceField")], infra[donnee]))
     out["attributs"] = (out["attributs"][0], attributs, ["id"])
