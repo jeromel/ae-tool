@@ -26,6 +26,22 @@
 
 L'écran ne calcule ni candidat ni règle. Il montre ce que la chaîne a calculé et il met en forme la réponse.
 
+### 1 bis. Deux modes : « Corriger » sur le poste du PO, « Proposer une correction » partout ailleurs
+
+- **Les dossiers publiés ne contiennent jamais le jeton.** `publie/tout/` et `publie/metier/` sont diffusables tels
+  quels, sans rien à retirer.
+- Le jeton et `etat.js` sont écrits **hors de `publie/`**, dans `poste/` (à côté du projet). La page essaie de charger
+  `poste/poste.js` par une balise `<script>`.
+  - **Présent** (site construit sur le poste du PO) : mode « Corriger ». La page a l'écran « À décider et corriger »,
+    porte le jeton et se recharge.
+  - **Absent** (site diffusé, « tout » ou « métier ») : mode « Proposer une correction ». Sur la fiche, la page produit
+    un fichier `ae-proposition-<date-heure>.csv` à envoyer au PO, avec un champ « proposé par », obligatoire, qui
+    devient `par`. Ce fichier n'a pas de jeton. Il n'est pris que si le PO le dépose dans `saisies/entrantes/` (§3).
+- **Au « métier »**, une proposition ne porte que sur ce que le « métier » voit : nom, description, autre nom, maître
+  d'une donnée, et seulement les objets présents au « métier ». La liste « À décider » n'y figure pas, car elle cite
+  des objets d'infrastructure.
+- C'est le circuit des contributions (S4) : sans compte ni droit à gérer, tout passe par le PO.
+
 ### 2. Du site au dossier : écriture directe si Edge la permet, téléchargement sinon
 
 1. **Écriture directe.** L'API d'accès aux fichiers des navigateurs Chromium (`showDirectoryPicker`) est l'essai à
@@ -53,7 +69,8 @@ L'écran ne calcule ni candidat ni règle. Il montre ce que la chaîne a calcul�
     (`secrets`), et l'écrit dans le site local et dans la veille. Une page extérieure ne peut pas le lire. Un fichier
     sans le bon jeton est refusé.
 - **Dans `saisies/entrantes/`**, un fichier est pris sans jeton. Le déposer là est un acte du PO : c'est le circuit
-  des contributions (S4). Un chef de projet envoie son fichier, le PO le dépose ou non.
+  des contributions (S4, §1 bis). Un chef de projet envoie sa proposition, le PO la dépose ou non. Le journal de la
+  veille note le fichier, son `par` et l'heure du dépôt.
 - **Tout fichier passe par le contrat de sa saisie** (027 §8.6) avant qu'une ligne soit ajoutée. Une colonne inconnue,
   une valeur hors liste ou une ligne ambiguë le font refuser **en entier**. Il est déplacé dans
   `saisies/entrantes/refusees/`, avec un fichier `.motif.txt` à côté. Rien n'est ajouté à moitié.
@@ -85,8 +102,10 @@ Pendant la construction, elle affiche « construction en cours ».
 
 ### 6. Le site « métier »
 
-- Il n'a ni l'écran, ni `a-decider.js`, ni le jeton, ni `etat.js` (S5).
-- Le test de fouille de la 026 le vérifie : aucune de ces chaînes ne doit figurer dans `publie/metier/`.
+- Il n'a ni l'écran « À décider et corriger », ni `a-decider.js`, ni le jeton, ni `etat.js`. Il a seulement
+  « Proposer une correction », limité à ce qu'il montre (§1 bis).
+- Le test de fouille de la 026 le vérifie. `a-decider`, le jeton et les noms des objets d'infrastructure ne figurent
+  nulle part dans `publie/metier/`, ni le jeton dans `publie/tout/`.
 
 ## Coût
 
@@ -98,16 +117,17 @@ Pendant la construction, elle affiche « construction en cours ».
 | Veille : deux dossiers, jeton, contrat, refus entier, verrou, ajout atomique, relance | 6 à 9 k |
 | Rechargement (`etat.js`) et page d'état des arrêts | 2 à 3 k |
 | Lanceurs `construire.cmd` et `construire.sh` | 2 à 3 k |
-| Tests (veille sans navigateur, fouille du « métier ») et recette Hydréane | 5 à 8 k |
-| **Total** | **≈ 33 à 52 k**, soit 4 à 7 points |
+| Mode « Proposer une correction » (site diffusé, « tout » et « métier ») et `poste/` hors de `publie/` | 3 à 5 k |
+| Tests (veille sans navigateur, fouille du « métier » et du jeton) et recette Hydréane | 5 à 8 k |
+| **Total** | **≈ 36 à 57 k**, soit 5 à 7 points |
 
-C'est environ 10 à 13 k de plus que la fenêtre tkinter, car l'écran vit dans le site et la veille doit se défendre
+C'est environ 13 à 18 k de plus que la fenêtre tkinter, car l'écran vit dans le site et la veille doit se défendre
 du dossier de téléchargement. L'essai sous Windows par le PO est hors de ce compte.
 
 ## Conséquences
 
 - On décide sur la fiche, avec les voisins et les candidats sous les yeux.
-- Le site « tout » devient un lieu de saisie. Il reste local au poste du PO et ne se publie pas tel quel à d'autres :
-  le jeton et l'écran n'y ont pas de sens.
+- Le site construit sur le poste du PO devient un lieu de saisie. Les sites diffusés n'en sont pas un : ils proposent,
+  et le PO décide. Comme le jeton vit hors de `publie/`, on peut diffuser le site sans précaution.
 - Risque : le dossier de téléchargement, couvert par le jeton, le nom, la taille et le contrat. Si l'écriture directe
   marche sous Edge, ce dossier n'est plus surveillé du tout. C'est la raison de faire l'essai en premier.
