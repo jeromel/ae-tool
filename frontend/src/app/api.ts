@@ -13,7 +13,11 @@ export class ApiError extends Error {
 /** Accès à l'API REST. Volontairement basé sur fetch : aucune bibliothèque tierce. */
 @Injectable({ providedIn: 'root' })
 export class Api {
-  private readonly base = '/api';
+  /**
+   * Relatif à la balise <base> : l'outil marche aussi publié sous un sous-chemin (« /outil-AE/ » derrière nginx), la page
+   * étant construite avec ce chemin pour base.
+   */
+  private readonly base = 'api';
   /** Jeton CSRF de la session courante, renvoyé sur chaque écriture. Renseigné par `Session`. */
   csrfToken: string | null = null;
   /**
