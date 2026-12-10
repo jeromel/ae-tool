@@ -102,7 +102,9 @@ public static class DocumentLinksTests
             using var rig = Rig();
             var id = Treso(rig);
             Equal(HttpStatusCode.BadRequest, rig.Admin.Post($"/api/objects/{id}/documents", new { address = "javascript:alert(1)", label = "Piège", exported = true }).StatusCode, "javascript: refusé");
-            Equal(HttpStatusCode.OK, rig.Admin.Post($"/api/objects/{id}/documents", new { address = @"C:\Docs\note.docx", label = "Note", exported = true }).StatusCode, "chemin accepté");
+            var added = rig.Admin.Post($"/api/objects/{id}/documents", new { address = @"C:\Docs\note.docx", label = "Note", exported = true });
+            Equal(HttpStatusCode.OK, added.StatusCode, "chemin accepté");
+            Equal("Document ajouté.", WorkflowApiTests.Client.Json(added).GetProperty("message").GetString(), "réponse JSON, lue par l'interface");
             Equal(HttpStatusCode.NoContent, rig.Admin.Post($"/api/objects/{id}/documents/export", new { address = @"C:\Docs\note.docx", exported = true }).StatusCode, "un chemin ne se coche pas");
             var value = WorkflowApiTests.Client.Json(rig.Admin.Get($"/api/objects/{id}")).GetProperty("properties").EnumerateArray()
                 .First(p => p.GetProperty("key").GetString() == DocumentLinks.Property).GetProperty("value").GetString()!;

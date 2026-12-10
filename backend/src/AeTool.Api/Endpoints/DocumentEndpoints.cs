@@ -60,6 +60,7 @@ public static class DocumentEndpoints
             repo.Log(User(req), action, JournalKinds.Object, id, ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(o)), $"{detail} sur {o.Name}");
             return 200;
         }, s => s == 200, User(req), _ => action, _ => null);
-        return status switch { 404 => Results.NotFound(), 204 => Results.NoContent(), _ => Results.Ok() };
+        // Un corps JSON : l'interface lit toute réponse 200 comme du JSON.
+        return status switch { 404 => Results.NotFound(), 204 => Results.NoContent(), _ => Results.Ok(new { Message = action + "." }) };
     }
 }
