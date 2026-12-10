@@ -24,7 +24,13 @@ interface SessionPayload {
   user: SessionUser | null;
   csrfToken: string | null;
   construction?: string | null;
+  apercu?: Preview | null;
+  /** Export statique (029, sortie B) : sa date, et l'organisation du périmètre, s'il y en a une. */
+  statique?: { date: string; organisation: string | null; restreinte: boolean } | null;
 }
+
+/** Aperçu en cours (029, sortie A) : le point de vue et l'organisation du périmètre, s'il y en a une. */
+export interface Preview { pointDeVue: { key: string; label: string; restricted: boolean; pages: string[] }; organisation: string | null; }
 
 /**
  * Utilisateur connecté et ce que son rôle autorise. Les écrans s'en servent pour masquer ce qu'il ne peut pas faire ;
@@ -40,6 +46,9 @@ export class Session {
   readonly setupRequired = signal(false);
   /** Commit de la construction (« e8ef4eb », « e8ef4eb modifié ») : rendu seulement avec une session. */
   readonly construction = signal<string | null>(null);
+  /** Aperçu en cours : le bandeau permanent et le menu restreint en dépendent. */
+  readonly apercu = signal<Preview | null>(null);
+  readonly statique = signal<{ date: string; organisation: string | null; restreinte: boolean } | null>(null);
   readonly role = computed<Role | null>(() => this.user()?.role ?? null);
   /** Vrai pour un compte « sans l'infrastructure » : l'écran retire ce qui serait vide par construction et le dit ailleurs. */
   readonly business = computed(() => this.user()?.readScope === 'metier');
@@ -51,6 +60,17 @@ export class Session {
       this.api.csrfToken = null;
       this.router.navigate(['/connexion']);
     };
+  }
+
+  /** Où porte une réponse vide : une vue n'est pas le référentiel (« une absence doit se dire », maquette de Camille). */
+  where(): string {
+    return this.apercu() ? 'dans cette vue' : 'dans le référentiel';
+  }
+
+  /** Vrai si la page fait partie du menu : toujours hors aperçu ; en aperçu, seulement les pages du point de vue. */
+  shows(page: string): boolean {
+    const a = this.apercu();
+    return !a || a.pointDeVue.pages.includes(page);
   }
 
   /** Vrai si le rôle de l'utilisateur vaut au moins le rôle demandé. */
@@ -78,6 +98,8 @@ export class Session {
     this.mode.set(payload.mode);
     this.setupRequired.set(payload.setupRequired);
     this.construction.set(payload.construction ?? null);
+    this.apercu.set(payload.apercu ?? null);
+    this.statique.set(payload.statique ?? null);
     this.user.set(payload.authenticated ? payload.user : null);
     this.api.csrfToken = payload.csrfToken;
   }

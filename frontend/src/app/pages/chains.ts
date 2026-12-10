@@ -30,7 +30,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
   host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'onEscape()', '(document:keydown)': 'onArrow($event)' },
   template: `
     @if (grid(); as g) {
-      @if (g.chains.length === 0 && g.offChain.length === 0) { <h1>Chaînes et processus</h1><p>Aucune chaîne de valeur dans le référentiel.</p>
+      @if (g.chains.length === 0 && g.offChain.length === 0) { <h1>Chaînes et processus</h1><p>Aucune chaîne de valeur {{ session.where() }}.</p>
         @if (editor()) { <p class="no-print"><a class="btn" routerLink="/processus/nouveau">+ Nouveau processus</a></p> } }
       @else {
         <!-- Diapositive (EV-09, maquette §3) : la nature en petites capitales et les points d'avancement, le titre, les

@@ -52,8 +52,8 @@ type Side = 'aval' | 'amont';
               @if (side.table; as t) {
                 @if (t.rows.length === 0) {
                   <p class="muted">
-                    @if (t.cells === 'technique') { Aucune application ne porte {{ s.name }} dans le référentiel. }
-                    @else { Aucune application n'est touchée dans le référentiel. }
+                    @if (t.cells === 'technique') { Aucune application ne porte {{ s.name }} {{ session.where() }}. }
+                    @else { Aucune application n'est touchée {{ session.where() }}. }
                     <a [routerLink]="['/objets', s.id]">Ouvrir la fiche</a>
                   </p>
                 } @else {

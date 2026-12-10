@@ -14,7 +14,7 @@ public static class WorkflowApiTests
 {
     private const string Password = "Utilisateur-2024!";
 
-    private sealed class Client
+    internal sealed class Client
     {
         private readonly HttpClient _http;
         public Client(ApiTests.Server server) => _http = server.NewClient();
@@ -39,16 +39,20 @@ public static class WorkflowApiTests
     }
 
     /// <summary>Serveur en mode local avec un administrateur et un compte par rôle.</summary>
-    private sealed class Rig : IDisposable
+    internal sealed class Rig : IDisposable
     {
-        public ApiTests.Server Server { get; } = new("--Auth:Mode=local");
+        public ApiTests.Server Server { get; }
         public Client Admin { get; }
         public Client Reader { get; }
         public Client Contributor { get; }
         public Client Validator { get; }
 
-        public Rig()
+        public Rig() : this(null) { }
+
+        /// <param name="seed">Référentiel écrit avant le démarrage (029 lot 3 : Hydréane et ses organisations).</param>
+        public Rig(Action<string>? seed, params string[] extra)
         {
+            Server = new ApiTests.Server(seed, extra.Prepend("--Auth:Mode=local").ToArray());
             var code = File.ReadAllText(Path.Combine(Server.DataDirectory, "code-installation.txt")).Trim();
             Admin = new Client(Server);
             Equal(HttpStatusCode.OK, Admin.Post("/api/auth/setup", new { code, login = "admin", name = "Administrateur", password = "Administrateur-2024" }).StatusCode, "premier lancement");

@@ -62,6 +62,7 @@ public static class AppHost
         // Description OpenAPI des routes ci-dessous, produite à partir d'elles (décision 013).
         AeTool.Api.Endpoints.OpenApiEndpoints.Map(api);
         AuthEndpoints.Map(api);
+        ViewpointEndpoints.Map(api);
         UserEndpoints.Map(api);
         SummaryEndpoints.Map(api);
         MetamodelEndpoints.Map(api);

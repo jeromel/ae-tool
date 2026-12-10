@@ -1,3 +1,4 @@
+import { ViewBanner } from './view-banner';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
@@ -16,7 +17,7 @@ import { ProjectionState } from './projection';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ObjectSearch, NgTemplateOutlet],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ObjectSearch, NgTemplateOutlet, ViewBanner],
   host: { '[class.nav-closed]': 'closed()', '(document:keydown)': 'onKey($event)', '(document:fullscreenchange)': 'onFullscreen()' },
   styles: `
     /* Bandeau « SI regardé » : hors du menu, parce qu'il change le contenu de toutes les pages. */
@@ -43,27 +44,28 @@ import { ProjectionState } from './projection';
       @if (!closed()) {
         <div class="brand">Référentiel<br /><span>d'architecture</span></div>
         <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">Accueil</a>
-        <div class="find"><app-object-search placeholder="Rechercher un objet" (picked)="open($event)" (all)="openAll($event)" /></div>
+        <!-- Un export statique n'a pas de serveur pour chercher : la recherche n'y est pas proposée. -->
+        @if (!session.statique()) { <div class="find"><app-object-search placeholder="Rechercher un objet" (picked)="open($event)" (all)="openAll($event)" /></div> }
 
         <div class="group">Explorer</div>
-        <a routerLink="/capacites" routerLinkActive="on">Capacités</a>
-        <a routerLink="/chaines" routerLinkActive="on">Chaînes et processus</a>
-        <a routerLink="/applications" routerLinkActive="on">Applications</a>
-        <a routerLink="/donnees" routerLinkActive="on">Données</a>
-        <a routerLink="/flux" routerLinkActive="on">Flux</a>
-        @if (!session.business()) { <a routerLink="/infrastructure" routerLinkActive="on">Infrastructure</a> }
-        <a routerLink="/vues" routerLinkActive="on">Vues</a>
+        @if (session.shows('capacites')) { <a routerLink="/capacites" routerLinkActive="on">Capacités</a> }
+        @if (session.shows('chaines')) { <a routerLink="/chaines" routerLinkActive="on">Chaînes et processus</a> }
+        @if (session.shows('applications')) { <a routerLink="/applications" routerLinkActive="on">Applications</a> }
+        @if (session.shows('donnees')) { <a routerLink="/donnees" routerLinkActive="on">Données</a> }
+        @if (session.shows('flux')) { <a routerLink="/flux" routerLinkActive="on">Flux</a> }
+        @if (!session.business() || session.apercu()?.pointDeVue?.pages?.includes('infrastructure')) { @if (session.shows('infrastructure')) { <a routerLink="/infrastructure" routerLinkActive="on">Infrastructure</a> } }
+        @if (session.shows('vues')) { <a routerLink="/vues" routerLinkActive="on">Vues</a> }
 
-        <div class="group">Décider</div>
-        <a routerLink="/portefeuille" routerLinkActive="on">Portefeuille</a>
-        <a routerLink="/projets" routerLinkActive="on">Projets</a>
+        @if (session.shows('portefeuille') || session.shows('projets')) { <div class="group">Décider</div> }
+        @if (session.shows('portefeuille')) { <a routerLink="/portefeuille" routerLinkActive="on">Portefeuille</a> }
+        @if (session.shows('projets')) { <a routerLink="/projets" routerLinkActive="on">Projets</a> }
 
-        <div class="group">Contribuer</div>
+        @if (!session.apercu()) { <div class="group">Contribuer</div> }
         <!-- Mes saisies (maquette du 27/11) : compteur des seules saisies refusées, comme « À valider » pour le valideur. -->
         @if (session.can('contributeur')) { <a routerLink="/mes-saisies" routerLinkActive="on">Mes saisies@if (refused() > 0) { <span class="count bad" aria-label="saisies refusées">{{ refused() }}</span> }</a> }
         <!-- Droit serveur : AccessRules.cs, écriture sous /api/validation → valideur. -->
         @if (session.can('valideur')) { <a routerLink="/validations" routerLinkActive="on">À valider@if (toValidate() > 0) { <span class="count" aria-label="objets à valider">{{ toValidate() }}</span> }</a> }
-        <a routerLink="/qualite" routerLinkActive="on">Qualité</a>
+        @if (session.shows('qualite')) { <a routerLink="/qualite" routerLinkActive="on">Qualité</a> }
         <!-- Droit serveur : AccessRules.cs, écriture sous /api/import/drawio → contributeur. -->
         @if (session.can('contributeur')) { <a routerLink="/import-drawio" routerLinkActive="on">Importer un dessin</a> }
 
@@ -75,7 +77,7 @@ import { ProjectionState } from './projection';
           <div class="me">
             <div class="who">{{ u.name }}</div>
             <div class="role">{{ u.role }}</div>
-            @if (session.mode() !== 'ouvert') {
+            @if (session.mode() !== 'ouvert' && !session.statique() && !session.apercu()) {
               <a routerLink="/compte" routerLinkActive="on">Mon compte</a>
               <button type="button" class="link" (click)="logout()">Se déconnecter</button>
             }
@@ -87,6 +89,7 @@ import { ProjectionState } from './projection';
     }
     <main>
       @if (session.mode() === 'ouvert') { <div class="open-banner">Mode ouvert : aucune authentification</div> }
+      <app-view-banner />
       @if (projection.etat; as e) {
         <div class="projected" role="status">
           <span>SI projeté : <b>{{ e.label }}</b>. Lecture seule.</span>

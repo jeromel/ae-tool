@@ -70,6 +70,22 @@ export class Api {
     return new File([await response.blob()], name);
   }
 
+  /** Écriture qui rend un fichier (export zippé d'une vue), avec le nom donné par le serveur. */
+  async postForFile(path: string, body: unknown): Promise<File> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (this.csrfToken) headers['X-CSRF-TOKEN'] = this.csrfToken;
+    const response = await fetch(this.base + path, { method: 'POST', body: JSON.stringify(body), headers });
+    if (!response.ok) {
+      let message = response.status === 403 ? DENIED : `Erreur ${response.status}`;
+      try { message = (await response.json()).error ?? message; } catch { /* sans corps JSON */ }
+      throw new ApiError(message);
+    }
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+    const name = star ? decodeURIComponent(star) : (/filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'vue.zip');
+    return new File([await response.blob()], name);
+  }
+
   url(path: string): string {
     return this.base + path;
   }

@@ -23,9 +23,20 @@ public static class ReadScope
     /// collections et les vues sont des copies filtrées. Les scénarios, le journal et le comptage des postes n'y sont pas :
     /// les routes qui en ont besoin sont fermées à ce périmètre.
     /// </summary>
-    public static Repository Project(Repository source)
+    public static Repository Project(Repository source) => Project(source, ViewFilter.Business);
+
+    /// <summary>
+    /// Référentiel vu par une vue (029 §6, point 3) : on garde un objet s'il est d'un type du point de vue, hors
+    /// infrastructure si le point de vue l'exclut, et dans le périmètre ; une relation si ses deux extrémités sont gardées ;
+    /// on retire les propriétés que le point de vue exclut. Le « métier » de la 012 est le cas <see cref="ViewFilter.Business"/>.
+    /// </summary>
+    public static Repository Project(Repository source, ViewFilter filter)
     {
-        var removedObjects = source.Objects.Values.Where(o => IsInfrastructureType(source.Metamodel, o.TypeKey)).Select(o => o.Id).ToHashSet();
+        var removedObjects = source.Objects.Values.Where(o =>
+                (!filter.IncludeInfrastructure && IsInfrastructureType(source.Metamodel, o.TypeKey))
+                || (filter.Types is { } types && !types.Contains(o.TypeKey))
+                || (filter.Perimeter is { } perimeter && !perimeter.Contains(o.Id)))
+            .Select(o => o.Id).ToHashSet();
         // Une relation peut viser une autre relation (ArchiMate le permet) : on retire jusqu'à ce que plus rien ne change.
         var removedRelations = new HashSet<string>();
         bool changed;
@@ -59,8 +70,18 @@ public static class ReadScope
         var keep = (string id) => !Gone(id) && (!source.Diagrams.ContainsKey(id) || diagrams.ContainsKey(id));
         // 024 : une valeur de propriété marquée « infrastructure » ne passe pas. L'objet ou la relation qui en porte une est
         // copié sans elle ; la source n'est jamais touchée, les autres restent partagés.
-        var marked = source.Metamodel.PropertyDefinitions.Where(d => d.EffectiveInfrastructure == true).Select(d => d.Key)
-            .Concat(PropertyDefinition.DefaultInfrastructure.Where(k => source.Metamodel.Property(k) is null)).ToHashSet();
+        // Un point de vue qui inclut l'infrastructure (sécurité, exploitation) garde les propriétés marquées (029 §6, point 6).
+        var marked = (filter.IncludeInfrastructure ? Enumerable.Empty<string>()
+                : source.Metamodel.PropertyDefinitions.Where(d => d.EffectiveInfrastructure == true).Select(d => d.Key)
+                    .Concat(PropertyDefinition.DefaultInfrastructure.Where(k => source.Metamodel.Property(k) is null)))
+            .Concat(filter.RemovedProperties).ToHashSet();
+        if (filter.RemoveUnclassified)
+        {
+            var visible = source.Metamodel.PropertyDefinitions.Where(d => d.Infrastructure == false).Select(d => d.Key).ToHashSet();
+            foreach (var key in source.Objects.Values.SelectMany(o => o.Properties).Concat(source.Relationships.Values.SelectMany(r => r.Properties))
+                         .Select(p => p.Key).Distinct().Where(k => PropertyLabels.LabelOf(k) is null && !visible.Contains(k)).ToList())
+                marked.Add(key);
+        }
         T Clean<T>(T item, List<PropertyValue> props) where T : class
         {
             if (!props.Any(p => marked.Contains(p.Key))) return item;

@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node statique.mjs",
     "watch": "ng build --watch --configuration development",
     "test:unit": "node --test tests/*.test.ts"
   },

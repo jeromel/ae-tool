@@ -26,6 +26,8 @@ public static class SourceServices
         { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = RestSourceClient.MaxPageBytes }, destinations));
         services.AddSingleton<SourceService>();
         services.AddSingleton<ImportAll>();
+        services.AddSingleton<Preview>();
+        services.AddSingleton<ViewExport>();
         return services;
     }
 }

@@ -21,6 +21,8 @@ public static class AccessRules
         if (IsUnder(p, "/api/users") || IsUnder(p, "/api/admin") || IsUnder(p, "/api/sources")) return Roles.Administrator;
         // « Tout importer » : la liste dit les chemins du poste ou du serveur, et le fichier se relit tel quel.
         if (IsUnder(p, "/api/import/tout")) return Roles.Administrator;
+        // Aperçu d'une vue (029, sortie A) : réservé à l'administrateur, lecture du formulaire comprise.
+        if (IsUnder(p, "/api/apercu")) return Roles.Administrator;
         // L'export JSON contient tout l'état du référentiel, journal compris.
         if (read && p == "/api/export/json") return Roles.Administrator;
         // Le journal dit qui a fait quoi : il se consulte à partir du rôle valideur.

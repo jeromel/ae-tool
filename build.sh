@@ -17,7 +17,7 @@ if [ "${1:-}" = "--empreinte" ]; then empreinte; exit 0; fi
 
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 # Tests des modules de calcul du dessin (tracé, disposition, noms), hors navigateur.
-(cd frontend && npm ci --no-audit --no-fund && npm run --silent test:unit && npx ng build)
+(cd frontend && npm ci --no-audit --no-fund && npm run --silent test:unit && npx ng build && node statique.mjs)
 rm -rf backend/src/AeTool.Api/wwwroot
 mkdir -p backend/src/AeTool.Api/wwwroot
 cp -r frontend/dist/frontend/browser/. backend/src/AeTool.Api/wwwroot/

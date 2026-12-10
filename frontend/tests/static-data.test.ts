@@ -12,3 +12,10 @@ test('file:// : la clé d\'une route est un nom de fichier sûr, propre à la ro
   assert.equal(new Set(keys).size, routes.length);
   assert.equal(dataKey('/objects'), 'objects');
 });
+
+// Les mêmes attendus que ViewsTests (C#, ViewExport.DataKey) : l'export écrit le fichier que l'interface cherchera.
+test('file:// : la clé est la même que celle de l\'export C#', () => {
+  assert.equal(dataKey('/objects/id-1?x=1&y=é'), 'objects~2Fid-1~3Fx~3D1~26y~3D~C3~A9');
+  assert.equal(dataKey('/diagrams/a.b?visuel=metamodele'), 'diagrams~2Fa~2Eb~3Fvisuel~3Dmetamodele');
+  assert.equal(dataKey("/x/(a)!*'~"), 'x~2F~28a~29~21~2A~27~');
+});

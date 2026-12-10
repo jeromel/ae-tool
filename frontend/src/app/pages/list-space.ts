@@ -73,7 +73,7 @@ import { firstTypeWith } from '../metamodel-types';
                 }
               </tr>
             } @empty {
-              <tr><td [attr.colspan]="c.columns.length + 1" class="muted">Rien ne correspond à cette question dans le référentiel.</td></tr>
+              <tr><td [attr.colspan]="c.columns.length + 1" class="muted">Rien ne correspond à cette question {{ session.where() }}.</td></tr>
             }
           </table>
         </div>

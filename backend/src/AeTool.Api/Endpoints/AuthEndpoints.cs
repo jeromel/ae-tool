@@ -62,6 +62,9 @@ public static class AuthEndpoints
     {
         var user = ctx.User;
         var authenticated = user.Identity?.IsAuthenticated == true;
+        // Pendant un aperçu, l'interface se comporte comme celle du lecteur : rôle et périmètre sont ceux de la vue.
+        var preview = authenticated && user.IsInRole(Roles.Administrator)
+            ? ctx.RequestServices.GetRequiredService<Preview>().Get(user.FindFirstValue(ClaimTypes.NameIdentifier)) : null;
         return new
         {
             mode = settings.Mode,
@@ -71,15 +74,17 @@ public static class AuthEndpoints
             {
                 login = user.Identity!.Name,
                 name = user.FindFirstValue(AuthSetup.DisplayNameClaim),
-                role = user.FindFirstValue(ClaimTypes.Role),
+                role = preview is not null ? Roles.Reader : user.FindFirstValue(ClaimTypes.Role),
                 mustChangePassword = user.HasClaim(AuthSetup.MustChangePasswordClaim, "1"),
                 // Affichage seulement : c'est le serveur qui filtre (décision 012, point 3).
-                readScope = user.FindFirstValue(AuthSetup.ReadScopeClaim) ?? AeTool.Core.ReadScope.All,
+                readScope = preview is not null ? AeTool.Core.ReadScope.Business : user.FindFirstValue(AuthSetup.ReadScopeClaim) ?? AeTool.Core.ReadScope.All,
             } : null,
             csrfToken = settings.IsOpen ? null : antiforgery.GetAndStoreTokens(ctx).RequestToken,
             // Commit de la construction (bas du menu) : seulement avec une session. Le dépôt est public, le commit exact dirait
             // à tout client quel code tourne (revue de Colbert) ; /api/health ne rend que l'état et la version.
             construction = authenticated || settings.IsOpen ? Hosting.Construction : null,
+            // Aperçu en cours (029, sortie A) : le bandeau permanent et le menu restreint de l'interface en dépendent.
+            apercu = preview is { Viewpoint: { } vp } ? new { pointDeVue = ViewpointEndpoints.Describe(vp), organisation = preview.OrgId } : null,
         };
     }
 

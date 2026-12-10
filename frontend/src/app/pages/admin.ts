@@ -14,6 +14,7 @@ export const ADMIN_TABS: { label: string; path: string; role: Role; also?: strin
   { label: 'Utilisateurs', path: '/utilisateurs', role: 'administrateur' },
   { label: 'Journal', path: '/journal', role: 'valideur' },
   { label: 'Sauvegardes', path: '/sauvegardes', role: 'administrateur' },
+  { label: 'Points de vue', path: '/points-de-vue', role: 'administrateur' },
 ];
 
 /** Vrai si l'adresse appartient à l'administration (entrée de menu active). */

@@ -110,6 +110,7 @@ const protectedRoutes: Routes = [
       { path: 'metamodele/:onglet', loadComponent: () => import('./pages/metamodel').then((m) => m.MetamodelPage), canActivate: [requires('administrateur')] },
       { path: 'utilisateurs', loadComponent: () => import('./pages/users').then((m) => m.UsersPage), canActivate: [requires('administrateur')] },
       { path: 'journal', loadComponent: () => import('./pages/journal').then((m) => m.JournalPage), canActivate: [requires('valideur')] },
+      { path: 'points-de-vue', loadComponent: () => import('./pages/viewpoints').then((m) => m.ViewpointsPage), canActivate: [requires('administrateur')] },
       { path: 'sauvegardes', loadComponent: () => import('./pages/backups').then((m) => m.BackupsPage), canActivate: [requires('administrateur')] },
     ],
   },

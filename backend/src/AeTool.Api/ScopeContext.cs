@@ -21,7 +21,7 @@ public sealed class ScopeClosedException() : InvalidOperationException(ScopeCont
 public static class ScopeContext
 {
     /// <summary>État de la requête en cours. Un objet, et non une valeur : la lecture filtrée le marque, et le middleware le voit.</summary>
-    private sealed class RequestScope { public string? Scope; public bool Filtered; }
+    private sealed class RequestScope { public string? Scope; public ViewSpec? View; public bool Filtered; }
     private static readonly AsyncLocal<RequestScope?> State = new();
 
     /// <summary>« metier » pendant une requête d'un compte à ce périmètre ; null sinon (tout le référentiel).</summary>
@@ -42,6 +42,18 @@ public static class ScopeContext
     public static System.Collections.Concurrent.ConcurrentDictionary<string, byte> Unfiltered { get; } = new();
 
     public static bool IsBusiness => Current == ReadScope.Business;
+
+    /// <summary>Vue de la requête (029 §6) ; null : tout le référentiel. Toute vue ferme les mêmes routes que le « métier ».</summary>
+    public static ViewSpec? View
+    {
+        get => State.Value?.View;
+        set
+        {
+            if (State.Value is null) State.Value = new RequestScope();
+            State.Value.View = value;
+            State.Value.Scope = value is null ? null : ReadScope.Business;
+        }
+    }
 
     public const string Closed = "Cette fonction n'est pas dans votre accès en lecture.";
 
@@ -67,11 +79,14 @@ public static class ScopeContext
 
     public static async Task Middleware(HttpContext context, RequestDelegate next)
     {
-        var request = new RequestScope
-        {
-            Scope = context.User.Identity?.IsAuthenticated == true && context.User.FindFirstValue(AuthSetup.ReadScopeClaim) == ReadScope.Business
-                ? ReadScope.Business : null,
-        };
+        var user = context.User;
+        var authenticated = user.Identity?.IsAuthenticated == true;
+        // La vue d'un aperçu ou d'un export n'est lue que sur le principal « lecteur à cette vue » (ViewPrincipal) ; sinon
+        // un lecteur « métier » 012 reste à sa vue fixe, et un autre compte voit tout.
+        var view = !authenticated ? null
+            : user.Identity!.AuthenticationType == "ae-vue" ? ViewSpec.Parse(user.FindFirstValue(ViewPrincipal.ViewClaim))
+            : user.FindFirstValue(AuthSetup.ReadScopeClaim) == ReadScope.Business ? ViewSpec.Business012 : null;
+        var request = new RequestScope { View = view, Scope = view is null ? null : ReadScope.Business };
         State.Value = request;
         try
         {

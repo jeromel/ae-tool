@@ -80,6 +80,8 @@ public static class AuthSetup
             if (settings.IsOpen) context.User = OpenPrincipal();
             await next();
         });
+        // Aperçu (029, sortie A) : avant les habilitations, l'administrateur en aperçu devient le lecteur à cette vue.
+        app.Use(Preview.Middleware);
         app.Use(Authorize);
         app.Use(AntiforgeryCheck);
     }

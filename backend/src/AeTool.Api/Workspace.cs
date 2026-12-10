@@ -56,7 +56,7 @@ public sealed class Workspace
     /// <summary>États projetés déjà calculés, valables jusqu'à la prochaine écriture.</summary>
     private readonly Dictionary<(string, string), (Projected Projected, Analyzer Analyzer)> _projections = new();
     /// <summary>Référentiels vus au périmètre « métier » (existant ou état projeté), valables jusqu'à la prochaine écriture.</summary>
-    private readonly Dictionary<(string, string), (Repository Repo, Analyzer Analyzer)> _scoped = new();
+    private readonly Dictionary<(string, string, string), (Repository Repo, Analyzer Analyzer, ResponsibilityScope? Perimeter)> _scoped = new();
 
     public List<ImportReport> Reports { get; } = new();
 
@@ -80,22 +80,41 @@ public sealed class Workspace
             {
                 var (projected, analyzer) = ProjectedState(state.ScenarioId, state.StepId);
                 // Périmètre « métier » : l'état projeté est filtré après projection (décision 012, point 3).
-                if (ScopeContext.IsBusiness) { ScopeContext.MarkFiltered(); var s = Scoped((state.ScenarioId, state.StepId), projected.Repo); return query(s.Repo, s.Analyzer); }
+                if (ScopeContext.View is { } v) { ScopeContext.MarkFiltered(); var s = Scoped((state.ScenarioId, state.StepId, v.Key), projected.Repo, v); return query(s.Repo, s.Analyzer); }
                 return query(projected.Repo, analyzer);
             }
-            if (ScopeContext.IsBusiness) { ScopeContext.MarkFiltered(); var s = Scoped(("", ""), _repo); return query(s.Repo, s.Analyzer); }
+            if (ScopeContext.View is { } view) { ScopeContext.MarkFiltered(); var s = Scoped(("", "", view.Key), _repo, view); return query(s.Repo, s.Analyzer); }
             return query(_repo, _analyzer ??= new Analyzer(_repo));
         }
     }
 
-    private (Repository Repo, Analyzer Analyzer) Scoped((string, string) key, Repository source)
+    /// <summary>
+    /// Référentiel vu par une vue, mis en cache par état et par vue. Le cache est vidé à chaque écriture et borné : seules
+    /// les vues demandées y entrent (revue de Colbert, 10/12). Le périmètre « responsable » se calcule sur la source, à la
+    /// lecture : la vue suit le référentiel sans être redéfinie (029 §6, point 4).
+    /// </summary>
+    private (Repository Repo, Analyzer Analyzer, ResponsibilityScope? Perimeter) Scoped((string, string, string) key, Repository source, ViewSpec view)
     {
         if (_scoped.TryGetValue(key, out var cached)) return cached;
-        var repo = ReadScope.Project(source);
-        var entry = (repo, new Analyzer(repo));
+        var perimeter = view.OrgId is { } org ? Responsibility.Of(source, org) ?? new ResponsibilityScope { OrgId = org } : null;
+        var filter = view.Viewpoint is { } vp ? vp.Filter(perimeter?.Ids) : ViewFilter.Business;
+        var repo = ReadScope.Project(source, filter);
+        var entry = (repo, new Analyzer(repo), perimeter);
         if (_scoped.Count > 20) _scoped.Clear();
         _scoped[key] = entry;
         return entry;
+    }
+
+    /// <summary>Le périmètre de la vue de la requête, liste par liste avec ses critères ; null hors périmètre « responsable ».</summary>
+    public ResponsibilityScope? ViewPerimeter()
+    {
+        if (ScopeContext.View is not { OrgId: not null } view) return null;
+        lock (_gate)
+        {
+            ScopeContext.MarkFiltered();
+            if (ProjectionContext.Current is { } state) return Scoped((state.ScenarioId, state.StepId, view.Key), ProjectedState(state.ScenarioId, state.StepId).Projected.Repo, view).Perimeter;
+            return Scoped(("", "", view.Key), _repo, view).Perimeter;
+        }
     }
 
     /// <summary>

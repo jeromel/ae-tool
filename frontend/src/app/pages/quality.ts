@@ -65,6 +65,36 @@ const CODE_LABELS: Record<string, string> = {
         </div>
       }
     }
+    @if (owners(); as o) {
+      @if (o.groups.length) {
+        <div class="card" id="responsables">
+          <h2>Responsable métier sans organisation</h2>
+          <p class="muted small">Le responsable de ces applications ou processus est écrit en texte. Ce texte ne désigne aucune organisation du référentiel, ou en désigne plusieurs : une vue « ce dont une organisation est responsable » ne les retient pas. Faites-en un autre nom de la bonne organisation : la vue les retiendra au calcul suivant.</p>
+          @for (g of o.groups; track g.text) {
+            <div style="border-top: 1px solid var(--line); padding: 8px 0">
+              <p style="margin: 0 0 6px"><b>« {{ g.text }} »</b>
+                <span class="muted small">{{ g.matches > 1 ? 'désigne ' + g.matches + ' organisations' : 'ne désigne aucune organisation' }} :</span>
+                @for (i of g.items; track i.objectId; let last = $last) { <a [routerLink]="['/objets', i.objectId]">{{ i.objectName }}</a><span class="muted small"> ({{ i.kind }})</span>@if (!last) {, } }
+              </p>
+              @if (session.can('contributeur')) {
+                @if (o.organisations.length) {
+                  <div class="tools" style="margin: 0">
+                    <select [attr.aria-label]="'Organisation dont « ' + g.text + ' » est un autre nom'" (change)="pick(g.text, $any($event.target).value)">
+                      <option value="">Organisation désignée par « {{ g.text }} »…</option>
+                      @for (org of o.organisations; track org.id) { <option [value]="org.id">{{ org.name }}</option> }
+                    </select>
+                    <button type="button" [disabled]="busy() || !picked()[g.text]" (click)="alias(g.text)">Retenir comme autre nom</button>
+                  </div>
+                } @else {
+                  <p class="muted small" style="margin: 0">Aucune organisation dans le référentiel : créez d'abord l'organisation (type Acteur), puis revenez ici.</p>
+                }
+              }
+            </div>
+          }
+          @if (aliasMessage()) { <div class="note small" role="status" style="margin-top: 8px">{{ aliasMessage() }}</div> }
+        </div>
+      }
+    }
     <div class="card">
       <h2>Conformité au métamodèle</h2>
       @if (conformity(); as c) {
@@ -125,6 +155,10 @@ export class QualityPage {
   /** Nature de constat retenue pour filtrer la liste ; vide = toutes. */
   code = signal('');
   issues = computed(() => (this.conformity()?.issues ?? []).filter((i: any) => !this.code() || i.code === this.code()));
+  /** Responsables en texte non résolus, regroupés par texte : un seul autre nom les résout tous. */
+  owners = signal<{ groups: { text: string; matches: number; items: any[] }[]; organisations: { id: string; name: string }[] } | null>(null);
+  picked = signal<Record<string, string>>({});
+  aliasMessage = signal('');
   private applications = signal<any[]>([]);
   private flows = signal<any[]>([]);
   private data = signal<any[]>([]);
@@ -155,6 +189,39 @@ export class QualityPage {
     this.api.get('/spaces/applications').then((r) => this.applications.set(r));
     this.api.get('/spaces/flows').then((r) => this.flows.set(r));
     this.api.get('/spaces/data').then((r) => this.data.set(r));
+    void this.loadOwners();
+  }
+
+  private async loadOwners(): Promise<void> {
+    const r = await this.api.get<{ items: any[]; organisations: { id: string; name: string }[] }>('/quality/responsables');
+    const groups = new Map<string, { text: string; matches: number; items: any[] }>();
+    for (const i of r.items) {
+      const key = i.text.trim().toLowerCase();
+      if (!groups.has(key)) groups.set(key, { text: i.text, matches: i.matches, items: [] });
+      groups.get(key)!.items.push(i);
+    }
+    this.owners.set({ groups: [...groups.values()], organisations: r.organisations });
+  }
+
+  pick(text: string, orgId: string): void {
+    this.picked.update((p) => ({ ...p, [text]: orgId }));
+  }
+
+  /** Passe par la route « autres-noms » existante, sans rien deviner : le PO choisit l'organisation (029 §6, point 4). */
+  async alias(text: string): Promise<void> {
+    const orgId = this.picked()[text];
+    const org = this.owners()?.organisations.find((o) => o.id === orgId);
+    if (!org) return;
+    this.busy.set(true);
+    try {
+      await this.api.post(`/objects/${encodeURIComponent(orgId)}/autres-noms`, { name: text });
+      this.aliasMessage.set(`« ${text} » est désormais un autre nom de ${org.name}.`);
+      await this.loadOwners();
+    } catch (e) {
+      this.aliasMessage.set((e as Error).message);
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   async reclass(): Promise<void> {

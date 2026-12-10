@@ -29,7 +29,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
       <app-not-found />
     }
     @if (d(); as d) {
-      <a routerLink="/referentiel">← Tous les objets</a>
+      @if (!session.apercu()) { <a routerLink="/referentiel">← Tous les objets</a> }
       <h1><span class="swatch" [style.background]="d.effectiveVisual.fill"></span>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
       <!-- Fiche (maquette carte objet §6, addendum du 27/11) : titre, type et provenance, puis les actions. -->
       <p class="lead" style="max-width: none">
@@ -220,7 +220,10 @@ export class ObjectPage {
   // Droit serveur : AccessRules.cs, écriture sous /api/objects → contributeur.
   canEdit = computed(() => this.session.can('contributeur') && !this.d()?.object.archived);
   hint(d: { scorable?: boolean; hasAssessment: boolean }): string | null { return decisionHint(!!d.scorable, d.hasAssessment); }
-  score(d: { scorable?: boolean; hasAssessment: boolean }): string | null { return scoreAction(!!d.scorable, d.hasAssessment, this.canEdit()); }
+  // La notation vit dans le Portefeuille : hors d'une vue qui le montre, le bouton mènerait à une page absente.
+  score(d: { scorable?: boolean; hasAssessment: boolean }): string | null {
+    return this.session.shows('portefeuille') ? scoreAction(!!d.scorable, d.hasAssessment, this.canEdit()) : null;
+  }
   // EV-05 R4 : les autres noms (ae.alias) ont leur ligne, avec leur provenance ; pas en propriété brute.
   /** EV-23 : premier type au rôle donné, pour filtrer la recherche (« tous les types » reste possible). */
   private typeWith(role: string): string | null {

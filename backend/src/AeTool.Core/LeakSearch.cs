@@ -1,0 +1,130 @@
+using System.Text.Json;
+
+namespace AeTool.Core;
+
+/// <summary>Une chaîne trouvée : ce qu'on cherchait, d'où elle vient, le fichier et le champ où elle figure.</summary>
+public sealed record LeakHit(string Value, string Origin, string File, string Field);
+
+/// <summary>
+/// Ce que le point de vue retire, à chercher dans un export (029 §6, point 5 ; revue de Colbert, 10/12, point 6) : les
+/// objets et relations retirés par le point de vue (types exclus, infrastructure), et les valeurs des propriétés qu'il
+/// retire. Un objet hors du périmètre n'est pas un secret, seulement hors sujet : il n'est pas cherché.
+/// </summary>
+public sealed class LeakTargets
+{
+    /// <summary>Identifiants, noms et autres noms : cherchés partout, y compris dans un texte gardé (026, point 4).</summary>
+    public Dictionary<string, string> Names { get; } = new(StringComparer.Ordinal);
+    /// <summary>Valeurs retirées : une fuite si elles forment un champ entier ; ignorées, et listées, dans un texte gardé.</summary>
+    public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
+    /// <summary>Homonymes et chaînes trop courtes : non cherchés, et dits dans le rapport.</summary>
+    public List<string> Skipped { get; } = new();
+
+    /// <summary>Plus court, un nom se retrouve partout (« DB », « SI ») : il est écarté et dit dans le rapport.</summary>
+    public const int MinLength = 3;
+
+    /// <param name="source">Le référentiel complet.</param>
+    /// <param name="viewpointOnly">Le référentiel projeté par le point de vue seul, sans le périmètre.</param>
+    public static LeakTargets Of(Repository source, Repository viewpointOnly)
+    {
+        var t = new LeakTargets();
+        // Homonymes (026) : un nom identique à celui d'un objet gardé n'est pas cherché.
+        var keptNames = viewpointOnly.Objects.Values.SelectMany(o => CreationPlan.Aliases(o).Prepend(o.Name)).Select(n => n.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        void Name(string? value, string origin)
+        {
+            var v = value?.Trim();
+            if (string.IsNullOrEmpty(v)) return;
+            if (keptNames.Contains(v)) { t.Skipped.Add($"« {v} » ({origin}) : homonyme d'un objet gardé"); return; }
+            if (v.Length < MinLength) { t.Skipped.Add($"« {v} » ({origin}) : trop court pour être cherché"); return; }
+            t.Names.TryAdd(v, origin);
+        }
+        foreach (var o in source.Objects.Values.Where(o => !viewpointOnly.Objects.ContainsKey(o.Id)))
+        {
+            Name(o.Id, "identifiant d'un objet retiré");
+            Name(o.Name, "nom d'un objet retiré");
+            foreach (var a in CreationPlan.Aliases(o)) Name(a, $"autre nom de {o.Name}");
+        }
+        foreach (var r in source.Relationships.Values.Where(r => !viewpointOnly.Relationships.ContainsKey(r.Id)))
+            Name(r.Id, "identifiant d'une relation retirée");
+
+        // Valeurs retirées des objets et relations gardés, pour les seules propriétés marquées « infrastructure » (024) :
+        // une propriété libre jamais classée est retirée par prudence (027 §1.4), pas parce qu'elle est secrète. Sa valeur
+        // (« Fonctionnelle ») peut être un mot de l'outil, et la chercher refuserait tout export (revue de Colbert, point 6).
+        var marked = source.Metamodel.PropertyDefinitions.Where(d => d.EffectiveInfrastructure == true).Select(d => d.Key)
+            .Concat(PropertyDefinition.DefaultInfrastructure).ToHashSet();
+        void Values(IEnumerable<PropertyValue> before, IEnumerable<PropertyValue> after, string owner)
+        {
+            var kept = after.Select(p => (p.Key, p.Value)).ToHashSet();
+            foreach (var p in before.Where(p => marked.Contains(p.Key) && !kept.Contains((p.Key, p.Value))))
+                if (p.Value?.Trim() is { Length: >= MinLength } v && !keptNames.Contains(v)) t.Values.TryAdd(v, $"{p.Key} de {owner}");
+                else if (p.Value?.Trim() is { Length: > 0 } s) t.Skipped.Add($"« {s} » ({p.Key} de {owner}) : trop court ou homonyme");
+        }
+        foreach (var o in viewpointOnly.Objects.Values) Values(source.Objects[o.Id].Properties, o.Properties, o.Name);
+        foreach (var r in viewpointOnly.Relationships.Values) Values(source.Relationships[r.Id].Properties, r.Properties, r.Name ?? r.Id);
+        return t;
+    }
+}
+
+/// <summary>
+/// La fouille d'un export (G3, forme ratifiée de la 026 point 4, df204bb), réécrite en C# : elle passe sur chaque fichier
+/// de données avant l'écriture du zip. Un nom, un autre nom ou un identifiant retiré, trouvé où que ce soit, est une
+/// fuite, en clair comme encodé dans une adresse. Une valeur retirée est une fuite si elle forme à elle seule un champ
+/// (valeur JSON, nœud de texte) ; à l'intérieur d'un texte gardé, elle est ignorée et listée pour relecture.
+/// </summary>
+public sealed class LeakSearch
+{
+    public List<LeakHit> Leaks { get; } = new();
+    public List<LeakHit> Ignored { get; } = new();
+
+    private readonly LeakTargets _targets;
+    private readonly List<(string Needle, string Value, string Origin)> _names;
+
+    public LeakSearch(LeakTargets targets)
+    {
+        _targets = targets;
+        // Chaque nom est cherché tel quel et sous sa forme d'adresse (« objets/VM%20FACT » dans un lien).
+        _names = targets.Names.SelectMany(kv => new[] { (kv.Key, kv.Key, kv.Value), (Uri.EscapeDataString(kv.Key), kv.Key, kv.Value) })
+            .Where(n => n.Item1.Length > 0).Distinct().ToList();
+    }
+
+    /// <summary>Un fichier JSON : chaque clé et chaque chaîne, une fois décodée (les « é » ne cachent rien).</summary>
+    public void Json(string file, JsonElement root) => Walk(file, root, "$");
+
+    /// <summary>Un texte (HTML) : les noms partout, les valeurs retirées comme nœud de texte entier.</summary>
+    public void Text(string file, string text)
+    {
+        foreach (var (needle, value, origin) in _names)
+            if (text.Contains(needle, StringComparison.Ordinal)) Leaks.Add(new(value, origin, file, "texte"));
+        foreach (var (value, origin) in _targets.Values)
+            if (text.Contains(">" + value + "<", StringComparison.Ordinal)) Leaks.Add(new(value, origin, file, "nœud de texte"));
+            else if (text.Contains(value, StringComparison.Ordinal)) Ignored.Add(new(value, origin, file, "dans un texte"));
+    }
+
+    private void Walk(string file, JsonElement e, string path)
+    {
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var p in e.EnumerateObject()) { String(file, p.Name, path + " (clé)"); Walk(file, p.Value, path + "." + p.Name); }
+                break;
+            case JsonValueKind.Array:
+                var i = 0;
+                foreach (var item in e.EnumerateArray()) Walk(file, item, $"{path}[{i++}]");
+                break;
+            case JsonValueKind.String:
+                String(file, e.GetString() ?? "", path);
+                break;
+        }
+    }
+
+    private void String(string file, string s, string path)
+    {
+        if (s.Length == 0) return;
+        foreach (var (needle, value, origin) in _names)
+            if (s.Contains(needle, StringComparison.Ordinal)) Leaks.Add(new(value, origin, file, path));
+        foreach (var (value, origin) in _targets.Values)
+        {
+            if (s.Trim() == value) Leaks.Add(new(value, origin, file, path));
+            else if (s.Contains(value, StringComparison.Ordinal)) Ignored.Add(new(value, origin, file, path));
+        }
+    }
+}

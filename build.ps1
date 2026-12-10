@@ -23,6 +23,9 @@ npm run --silent test:unit
 if ($LASTEXITCODE) { throw "des tests de l'interface échouent" }
 npx ng build
 if ($LASTEXITCODE) { throw "ng build a échoué" }
+# 029 lot 3 : l'interface d'un export statique, regroupée en un script classique (file://).
+node statique.mjs
+if ($LASTEXITCODE) { throw "le regroupement de l'interface statique a échoué" }
 Pop-Location
 
 $www = "$root\backend\src\AeTool.Api\wwwroot"
