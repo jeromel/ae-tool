@@ -18,7 +18,7 @@ public static class ImportAllEndpoints
             machine = Environment.MachineName,
             natures = ImportAll.Natures.Select(n => new { key = n, label = ImportAll.NatureLabel(n) }),
             sources = sources.List().Select(p => new { p.Key, p.Label, p.Kind }),
-            entries = all.List().Select(e => new { e.Nature, e.Path, e.SourceKey, e.Included, exists = e.Path.Length == 0 || File.Exists(e.Path) }),
+            entries = all.List().Select(e => new { e.Nature, e.Path, e.SourceKey, e.Included, exists = e.Path.Length == 0 || (all.Refused(e.Nature, e.Path) is null && File.Exists(e.Path)) }),
         });
 
         g.MapPut("/sources", (List<ImportAllEntry> entries, ImportAll all, Workspace ws, HttpRequest req) =>

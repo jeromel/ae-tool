@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Text.Json;
 using AeTool.Api.Endpoints;
 using AeTool.Api.Storage;
@@ -53,12 +54,34 @@ public sealed class ImportAll
     private readonly SourceStore _sources;
     private readonly SourceService _service;
     private List<ImportAllEntry> _entries;
+    private readonly string _dataDir;
+    private readonly string _lastPath;
+    private readonly string? _root;
+
+    /// <summary>
+    /// Sur un serveur, seuls les chemins sous cette racine sont acceptés, partages compris (securite.md, revue de Colbert
+    /// du 10/12). Absente sur l'exécutable portable : le PO lit ses fichiers où ils sont.
+    /// </summary>
+    public const string RootSetting = "ImportAll:Racine";
+
+    /// <summary>Extensions acceptées par nature : un fichier d'une autre sorte n'est pas lu, même par erreur.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Extensions = new Dictionary<string, string[]>
+    {
+        [Archi] = new[] { ".xml", ".archimate" }, [Urba] = new[] { ".xlsx" }, [Catalogue] = new[] { ".xlsx" },
+        [Drawio] = new[] { ".drawio", ".xml" }, [Source] = new[] { ".csv", ".json", ".xlsx" },
+    };
 
     public ImportAllRun? Last { get; private set; }
 
-    public ImportAll(DataPaths paths, Workspace ws, SourceStore sources, SourceService service)
+    public ImportAll(DataPaths paths, Workspace ws, SourceStore sources, SourceService service, IConfiguration config)
     {
         _path = paths.File("import-sources.json");
+        _dataDir = Real(paths.Directory);
+        // Le dernier compte rendu survit au redémarrage (revue de Colbert, 10/12). Illisible : on repart sans, le journal garde chaque import.
+        _lastPath = paths.File("import-dernier.json");
+        try { Last = File.Exists(_lastPath) ? JsonSerializer.Deserialize<ImportAllRun>(File.ReadAllText(_lastPath), Json) : null; }
+        catch (Exception x) when (x is JsonException or IOException or NotSupportedException) { Last = null; }
+        _root = config[RootSetting] is { Length: > 0 } root ? Real(root) : null;
         _ws = ws; _sources = sources; _service = service;
         _entries = File.Exists(_path) ? JsonSerializer.Deserialize<List<ImportAllEntry>>(File.ReadAllText(_path), Json) ?? new() : new();
     }
@@ -87,7 +110,7 @@ public sealed class ImportAll
             if (e.Nature == Source && (string.IsNullOrWhiteSpace(e.SourceKey) || (profile = _sources.Get(e.SourceKey)) is null))
                 return $"Ligne {i} : source externe inconnue. Créez-la d'abord sur l'écran Sources.";
             var needsPath = profile is null || profile.Kind == SourceProfile.KindFile;
-            if (needsPath && PathError(path) is { } error) return $"Ligne {i} : {error}";
+            if (needsPath && (PathError(path) ?? Refused(e.Nature, path)) is { } error) return $"Ligne {i} : {error}";
             clean.Add(new ImportAllEntry { Nature = e.Nature, Path = needsPath ? path : "", SourceKey = profile?.Key, Included = e.Included });
         }
         lock (_gate)
@@ -107,18 +130,63 @@ public sealed class ImportAll
         return null;
     }
 
+    /// <summary>
+    /// Ce que le service ne lit jamais, même pour un administrateur (revue de Colbert, 10/12) : un fichier d'une autre
+    /// sorte que la nature, un fichier du dossier de données (clés, comptes, sauvegardes), et, si la racine est posée, un
+    /// fichier hors d'elle. Le chemin est jugé une fois résolu, liens suivis : un raccourci ne contourne rien.
+    /// </summary>
+    public string? Refused(string nature, string path)
+    {
+        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        if (Extensions.TryGetValue(nature, out var allowed) && !allowed.Contains(ext))
+            return $"un fichier {string.Join(" ou ", allowed)} est attendu pour « {NatureLabel(nature)} ».";
+        // Hors de la racine, on refuse avant de toucher au chemin : un \\hôte\… ferait s'authentifier le service auprès de cet hôte.
+        string outside = _root is null ? "" : $"seuls les fichiers rangés sous {_root} sont acceptés sur ce serveur.";
+        try { if (_root is not null && !Under(System.IO.Path.GetFullPath(path), _root)) return outside; }
+        catch (Exception x) when (x is ArgumentException or NotSupportedException or PathTooLongException) { return "chemin illisible."; }
+        string real;
+        try { real = Real(path); }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return "chemin illisible."; }
+        if (Under(real, _dataDir)) return "ce chemin est dans le dossier de données de l'outil : il n'est pas lu.";
+        if (_root is not null && !Under(real, _root)) return outside;
+        return null;
+    }
+
+    /// <summary>Le chemin complet, chaque lien symbolique remplacé par sa cible, de la racine au fichier.</summary>
+    internal static string Real(string path)
+    {
+        var full = System.IO.Path.GetFullPath(path);
+        var root = System.IO.Path.GetPathRoot(full) ?? "";
+        var current = root;
+        foreach (var part in full[root.Length..].Split(new[] { System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = System.IO.Path.Combine(current, part);
+            FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+            if (info.Exists && info.LinkTarget is not null) current = info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? current;
+        }
+        return System.IO.Path.TrimEndingDirectorySeparator(current);
+    }
+
+    private static bool Under(string path, string dir)
+    {
+        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return path.Equals(dir, cmp) || path.StartsWith(dir + System.IO.Path.DirectorySeparatorChar, cmp);
+    }
+
     /// <summary>Le fichier d'une ligne, pour rouvrir ses cas « à décider » dans l'écran d'import de sa nature.</summary>
     public (byte[]? Bytes, string Name, string? Error) ReadFile(int index)
     {
         var entries = List();
         if (index < 0 || index >= entries.Count || entries[index].Path.Length == 0) return (null, "", "Ligne inconnue, ou sans fichier.");
         var path = entries[index].Path;
-        var (bytes, error) = Read(path);
+        var (bytes, error) = Read(entries[index].Nature, path);
         return (bytes, System.IO.Path.GetFileName(path), error);
     }
 
-    private static (byte[]? Bytes, string? Error) Read(string path)
+    private (byte[]? Bytes, string? Error) Read(string nature, string path)
     {
+        // Jugé aussi à la lecture : la racine a pu être posée, ou un lien changé, depuis l'enregistrement de la liste.
+        if (Refused(nature, path) is { } refused) return (null, $"Fichier refusé ({refused.TrimEnd('.')}) : {path}");
         try
         {
             var info = new FileInfo(path);
@@ -154,6 +222,7 @@ public sealed class ImportAll
             }
             var run = new ImportAllRun(DateTime.UtcNow, user, sections, stopped);
             Last = run;
+            AtomicFile.Write(_lastPath, ownerOnly: true, content: JsonSerializer.SerializeToUtf8Bytes(run, Json));
             return run;
         }
         finally { _running.Release(); }
@@ -171,7 +240,7 @@ public sealed class ImportAll
         if (e.Nature == Source && profile is null) return Fail("source externe retirée depuis : retirez-la de la liste.");
         if (profile is null || profile.Kind == SourceProfile.KindFile)
         {
-            var (read, error) = Read(e.Path);
+            var (read, error) = Read(e.Nature, e.Path);
             if (read is null) return Fail(error!);
             bytes = read;
         }

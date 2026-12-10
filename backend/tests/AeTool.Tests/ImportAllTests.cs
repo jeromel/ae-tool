@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -36,6 +37,14 @@ public static class ImportAllTests
         string.Join(",", run.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("status").GetString()));
 
     private static int Objects(ApiTests.Server server) => server.GetJson("/api/export/json").GetProperty("Objects").EnumerateObject().Count();
+
+    /// <summary>Un dossier temporaire hors du dossier de données du banc.</summary>
+    private static string Outside()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "ae-tout-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
 
     public static void Run()
     {
@@ -86,14 +95,30 @@ public static class ImportAllTests
             True(server.GetJson("/api/import/reports").GetArrayLength() >= 4, "rapports d'import ordinaires");
         });
 
+        Test("tout importer : le dernier compte rendu survit au redémarrage", () =>
+        {
+            using var server = new ApiTests.Server();
+            Configure(server, Entry("archi", F("hydreane-referentiel.xml")), Entry("catalogue", F("hydreane-catalogue-donnees-flux.xlsx")));
+            var run = Run(server);
+            var s = server.Services;
+            var again = new AeTool.Api.Sources.ImportAll(s.GetRequiredService<AeTool.Api.DataPaths>(), s.GetRequiredService<AeTool.Api.Workspace>(),
+                s.GetRequiredService<AeTool.Api.Sources.SourceStore>(), s.GetRequiredService<AeTool.Api.Sources.SourceService>(),
+                s.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>());
+            True(again.Last is not null, "compte rendu relu");
+            Equal(Statuses(run), string.Join(",", again.Last!.Sections.Select(x => x.Status)), "statuts relus");
+            Equal(run.GetProperty("sections")[1].GetProperty("toDecideTotal").GetInt32(), again.Last.Sections[1].ToDecideTotal, "cas à décider relus");
+            Equal(run.GetProperty("sections")[0].GetProperty("report").GetRawText().Length > 10, again.Last.Sections[0].Report is not null, "rapport relu");
+        });
+
         Test("tout importer : arrêt à la première erreur bloquante, ce qui précède est gardé, la suite n'est pas lancée", () =>
         {
             using var server = new ApiTests.Server();
-            var garbage = Path.Combine(server.DataDirectory, "pas-du-xml.xml");
+            var outside = Outside();
+            var garbage = Path.Combine(outside, "pas-du-xml.xml");
             File.WriteAllText(garbage, "ceci n'est pas un modèle");
             Configure(server,
                 Entry("archi", F("hydreane-referentiel.xml")),
-                Entry("catalogue", Path.Combine(server.DataDirectory, "absent.xlsx")),
+                Entry("catalogue", Path.Combine(outside, "absent.xlsx")),
                 Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")));
             var run = Run(server);
             Equal("importé,bloqué,non lancé", Statuses(run), "statuts");
@@ -125,10 +150,56 @@ public static class ImportAllTests
             Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "fichier d'une ligne");
         });
 
+        Test("tout importer : jamais un fichier du dossier de données, même par un lien, ni d'une autre sorte que la nature", () =>
+        {
+            using var server = new ApiTests.Server();
+            var copy = Path.Combine(server.DataDirectory, "copie.xml");
+            File.Copy(F("hydreane-referentiel.xml"), copy);
+            var link = Path.Combine(Outside(), "lien");
+            Directory.CreateSymbolicLink(link, server.DataDirectory);
+            foreach (var (bad, why) in new[] { (Entry("archi", copy), "dossier de données"), (Entry("archi", Path.Combine(link, "copie.xml")), "dossier de données"),
+                                               (Entry("archi", F("hydreane-referentiel-urbanisation.xlsx")), "est attendu"), (Entry("drawio", F("hydreane-cmdb-postes.csv")), "est attendu") })
+            {
+                var (status, text) = Send(server, HttpMethod.Put, "/api/import/tout/sources", new[] { bad });
+                Equal(HttpStatusCode.BadRequest, status, text);
+                True(text.Contains(why), $"refus « {why} » : {text}");
+            }
+        });
+
+        Test("tout importer : un lien repointé vers le dossier de données après l'enregistrement n'est pas lu", () =>
+        {
+            using var server = new ApiTests.Server();
+            File.Copy(F("hydreane-referentiel.xml"), Path.Combine(server.DataDirectory, "hydreane-referentiel.xml"));
+            var link = Path.Combine(Outside(), "lien");
+            Directory.CreateSymbolicLink(link, dir);
+            Configure(server, Entry("archi", Path.Combine(link, "hydreane-referentiel.xml")));
+            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "lien vers les exemples : lu");
+            Directory.Delete(link);
+            Directory.CreateSymbolicLink(link, server.DataDirectory);
+            var (status, text) = Send(server, HttpMethod.Get, "/api/import/tout/fichier/0");
+            True(status != HttpStatusCode.OK && text.Contains("refusé"), $"lien repointé : {status} {text}");
+            var run = Run(server);
+            Equal("bloqué", Statuses(run), "le lancement s'arrête aussi");
+        });
+
+        Test("tout importer : avec ImportAll:Racine, seuls les chemins sous la racine sont acceptés", () =>
+        {
+            using var server = new ApiTests.Server("--ImportAll:Racine=" + dir);
+            Configure(server, Entry("archi", F("hydreane-referentiel.xml")));
+            var other = Path.Combine(Outside(), "modele.xml");
+            File.Copy(F("hydreane-referentiel.xml"), other);
+            foreach (var path in new[] { other, Path.Combine(dir, "..", Path.GetFileName(dir) + "-voisin", "modele.xml") })
+            {
+                var (status, text) = Send(server, HttpMethod.Put, "/api/import/tout/sources", new[] { Entry("archi", path) });
+                Equal(HttpStatusCode.BadRequest, status, text);
+                True(text.Contains("sous"), "le message dit la racine : " + text);
+            }
+        });
+
         Test("tout importer : une source externe par fichier se rapproche sans rien écrire ; ses cas ouverts sont « à décider »", () =>
         {
             using var server = new ApiTests.Server();
-            var csv = Path.Combine(server.DataDirectory, "cmdb.csv");
+            var csv = Path.Combine(Outside(), "cmdb.csv");
             File.WriteAllText(csv, "id;nom\n1;SRV-INCONNU-01\n2;SRV-INCONNU-02\n");
             var profile = JsonSerializer.Serialize(new { label = "CMDB d'essai", kind = "fichier", sourceIsMaster = false, mapping = new { idField = "id", nameField = "nom", defaultTypeKey = "noeud", types = Array.Empty<object>(), fields = Array.Empty<object>() } });
             var put = server.Client.PutAsync("/api/sources/cmdb", new StringContent(profile, Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
