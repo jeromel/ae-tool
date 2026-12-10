@@ -36,19 +36,17 @@ avant la 030. Le métamodèle reste configurable (029 §4).
     - la création du VPN ;
     - les trois flux de référentiel. Un flux **qui existe déjà** est réutilisé et seulement associé au VPN (`~`), sans
       être recréé. C'est le cas de Annuaire central ↔ Centre de services IT, présent dans Hydréane ;
-    - la création de l'envoi par le relais interne, à travers le VPN.
-  - **Le retrait (`−`) porte sur l'hébergement interne de Centre de services IT, trois mois après J1.** Il est placé
-    dans une étape J1 + 3 mois :
-    - si cette date tombe avant J2, l'étape est dans S2, et S3 part de S2 à cette étape ;
-    - sinon, elle est dans S3, après J2.
-  - **Hydréane ne porte aucun hébergement pour Centre de services IT** : aucun serveur ni VM ne lui est relié
-    (relevé du 10/12). Emmett le signale, et le repli du PO s'applique : le retrait est montré sur le seul relais de
-    messagerie interne à J2, s'il ne sert plus.
+    - la création de l'envoi par le relais interne (existant), à travers le VPN.
+  - **Pas de jalon « fin de l'hébergement interne »** : Hydréane ne porte aucun hébergement pour Centre de services IT
+    (relevé du 10/12, décision de Haussman).
+  - **Le relais de messagerie interne est un existant** du jeu (messagerie actuelle). Le projet ne le crée pas, et son
+    retrait relève de « 2025-Migration de la messagerie », pas de PRJ-ITSM.
   - **S3** est retenu. C'est une **variante qui part de S2**. Son étape J2 retire l'envoi par le relais et crée l'envoi
-    vers la Messagerie collaborative.
+    vers la Messagerie collaborative. **Le `−` de la page est ce flux d'envoi par le relais, retiré à J2.**
   - S2 est donc « retenu provisoire, jusqu'à J2 », et S3 « retenu cible ». La frise (P3) se lit directement : S2 de J1
     à J2, puis S3.
-  - La page montre ainsi un `~` dans « Applications et données » et un `−` dans « Infrastructure ».
+  - La page montre ainsi des `+` (VPN, flux nouveaux), des `~` (Centre de services IT, flux existant associé au VPN) et
+    un `−` (l'envoi par le relais à J2).
 
 ### 2. Changement rattaché à un scénario et à un jalon
 
@@ -85,7 +83,7 @@ immédiats. Rien n'y est saisi.
 | A2 | Un flux entre une application `SaaS` ou externe et une application interne, **sans chemin**, traverse internet | À J2, l'envoi vers la Messagerie collaborative (SaaS) : SMTPS par internet. Dès J1, **le flux existant avec « Supervision informatique »**, que le cas ne fait pas passer par le VPN. C'est un vrai constat pour l'architecte : à associer au VPN ou à justifier |
 | A3 | Un chemin qui ne porte plus aucun flux après un jalon : « à retirer ? » | Rien : le VPN garde 3 flux. C'est le point que le PO veut voir |
 | A4 | Un flux qui porte une donnée personnelle : association flux → donnée, avec `Données personnelles` = Oui (catalogue) | Export des collaborateurs, liste des entités RH |
-| A5 | Une application ou un hébergement retirés qui ont encore des flux ou des applications hébergées actifs au même jalon | Rien attendu : Centre de services IT n'est plus retirée. La règle reste, pour le relais à J2 s'il garde des flux |
+| A5 | Une application ou un hébergement retirés qui ont encore des flux ou des applications hébergées actifs au même jalon | Rien attendu sur PRJ-ITSM : le projet ne retire ni application ni hébergement. La règle reste pour les autres projets |
 | **Écarts aux principes** (architecte) | | |
 | E1 | Flux qui porte une donnée **sans maître** (EV-23, `DataMasters`) | Selon le catalogue |
 | E2 | Application **sans échéance de socle** (025) | ITSM en SaaS : pas de socle à nous. La règle ne s'applique pas à une application `SaaS`, sans quoi elle signalerait à tort |
@@ -110,7 +108,7 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
   - Le placement réutilise `auto-layout`, avec une **bande horizontale par couche cochée**, dans l'ordre Métier,
     Applications et données, Infrastructure. **L'impression** donne les mêmes bandes.
   - Au-delà de 25 objets touchés dans une couche, cette couche regroupe par application.
-- **Sélecteur de jalon** : J1, J1 + 3 mois et J2, dans l'ordre des dates, sur le scénario retenu en vigueur à ce jalon.
+- **Sélecteur de jalon** : J1 et J2, sur le scénario retenu en vigueur à ce jalon (S2 pour J1, S3 pour J2).
 - **Impression** : une feuille de style A3 paysage. P5 et P6 en texte, pour la copie dans un compte rendu.
 - **Export** : point de vue Projet × périmètre = le projet, ses objets touchés et leurs voisins. Il porte la marque
   « diffusion restreinte » sur chaque page, et la fouille ne retire que les propriétés que le point de vue exclut.
@@ -118,7 +116,7 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
 ### 6. Aller-retour avec Archi pour le cas
 
 - **Ce qui part dans Archi** (« Pas encore dans Archi », `ArchiPending`) :
-  - le projet PRJ-ITSM (WorkPackage) et le relais, s'il est créé dans le référentiel ;
+  - le projet PRJ-ITSM (WorkPackage), et le relais, existant ajouté au jeu, s'il n'est pas encore dans Archi ;
   - ensuite, à mesure que les jalons sont **livrés** (`Livrée`), les objets et relations qu'ils font entrer dans
     l'existant : modification de Centre de services IT (mêmes identifiants, Archi garde l'objet), VPN, flux nouveaux
     et associations « passe par ».
