@@ -54,7 +54,8 @@ public static class Conformity
         var v = value.Trim();
         switch (def.DataType)
         {
-            case PropertyTypes.List when def.AllowedValues.Count > 0 && !def.AllowedValues.Contains(v):
+            // Sans égard à la casse : « https » venu d'Archi est la valeur « HTTPS » de la liste.
+            case PropertyTypes.List when def.AllowedValues.Count > 0 && !def.AllowedValues.Contains(v, StringComparer.OrdinalIgnoreCase):
                 return ("valeur-hors-liste", $"la valeur « {v} » de « {label} » n'est pas dans la liste ({string.Join(", ", def.AllowedValues)}).");
             case PropertyTypes.Number when !double.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out _):
                 return ("valeur-nombre-invalide", $"la valeur « {v} » de « {label} » n'est pas un nombre.");
@@ -62,6 +63,8 @@ public static class Conformity
                 return ("valeur-date-invalide", $"la valeur « {v} » de « {label} » n'est pas une date AAAA-MM-JJ.");
             case PropertyTypes.Boolean when !v.Equals("oui", StringComparison.OrdinalIgnoreCase) && !v.Equals("non", StringComparison.OrdinalIgnoreCase):
                 return ("valeur-booleen-invalide", $"la valeur « {v} » de « {label} » doit être « oui » ou « non ».");
+            case PropertyTypes.Link when DocumentLinks.Problem(v) is { } problem:
+                return ("valeur-lien-invalide", $"« {label} » : {problem}");
             default:
                 return null;
         }

@@ -131,8 +131,11 @@ public sealed class Transcoder
     }
 
     /// <summary>Propriétés Archi converties en valeurs du métamodèle ; le marqueur de type n'est jamais conservé.</summary>
+    /// Un lien d'un schéma refusé (javascript:, data:…) ne s'importe pas (032 §1 point 2) : la ligne est écartée.
     public List<PropertyValue> Values(IEnumerable<ArchiProperty> raw) =>
-        raw.Where(p => !IsMarker(p.Name)).Select(p => new PropertyValue { Key = KeyOf(p.Name), Value = p.Value }).ToList();
+        raw.Where(p => !IsMarker(p.Name)).Select(p => new PropertyValue { Key = KeyOf(p.Name), Value = p.Value })
+            .Select(v => _m.Property(v.Key)?.DataType == PropertyTypes.Link ? new PropertyValue { Key = v.Key, Value = DocumentLinks.Accepted(v.Value) } : v)
+            .Where(v => v.Value is not null).ToList();
 
     /// <summary>Valeurs du métamodèle converties en propriétés Archi, avec éventuellement une propriété ajoutée ou corrigée.</summary>
     public List<ArchiProperty> ArchiProperties(IEnumerable<PropertyValue> values, ArchiProperty? extra = null)

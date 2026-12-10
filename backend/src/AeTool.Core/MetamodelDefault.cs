@@ -95,6 +95,7 @@ public static class MetamodelDefault
         }
         CatalogueModel.Ensure(m);
         Roles.EnsureProcessRoles(m);
+        ShippedProperties.Apply(m);
         return m;
     }
 

@@ -1750,6 +1750,9 @@
         <property propertyDefinitionRef="propid-18">
           <value xml:lang="fr">APP-029</value>
         </property>
+        <property propertyDefinitionRef="propid-37">
+          <value xml:lang="fr">oui</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-b20d5caa5f315ca7962cf6ca7722eca0" xsi:type="ApplicationComponent">
@@ -4981,6 +4984,134 @@ Motifs récurrents</value>
         </property>
         <property propertyDefinitionRef="propid-28">
           <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-c860235129c15f7b302f1f2944577a1d" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">GEST-DROITS</name>
+      <documentation xml:lang="fr">Gestion des permissions applicatives, développée en interne en Java et ASP.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">DSI</value>
+        </property>
+        <property propertyDefinitionRef="propid-9">
+          <value xml:lang="fr">DSI/ETU</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">DevelopedInHouse</value>
+        </property>
+        <property propertyDefinitionRef="propid-36">
+          <value xml:lang="fr">Dossier d'architecture technique | https://hydreane.sharepoint.com/sites/dsi/Documents/GEST-DROITS/Dossier%20d%27architecture%20technique.docx | exporté
+Procédure d'exploitation | https://hydreane.sharepoint.com/sites/dsi/Documents/GEST-DROITS/Proc%C3%A9dure%20d%27exploitation.pdf
+Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-e70e724ca1a0ecee76271f2dd8ec531d" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">SSO interne</name>
+      <documentation xml:lang="fr">Authentification unique des applications internes.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">DSI</value>
+        </property>
+        <property propertyDefinitionRef="propid-9">
+          <value xml:lang="fr">DSI/EXP</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">PurchasedSoftware</value>
+        </property>
+        <property propertyDefinitionRef="propid-37">
+          <value xml:lang="fr">oui</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-75641154c3bb985df9e0522717a6a4ab" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">SCRIPT-COMPTES-ARRIVÉES</name>
+      <documentation xml:lang="fr">Crée les comptes des nouveaux arrivants chaque matin.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">Script</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">DRH</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-b3a0a0f53a417d4bba14623b150675d7" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">SCRIPT-DÉSACTIVATION-DÉPARTS</name>
+      <documentation xml:lang="fr">Désactive les comptes des partants.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">Script</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">DSI</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-641eb99d94dd6a720f8299581cb74684" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">SCRIPT-GROUPES-PARTAGES</name>
+      <documentation xml:lang="fr">Recalcule les groupes d'accès aux partages de fichiers.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">Script</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-c2829fc32c8149de8167d4e5f76a2bf5" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">SCRIPT-TÉLÉPHONES</name>
+      <documentation xml:lang="fr">Recopie les numéros de téléphone dans l'annuaire.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">Script</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-15026b8055ea84678d522553bd8b3dd3" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">SUIVI-ANALYSES-TERRAIN</name>
+      <documentation xml:lang="fr">Saisie des analyses faites sur le terrain, construite par le laboratoire.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">LAB</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">BusinessDeveloped</value>
+        </property>
+        <property propertyDefinitionRef="propid-36">
+          <value xml:lang="fr">Seuil de reprise par la DSI | https://hydreane.sharepoint.com/sites/dsi/Documents/R%C3%A8gles/Seuil%20de%20reprise%20par%20la%20DSI.pdf | exporté</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-57ceaf64865dcbd3f037e971cb5a1256" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">TABLEAU-ASTREINTES</name>
+      <documentation xml:lang="fr">Classeur partagé des astreintes, devenu une application.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">BusinessDeveloped</value>
         </property>
       </properties>
     </element>
@@ -8386,6 +8517,138 @@ Motifs récurrents</value>
     <relationship identifier="id-hyd-r-p7-ecrit-traiter-une-reclamation-clore-et-analyser" source="id-hyd-p7-traiter-une-reclamation-clore-et-analyser" target="id-4ef5d4ce5611560b8da85b00f8f6950e" xsi:type="Access" accessType="ReadWrite">
       <name xml:lang="fr">Réclamation close</name>
     </relationship>
+    <relationship identifier="id-c11c89c4728d112936332881785fc04f" source="id-c860235129c15f7b302f1f2944577a1d" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">écrit les groupes et les droits</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">LDAPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-9061eefe3adcf6d371748c39d3482f94" source="id-e70e724ca1a0ecee76271f2dd8ec531d" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">vérifie les comptes</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">Kerberos</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-05e59a0d1649dbfb1b4ab438aea43315" source="id-aa0a9de7378c535b90c6edab6cf5300d" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">authentifie les utilisateurs</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">Kerberos</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-3806a937403f2f96785019fdcd8b2bed" source="id-88fe710ad23f501eaa65bbbe4e86dc48" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">authentifie les utilisateurs</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">NTLM</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-3f110d95146b34a5c37ea9405ed25659" source="id-b4d23d415c2f51dea9ba085361f2c2c7" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">authentifie les utilisateurs</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">LDAP</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-790e0dd3866a3424cae002c476f17130" source="id-bb67328581d75a34b04840953308a3d1" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">authentifie les utilisateurs</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">LDAPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-15b397699949d836cbafca25572d76f1" source="id-86c58da1ee9f54a59503d45df5ce24be" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">authentifie les utilisateurs</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">SAML 2</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-116153226aa9a29eba900e3762866fb9" source="id-f2728b81387c5987b706845bf0811c97" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">authentifie les utilisateurs</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">OpenID Connect</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-a30d6ab821b5ffbd01d05be6c94a7920" source="id-75641154c3bb985df9e0522717a6a4ab" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">écrit dans l'annuaire</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">LDAPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-748f02203932f4a733e969539b8730c3" source="id-b3a0a0f53a417d4bba14623b150675d7" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">écrit dans l'annuaire</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">LDAPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-33e2b6fbf3a577d5b362e52c1dbebb9f" source="id-641eb99d94dd6a720f8299581cb74684" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">écrit dans l'annuaire</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">LDAP</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-bc3e14924e9cbbc5fd33a7acf94806ef" source="id-c2829fc32c8149de8167d4e5f76a2bf5" target="id-af9084bc6db25b159f56666484ecc655" xsi:type="Flow">
+      <name xml:lang="fr">écrit dans l'annuaire</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value xml:lang="fr">LDAP</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value xml:lang="fr">applicatif</value>
+        </property>
+      </properties>
+    </relationship>
   </relationships>
   <organizations>
     <item>
@@ -10105,6 +10368,12 @@ Motifs récurrents</value>
     </propertyDefinition>
     <propertyDefinition identifier="propid-35" type="string">
       <name xml:lang="fr">processus.automatique.libelle</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-36" type="string">
+      <name xml:lang="fr">documents</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-37" type="boolean">
+      <name xml:lang="fr">app.annuaire</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

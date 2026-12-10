@@ -4,6 +4,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Mark } from '../projection';
 import { Api, SOURCE_LABELS } from '../api';
 import { Session } from '../session';
+import { Documents } from '../documents';
+import { DOCUMENTS } from '../documents-model';
 import { ObjectForm } from './object-form';
 import { ObjectRelations } from './object-relations';
 import { ObjectValidation } from '../object-validation';
@@ -21,7 +23,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch],
+  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -98,6 +100,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
               </dd>
             }
           </dl>
+          <app-documents [objectId]="d.brief.id" [value]="documents()" [canEdit]="canEdit()" (changed)="changed()" />
           <details>
             <summary>Autres propriétés ({{ props().rest.length + 1 + d.folders.length }})</summary>
             <dl class="kv">
@@ -249,7 +252,9 @@ export class ObjectPage {
     }
   }
   // EV-23 : « Source maîtresse » en texte a sa ligne « Maître » ; pas en propriété brute.
-  props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias' && !(this.d()?.dataMaster && p.key === 'data.master')), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
+  /** La valeur brute de « Documents » : la section la lit, elle ne va pas dans les propriétés (forme de Camille). */
+  documents = computed<string | null>(() => (this.d()?.properties ?? []).find((p: any) => p.key === DOCUMENTS)?.value ?? null);
+  props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias' && p.key !== DOCUMENTS && !(this.d()?.dataMaster && p.key === 'data.master')), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
   sources = SOURCE_LABELS;
   shapes = ['rectangle', 'arrondi', 'ellipse'];
 

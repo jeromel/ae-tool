@@ -71,6 +71,7 @@ public static class PropertyLabels
         ["asset.origin"] = new(StringComparer.OrdinalIgnoreCase)
         {
             ["PurchasedSoftware"] = "Progiciel acheté", ["SaaS"] = "SaaS, chez l'éditeur", ["DevelopedInHouse"] = "Développé en interne",
+            [ShippedProperties.BusinessDeveloped] = "Développement métier", [ShippedProperties.Script] = "Script",
         },
         ["urba:Hébergement"] = new(StringComparer.OrdinalIgnoreCase)
         {

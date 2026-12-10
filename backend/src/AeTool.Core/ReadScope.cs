@@ -82,11 +82,17 @@ public static class ReadScope
                          .Select(p => p.Key).Distinct().Where(k => PropertyLabels.LabelOf(k) is null && !visible.Contains(k)).ToList())
                 marked.Add(key);
         }
+        // 032 §1 point 4 : dans une vue, un lien ne reste que s'il est web et coché « visible dans les vues exportées » ;
+        // un chemin local ou réseau ne sort jamais.
+        var links = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.Link).Select(d => d.Key).ToHashSet();
         T Clean<T>(T item, List<PropertyValue> props) where T : class
         {
-            if (!props.Any(p => marked.Contains(p.Key))) return item;
+            if (!props.Any(p => marked.Contains(p.Key) || links.Contains(p.Key))) return item;
             var copy = System.Text.Json.JsonSerializer.Deserialize<T>(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(item))!;
-            (copy switch { ArchObject o => o.Properties, Relationship r => r.Properties, _ => new List<PropertyValue>() }).RemoveAll(p => marked.Contains(p.Key));
+            var list = copy switch { ArchObject o => o.Properties, Relationship r => r.Properties, _ => new List<PropertyValue>() };
+            list.RemoveAll(p => marked.Contains(p.Key));
+            foreach (var p in list.Where(p => links.Contains(p.Key))) p.Value = DocumentLinks.ForView(p.Value);
+            list.RemoveAll(p => links.Contains(p.Key) && p.Value is null);
             return copy;
         }
         return new Repository

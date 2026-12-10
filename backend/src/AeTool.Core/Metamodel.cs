@@ -49,10 +49,13 @@ public static class PropertyTypes
     public const string Date = "date";
     public const string Boolean = "booleen";
     public const string List = "liste";
+    /// <summary>Liens vers des documents, une ligne par lien (décision 032 §1, DocumentLinks).</summary>
+    public const string Link = "lien";
 
     public static readonly IReadOnlyList<(string Key, string Label)> All = new[]
     {
         (Text, "Texte"), (Number, "Nombre"), (Date, "Date (AAAA-MM-JJ)"), (Boolean, "Oui / non"), (List, "Liste de valeurs"),
+        (Link, "Liens vers des documents"),
     };
 
     public static bool IsKnown(string key) => All.Any(t => t.Key == key);

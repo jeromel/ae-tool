@@ -166,7 +166,7 @@ public static class MetamodelApiTests
             var catalog = server.GetJson("/api/metamodel/catalog");
             Equal((13, 3), (catalog.GetProperty("objectRoles").GetArrayLength(), catalog.GetProperty("relationshipRoles").GetArrayLength()), "rôles");
             True(catalog.GetProperty("archimate").GetProperty("elements").GetArrayLength() > 50, "concepts d'éléments");
-            Equal(5, catalog.GetProperty("dataTypes").GetArrayLength(), "types de données");
+            Equal(6, catalog.GetProperty("dataTypes").GetArrayLength(), "types de données");
             var template = catalog.GetProperty("templateObjectTypeKeys").EnumerateArray().Select(k => k.GetString()).ToList();
             True(template.Contains("application") && template.Contains("capacite"), "types du gabarit livré");
         });

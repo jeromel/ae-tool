@@ -17,6 +17,7 @@ MasteryTests.Run();
 StableIdsTests.Run();
 InfrastructureMarkTests.Run();
 ViewsTests.Run();
+DocumentLinksTests.Run();
 SpacesTests.Run();
 DrawingTests.Run();
 ScoringTests.Run();

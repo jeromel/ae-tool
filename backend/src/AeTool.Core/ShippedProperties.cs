@@ -1,0 +1,85 @@
+namespace AeTool.Core;
+
+/// <summary>
+/// Réglages du métamodèle livrés avec l'outil (décision 032 §1 points 1 et 6) : ce sont des données, posées sur un
+/// métamodèle neuf et par mise à niveau (schéma 8) sur un référentiel existant. Apply est idempotent : une définition
+/// réglée à la main (libellé, liste, marque) n'est jamais écrasée ; seul ce qui manque est ajouté.
+/// </summary>
+public static class ShippedProperties
+{
+    public const string Origin = "asset.origin";
+    public const string Directory = "app.annuaire";
+
+    /// <summary>Codes d'origine ajoutés (affichés « Développement métier » et « Script », PropertyLabels).</summary>
+    public const string BusinessDeveloped = "BusinessDeveloped";
+    public const string Script = "Script";
+
+    /// <summary>Liste du protocole d'un flux (PO, 10/12). Une valeur hors liste, venue d'Archi, est gardée et signalée.</summary>
+    public static readonly IReadOnlyList<string> Protocols = new[]
+    {
+        "Kerberos", "NTLM", "LDAP", "LDAPS", "SAML 2", "OpenID Connect", "OAuth 2", "RADIUS", "comptes propres à l'application",
+        "HTTPS", "HTTP", "SFTP", "FTP", "SMTP", "SQL direct", "SMB", "API",
+    };
+
+    private static readonly string[] Origins = { "PurchasedSoftware", "SaaS", "DevelopedInHouse", BusinessDeveloped, Script };
+
+    /// <summary>Propriétés de données et de souveraineté (scène 7 de la démonstration, note du 10/12 §9).</summary>
+    private static readonly (string Key, string Label, string Type, string[] Values, string Role)[] Added =
+    {
+        (DocumentLinks.Property, "Documents", PropertyTypes.Link, [], ""),
+        ("data.volume", "Volume", PropertyTypes.Text, [], Roles.Data),
+        ("data.temperature", "Chaude ou froide", PropertyTypes.List, ["chaude", "froide"], Roles.Data),
+        ("data.access-time", "Temps d'accès attendu", PropertyTypes.Text, [], Roles.Data),
+        ("data.retention", "Durée de conservation", PropertyTypes.Text, [], Roles.Data),
+        ("data.copy", "Copie", PropertyTypes.List, ["copie de référence", "copie de confort"], Roles.Data),
+        ("data.format", "Format des fichiers", PropertyTypes.List, ["ouvert", "propriétaire"], Roles.Data),
+        ("code.source", "Code source détenu", PropertyTypes.List, ["oui", "non", "sous séquestre"], Roles.Application),
+        ("code.build", "Compilable en interne", PropertyTypes.Boolean, [], Roles.Application),
+        ("code.fee", "Licence ou redevance", PropertyTypes.Boolean, [], Roles.Application),
+        (Directory, "Annuaire (AD, SSO)", PropertyTypes.Boolean, [], Roles.Application),
+    };
+
+    /// <summary>Pose ce qui manque ; rend le nombre de définitions ajoutées ou complétées.</summary>
+    public static int Apply(Metamodel m)
+    {
+        var changed = 0;
+        foreach (var (key, label, type, values, role) in Added)
+        {
+            if (m.Property(key) is not null) continue;
+            var types = role.Length == 0 ? new List<string>()
+                : m.ObjectTypes.Where(t => t.Roles.Contains(role) || (role == Roles.Data && t.Roles.Contains(Roles.DataCarrier))).Select(t => t.Key).ToList();
+            // Classées visibles au « métier » (024) : documents, données et souveraineté ne sont pas de l'infrastructure.
+            m.PropertyDefinitions.Add(new PropertyDefinition
+            {
+                Key = key, Label = label, DataType = type, AllowedValues = values.ToList(), AppliesTo = types, Infrastructure = false,
+            });
+            changed++;
+        }
+        changed += Listed(m, Origin, Origins, null);
+        changed += Listed(m, m.Settings.FlowProtocolKey, Protocols, true);
+        return changed;
+    }
+
+    /// <summary>
+    /// Une propriété texte devient une liste : la définition absente est créée ; une définition texte sans liste (venue
+    /// d'Archi) prend la liste ; une liste déjà réglée reçoit seulement les valeurs qui lui manquent.
+    /// </summary>
+    private static int Listed(Metamodel m, string key, IEnumerable<string> values, bool? infrastructure)
+    {
+        var def = m.Property(key);
+        if (def is null)
+        {
+            m.PropertyDefinitions.Add(new PropertyDefinition
+            {
+                Key = key, Label = PropertyLabels.LabelOf(key) ?? key, DataType = PropertyTypes.List, AllowedValues = values.ToList(),
+                Infrastructure = infrastructure,
+            });
+            return 1;
+        }
+        if (def.DataType == PropertyTypes.Text && def.AllowedValues.Count == 0) def.DataType = PropertyTypes.List;
+        if (def.DataType != PropertyTypes.List) return 0;
+        var missing = values.Where(v => !def.AllowedValues.Contains(v, StringComparer.OrdinalIgnoreCase)).ToList();
+        def.AllowedValues.AddRange(missing);
+        return missing.Count > 0 ? 1 : 0;
+    }
+}

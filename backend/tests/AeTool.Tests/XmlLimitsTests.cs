@@ -152,18 +152,18 @@ public static class XmlLimitsTests
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable, contrôles ignorés)"); return; }
 
-        Test("jeu Hydréane : le modèle Archi se lit sous les limites (profondeur 11, 16 422 éléments) et s'importe", () =>
+        Test("jeu Hydréane : le modèle Archi se lit sous les limites (profondeur 11, 16 596 éléments) et s'importe", () =>
         {
             var path = Path.Combine(dir, "hydreane-referentiel.xml");
             using (var s = File.OpenRead(path))
             {
                 var doc = SafeXml.Load(s);
                 var depth = doc.Descendants().Max(d => d.Ancestors().Count() + 1);
-                Equal(11, depth, "profondeur"); Equal(16_422, doc.Descendants().Count(), "éléments");
+                Equal(11, depth, "profondeur"); Equal(16_596, doc.Descendants().Count(), "éléments");
             }
             var repo = new Repository();
             using (var s = File.OpenRead(path)) Equal(0, ArchimateExchange.Import(s, repo).Anomalies.Count(a => a.Code is "xml-invalide" or "fichier-trop-grand"), "aucun refus");
-            Equal(604, repo.ActiveObjects.Count(), "objets");
+            Equal(612, repo.ActiveObjects.Count(), "objets");
         });
 
         Test("jeu Hydréane : les quatre dessins draw.io et les deux classeurs se lisent sous les limites", () =>

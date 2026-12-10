@@ -51,14 +51,28 @@ public sealed class LeakTargets
         // (« Fonctionnelle ») peut être un mot de l'outil, et la chercher refuserait tout export (revue de Colbert, point 6).
         var marked = source.Metamodel.PropertyDefinitions.Where(d => d.EffectiveInfrastructure == true).Select(d => d.Key)
             .Concat(PropertyDefinition.DefaultInfrastructure).ToHashSet();
+        // Une valeur d'une liste du métamodèle (« LDAPS », liste du protocole) est un mot de l'outil, publié avec le métamodèle :
+        // elle n'est pas cherchée, et le rapport le dit.
+        var vocabulary = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.List)
+            .SelectMany(d => d.AllowedValues).ToHashSet(StringComparer.OrdinalIgnoreCase);
         void Values(IEnumerable<PropertyValue> before, IEnumerable<PropertyValue> after, string owner)
         {
             var kept = after.Select(p => (p.Key, p.Value)).ToHashSet();
             foreach (var p in before.Where(p => marked.Contains(p.Key) && !kept.Contains((p.Key, p.Value))))
-                if (p.Value?.Trim() is { Length: >= MinLength } v && !keptNames.Contains(v)) t.Values.TryAdd(v, $"{p.Key} de {owner}");
+                if (p.Value?.Trim() is { } w && vocabulary.Contains(w)) t.Skipped.Add($"« {w} » ({p.Key} de {owner}) : valeur d'une liste du métamodèle");
+                else if (p.Value?.Trim() is { Length: >= MinLength } v && !keptNames.Contains(v)) t.Values.TryAdd(v, $"{p.Key} de {owner}");
                 else if (p.Value?.Trim() is { Length: > 0 } s) t.Skipped.Add($"« {s} » ({p.Key} de {owner}) : trop court ou homonyme");
         }
         foreach (var o in viewpointOnly.Objects.Values) Values(source.Objects[o.Id].Properties, o.Properties, o.Name);
+        // 032 §1 point 4 : l'adresse d'un lien que la vue retire (chemin local, lien non coché) est une fuite où qu'elle soit.
+        var links = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.Link).Select(d => d.Key).ToHashSet();
+        // Une adresse cochée sur un autre objet sort légitimement : elle n'est pas cherchée.
+        var shown = source.Objects.Values.SelectMany(o => o.Properties.Where(p => links.Contains(p.Key)))
+            .SelectMany(p => DocumentLinks.Parse(DocumentLinks.ForView(p.Value))).Select(l => l.Address.Trim()).ToHashSet();
+        foreach (var o in source.Objects.Values)
+            foreach (var p in o.Properties.Where(p => links.Contains(p.Key)))
+                foreach (var address in DocumentLinks.Removed(p.Value).Where(a => a.Length >= MinLength && !shown.Contains(a)))
+                    t.Names.TryAdd(address, $"adresse d'un lien retiré de {o.Name}");
         foreach (var r in viewpointOnly.Relationships.Values) Values(source.Relationships[r.Id].Properties, r.Properties, r.Name ?? r.Id);
         return t;
     }

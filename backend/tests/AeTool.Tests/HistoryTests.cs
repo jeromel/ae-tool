@@ -155,7 +155,8 @@ public static class HistoryTests
             r.Properties.Add(new PropertyValue { Key = "connect.protocol", Value = "HTTPS" });
             var changes = ByField(ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(repo, r)));
             Equal(new FieldChange("Nom", null, "Réalise"), changes["Nom"], "nom");
-            Equal("HTTPS", changes["connect.protocol"].After, "propriété");
+            // La définition livrée (032, liste du protocole) porte un libellé : l'historique le montre au lieu de la clé.
+            Equal("HTTPS", changes["Protocole"].After, "propriété");
             True(!changes.ContainsKey("Source"), "source seulement à la création");
             var archived = ChangeSet.Capture(repo, r);
             r.Archived = true;
