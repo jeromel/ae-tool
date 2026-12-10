@@ -2,6 +2,14 @@
 
 **État : Acceptée** (ratifiée par le PO le 02/12/2026 ; proposée le même jour, EV-20).
 
+**Réalisation en deux temps (plan de lots du PO, 10/12/2026).** Le chemin « juste » est fait d'abord, après le lot 3 de
+la 029. Il comprend les points d'accès (point 1, forme normale de l'hôte du point 3), A8 à A11 et l'import de
+l'inventaire du PO : un classeur avec l'adresse, l'application, interne ou internet, et l'accès privé. L'application
+y est trouvée par son nom ou un autre nom ; un nom inconnu ou ambigu va dans « à décider ». Les IP publiques (point 2),
+la liste de toutes les adresses (A2), la recherche par adresse (A4, point 6) et les signaux (A5) attendent une
+demande. Les fermetures « métier » des points 4 et 11 s'appliquent par les points de vue de la 029 : une liste
+transverse est fermée dans toute vue qui exclut l'infrastructure. Chiffrage : `shared/notes/note-ev20-et-annuaire-colbert.md`.
+
 ## Contexte
 
 - Le PO veut savoir par où l'on atteint chaque application : l'adresse (URL ou nom), le protocole, l'exposition
