@@ -26,11 +26,11 @@ On reprend des commits choisis (`cherry-pick`). On ne fusionne pas la branche.
 | Reprise | Commits | Pourquoi |
 |---|---|---|
 | **Marque 024 dans le moteur** (`PropertyDefinition.Infrastructure`, sa route, sa projection) | 068f515, f0fd5fa | La 024 est acceptée, mais elle n'existait que sur la branche. Les deux sorties en ont besoin |
-| **Projection « métier » du lot 6** (code de l'application, `ReadScope`, tests) | partie moteur de 8016c19 | C'est le filtre du point de vue Métier, dans l'application comme dans l'export |
-| **Lecture `file://` de l'interface** (`static-data.ts`, `api.ts`, `app.config.ts`) | 76e496f | C'est le socle du dossier statique : les pages actuelles, ouvertes sans serveur, sur des instantanés de données |
+| **Projection « métier » du lot 6** | un test de 8016c19, réécrit sans en-tête ni route (lot 2, 10/12) | La projection est déjà sur `main` (012 et 068f515). 8016c19 n'apporte, hors tests, que l'en-tête et la route du mode ouvert, écartés au §2 |
+| **Lecture `file://` de l'interface** (`static-data.ts`, `api.ts`, `app.config.ts`, adaptés à la base relative de a7e1645) | 76e496f, sans les scripts `statique/maquette/` | C'est le socle du dossier statique : les pages actuelles, ouvertes sans serveur, sur des instantanés de données |
 | **Identifiants stables** (`StableIds`) | 3f17132 et ses usages | Deux exports du même état sont identiques à l'octet, et un lecteur voit ce qui a changé |
-| **Fouille G3, avec la forme ratifiée de la 026 point 4** | `fouille.py`, **réécrite en C#** | Elle tourne à chaque export statique. Le poste du PO n'a pas forcément Python (022) |
-| **Route `autres-noms` ouverte aux objets d'Archi, table des attributs depuis le catalogue** | parties moteur de 0d83999 et d1e8683 | Elles servent l'application telle qu'elle est |
+| **Fouille G3, avec la forme ratifiée de la 026 point 4** | `fouille.py`, **réécrite en C#, au lot 3** avec l'export zippé | Elle tourne à chaque export statique. Le poste du PO n'a pas forcément Python (022). Au lot 2, il n'y a encore rien à fouiller |
+| **Route `autres-noms` ouverte aux objets d'Archi** | route `POST /objects/{id}/autres-noms` de 0d83999 et son test | Elle sert l'application telle qu'elle est. d1e8683 (table des attributs) ne touche que `publier.py` : rien à reprendre ; une page Métier qui en aurait besoin la fera au lot 3 |
 
 ### 2. Ce qui reste sur la branche, sans suite
 
