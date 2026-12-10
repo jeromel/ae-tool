@@ -92,6 +92,27 @@ public static class ScopeTests
             Equal(before, JsonSerializer.Serialize(repo.Objects) + JsonSerializer.Serialize(repo.Diagrams), "référentiel d'origine intact");
         });
 
+        // 029 §1 (reprise de 8016c19, sans l'en-tête X-Perimetre ni la route de construction) : l'état servi au « métier »
+        // est la projection 012 et 024 réunies. Ni objet d'infrastructure, ni valeur d'une propriété marquée.
+        Test("périmètre métier : la projection retire à la fois l'infrastructure (012) et les propriétés marquées (024)", () =>
+        {
+            // Sur Hydréane, les valeurs marquées ne portent que sur des objets d'infrastructure, déjà retirés par la 012 :
+            // un témoin sur un objet métier rend la 024 visible ici.
+            var ondine = repo.Objects[Id(repo, "ONDINE")];
+            var key = PropertyDefinition.DefaultInfrastructure.First();
+            ondine.Properties.Add(new PropertyValue { Key = key, Value = "TEMOIN-012-024" });
+            try
+            {
+                var both = ReadScope.Project(repo);
+                Equal(0, both.Objects.Keys.Count(infra.Contains), "objets d'infrastructure restants");
+                var kept = both.Objects.Values.SelectMany(o => o.Properties.Select(p => p.Key)).ToHashSet();
+                Equal("", string.Join(", ", kept.Where(PropertyDefinition.DefaultInfrastructure.Contains)), "propriétés marquées restantes");
+                True(both.Objects.ContainsKey(ondine.Id) && both.Objects.Count > 100, "le « métier » garde ONDINE et le reste");
+                True(ondine.Properties.Any(p => p.Value == "TEMOIN-012-024"), "la source est intacte");
+            }
+            finally { ondine.Properties.RemoveAll(p => p.Value == "TEMOIN-012-024"); }
+        });
+
         Test("périmètre métier : une vue entièrement technique disparaît, une vue mixte le signale, ONDINE a perdu des relations", () =>
         {
             var technical = repo.Diagrams.Values.Where(d => d.AllNodes().Any(n => n.ElementId is not null)
