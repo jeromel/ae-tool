@@ -45,7 +45,8 @@ import { firstTypeWith } from '../metamodel-types';
             <tr>
               @for (col of c.columns; track col.key) {
                 <th [class.num]="col.kind === 'nombre'" [attr.aria-sort]="sortKey() === col.key ? (descending() ? 'descending' : 'ascending') : null">
-                  <button type="button" class="sort" (click)="sortBy(col.key)">{{ col.label }}{{ sortKey() === col.key ? (descending() ? ' ↓' : ' ↑') : '' }}</button>
+                  @if (outside(col.role)) { {{ col.label }} <span class="muted small">hors de cette vue</span> }
+                  @else { <button type="button" class="sort" (click)="sortBy(col.key)">{{ col.label }}{{ sortKey() === col.key ? (descending() ? ' ↓' : ' ↑') : '' }}</button> }
                 </th>
               }
               @if (c.actionsIdKey) { <th></th> }
@@ -56,7 +57,7 @@ import { firstTypeWith } from '../metamodel-types';
                   <td [class.num]="col.kind === 'nombre'">
                     @switch (col.kind) {
                       @case ('objet') { <a [routerLink]="['/objets', r[col.idKey!]]"><b>{{ r[col.key] || '(sans nom)' }}</b></a><app-mark [id]="r[col.idKey!]" /> }
-                      @case ('nombre') { <span [class.muted]="!r[col.key]">{{ r[col.key] ?? '–' }}</span> }
+                      @case ('nombre') { @if (outside(col.role)) { <span class="muted" title="hors de cette vue">—</span> } @else { <span [class.muted]="!r[col.key]">{{ r[col.key] ?? '–' }}</span> } }
                       @case ('liste') { {{ r[col.key].join(', ') }} }
                       @case ('chip') { @if (r[col.key]) { <span class="chip">{{ r[col.key] }}</span> } }
                       @default { {{ r[col.key] }} }
@@ -92,8 +93,15 @@ export class ListSpacePage {
   scoped = computed<SpaceConfig>(() => {
     const c = this.config();
     if (!this.session.business()) return c;
-    return { ...c, lead: c.leadBusiness ?? c.lead, columns: c.columns.filter((x) => !x.infra), questions: c.questions.filter((q) => !q.infra) };
+    // Une question qui compte un type hors du périmètre de la vue n'a pas de réponse ici : elle est retirée.
+    return { ...c, lead: c.leadBusiness ?? c.lead, columns: c.columns.filter((x) => !x.infra),
+      questions: c.questions.filter((q) => !q.infra && !this.outside(q.role)) };
   });
+
+  /** Le rôle est-il hors du périmètre de la vue ? Son compte serait un 0 de découpe, pas un fait. */
+  outside(role?: string): boolean {
+    return !!role && this.session.horsVue().includes(role);
+  }
   /** Question présélectionnée par l'adresse (?question=…), pour arriver depuis l'accueil ou un lien partagé. */
   question = input<string>();
 

@@ -48,6 +48,8 @@ export class Session {
   readonly construction = signal<string | null>(null);
   /** Aperçu en cours : le bandeau permanent et le menu restreint en dépendent. */
   readonly apercu = signal<Preview | null>(null);
+  /** Rôles dont aucun objet n'est dans le périmètre de la vue : leurs comptes disent « hors de cette vue ». */
+  readonly horsVue = signal<string[]>([]);
   readonly statique = signal<{ date: string; organisation: string | null; restreinte: boolean } | null>(null);
   readonly role = computed<Role | null>(() => this.user()?.role ?? null);
   /** Vrai pour un compte « sans l'infrastructure » : l'écran retire ce qui serait vide par construction et le dit ailleurs. */

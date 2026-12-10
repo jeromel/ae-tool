@@ -27,7 +27,15 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
 {
     public const string Jalon = "existant";
 
-    public sealed record Result(byte[] Zip, string FileName, LeakSearch Search, int Routes, int Skipped);
+    public sealed record Result(byte[] Zip, string FileName, LeakSearch Search, int Routes, IReadOnlyList<string> Skipped);
+
+    /// <summary>Une route sautée : non exigée, et sans objet pour cet élément (404, 400). Tout autre statut arrête l'export.</summary>
+    public static bool Skippable(int status, bool required) =>
+        !required && status is StatusCodes.Status404NotFound or StatusCodes.Status400BadRequest;
+
+    /// <summary>Le statut que l'export obtiendrait pour cette route, avec le principal de cette vue (test de parité des gardes).</summary>
+    public async Task<int> ProbeAsync(string pathAndQuery, ViewSpec view, ClaimsPrincipal admin, CancellationToken ct) =>
+        (await InvokeAsync(pathAndQuery, ViewPrincipal.For(view, admin), view, ct)).Status;
 
     /// <summary>Clé de fichier d'une route : la même formule que dataKey (static-data.ts).</summary>
     public static string DataKey(string path)
@@ -93,16 +101,20 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         var search = new LeakSearch(LeakTargets.Of(source, viewpointOnly));
 
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
-        int routes = 0, skipped = 0;
+        var routes = 0;
+        var skipped = new List<string>();
         foreach (var (path, required) in Manifest(vp, viewRepo).Concat((extra ?? []).Select(e => (e, true))))
         {
             ct.ThrowIfCancellationRequested();
             var (status, body) = await InvokeAsync(path, principal, view, ct);
             if (status == StatusCodes.Status403Forbidden) throw new ExportRefused($"La route {path} est fermée à cette vue : l'export s'arrête plutôt que de sortir une page incomplète.");
+            // Seule une route qui n'a pas de sens pour cet objet (404, 400) est sautée, et dite au rapport ; une erreur du
+            // serveur arrête l'export, sinon la page afficherait « donnée absente » (revue de Colbert, point 1).
             if (status != StatusCodes.Status200OK)
             {
-                if (required) throw new ExportRefused($"La route {path} a répondu {status} : l'export s'arrête.");
-                skipped++;
+                if (!Skippable(status, required))
+                    throw new ExportRefused($"La route {path} a répondu {status} : l'export s'arrête.");
+                skipped.Add($"{path} : {status}");
                 continue;
             }
             routes++;
@@ -135,6 +147,8 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         }
         files["index.html"] = Encoding.UTF8.GetBytes(index);
         files["fouille.txt"] = Encoding.UTF8.GetBytes(Report(search, title, at));
+        files["rapport.txt"] = Encoding.UTF8.GetBytes($"Export « {title} », {at:dd/MM/yyyy HH:mm}, version {Hosting.Version}\n\n"
+            + $"Routes exportées : {routes}.\nRoutes sautées, sans objet pour cet élément ({skipped.Count}) :\n" + string.Concat(skipped.Select(s => $"- {s}\n")));
 
         using var zip = new MemoryStream();
         using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
@@ -227,8 +241,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         var body = new MemoryStream();
         context.Response.Body = body;
 
-        if (AccessRules.MinimumRole(HttpMethods.Get, path) is { } minimum && !AeTool.Api.Auth.Roles.AtLeast(principal.FindFirstValue(ClaimTypes.Role), minimum)) return (403, Array.Empty<byte>());
-        if (ScopeContext.IsClosed(path, context.Request.Query)) return (403, Array.Empty<byte>());
+        if (RequestGate.Read(principal, HttpMethods.Get, path, context.Request.Query) is { } refusal) return (refusal.Status, Array.Empty<byte>());
         if (Match(path) is not var (endpoint, values)) return (404, Array.Empty<byte>());
         context.Request.RouteValues = values;
         context.SetEndpoint(endpoint);
@@ -236,6 +249,8 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         ScopeContext.View = view;
         try { await endpoint.RequestDelegate!(context); }
         catch (ScopeClosedException) { return (403, Array.Empty<byte>()); }
+        // Paramètre manquant ou illisible : la chaîne de l'application en fait un 400 ; l'export aussi.
+        catch (BadHttpRequestException e) { return (e.StatusCode, Array.Empty<byte>()); }
         finally { ScopeContext.View = null; }
         return (context.Response.StatusCode, body.ToArray());
     }

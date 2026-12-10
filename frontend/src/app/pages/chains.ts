@@ -45,7 +45,7 @@ interface Impact { object: Brief; layer: string | null; steps: Touched[]; offCha
                 }
               </span>
             </p>
-            <h1 class="sl-title">{{ openedChain()?.name ?? (g.offChain.length + ' processus hors de toute chaîne') }}</h1>
+            <h1 class="sl-title">{{ openedChain()?.name ?? (g.offChain.length + (session.apercu() ? ' processus hors des chaînes de cette vue' : ' processus hors de toute chaîne')) }}</h1>
             @if (openedChain(); as c) {
               @if (!c.hasSteps) { <p class="sl-sub">Étapes non renseignées : l'ordre affiché n'est pas un enchaînement</p> }
               @else if (!c.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement</p> }

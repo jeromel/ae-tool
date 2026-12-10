@@ -79,7 +79,10 @@ export class ViewBanner {
 
   constructor() {
     if (this.session.apercu()?.organisation)
-      this.api.get<{ perimetre: Perimeter | null } | null>('/vue').then((v) => this.perimeter.set(v?.perimetre ?? null));
+      this.api.get<{ perimetre: Perimeter | null; horsVue?: string[] } | null>('/vue').then((v) => {
+        this.perimeter.set(v?.perimetre ?? null);
+        this.session.horsVue.set(v?.horsVue ?? []);
+      });
   }
 
   lists(p: Perimeter): { key: string; label: string; plural: string; items: Retained[] }[] {

@@ -241,17 +241,8 @@ public static class AuthSetup
     private static async Task Authorize(HttpContext context, RequestDelegate next)
     {
         var path = context.Request.Path.Value ?? "/";
-        var minimum = AccessRules.MinimumRole(context.Request.Method, path);
         LimitBody(context, path);
-        if (minimum is null) { await next(context); return; }
-        if (context.User.Identity?.IsAuthenticated != true) { await Reply(context, StatusCodes.Status401Unauthorized, "Authentification requise."); return; }
-        // Tant que le mot de passe temporaire n'est pas changé, seules les routes d'authentification répondent.
-        if (context.User.HasClaim(MustChangePasswordClaim, "1") && !path.StartsWith("/api/auth/", StringComparison.OrdinalIgnoreCase))
-        {
-            await Reply(context, StatusCodes.Status403Forbidden, "Vous devez d'abord changer votre mot de passe temporaire.");
-            return;
-        }
-        if (!Roles.AtLeast(context.User.FindFirstValue(ClaimTypes.Role), minimum)) { await Reply(context, StatusCodes.Status403Forbidden, DeniedMessage); return; }
+        if (RequestGate.Role(context.User, context.Request.Method, path) is { } refusal) { await Reply(context, refusal.Status, refusal.Error); return; }
         await next(context);
     }
 

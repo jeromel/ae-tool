@@ -79,9 +79,13 @@ public static class ViewpointEndpoints
         {
             if (ScopeContext.View is not { Viewpoint: { } vp } view) return Results.NoContent();
             var p = ws.ViewPerimeter();
+            // Un compte ou une colonne dont le type sort du périmètre dit « hors de cette vue », jamais 0 (Haussman, 10/12).
+            var outside = p is null ? [] : ws.Read((repo, _) => new[] { AeTool.Core.Roles.Capability, AeTool.Core.Roles.Project, AeTool.Core.Roles.Process, AeTool.Core.Roles.Application, AeTool.Core.Roles.Data }
+                .Where(role => !repo.Objects.Values.Any(o => !o.Archived && repo.Metamodel.IsA(o.TypeKey, role))).ToArray());
             return Results.Ok(new
             {
                 pointDeVue = Describe(vp),
+                horsVue = outside,
                 perimetre = p is null ? null : new
                 {
                     organisation = new { id = p.OrgId, name = p.OrgName },

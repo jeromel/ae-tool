@@ -142,7 +142,11 @@ public static class ViewsTests
             foreach (var path in new[] { "/api/users", "/api/journal", "/api/import/tout/sources", "/api/export/json", "/api/admin/backups" })
                 Equal(HttpStatusCode.Forbidden, rig.Admin.Get(path).StatusCode, "fermé pendant l'aperçu : " + path);
             Equal(HttpStatusCode.Forbidden, rig.Admin.Post("/api/objects", new { name = "x", typeKey = "application" }).StatusCode, "lecture seule");
-            var banner = WorkflowApiTests.Client.Json(rig.Admin.Get("/api/vue")).GetProperty("perimetre");
+            var vue = WorkflowApiTests.Client.Json(rig.Admin.Get("/api/vue"));
+            var banner = vue.GetProperty("perimetre");
+            // Hors du périmètre, un type dit « hors de cette vue », jamais 0 (revue de Camille, S1).
+            var outside = vue.GetProperty("horsVue").EnumerateArray().Select(x => x.GetString()).ToHashSet();
+            True(outside.Contains("capacite") && outside.Contains("projet") && !outside.Contains("application"), "hors de cette vue : " + string.Join(", ", outside));
             Equal(6, banner.GetProperty("applications").GetArrayLength(), "bandeau");
             Equal(0, banner.GetProperty("processes").GetArrayLength(), "bandeau : 0 processus");
             True(!banner.GetProperty("noProcessHasOwner").GetBoolean(), "la remarque n'est faite que si elle est vraie");
@@ -171,6 +175,7 @@ public static class ViewsTests
             string Read(string n) { using var s = new StreamReader(zip.GetEntry(n)!.Open()); return s.ReadToEnd(); }
             True(Read("index.html").Contains("window.__AE_STATIQUE__ = true"), "ouverture sans serveur");
             True(Read("fouille.txt").Contains("Aucune fuite"), "rapport de fouille");
+            True(Read("rapport.txt").Contains("Routes sautées"), "rapport des routes sautées");
             var apps = Read("data/existant/spaces~2Fapplications.js");
             True(apps.StartsWith("__aeData(\"spaces~2Fapplications\",") && apps.Contains("TRESO") && !apps.Contains("ONDINE"), "applications de la vue seulement");
         });
@@ -225,6 +230,44 @@ public static class ViewsTests
                 True(false, "l'export aurait dû échouer");
             }
             catch (AeTool.Api.ExportRefused e) { True(e.Message.Contains("/scenarios") && e.Message.Contains("fermée"), e.Message); }
+        });
+
+        Test("export : seule une route non exigée qui répond 404 ou 400 est sautée ; une erreur du serveur arrête l'export", () =>
+        {
+            True(AeTool.Api.ViewExport.Skippable(404, false) && AeTool.Api.ViewExport.Skippable(400, false), "404 et 400 sautés");
+            True(!AeTool.Api.ViewExport.Skippable(500, false) && !AeTool.Api.ViewExport.Skippable(503, false), "5xx : export arrêté");
+            True(!AeTool.Api.ViewExport.Skippable(404, true), "route exigée : jamais sautée");
+            True(!AeTool.Api.ViewExport.Skippable(403, false), "route fermée : jamais sautée");
+        });
+
+        Test("export : pour chaque route GET, l'export et la chaîne de l'application ferment ou ouvrent pareil pour une vue", () =>
+        {
+            using var rig = Rig();
+            Equal(HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "metier", organisation = "org-fa" }).StatusCode, "aperçu posé");
+            var services = rig.Server.Services;
+            var export = (AeTool.Api.ViewExport)services.GetService(typeof(AeTool.Api.ViewExport))!;
+            var admin = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, AeTool.Api.Auth.Roles.Administrator)], "test"));
+            var view = new AeTool.Api.ViewSpec(Viewpoints.Find("metier"), "org-fa");
+            var source = (Microsoft.AspNetCore.Routing.EndpointDataSource)services.GetService(typeof(Microsoft.AspNetCore.Routing.EndpointDataSource))!;
+            var paths = source.Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+                .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true)
+                .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/'))
+                // L'aperçu garde le compte de l'administrateur sur ses propres routes et sur l'authentification (Preview.KeepsAccount).
+                .Where(p => p.StartsWith("/api/") && !p.Contains("{*") && !p.StartsWith("/api/apercu") && !p.StartsWith("/api/auth"))
+                .Select(p => System.Text.RegularExpressions.Regex.Replace(p, @"\{[^}]+\}", "x")).Distinct().ToList();
+            True(paths.Count > 50, $"{paths.Count} routes GET parcourues");
+            var differ = new List<string>();
+            var closed = 0;
+            foreach (var p in paths)
+            {
+                var http = (int)rig.Admin.Get(p).StatusCode;
+                var probe = export.ProbeAsync(p["/api".Length..], view, admin, CancellationToken.None).GetAwaiter().GetResult();
+                if (http == 403) closed++;
+                if ((http == 403) != (probe == 403)) differ.Add($"{p} : application {http}, export {probe}");
+            }
+            True(closed > 0, "au moins une route fermée à la vue");
+            True(differ.Count == 0, string.Join(" ; ", differ));
         });
 
         Test("aperçu : refusé à un lecteur ; un aperçu posé pour un lecteur ne change pas sa vue « métier » 012", () =>

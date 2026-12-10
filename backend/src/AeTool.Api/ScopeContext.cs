@@ -77,23 +77,29 @@ public static class ScopeContext
         return false;
     }
 
+    /// <summary>
+    /// La vue d'un principal. Celle d'un aperçu ou d'un export n'est lue que sur le principal « lecteur à cette vue »
+    /// (ViewPrincipal) ; sinon un lecteur « métier » 012 reste à sa vue fixe, et un autre compte voit tout.
+    /// </summary>
+    public static ViewSpec? ViewOf(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated != true ? null
+        : user.Identity.AuthenticationType == "ae-vue" ? ViewSpec.Parse(user.FindFirstValue(ViewPrincipal.ViewClaim))
+        : user.FindFirstValue(AuthSetup.ReadScopeClaim) == ReadScope.Business ? ViewSpec.Business012 : null;
+
     public static async Task Middleware(HttpContext context, RequestDelegate next)
     {
         var user = context.User;
-        var authenticated = user.Identity?.IsAuthenticated == true;
         // La vue d'un aperçu ou d'un export n'est lue que sur le principal « lecteur à cette vue » (ViewPrincipal) ; sinon
         // un lecteur « métier » 012 reste à sa vue fixe, et un autre compte voit tout.
-        var view = !authenticated ? null
-            : user.Identity!.AuthenticationType == "ae-vue" ? ViewSpec.Parse(user.FindFirstValue(ViewPrincipal.ViewClaim))
-            : user.FindFirstValue(AuthSetup.ReadScopeClaim) == ReadScope.Business ? ViewSpec.Business012 : null;
+        var view = ViewOf(user);
         var request = new RequestScope { View = view, Scope = view is null ? null : ReadScope.Business };
         State.Value = request;
         try
         {
-            if (IsBusiness && IsClosed(context.Request.Path.Value ?? "", context.Request.Query))
+            if (AeTool.Api.Auth.RequestGate.Scope(IsBusiness, context.Request.Path.Value ?? "", context.Request.Query) is { } refusal)
             {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await context.Response.WriteAsJsonAsync(new { error = Closed });
+                context.Response.StatusCode = refusal.Status;
+                await context.Response.WriteAsJsonAsync(new { error = refusal.Error });
                 return;
             }
             try { await next(context); }

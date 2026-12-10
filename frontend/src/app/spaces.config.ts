@@ -3,11 +3,12 @@ import { isIsolated, isOrphan } from './space-filters';
 
 /** Colonne d'un espace en liste. « objet » rend un lien vers la fiche, d'après l'identifiant porté par « idKey ». */
 /** « infra » : colonne ou question qui n'a de sens qu'avec l'infrastructure ; retirée pour un accès sans elle (décision 012). */
-export interface Column { key: string; label: string; kind?: 'objet' | 'nombre' | 'liste' | 'chip'; idKey?: string; infra?: boolean; }
+/** « role » : rôle des objets que compte la colonne ; hors du périmètre d'une vue, elle dit « hors de cette vue », jamais 0. */
+export interface Column { key: string; label: string; kind?: 'objet' | 'nombre' | 'liste' | 'chip'; idKey?: string; infra?: boolean; role?: string; }
 
 /** Question d'un espace en liste : un filtre, un tri décroissant, ou les deux. */
 /** `to` : la question mène à un autre écran plutôt que de filtrer la liste (ex. données personnelles, maquette « Mes saisies » §3). */
-export interface SpaceQuestion extends Question { filter?: (row: any) => boolean; sort?: string; infra?: boolean; to?: string; }
+export interface SpaceQuestion extends Question { filter?: (row: any) => boolean; sort?: string; infra?: boolean; to?: string; role?: string; }
 
 /**
  * Un espace est une donnée : son titre, la projection qu'il lit, ses colonnes et ses questions.
@@ -51,16 +52,16 @@ export const APPLICATIONS: SpaceConfig = {
     { key: 'flows', label: 'Flux', kind: 'nombre' },
     { key: 'technical', label: 'Socle technique', kind: 'nombre', infra: true },
     { key: 'data', label: 'Données', kind: 'nombre' },
-    { key: 'capabilities', label: 'Capacités', kind: 'nombre' },
-    { key: 'projects', label: 'Projets', kind: 'nombre' },
+    { key: 'capabilities', label: 'Capacités', kind: 'nombre', role: 'capacite' },
+    { key: 'projects', label: 'Projets', kind: 'nombre', role: 'projet' },
     { key: 'cm', label: 'Criticité métier', kind: 'nombre' },
     { key: 'decision', label: 'Décision', kind: 'chip' },
   ],
   questions: [
     { key: 'toutes', label: 'Toutes les applications' },
     { key: 'echanges', label: 'Lesquelles échangent le plus ?', sort: 'flows', filter: (r) => r.flows > 0 },
-    { key: 'projets', label: 'Lesquelles sont touchées par un projet ?', sort: 'projects', filter: (r) => r.projects > 0 },
-    { key: 'sans-capacite', label: 'Lesquelles ne servent aucune capacité connue ?', filter: (r) => r.capabilities === 0 },
+    { key: 'projets', label: 'Lesquelles sont touchées par un projet ?', sort: 'projects', filter: (r) => r.projects > 0, role: 'projet' },
+    { key: 'sans-capacite', label: 'Lesquelles ne servent aucune capacité connue ?', filter: (r) => r.capabilities === 0, role: 'capacite' },
     { key: 'isolees', label: 'Lesquelles ne sont reliées à rien ?', filter: isIsolated },
     {
       key: 'acquisition', label: 'Lesquelles sont en SaaS, achetées ou développées ?',
