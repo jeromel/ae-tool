@@ -1,6 +1,6 @@
 # 031 — La vue d'un projet sur une page : scénarios, trajectoire, impacts, points d'attention
 
-**État : Proposée** (10/12/2026, demande du PO, `shared/features/feature-vue-projet-une-page.md`, précision du PO du
+**État : Acceptée** (ratifiée par le PO le 10/12/2026, avec la cartographie par couche du §5). Demande du PO : `shared/features/feature-vue-projet-une-page.md`, précision du PO du
 10/12 comprise). C'est le premier livrable du point de vue **Projet** de la 029. Il se fait après le lot 3 de la 029 et
 avant la 030. Le métamodèle reste configurable (029 §4).
 
@@ -81,14 +81,20 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
 
 ### 5. La page
 
-- **Cartographie à deux niveaux** (P4) :
-  - « Applications » est ouvert par défaut ;
-  - « Applications + technique » ajoute les chemins, les zones réseau traversées, les points d'accès et le relais
-    s'il est d'infrastructure ;
-  - les deux niveaux s'impriment ;
-  - les marques viennent de `Projection` : `+` ajouté, `~` modifié, `−` retiré et barré, gris pour l'inchangé ;
-  - le placement réutilise `auto-layout` ;
-  - au-delà de 25 objets touchés, on regroupe par application.
+- **Cartographie par couche** (P4, décision du PO du 10/12, qui remplace les deux niveaux) :
+  - Trois couches se **cochent ensemble** : **Métier** (processus, étapes, acteurs), **Applications et données**
+    (applications, flux, données) et **Infrastructure** (chemins, zones réseau, points d'accès, serveurs).
+  - La couche d'un objet se lit sur son type (`LayerKey` du métamodèle, et la marque Infrastructure de la 024). Rien ne
+    se saisit.
+  - Par défaut, seule « Applications et données » est cochée.
+  - **Objet de liaison** : un objet d'une couche non cochée qui relie deux objets visibles est montré **en pointillé**,
+    sans marque. Le chemin n'est pas coupé. C'est le VPN entre l'ITSM et l'Annuaire central quand « Infrastructure »
+    n'est pas cochée.
+  - Les marques viennent de `Projection` : `+` ajouté, `~` modifié, `−` retiré et barré, gris pour l'inchangé. La
+    couleur n'est jamais seule.
+  - Le placement réutilise `auto-layout`, avec une **bande horizontale par couche cochée**, dans l'ordre Métier,
+    Applications et données, Infrastructure. **L'impression** donne les mêmes bandes.
+  - Au-delà de 25 objets touchés dans une couche, cette couche regroupe par application.
 - **Sélecteur de jalon** : J1, J2, J3, sur le scénario retenu en vigueur à ce jalon (S2 pour J1, S3 ensuite).
 - **Impression** : une feuille de style A3 paysage. P5 et P6 en texte, pour la copie dans un compte rendu.
 - **Export** : point de vue Projet × périmètre = le projet, ses objets touchés et leurs voisins. Il porte la marque
@@ -116,15 +122,15 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
 | Scénario : `Motif`, provisoire et cible déduits ; jalon `Apres` une étape d'un autre projet, constat de date | 3 à 5 k |
 | Relation ajoutée qui vise une relation du même scénario (`PlannedRelation`, `Projection`) | 3 à 5 k |
 | Page P1, P2, P3, P5 ; sélecteur de jalon ; impression A3 | 10 à 14 k |
-| Cartographie P4, deux niveaux, marques et signes, regroupement au-delà de 25 objets | 7 à 11 k |
+| Cartographie P4 par couche : trois couches cochables, objets de liaison en pointillé, bandes à l'écran et à l'impression, marques et signes, regroupement au-delà de 25 objets | 10 à 15 k |
 | Points d'attention A1 à A5 et écarts E1 à E3 sur le SI projeté | 7 à 10 k |
 | Point de vue Projet, export en diffusion restreinte (sur le lot 3 de la 029) | 2 à 3 k |
 | Cas PRJ-ITSM dans Hydréane : objets, relais, VPN, trois scénarios, flux, données personnelles, dates | 3 à 5 k |
 | Aller-retour avec Archi du cas, tests et recette | 4 à 6 k |
-| **Total** | **≈ 39 à 59 k**, soit 5 à 8 points |
+| **Total** | **≈ 42 à 63 k**, soit 6 à 8 points |
 
 La maquette de Camille est hors de ce compte. La couche technique et les écarts aux principes (précision du PO)
-comptent pour environ 6 à 9 k dans ce total.
+comptent pour environ 6 à 9 k dans ce total, et la cartographie par couche ajoute 3 à 4 k aux deux niveaux.
 
 ## Conséquences
 
