@@ -163,6 +163,32 @@ public static class ObjectEndpoints
             };
         });
 
+        // Refonte statique, lot 1 (saisie autres-noms.csv) : retenir un autre nom, comme R4. Un objet venu d'Archi l'accepte :
+        // l'autre nom est une propriété de l'outil (ae.alias), pas un champ maîtrisé par Archi.
+        api.MapPost("/objects/{id}/autres-noms", (Workspace ws, string id, AliasInput input, HttpRequest req) =>
+        {
+            var name = (input.Name ?? "").Trim();
+            var result = ws.WriteUndoable(repo =>
+            {
+                if (!repo.Objects.TryGetValue(id, out var o) || o.Archived) return (Status: 404, Name: name);
+                if (name.Length == 0) return (Status: 400, Name: name);
+                var before = ChangeSet.Capture(o);
+                if (!CreationPlan.AddAlias(o, name, repo.Metamodel)) return (Status: 204, Name: name);
+                o.UpdatedAt = DateTime.UtcNow;
+                o.UpdatedBy = User(req);
+                repo.Log(User(req), "Autre nom retenu", JournalKinds.Object, id, ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(o)),
+                    $"« {name} » : autre nom de {o.Name}");
+                return (Status: 200, Name: name);
+            }, r => r.Status == 200, User(req), r => $"Autre nom « {r.Name} »", _ => null);
+            return result.Status switch
+            {
+                404 => Results.NotFound(),
+                400 => Results.BadRequest(new { error = "Le nom est obligatoire." }),
+                204 => Results.NoContent(),
+                _ => Results.Ok(new { Message = $"Autre nom retenu : « {name} »." }),
+            };
+        });
+
         // EV-23 (cadrage de Colbert) : désigner l'application maître d'une donnée. L'accès existant prend le rôle « Maître »,
         // sinon il est créé. Un autre maître déjà déclaré : 409 avec la question, sans réponse d'avance (« remplacer » : l'ancien
         // devient Relais ; « ajouter » : deux maîtres, signalés). Journalisé, annulable, M6 sur la donnée.

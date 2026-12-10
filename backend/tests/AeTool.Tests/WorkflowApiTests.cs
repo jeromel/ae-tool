@@ -417,6 +417,25 @@ public static class WorkflowApiTests
             Equal("Portail", rig.Contributor.GetJson($"/api/objects/{id}").GetProperty("aliases")[0].GetProperty("name").GetString(), "l'autre nom revient");
             Equal(HttpStatusCode.Conflict, rig.Contributor.Post($"/api/objects/{id}/autres-noms/retrait", new { name = "Mon Espace" }).StatusCode, "pas un autre nom");
         });
+        Test("API, refonte lot 1 : retenir un autre nom, y compris sur un objet venu d'Archi ; déjà connu : rien ; lecteur refusé", () =>
+        {
+            var dir = ExampleDatasetTests.Locate();
+            if (dir is null) return;
+            using var rig = new Rig();
+            var token = rig.Admin.GetJson("/api/auth/session").GetProperty("csrfToken").GetString();
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/import/archimate") { Content = new StringContent(File.ReadAllText(Path.Combine(dir, "hydreane-referentiel.xml"))) };
+            request.Headers.Add("X-CSRF-TOKEN", token);
+            Equal(HttpStatusCode.OK, rig.Admin.SendRaw(request).StatusCode, "import d'Hydréane");
+            var crm = rig.Admin.GetJson("/api/objects?limit=5000").GetProperty("items").EnumerateArray()
+                .Single(o => o.GetProperty("name").GetString() == "CRM Usagers").GetProperty("id").GetString()!;
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post($"/api/objects/{crm}/autres-noms", new { name = "Relation usagers" }).StatusCode, "lecteur : refusé");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post($"/api/objects/{crm}/autres-noms", new { name = "Relation usagers" }).StatusCode, "objet d'Archi : accepté");
+            Equal("Relation usagers", rig.Contributor.GetJson($"/api/objects/{crm}").GetProperty("aliases")[0].GetProperty("name").GetString());
+            Equal(HttpStatusCode.NoContent, rig.Contributor.Post($"/api/objects/{crm}/autres-noms", new { name = "relation USAGERS" }).StatusCode, "déjà connu, à la casse près");
+            Equal(HttpStatusCode.NoContent, rig.Contributor.Post($"/api/objects/{crm}/autres-noms", new { name = "CRM Usagers" }).StatusCode, "son propre nom");
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Post($"/api/objects/{crm}/autres-noms", new { name = " " }).StatusCode, "vide");
+            Equal(HttpStatusCode.NotFound, rig.Contributor.Post("/api/objects/absent/autres-noms", new { name = "x" }).StatusCode, "objet absent");
+        });
         Test("API, EV-23 D1 D2 : désigner le maître d'une donnée ; question s'il y en a un, remplacer ou ajouter, retirer, annuler ; M6", () =>
         {
             var dir = ExampleDatasetTests.Locate();
