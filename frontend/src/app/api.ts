@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { appUrl } from './app-url';
 import { isStatic, readStatic } from './static-data';
 
 /** Message affiché quand le serveur refuse une action faute de rôle suffisant. */
@@ -145,6 +146,6 @@ export function enterEtat(etat: { scenarioId: string; stepId: string; label: str
   } catch {
     /* stockage indisponible : l'état ne survivra pas au rechargement */
   }
-  if (goto) location.assign(goto);
+  if (goto) location.assign(appUrl(goto));
   else location.reload();
 }

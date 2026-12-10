@@ -74,7 +74,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
             }
             <div class="di-version-acts">
               @if (g.pages.length === 1) {
-                <a class="btn ghost" [href]="'/vues/' + g.pages[0].viewId" target="_blank" rel="noopener">Voir la vue existante<svg class="di-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="di-sr">(nouvel onglet)</span></a>
+                <a class="btn ghost" [href]="'vues/' + g.pages[0].viewId" target="_blank" rel="noopener">Voir la vue existante<svg class="di-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="di-sr">(nouvel onglet)</span></a>
               } @else if (!byPage().has(g.file)) {
                 <button type="button" class="di-see" (click)="unfold(g.file)">répondre page par page</button>
               }

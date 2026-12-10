@@ -62,7 +62,7 @@ import { type SortKey, controlCell, decisionCell, sortRows } from '../portfolio-
           <div>
             <h3>{{ q.key }} <span class="muted">{{ q.hint }}</span></h3>
             @for (r of inQuadrant(q.key); track r.id) {
-              <a class="chip" [class]="tone(q.key)" style="margin: 0 4px 4px 0; text-decoration: none" [href]="'/portefeuille/' + r.id" (click)="open(r.id); $event.preventDefault()">{{ r.name }}</a>
+              <a class="chip" [class]="tone(q.key)" style="margin: 0 4px 4px 0; text-decoration: none" [href]="'portefeuille/' + r.id" (click)="open(r.id); $event.preventDefault()">{{ r.name }}</a>
             } @empty {
               <span class="muted small">Aucune application placée.</span>
             }
