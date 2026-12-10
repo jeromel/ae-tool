@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { isStatic, readStatic } from './static-data';
 
 /** Message affiché quand le serveur refuse une action faute de rôle suffisant. */
 const DENIED = 'Votre rôle ne permet pas cette action.';
@@ -81,6 +82,13 @@ export class Api {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     if (method !== 'GET' && this.csrfToken) headers['X-CSRF-TOKEN'] = this.csrfToken;
+    if (isStatic()) {
+      // Refonte statique : lecture seule, réponses calculées d'avance par jalon.
+      if (method !== 'GET') throw new ApiError('Lecture seule : ce site est publié sans serveur.');
+      const found = await readStatic(path, this.etat ? this.etat.scenarioId + '~' + this.etat.stepId : 'existant');
+      if (found === null) throw new ApiError('Erreur 404');
+      return found as T;
+    }
     const response = await fetch(this.base + this.withEtat(method, path), { method, body, headers });
     if (!response.ok) {
       let message = response.status === 403 ? DENIED : `Erreur ${response.status}`;
