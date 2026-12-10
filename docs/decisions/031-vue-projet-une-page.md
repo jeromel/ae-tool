@@ -26,14 +26,29 @@ avant la 030. Le métamodèle reste configurable (029 §4).
 - **« Provisoire » et « cible » se déduisent, ils ne se saisissent pas.** Un scénario retenu dont une variante retenue
   part d'une de ses étapes est **retenu provisoire** jusqu'à cette étape. Un scénario retenu sans variante retenue est
   **retenu cible**. Une donnée saisie deux fois finirait par se contredire.
-- Le cas PRJ-ITSM :
-  - **S1** est écarté, avec son motif. Il a une étape J1 : le flux d'envoi vers le SMTPS mutualisé de l'éditeur.
-  - **S2** est retenu. Son étape J1 porte tous les changements de J1 : l'application, le VPN, les trois flux de
-    référentiel, et l'envoi par le relais interne à travers le VPN.
-  - **S3** est retenu. C'est une **variante qui part de S2 à J1**. Son étape J2 retire l'envoi par le relais et crée
-    l'envoi vers la Messagerie collaborative. Son étape J3 (J2 + 3 mois) retire le Centre de services IT.
+- Le cas PRJ-ITSM, selon la règle du PO du 10/12 : **si un objet existe déjà, on le réutilise**, sans doublon.
+  - **L'ITSM n'est pas une nouvelle application.** C'est « Centre de services IT », **modifiée** (`~`) à J1 :
+    `hebergement` passe d'interne à `SaaS`, avec un nouvel éditeur et un nouveau contrat.
+  - **S1** est écarté, avec son motif. Son étape J1 porte la même modification, plus l'envoi vers le SMTPS mutualisé
+    de l'éditeur.
+  - **S2** est retenu. Son étape J1 porte :
+    - la modification de Centre de services IT ;
+    - la création du VPN ;
+    - les trois flux de référentiel. Un flux **qui existe déjà** est réutilisé et seulement associé au VPN (`~`), sans
+      être recréé. C'est le cas de Annuaire central ↔ Centre de services IT, présent dans Hydréane ;
+    - la création de l'envoi par le relais interne, à travers le VPN.
+  - **Le retrait (`−`) porte sur l'hébergement interne de Centre de services IT, trois mois après J1.** Il est placé
+    dans une étape J1 + 3 mois :
+    - si cette date tombe avant J2, l'étape est dans S2, et S3 part de S2 à cette étape ;
+    - sinon, elle est dans S3, après J2.
+  - **Hydréane ne porte aucun hébergement pour Centre de services IT** : aucun serveur ni VM ne lui est relié
+    (relevé du 10/12). Emmett le signale, et le repli du PO s'applique : le retrait est montré sur le seul relais de
+    messagerie interne à J2, s'il ne sert plus.
+  - **S3** est retenu. C'est une **variante qui part de S2**. Son étape J2 retire l'envoi par le relais et crée l'envoi
+    vers la Messagerie collaborative.
   - S2 est donc « retenu provisoire, jusqu'à J2 », et S3 « retenu cible ». La frise (P3) se lit directement : S2 de J1
     à J2, puis S3.
+  - La page montre ainsi un `~` dans « Applications et données » et un `−` dans « Infrastructure ».
 
 ### 2. Changement rattaché à un scénario et à un jalon
 
@@ -53,7 +68,7 @@ avant la 030. Le métamodèle reste configurable (029 §4).
 | **VPN site à site** | Type `chemin` (Path d'ArchiMate), couche technique, envisagé dans S2 à J1 | C'est un chemin de communication entre deux sites, pas une application. Il est d'infrastructure, absent du « métier » |
 | **Le flux passe par le VPN** | **Association du flux vers le chemin** (une relation qui vise une relation, permise par ArchiMate et déjà lue par `ReadScope`), libellée « passe par » | C'est natif dans Archi, et un flux peut passer par plusieurs chemins |
 | **Relais de messagerie interne** | **Application** (« Relais de messagerie interne »), existante, à créer dans Hydréane s'il n'y est pas | L'envoi est un flux d'application à application, comme vers la Messagerie collaborative dans S3. Un nœud obligerait à faire passer un flux entre couches |
-| **ITSM en SaaS** | Application avec `hebergement` = `SaaS` | C'est elle qui fait de ses flux avec l'interne des traversées de frontière |
+| **ITSM en SaaS** | « Centre de services IT », existante, modifiée à J1 : `hebergement` = `SaaS` | C'est elle qui fait de ses flux avec l'interne des traversées de frontière |
 
 **Manque sur `main`** : un changement « ajout de relation » ne peut viser qu'un objet. Il faut qu'il puisse viser une
 relation ajoutée **par le même scénario** (le flux d'envoi, puis son passage par le VPN). `PlannedRelation` reçoit donc
@@ -67,10 +82,10 @@ immédiats. Rien n'y est saisi.
 | Code | Règle | Attendu sur PRJ-ITSM |
 |---|---|---|
 | A1 | Un flux associé à un `chemin` le traverse. On compte les flux par chemin et par jalon | VPN : 4 flux à J1, 3 à J2 |
-| A2 | Un flux entre une application `SaaS` ou externe et une application interne, **sans chemin**, traverse internet | À J2, l'envoi vers la Messagerie collaborative (SaaS) : SMTPS par internet |
+| A2 | Un flux entre une application `SaaS` ou externe et une application interne, **sans chemin**, traverse internet | À J2, l'envoi vers la Messagerie collaborative (SaaS) : SMTPS par internet. Dès J1, **le flux existant avec « Supervision informatique »**, que le cas ne fait pas passer par le VPN. C'est un vrai constat pour l'architecte : à associer au VPN ou à justifier |
 | A3 | Un chemin qui ne porte plus aucun flux après un jalon : « à retirer ? » | Rien : le VPN garde 3 flux. C'est le point que le PO veut voir |
 | A4 | Un flux qui porte une donnée personnelle : association flux → donnée, avec `Données personnelles` = Oui (catalogue) | Export des collaborateurs, liste des entités RH |
-| A5 | Une application retirée qui a encore des flux actifs au même jalon | Centre de services IT à J3, s'il a des flux |
+| A5 | Une application ou un hébergement retirés qui ont encore des flux ou des applications hébergées actifs au même jalon | Rien attendu : Centre de services IT n'est plus retirée. La règle reste, pour le relais à J2 s'il garde des flux |
 | **Écarts aux principes** (architecte) | | |
 | E1 | Flux qui porte une donnée **sans maître** (EV-23, `DataMasters`) | Selon le catalogue |
 | E2 | Application **sans échéance de socle** (025) | ITSM en SaaS : pas de socle à nous. La règle ne s'applique pas à une application `SaaS`, sans quoi elle signalerait à tort |
@@ -95,7 +110,7 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
   - Le placement réutilise `auto-layout`, avec une **bande horizontale par couche cochée**, dans l'ordre Métier,
     Applications et données, Infrastructure. **L'impression** donne les mêmes bandes.
   - Au-delà de 25 objets touchés dans une couche, cette couche regroupe par application.
-- **Sélecteur de jalon** : J1, J2, J3, sur le scénario retenu en vigueur à ce jalon (S2 pour J1, S3 ensuite).
+- **Sélecteur de jalon** : J1, J1 + 3 mois et J2, dans l'ordre des dates, sur le scénario retenu en vigueur à ce jalon.
 - **Impression** : une feuille de style A3 paysage. P5 et P6 en texte, pour la copie dans un compte rendu.
 - **Export** : point de vue Projet × périmètre = le projet, ses objets touchés et leurs voisins. Il porte la marque
   « diffusion restreinte » sur chaque page, et la fouille ne retire que les propriétés que le point de vue exclut.
@@ -105,7 +120,8 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
 - **Ce qui part dans Archi** (« Pas encore dans Archi », `ArchiPending`) :
   - le projet PRJ-ITSM (WorkPackage) et le relais, s'il est créé dans le référentiel ;
   - ensuite, à mesure que les jalons sont **livrés** (`Livrée`), les objets et relations qu'ils font entrer dans
-    l'existant : application, VPN, flux et associations « passe par ».
+    l'existant : modification de Centre de services IT (mêmes identifiants, Archi garde l'objet), VPN, flux nouveaux
+    et associations « passe par ».
 - **Ce qui ne part pas** : les scénarios, leurs verdicts et motifs, les jalons et les objets envisagés non livrés. Ils
   vivent dans l'outil, comme toutes les trajectoires (on n'exporte ni Plateau ni Gap). Archi reçoit ce qui existe, pas
   ce qui est étudié.

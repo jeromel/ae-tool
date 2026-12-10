@@ -1,6 +1,6 @@
 # 030 — Un processus dessiné en BPMN dans draw.io se charge dans le référentiel
 
-**État : Proposée** (10/12/2026, demande du PO, `shared/features/feature-import-drawio-bpmn.md`). Elle change le choix
+**État : Acceptée** (ratifiée par le PO le 10/12/2026 : une seule source de dessin par processus, Archi ou un BPMN draw.io, point 5) (10/12/2026, demande du PO, `shared/features/feature-import-drawio-bpmn.md`). Elle change le choix
 de `DrawioBpmn.cs`, selon lequel « le détail d'un BPMN ne charge pas le référentiel ». Elle reste sur le métamodèle
 configurable de `main` (029 §4). Elle se fait après le lot 3 de la 029.
 
