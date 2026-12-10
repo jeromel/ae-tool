@@ -228,6 +228,23 @@ Les pages existent déjà : chaînes, processus en couloirs, données et maître
 | Recette : vue « Finances et achats », en aperçu et par double-clic | 2 à 4 k |
 | **Total** | **42 à 65 k** |
 
+**Précisions de réalisation du lot 3 (10/12/2026, Emmett et Colbert)** :
+- Les cinq points de vue sont décrits **en C#** (`Core/Viewpoints.cs`), en lecture seule, et servis par
+  `GET /api/points-de-vue`. Ils ne sont pas rangés dans le métamodèle avant l'écran de composition. La définition reste
+  sérialisable et ne cite aucun objet. Les types sont des types fixes (027 §2), traduits à la lecture. Au Métier, une
+  propriété libre non classée reste retirée (027 §1.4).
+- `ReadScope` devient une vue (point de vue × périmètre), mise en cache par vue et vidée à chaque écriture. Le
+  « métier » des comptes (012) est la vue Métier × tout, à l'identique. Le claim de vue n'est lu que pour un
+  administrateur.
+- **L'aperçu et l'export lisent avec le même principal « lecteur à cette vue »**, construit en un seul endroit. Pendant
+  l'aperçu, la session est en lecture seule, et un bandeau permanent permet d'en sortir.
+- L'export appelle les routes dans le processus (sans paquet de test, sans réseau ni jeton), d'après un manifeste par
+  point de vue. Une route fermée du manifeste fait échouer l'export. Le zip part en téléchargement, sans chemin
+  d'écriture fourni par l'appelant.
+- L'interface lisible en `file://` est une seconde sortie du build, en script classique, incorporée à l'exécutable.
+- La fouille cherche les objets et les valeurs que **le point de vue** retire, jamais les objets hors du périmètre
+  (§6 point 5).
+
 L'écran reporté vaudra environ 12 à 18 k le jour où il sera demandé : composition, « Copier », vues enregistrées,
 ajouts et retraits.
 
