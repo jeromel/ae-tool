@@ -41,6 +41,28 @@ public static class ShippedProperties
         (Worklist.ReferentLeaving, "Départ du référent", PropertyTypes.Date, [], Roles.Application),
     };
 
+    /// <summary>
+    /// Clés posées par la seule lecture projetée (025 point 2 bis, EV-22) : jamais saisies, jamais importées, jamais définies
+    /// par le site. Une valeur sous ces clés dans la source est un faux ; elle est refusée à l'écriture et retirée à la lecture.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Reserved = new HashSet<string> { AccessPoints.Distance, Obsolescence.ReducedState, Obsolescence.ReducedDate };
+
+    /// <summary>
+    /// Mise à niveau (Colbert, contrôle d'EV-22) : une définition du site (Archi ou saisie) qui porte une clé réservée est
+    /// refusée et remplacée par celle du produit ; toute valeur sous une clé réservée est retirée de la source. Idempotent.
+    /// </summary>
+    public static int RefuseReserved(Repository repo)
+    {
+        // Forme du produit : texte (la date pour echeance-socles.date), visible au métier, saisie par l'outil ; tout autre est du site.
+        var m = repo.Metamodel;
+        var removed = m.PropertyDefinitions.RemoveAll(d => Reserved.Contains(d.Key)
+            && (d.Source != "saisie" || d.Infrastructure != false || d.DataType != (d.Key == Obsolescence.ReducedDate ? PropertyTypes.Date : PropertyTypes.Text)));
+        if (removed > 0) { AccessProperties(m); SocleProperties(m); }
+        foreach (var props in repo.Objects.Values.Select(o => o.Properties).Concat(repo.Relationships.Values.Select(r => r.Properties)))
+            removed += props.RemoveAll(p => Reserved.Contains(p.Key));
+        return removed;
+    }
+
     /// <summary>Pose ce qui manque ; rend le nombre de définitions ajoutées ou complétées.</summary>
     public static int Apply(Metamodel m)
     {

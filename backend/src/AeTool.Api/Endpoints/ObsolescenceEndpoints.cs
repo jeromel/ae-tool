@@ -17,7 +17,7 @@ public static class ObsolescenceEndpoints
         {
             if (!repo.Objects.TryGetValue(id, out var o) || o.Archived) return Results.NotFound();
             if (!repo.Metamodel.TypeKeysWith(Roles.Application).Contains(o.TypeKey)) return Results.Ok(new DeadlineView(false, null, null, null));
-            if (o.Get(Obsolescence.ReducedState) is { } state) return Results.Ok(new DeadlineView(true, state, o.Get(Obsolescence.ReducedDate), null));
+            if (Obsolescence.ReducedOf(repo, o) is { } r) return Results.Ok(new DeadlineView(true, r.State, r.Date, null));
             var socles = Obsolescence.Socles(repo).GetValueOrDefault(id) ?? new();
             var d = Obsolescence.For(repo, socles, DateOnly.FromDateTime(DateTime.Today));
             return Results.Ok(new DeadlineView(true, d.State, d.Date, ScopeContext.View is null ? d.Path : null));

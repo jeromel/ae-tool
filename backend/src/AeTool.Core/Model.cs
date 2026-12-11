@@ -307,6 +307,11 @@ public sealed class Repository
 
     /// <summary>Référentiel projeté seulement : ce qui a changé à l'étape lue (identifiant → ajouté, modifié, retiré).</summary>
     [JsonIgnore] public Dictionary<string, string>? Projection { get; set; }
+    /// <summary>
+    /// Posé par la seule projection d'une vue sans l'infrastructure (Colbert, contrôle d'EV-22) : c'est lui, et non la présence
+    /// d'une valeur réduite dans les propriétés, qui dit qu'une valeur réduite doit être lue plutôt que calculée.
+    /// </summary>
+    [JsonIgnore] public bool Reduced { get; set; }
     /// <summary>Référentiel projeté seulement : objet remplacé → remplaçant. Les vues dessinent le remplaçant à la place.</summary>
     [JsonIgnore] public Dictionary<string, string>? Replacements { get; set; }
     /// <summary>Périmètre « métier » : ce que la projection a retiré (vues et objets touchés). Nul hors de ce périmètre.</summary>

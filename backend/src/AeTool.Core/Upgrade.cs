@@ -32,6 +32,8 @@ public static class RepositoryUpgrader
         if (version < 11)
             foreach (var o in repo.Objects.Values) o.EnteredAt ??= o.UpdatedAt.Year >= 2000 ? o.UpdatedAt : DateTime.UtcNow;
         repo.SchemaVersion = Repository.CurrentSchemaVersion;
+        // Clés réservées (Colbert) : à chaque lecture, une définition ou une valeur du site sous ces clés est refusée.
+        ShippedProperties.RefuseReserved(repo);
         // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :
         // la valeur seule change, et un fichier ancien se relit de toute façon.
         repo.Metamodel.Transcoding.MigrateLegacyMarker();

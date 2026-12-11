@@ -134,6 +134,7 @@ public sealed class Transcoder
     /// Un lien d'un schéma refusé (javascript:, data:…) ne s'importe pas (032 §1 point 2) : la ligne est écartée.
     public List<PropertyValue> Values(IEnumerable<ArchiProperty> raw) =>
         raw.Where(p => !IsMarker(p.Name)).Select(p => new PropertyValue { Key = KeyOf(p.Name), Value = p.Value })
+            .Where(v => !ShippedProperties.Reserved.Contains(v.Key)) // clés réservées : jamais importées (Colbert, EV-22)
             .Select(v => _m.Property(v.Key)?.DataType == PropertyTypes.Link ? new PropertyValue { Key = v.Key, Value = DocumentLinks.Accepted(v.Value) } : v)
             .Where(v => v.Value is not null).ToList();
 

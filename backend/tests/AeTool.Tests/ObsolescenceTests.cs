@@ -82,6 +82,32 @@ public static class ObsolescenceTests
             True(read.Metamodel.Property(Obsolescence.EndOfSupportSource) is { Infrastructure: true }, "source");
         });
 
+        Test("clés réservées (Colbert) : au « tout », une valeur réduite dans la source ne court-circuite pas le calcul, sur la fiche comme dans la liste", () =>
+        {
+            var repo = Bench();
+            repo.Objects["a"].Set(Obsolescence.ReducedState, Obsolescence.Later);
+            Equal(null, Obsolescence.ReducedOf(repo, repo.Objects["a"]), "au « tout », rien n'est lu");
+            var row = new SpaceReader(repo, new Analyzer(repo)).Applications().First(r => r.Id == "a");
+            Equal(Obsolescence.OutOfSupport, row.Deadline, "liste : calculée");
+            var view = ReadScope.Project(repo);
+            True(view.Reduced && Obsolescence.ReducedOf(view, view.Objects["a"])?.State == Obsolescence.OutOfSupport, "vue : la valeur que la projection a posée");
+        });
+
+        Test("clés réservées (Colbert) : la mise à niveau refuse une définition du site sous une clé réservée et retire les valeurs ; l'import n'en prend aucune", () =>
+        {
+            var repo = Bench();
+            repo.Metamodel.PropertyDefinitions.RemoveAll(d => d.Key == Obsolescence.ReducedState);
+            repo.Metamodel.PropertyDefinitions.Add(new PropertyDefinition { Key = Obsolescence.ReducedState, Label = "Échéance du site", DataType = PropertyTypes.Date, Source = "archi", Infrastructure = true });
+            repo.Objects["a"].Set(Obsolescence.ReducedState, Obsolescence.Later);
+            repo.Relationships["r1"].Properties.Add(new PropertyValue { Key = AccessPoints.Distance, Value = "x" });
+            var read = RepositoryUpgrader.Read(new MemoryStream(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(repo)), out _);
+            var def = read.Metamodel.Property(Obsolescence.ReducedState);
+            True(def is { Label: "Échéance", Infrastructure: false, DataType: PropertyTypes.Text }, "définition du produit : " + System.Text.Json.JsonSerializer.Serialize(def));
+            True(read.Objects["a"].Get(Obsolescence.ReducedState) is null && !read.Relationships["r1"].Properties.Any(p => p.Key == AccessPoints.Distance), "valeurs retirées");
+            var values = new Transcoder(read.Metamodel).Values(new[] { new ArchiProperty(Obsolescence.ReducedDate, "2020-01-01"), new ArchiProperty("Commentaire", "ok") });
+            True(values.Count == 1 && values[0].Key == "Commentaire", "import : " + string.Join(", ", values.Select(v => v.Key)));
+        });
+
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable, contrôles d'API ignorés)"); return; }
         var web = Path.Combine(Path.GetTempPath(), "ae-web-" + Guid.NewGuid().ToString("N"));
@@ -131,6 +157,8 @@ public static class ObsolescenceTests
                 repo.ActiveObjects.First(o => o.Name == "ONDINE").Documentation = "Tourne sur VM-FACT-01, hors support.";
             });
             Equal(HttpStatusCode.UnprocessableEntity, leaky.Admin.Post("/api/apercu/export", new { pointDeVue = "metier" }).StatusCode, "socle recopié dans un texte : refusé");
+            var typed = rig.Admin.Post("/api/objects", new { name = "SAISIE", typeKey = "application", properties = new[] { new { key = Obsolescence.ReducedState, value = Obsolescence.Later } } });
+            Equal(HttpStatusCode.BadRequest, typed.StatusCode, "clé réservée saisie : refusée");
         });
     }
 

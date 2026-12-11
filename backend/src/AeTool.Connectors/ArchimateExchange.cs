@@ -96,6 +96,11 @@ public static class ArchimateExchange
             if (name == "") report.Warn("propriete-sans-nom", "Définition de propriété sans nom ; importée sous la clé vide.", id);
             if (!names.TryAdd(id, name)) { report.Error("identifiant-duplique", "Définition de propriété en double.", id); continue; }
             if (transcoder.IsMarker(name)) continue; // le marqueur de type (et ses anciens noms) n'est pas une propriété de l'objet
+            if (ShippedProperties.Reserved.Contains(name))
+            {
+                report.Warn("propriete-reservee", $"« {name} » est calculée par l'outil : ses valeurs ne sont pas importées.", id);
+                continue;
+            }
             if (transcoder.EnsureProperty(name, (string?)def.Attribute("type"), SourceTag)) tally.Added++; else tally.Unchanged++;
         }
         return names;

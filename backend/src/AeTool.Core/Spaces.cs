@@ -100,11 +100,10 @@ public sealed class SpaceReader
     {
         var capabilityCount = ApplicationsByCapability().SelectMany(kv => kv.Value).GroupBy(a => a.Id).ToDictionary(g => g.Key, g => g.Count());
         var projectCount = _an.Projects().SelectMany(p => _an.ImpactsOf(p.Id)).GroupBy(i => i.ObjectId).ToDictionary(g => g.Key, g => g.Count());
-        // EV-22 : l'échéance réduite si la vue l'a posée (sans l'infrastructure), sinon calculée sur ce que la lecture voit.
+        // EV-22 : l'échéance réduite dans une vue sans l'infrastructure (décidé par la vue), sinon calculée sur ce que la lecture voit.
         var deadlines = new Lazy<Dictionary<string, Deadline>>(() => Obsolescence.Of(_repo, DateOnly.FromDateTime(DateTime.Today)));
-        ReducedDeadline DeadlineOf(ArchObject o) => o.Get(Obsolescence.ReducedState) is { } state
-            ? new ReducedDeadline(state, o.Get(Obsolescence.ReducedDate))
-            : Obsolescence.Reduce(deadlines.Value.TryGetValue(o.Id, out var d) ? d : new Deadline(Obsolescence.Unknown, null, new()));
+        ReducedDeadline DeadlineOf(ArchObject o) => Obsolescence.ReducedOf(_repo, o)
+            ?? Obsolescence.Reduce(deadlines.Value.TryGetValue(o.Id, out var d) ? d : new Deadline(Obsolescence.Unknown, null, new()));
         return _repo.ActiveObjects.Where(o => _appTypes.Contains(o.TypeKey)).OrderBy(o => o.Name).Select(o =>
         {
             var relations = _an.Outgoing(o.Id).Concat(_an.Incoming(o.Id)).ToList();

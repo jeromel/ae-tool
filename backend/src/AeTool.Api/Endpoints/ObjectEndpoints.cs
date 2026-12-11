@@ -367,7 +367,9 @@ public static class ObjectEndpoints
     private static List<string> PropertyProblems(Metamodel m, List<PropertyValue>? values, ArchObject? current) =>
         (values ?? new List<PropertyValue>())
             .Where(v => current is null || current.Get(v.Key) != v.Value)
-            .Select(v => m.Property(v.Key) is { } def ? Conformity.ValueProblem(def, v.Value)?.Message : null)
+            .Select(v => ShippedProperties.Reserved.Contains(v.Key) && !string.IsNullOrEmpty(v.Value)
+                ? $"« {v.Key} » est calculée par l'outil, elle ne se saisit pas."
+                : m.Property(v.Key) is { } def ? Conformity.ValueProblem(def, v.Value)?.Message : null)
             .OfType<string>().ToList();
 
     private static IResult InvalidValues(List<string> problems) =>

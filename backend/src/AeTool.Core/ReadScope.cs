@@ -132,6 +132,7 @@ public static class ReadScope
         }
         return new Repository
         {
+            Reduced = !filter.IncludeInfrastructure,
             SchemaVersion = source.SchemaVersion, ModelId = source.ModelId, ModelName = source.ModelName, Language = source.Language,
             SchemaLocation = source.SchemaLocation, Metamodel = reduce ? WithoutSiteVocabulary(source.Metamodel) : source.Metamodel,
             Objects = source.Objects.Where(kv => !removedObjects.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => Clean(kv.Value, kv.Value.Properties)),

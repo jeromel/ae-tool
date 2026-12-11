@@ -99,6 +99,13 @@ public static class Obsolescence
         return new Deadline(state, date, path);
     }
 
+    /// <summary>
+    /// La valeur réduite que la projection a posée, dans une vue sans l'infrastructure seulement ; null au « tout » ou dans une
+    /// vue qui garde l'infrastructure, où l'échéance se calcule. Décidé par la vue, jamais par la présence de la propriété.
+    /// </summary>
+    public static ReducedDeadline? ReducedOf(Repository repo, ArchObject o) =>
+        repo.Reduced && o.Get(ReducedState) is { } state ? new ReducedDeadline(state, o.Get(ReducedDate)) : null;
+
     public static ReducedDeadline Reduce(Deadline d) => new(d.State, d.State == Unknown ? null : d.Date);
 
     /// <summary>Fin de support propre d'un serveur (nœud ou équipement), pour la pastille « Serveurs » d'I1.</summary>
