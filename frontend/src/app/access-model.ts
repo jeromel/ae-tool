@@ -67,6 +67,11 @@ export function isStale(iso: string | null, now: Date): boolean {
   return now.getTime() - d.getTime() > 365 * 24 * 3600 * 1000;
 }
 
+/** Une valeur de propriété datée (« 2027-05-31 ») s'écrit à la française ; toute autre valeur est rendue telle quelle. */
+export function shownValue(v: string | null | undefined): string {
+  return v && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? frDay(v.trim()) : (v ?? '');
+}
+
 export function frDay(iso: string): string {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;

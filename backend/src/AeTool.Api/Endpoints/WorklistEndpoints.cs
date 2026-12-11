@@ -68,7 +68,7 @@ public static class WorklistEndpoints
         groups.Insert(at, new WorkGroup("a-decider", "À décider après import", toDecide, new(), "/imports",
             all.Last is null ? "Aucun « Tout importer » encore." : null));
         groups.Insert(at + 1, new WorkGroup("a-reporter", "À reporter dans Archi", report.Count + pending.RelationCount, report, "/validations",
-            pending.RelationCount > 0 ? $"et {pending.RelationCount} relation(s)" : null));
-        return new WorklistPage(DateTime.Now, groups.Sum(g => g.Count), groups);
+            pending.RelationCount > 0 ? $"{(report.Count > 0 ? "dont " : "")}{pending.RelationCount} relation{(pending.RelationCount > 1 ? "s" : "")} créée{(pending.RelationCount > 1 ? "s" : "")} ici" : null));
+        return new WorklistPage(DateTime.Now, groups.Where(g => g.InTotal).Sum(g => g.Count), groups);
     }
 }

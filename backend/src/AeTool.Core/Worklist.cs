@@ -9,8 +9,9 @@ public sealed record WorkItem(string Id, string Name, string Detail, string? Dat
 public sealed record DomainFreshness(string Domain, int Unreviewed, int Total, string? Oldest, List<string> Ids);
 
 /// <summary>Un groupe de la page « À traiter » (forme de Camille, revue des cas d'usage manquants §3).</summary>
+/// <param name="InTotal">Faux pour un groupe de campagne (« Jamais revues ») : affiché, mais hors du total de l'accueil.</param>
 public sealed record WorkGroup(string Key, string Label, int Count, List<WorkItem> Items, string? Link, string? Note,
-    List<DomainFreshness>? Domains = null);
+    List<DomainFreshness>? Domains = null, bool InTotal = true);
 
 /// <summary>
 /// Calculs de la page « À traiter » (032 §2). Un seul calcul : les tableaux de bord (U21) appellent les mêmes fonctions,
@@ -68,23 +69,36 @@ public static class Worklist
         return new WorkGroup("arretees-hebergees", "Arrêtées, encore hébergées", items.Count, items, null, null);
     }
 
-    /// <summary>Applications pas revues depuis 12 mois, par domaine (U12). « Revu le » vide compte comme pas revu.</summary>
+    /// <summary>
+    /// Applications pas revues depuis 12 mois, par domaine (U12). La référence est « Revu le », sinon la date d'entrée dans le
+    /// référentiel (review-029, 0.19.1) : un jeu importé aujourd'hui n'a rien de « pas revu ».
+    /// </summary>
     public static WorkGroup Unreviewed(Repository repo, DateOnly today)
     {
-        var domains = Domains.Of(repo);
         var limit = today.AddMonths(-ReviewMonths).ToDateTime(TimeOnly.MinValue);
-        var apps = Apps(repo);
-        var rows = apps.GroupBy(a => Domains.First(domains, a.Id)).Select(g =>
+        var rows = ByDomain(repo, a => (a.ReviewedAt ?? a.EnteredAt) is { } at && at < limit);
+        return new WorkGroup("pas-revus", $"Pas revues depuis {ReviewMonths} mois", rows.Sum(d => d.Unreviewed), new(), null, null, rows);
+    }
+
+    /// <summary>Applications jamais revues : une campagne possible, montrée sur la page mais hors du total de l'accueil.</summary>
+    public static WorkGroup NeverReviewed(Repository repo)
+    {
+        var rows = ByDomain(repo, a => a.ReviewedAt is null);
+        return new WorkGroup("jamais-revues", "Jamais revues", rows.Sum(d => d.Unreviewed), new(), null,
+            rows.Count > 0 ? "« Revu le » se remplit par une modification à la main ou par « Marquer revu ». Ce groupe n'entre pas dans le total de l'accueil." : null,
+            rows, InTotal: false);
+    }
+
+    private static List<DomainFreshness> ByDomain(Repository repo, Func<ArchObject, bool> pending)
+    {
+        var domains = Domains.Of(repo);
+        return Apps(repo).GroupBy(a => Domains.First(domains, a.Id)).Select(g =>
         {
-            var stale = g.Where(a => a.ReviewedAt is null || a.ReviewedAt < limit).ToList();
+            var due = g.Where(pending).ToList();
             var oldest = g.Where(a => a.ReviewedAt is not null).Select(a => a.ReviewedAt!.Value).DefaultIfEmpty().Min();
-            return new DomainFreshness(g.Key, stale.Count, g.Count(), oldest == default ? null : Day(DateOnly.FromDateTime(oldest)), stale.Select(a => a.Id).ToList());
+            return new DomainFreshness(g.Key, due.Count, g.Count(), oldest == default ? null : Day(DateOnly.FromDateTime(oldest)), due.Select(a => a.Id).ToList());
         }).Where(d => d.Unreviewed > 0)
           .OrderBy(d => d.Domain == Domains.None).ThenBy(d => d.Domain, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var count = rows.Sum(d => d.Unreviewed);
-        var never = apps.All(a => a.ReviewedAt is null);
-        return new WorkGroup("pas-revus", $"Pas revues depuis {ReviewMonths} mois", count, new(), null,
-            never && apps.Count > 0 ? "« Revu le » est vide au départ : il se remplit par une modification à la main ou par « Marquer revu »." : null, rows);
     }
 
     /// <summary>Preuves de l'évaluation du portefeuille datées de plus de 12 mois.</summary>
@@ -113,6 +127,6 @@ public static class Worklist
 
     /// <summary>Les groupes calculés sur le référentiel seul, dans l'ordre de la page.</summary>
     public static List<WorkGroup> Of(Repository repo, DateOnly today) =>
-        new[] { EndsOfSupport(repo, today), RetiredHosted(repo), Leaving(repo, today), Unreviewed(repo, today), StaleEvidence(repo, today) }
+        new[] { EndsOfSupport(repo, today), RetiredHosted(repo), Leaving(repo, today), Unreviewed(repo, today), StaleEvidence(repo, today), NeverReviewed(repo) }
             .OfType<WorkGroup>().ToList();
 }

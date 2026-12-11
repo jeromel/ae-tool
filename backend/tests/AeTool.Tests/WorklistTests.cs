@@ -36,19 +36,33 @@ public static class WorklistTests
             True(g.Items[0].Id == a.Id && g.Items[0].Anomaly && g.Items[0].Detail.Contains("SRV-01"), "le serveur est nommé : " + g.Items[0].Detail);
         });
 
-        Test("pas revues depuis 12 mois, par domaine : « Revu le » vide compte ; une relecture récente sort ; le plus ancien est dit", () =>
+        Test("pas revues depuis 12 mois, par domaine : la référence est « Revu le », sinon l'entrée ; « jamais revues » à part, hors du total", () =>
         {
             var repo = Bench(out var a, out var b, out _);
-            var g = Worklist.Unreviewed(repo, Today);
-            Equal(2, g.Count, "les deux, jamais revues");
-            True(g.Note is not null, "la page dit que le champ est vide au départ");
+            a.EnteredAt = b.EnteredAt = new DateTime(2026, 12, 11);
+            Equal(0, Worklist.Unreviewed(repo, Today).Count, "entrées aujourd'hui : rien de « pas revu »");
+            var never = Worklist.NeverReviewed(repo);
+            True(never.Count == 2 && !never.InTotal, "jamais revues : 2, hors du total");
+            b.EnteredAt = new DateTime(2025, 1, 1);
+            Equal(1, Worklist.Unreviewed(repo, Today).Count, "entrée il y a près de deux ans");
             a.ReviewedAt = new DateTime(2026, 6, 1);
             b.ReviewedAt = new DateTime(2025, 1, 15);
-            g = Worklist.Unreviewed(repo, Today);
-            Equal(1, g.Count, "a sort");
+            var g = Worklist.Unreviewed(repo, Today);
             var row = g.Domains!.Single();
-            True(row.Domain == Domains.None && row.Ids.SequenceEqual(new[] { b.Id }) && row.Oldest == "2025-01-15", "b, sans domaine, revue le 15/01/2025");
-            Equal(null, g.Note, "plus de note une fois un objet revu");
+            True(g.Count == 1 && row.Domain == Domains.None && row.Ids.SequenceEqual(new[] { b.Id }) && row.Oldest == "2025-01-15", "b, sans domaine, revue le 15/01/2025");
+            Equal(0, Worklist.NeverReviewed(repo).Count, "toutes revues une fois");
+            ArchObject.StampEntries(repo, new DateTime(2030, 1, 1));
+            Equal(new DateTime(2025, 1, 1), b.EnteredAt, "une date d'entrée posée ne bouge plus");
+        });
+
+        Test("mise à niveau 10 → 11 : la date d'entrée de l'existant est sa dernière modification", () =>
+        {
+            var repo = Bench(out var a, out _, out _);
+            a.UpdatedAt = new DateTime(2024, 3, 1);
+            repo.SchemaVersion = 10;
+            var read = RepositoryUpgrader.Read(new MemoryStream(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(repo)), out var upgraded);
+            True(upgraded && read.Objects["a"].EnteredAt == new DateTime(2024, 3, 1), "entrée = dernière modification : " + read.Objects["a"].EnteredAt);
+            True(read.Objects["b"].EnteredAt is not null, "sans date, l'entrée est posée");
         });
 
         Test("preuves de plus de 12 mois ; départ du référent passé ou dans 6 mois ; fins de support absentes sans la propriété", () =>
@@ -99,7 +113,7 @@ public static class WorklistTests
             Equal(HttpStatusCode.Forbidden, rig.Reader.Get("/api/a-traiter").StatusCode, "lecteur");
             var page = WorkflowApiTests.Client.Json(rig.Contributor.Get("/api/a-traiter"));
             var keys = page.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("key").GetString()).ToList();
-            True(keys.SequenceEqual(new[] { "arretees-hebergees", "a-decider", "a-reporter", "depart-referent", "pas-revus", "preuves-perimees" }), "groupes : " + string.Join(", ", keys));
+            True(keys.SequenceEqual(new[] { "arretees-hebergees", "a-decider", "a-reporter", "depart-referent", "pas-revus", "preuves-perimees", "jamais-revues" }), "groupes : " + string.Join(", ", keys));
             var treso = Id(rig, "TRESO");
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/objects/revu", new { ids = new[] { treso } }).StatusCode, "marquer revu");
             True(WorkflowApiTests.Client.Json(rig.Admin.Get($"/api/objects/{treso}")).GetProperty("object").GetProperty("reviewedAt").ValueKind == System.Text.Json.JsonValueKind.String, "revu le posé");

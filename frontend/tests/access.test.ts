@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AccessPoint } from '../src/app/access-model.ts';
-import { accessLine, deducedProtocol, isStale, remoteLine } from '../src/app/access-model.ts';
+import { accessLine, deducedProtocol, isStale, remoteLine, shownValue } from '../src/app/access-model.ts';
 
 const base: AccessPoint = {
   id: 'p', name: 'RH · agents', applicationId: 'rh', applicationName: 'RH', address: 'https://rh.intra.local', protocol: 'HTTPS',
@@ -34,4 +34,10 @@ test('vérification de plus d\'un an signalée', () => {
   assert.equal(isStale('2025-03-14', new Date('2026-12-11T12:00:00')), true);
   assert.equal(isStale('2026-11-12', new Date('2026-12-11T12:00:00')), false);
   assert.equal(isStale(null, new Date()), false);
+});
+
+test('valeur datée de la fiche : à la française ; un texte reste tel quel (revue de Camille, R2)', () => {
+  assert.equal(shownValue('2027-05-31'), '31/05/2027');
+  assert.equal(shownValue('Fonctionnelle'), 'Fonctionnelle');
+  assert.equal(shownValue('2027-05-31 environ'), '2027-05-31 environ');
 });

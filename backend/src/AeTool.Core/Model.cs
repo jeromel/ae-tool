@@ -43,6 +43,17 @@ public sealed class ArchObject
     /// faite à la main ou sur « Marquer revu ». Vide au départ.
     /// </summary>
     public DateTime? ReviewedAt { get; set; }
+    /// <summary>
+    /// Première entrée dans le référentiel (review-029, correctif 0.19.1) : posée une fois, gardée d'un import à l'autre par
+    /// l'identifiant. Sans « Revu le », c'est d'elle que se comptent les 12 mois de « pas revues ».
+    /// </summary>
+    public DateTime? EnteredAt { get; set; }
+
+    /// <summary>Pose la date d'entrée des objets qui n'en ont pas encore ; sans effet sur les autres.</summary>
+    public static void StampEntries(Repository repo, DateTime now)
+    {
+        foreach (var o in repo.Objects.Values) o.EnteredAt ??= now;
+    }
 
     /// <summary>Concept ArchiMate d'origine quand l'objet vient d'un import Archi ; sert à le réexporter à l'identique.</summary>
     public string? ArchimateType { get; set; }
@@ -269,7 +280,7 @@ public sealed class JournalEntry
 /// <summary>Tout l'état de l'outil. Sérialisable en un seul fichier JSON (réversibilité, exigence ED-01).</summary>
 public sealed class Repository
 {
-    public const int CurrentSchemaVersion = 10;
+    public const int CurrentSchemaVersion = 11;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;

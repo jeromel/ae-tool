@@ -95,6 +95,25 @@ public static class ImportAllTests
             True(server.GetJson("/api/import/reports").GetArrayLength() >= 4, "rapports d'import ordinaires");
         });
 
+        Test("tout importer deux fois : la date d'entrée est gardée par l'identifiant ; « pas revues » vaut 0 le premier jour, « jamais revues » hors du total (0.19.1)", () =>
+        {
+            using var server = new ApiTests.Server();
+            Configure(server, Entry("archi", F("hydreane-referentiel.xml")), Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")));
+            Run(server);
+            string Entered() => server.GetJson("/api/export/json").GetProperty("Objects").GetProperty("id-bb67328581d75a34b04840953308a3d1").GetProperty("EnteredAt").GetString()!;
+            var first = Entered();
+            True(first is not null, "la date d'entrée est posée par l'import");
+            Thread.Sleep(30);
+            Run(server);
+            Equal(first, Entered(), "FINEO garde sa date d'entrée");
+            var page = server.GetJson("/api/a-traiter");
+            var groups = page.GetProperty("groups").EnumerateArray().ToDictionary(g => g.GetProperty("key").GetString()!);
+            Equal(0, groups["pas-revus"].GetProperty("count").GetInt32(), "pas revues : 0 le premier jour");
+            var never = groups["jamais-revues"].GetProperty("count").GetInt32();
+            True(never > 0 && !groups["jamais-revues"].GetProperty("inTotal").GetBoolean(), "jamais revues, hors du total");
+            Equal(groups.Values.Where(g => g.GetProperty("inTotal").GetBoolean()).Sum(g => g.GetProperty("count").GetInt32()), page.GetProperty("total").GetInt32(), "total sans « jamais revues »");
+        });
+
         Test("tout importer : le dernier compte rendu survit au redémarrage", () =>
         {
             using var server = new ApiTests.Server();

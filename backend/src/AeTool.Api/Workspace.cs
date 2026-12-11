@@ -160,6 +160,7 @@ public sealed class Workspace
             if (backupReason is not null) _store.Backup(_repo, backupReason, Now());
             var result = command(_repo);
             _analyzer = null; _projections.Clear(); _scoped.Clear();
+            ArchObject.StampEntries(_repo, DateTime.UtcNow);
             _store.Save(_repo);
             return result;
         }
@@ -200,6 +201,7 @@ public sealed class Workspace
             _repo = new Repository { Journal = journal };
             _repo.Log(user, "Remise à zéro du référentiel");
             _analyzer = null; _projections.Clear(); _scoped.Clear();
+            ArchObject.StampEntries(_repo, DateTime.UtcNow);
             _store.Save(_repo);
         }
     }
@@ -250,6 +252,7 @@ public sealed class Workspace
                 return result;
             }
             _analyzer = null; _projections.Clear(); _scoped.Clear();
+            ArchObject.StampEntries(_repo, DateTime.UtcNow);
             _store.Save(_repo);
             if (done(result)) _undo = new UndoSlot(user, label(result), before, _writes, Now(), processId(result));
             return result;
@@ -275,6 +278,7 @@ public sealed class Workspace
             _undo = null;
             _writes++;
             _repo.Log(user, "Modification annulée (vue en couloirs)", JournalKinds.Object, u.ProcessId, null, u.Label);
+            ArchObject.StampEntries(_repo, DateTime.UtcNow);
             _store.Save(_repo);
             return u.Label;
         }
@@ -324,6 +328,7 @@ public sealed class Workspace
             _repo = restored;
             _repo.Log(user, "Sauvegarde restaurée", JournalKinds.Import, null, null, name);
             _analyzer = null; _projections.Clear(); _scoped.Clear();
+            ArchObject.StampEntries(_repo, DateTime.UtcNow);
             _store.Save(_repo);
             return _store.Backups().FirstOrDefault(b => b.Name == name) ?? new BackupInfo(name, "", Now(), 0);
         }

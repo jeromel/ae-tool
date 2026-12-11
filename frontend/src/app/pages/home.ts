@@ -166,15 +166,15 @@ export class HomePage {
     }
   }
 
-  todo = signal<{ total: number; groups: { key: string; label: string; count: number }[] } | null>(null);
+  todo = signal<{ total: number; groups: { key: string; label: string; count: number; inTotal?: boolean }[] } | null>(null);
   /** Une seule ligne en tête de l'Accueil (forme de Camille) : « 2 applications arrêtées encore hébergées · 5 à reporter dans Archi ». */
-  todoLine(t: { groups: { key: string; label: string; count: number }[] }): string {
+  todoLine(t: { groups: { key: string; label: string; count: number; inTotal?: boolean }[] }): string {
     const words: Record<string, string> = {
       'fins-de-support': 'fins de support à 12 mois', 'arretees-hebergees': 'applications arrêtées encore hébergées',
       'a-decider': 'à décider après import', 'a-reporter': 'à reporter dans Archi', 'depart-referent': 'départs de référent',
       'pas-revus': 'applications pas revues depuis 12 mois', 'preuves-perimees': 'preuves de plus de 12 mois',
     };
-    return t.groups.filter((g) => g.count > 0).map((g) => `${g.count} ${words[g.key] ?? g.label}`).join(' · ');
+    return t.groups.filter((g) => g.count > 0 && g.inTotal !== false).map((g) => `${g.count} ${words[g.key] ?? g.label}`).join(' · ');
   }
 
   constructor() {

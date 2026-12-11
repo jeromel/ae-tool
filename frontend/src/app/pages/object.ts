@@ -6,6 +6,7 @@ import { Api, SOURCE_LABELS } from '../api';
 import { Session } from '../session';
 import { Documents } from '../documents';
 import { Access } from '../access';
+import { shownValue } from '../access-model';
 import { DOCUMENTS } from '../documents-model';
 import { ObjectForm } from './object-form';
 import { ObjectRelations } from './object-relations';
@@ -88,7 +89,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
             @if (d.dataMaster) { <div appDataMaster [dataId]="d.brief.id" [dataName]="d.brief.name" [card]="d.dataMaster" [canEdit]="canEdit()" [appType]="appType()" (changed)="changed()"></div> }
             @if (d.object.owner) { <dt>Responsable applicatif</dt><dd>{{ d.object.owner }}</dd> }
             @for (p of props().front; track p.key) {
-              <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
+              <dt>{{ p.label }}</dt><dd>{{ shown(p.value) }}</dd>
             }
             @if (d.decision) { <dt>Décision</dt><dd><span [class]="tone(d.decision)">{{ d.decision }}</span></dd> }
             @else if (hint(d); as h) {
@@ -111,7 +112,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
             <summary>Autres propriétés ({{ props().rest.length + 1 + d.folders.length }})</summary>
             <dl class="kv">
               @for (p of props().rest; track p.key) {
-                <dt>{{ p.label }}</dt><dd>{{ p.value }}</dd>
+                <dt>{{ p.label }}</dt><dd>{{ shown(p.value) }}</dd>
               }
               @for (f of d.folders; track f) { <dt>Dossier</dt><dd>{{ f }}</dd> }
               <dt>Identifiant</dt><dd class="small muted">{{ d.brief.id }}</dd>
@@ -209,6 +210,8 @@ export class ObjectPage {
     if (!at || at.getFullYear() < 2000) return '';
     return `Mis à jour le ${at.toLocaleDateString('fr-FR')}` + (o.updatedBy ? ` par ${o.updatedBy}` : '');
   }
+
+  shown(v: string | null | undefined): string { return shownValue(v); }
 
   /** « Revu le » (032 §2 point 3) : une date à part, que l'import ne touche pas. */
   reviewed(o: { reviewedAt?: string | null }): string {
