@@ -163,7 +163,8 @@ public static class AccessPointsTests
             Equal(HttpStatusCode.OK, r.StatusCode, r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
             using var zip = new System.IO.Compression.ZipArchive(r.Content.ReadAsStream());
             var all = string.Concat(zip.Entries.Where(e => e.FullName.StartsWith("data/")).Select(e => new StreamReader(e.Open()).ReadToEnd()));
-            True(all.Contains("treso.intra.local") && !all.Contains("Passerelle"), "export : l'adresse, pas la solution");
+            // Décision 988234c : l'adresse interne ne sort pas du fichier ; la valeur réduite, si.
+            True(!all.Contains("treso.intra.local") && all.Contains(AccessPoints.NotRemote) && !all.Contains("Passerelle"), "export : ni l'adresse interne, ni la solution");
         });
 
         Test("import par l'API : analyse sans écrire, puis import ; réservé à l'administrateur", () =>

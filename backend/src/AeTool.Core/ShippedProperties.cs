@@ -37,6 +37,8 @@ public static class ShippedProperties
         ("code.build", "Compilable en interne", PropertyTypes.Boolean, [], Roles.Application),
         ("code.fee", "Licence ou redevance", PropertyTypes.Boolean, [], Roles.Application),
         (Directory, "Annuaire (AD, SSO)", PropertyTypes.Boolean, [], Roles.Application),
+        // 032 §2 point 5 : date du départ prévu ou passé du référent de l'application, seconde cause d'arrêt dans I1.
+        (Worklist.ReferentLeaving, "Départ du référent", PropertyTypes.Date, [], Roles.Application),
     };
 
     /// <summary>Pose ce qui manque ; rend le nombre de définitions ajoutées ou complétées.</summary>

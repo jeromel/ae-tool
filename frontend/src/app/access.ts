@@ -29,6 +29,11 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
             @if (editing() === p.id) { <li><ng-container *ngTemplateOutlet="form" /></li> }
             @else {
               <li>
+                @if (!p.address) {
+                  <!-- Décision 988234c, forme de Camille : dans un fichier exporté, l'adresse interne ne sort pas ; l'absence se dit. -->
+                  @if (remote(p); as r) { <div class="small">{{ r.text }}</div> }
+                  <div class="muted small">adresse interne, non reprise dans ce dossier</div>
+                } @else {
                 <div class="line">
                   @if (web(p)) { <a [href]="p.address" target="_blank" rel="noopener noreferrer">{{ p.address }}</a> } @else { <span>{{ p.address }}</span> }
                   @if (line(p); as l) {
@@ -49,6 +54,7 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
                 @if (remote(p); as r) { <div [class]="r.warn ? 'warn small sub' : 'muted small sub'">{{ r.text }}</div> }
                 @if (p.verifiedOn) {
                   <div class="muted small sub">vérifié le {{ day(p.verifiedOn) }}@if (stale(p)) { · <span class="warn"><svg class="warn-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> plus d'un an</span> }</div>
+                }
                 }
               </li>
             }

@@ -1351,6 +1351,9 @@
         <property propertyDefinitionRef="propid-18">
           <value xml:lang="fr">APP-010</value>
         </property>
+        <property propertyDefinitionRef="propid-45">
+          <value xml:lang="fr">2028-01-15</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-5747cba9802d5548bfd63ce6da5ed132" xsi:type="ApplicationComponent">
@@ -1644,6 +1647,9 @@
         </property>
         <property propertyDefinitionRef="propid-18">
           <value xml:lang="fr">APP-024</value>
+        </property>
+        <property propertyDefinitionRef="propid-45">
+          <value xml:lang="fr">2027-02-28</value>
         </property>
       </properties>
     </element>
@@ -5008,6 +5014,9 @@ Motifs récurrents</value>
 Procédure d'exploitation | https://hydreane.sharepoint.com/sites/dsi/Documents/GEST-DROITS/Proc%C3%A9dure%20d%27exploitation.pdf
 Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</value>
         </property>
+        <property propertyDefinitionRef="propid-45">
+          <value xml:lang="fr">2027-05-31</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-e70e724ca1a0ecee76271f2dd8ec531d" xsi:type="ApplicationComponent">
@@ -5287,6 +5296,18 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         </property>
         <property propertyDefinitionRef="propid-42">
           <value xml:lang="fr">2026-06-01</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-b404dbe27da9abebf72049cc2c545167" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">SIG-HISTORIQUE</name>
+      <documentation xml:lang="fr">Ancien système d'information géographique, remplacé par ATLAS SIG ; arrêté, il tourne encore.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Retired</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">DSI</value>
         </property>
       </properties>
     </element>
@@ -8832,6 +8853,7 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     <relationship identifier="id-c02b236575efad3d16943d4509c0e833" source="id-b1df74b6ef5e5b37bfe376834cf6d458" target="id-338a59d65c833e1b7e66cb78f0cdfc1f" xsi:type="Composition" />
     <relationship identifier="id-cb0fa7887408fd4323019900276dc2cd" source="id-bb67328581d75a34b04840953308a3d1" target="id-06445a264c2a958ce3c44d913c349934" xsi:type="Composition" />
     <relationship identifier="id-4a09c053e581cbe76cb11f1f90b60cf7" source="id-aa0a9de7378c535b90c6edab6cf5300d" target="id-aa98a1f930c0dae8d7a1508c249f566d" xsi:type="Composition" />
+    <relationship identifier="id-22547889c184cf7e5f4a22bf39dfc54c" source="id-df00ce8ad4fa500f8909a7570d478385" target="id-b404dbe27da9abebf72049cc2c545167" xsi:type="Serving" />
   </relationships>
   <organizations>
     <item>
@@ -10578,6 +10600,9 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     </propertyDefinition>
     <propertyDefinition identifier="propid-44" type="string">
       <name xml:lang="fr">acces-prive.solution</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-45" type="date">
+      <name xml:lang="fr">referent.depart</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

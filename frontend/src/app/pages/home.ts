@@ -44,6 +44,10 @@ const ENTRIES: Entry[] = [
   template: `
     <h1>{{ data()?.modelName ?? 'Référentiel d\\'architecture' }}</h1>
     <p class="lead">Partez d'une question. Chaque question ouvre l'espace qui y répond, déjà réglé.</p>
+    @if (todo(); as t) {
+      <!-- 032 §2 point 1 : une seule ligne en tête, pour qui peut modifier ; absente d'une vue. -->
+      <p class="note todo">{{ t.total }} point{{ t.total > 1 ? 's' : '' }} à traiter : {{ todoLine(t) }} · <a routerLink="/a-traiter">voir</a></p>
+    }
     @if (data(); as d) {
       <!-- Référentiel vide (inventaire des liens, F4) : un seul geste, aucune question qui mènerait à une page vide. -->
       @if (d.objects === 0) {
@@ -162,9 +166,16 @@ export class HomePage {
     }
   }
 
+  todo = signal<{ total: number; groups: { label: string; count: number }[] } | null>(null);
+  todoLine(t: { groups: { label: string; count: number }[] }): string {
+    return t.groups.filter((g) => g.count > 0).map((g) => `${g.count} ${g.label.toLowerCase()}`).join(' · ');
+  }
+
   constructor() {
     this.api.get('/summary').then((d) => this.data.set(d));
     if (this.session.can('administrateur')) this.api.get('/import/exemple').then((x) => this.example.set(!!x.available && !!x.empty)).catch(() => {});
+    if (this.session.can('contributeur') && !this.session.business() && !this.session.statique())
+      this.api.get('/a-traiter').then((t) => this.todo.set(t.total > 0 ? t : null)).catch(() => {});
     if (this.session.can('contributeur')) this.api.get('/mes-saisies').then((m) => this.refused.set(m.refused?.length ?? 0)).catch(() => {});
   }
 

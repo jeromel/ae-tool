@@ -86,6 +86,7 @@ const protectedRoutes: Routes = [
   { path: 'impact', component: ImpactPage },
   // Contribuer.
   { path: 'qualite', component: QualityPage },
+  { path: 'a-traiter', loadComponent: () => import('./pages/worklist').then((m) => m.WorklistPage), canActivate: [requires('contributeur')] },
   { path: 'mes-saisies', loadComponent: () => import('./pages/my-entries').then((m) => m.MyEntriesPage), canActivate: [requires('contributeur')] },
   { path: 'validations', loadComponent: () => import('./pages/validation').then((m) => m.ValidationPage), canActivate: [requires('valideur')] },
   // Les vues portent le tracé des liens (routing.ts) : chargées à leur première ouverture.

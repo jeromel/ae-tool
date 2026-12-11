@@ -95,9 +95,11 @@ public sealed class Workspace
     /// </summary>
     private (Repository Repo, Analyzer Analyzer, ResponsibilityScope? Perimeter) Scoped((string, string, string) key, Repository source, ViewSpec view)
     {
+        // Un fichier exporté a sa propre projection (adresses internes retirées) : il ne partage pas le cache de l'aperçu.
+        if (ViewExport.Exporting.Value) key = (key.Item1, key.Item2 + ":fichier", key.Item3);
         if (_scoped.TryGetValue(key, out var cached)) return cached;
         var perimeter = view.OrgId is { } org ? Responsibility.Of(source, org) ?? new ResponsibilityScope { OrgId = org } : null;
-        var filter = view.Viewpoint is { } vp ? vp.Filter(perimeter?.Ids) : ViewFilter.Business;
+        var filter = (view.Viewpoint is { } vp ? vp.Filter(perimeter?.Ids) : ViewFilter.Business) with { ForFile = ViewExport.Exporting.Value };
         var repo = ReadScope.Project(source, filter);
         var entry = (repo, new Analyzer(repo), perimeter);
         if (_scoped.Count > 20) _scoped.Clear();

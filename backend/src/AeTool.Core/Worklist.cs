@@ -1,0 +1,118 @@
+using System.Globalization;
+
+namespace AeTool.Core;
+
+/// <summary>Une ligne d'un groupe de la page « À traiter ».</summary>
+public sealed record WorkItem(string Id, string Name, string Detail, string? Date, bool Anomaly);
+
+/// <summary>Un domaine du groupe « pas revus » : combien d'objets sur combien, et le plus ancien revu.</summary>
+public sealed record DomainFreshness(string Domain, int Unreviewed, int Total, string? Oldest, List<string> Ids);
+
+/// <summary>Un groupe de la page « À traiter » (forme de Camille, revue des cas d'usage manquants §3).</summary>
+public sealed record WorkGroup(string Key, string Label, int Count, List<WorkItem> Items, string? Link, string? Note,
+    List<DomainFreshness>? Domains = null);
+
+/// <summary>
+/// Calculs de la page « À traiter » (032 §2). Un seul calcul : les tableaux de bord (U21) appellent les mêmes fonctions,
+/// et deux nombres ne peuvent pas diverger. Ce qui demande le serveur (import, Archi) est ajouté par l'API.
+/// </summary>
+public static class Worklist
+{
+    /// <summary>Date de fin de support (EV-22) : le groupe n'existe que si le métamodèle porte la propriété.</summary>
+    public const string EndOfSupport = "fin-support";
+    /// <summary>« Départ du référent » (032 §2 point 5) : propriété datée de l'application, livrée avec le métamodèle.</summary>
+    public const string ReferentLeaving = "referent.depart";
+    public const int ReviewMonths = 12;
+    public const int EvidenceMonths = 12;
+    public const int LeavingMonths = 6;
+
+    public static DateOnly? DateOf(string? s) =>
+        DateOnly.TryParseExact((s ?? "").Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    private static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static bool IsRetired(Repository repo, ArchObject o)
+    {
+        var grid = repo.Metamodel.Scoring;
+        // L'état de l'urbanisation d'abord, sinon le cycle de vie venu d'Archi (« Retired »).
+        var state = o.Get(grid.StatePropertyKey) ?? o.Get(CatalogueModel.Lifecycle);
+        return state is not null && (grid.RetiredStates.Contains(state) || grid.RetiredStates.Contains(PropertyLabels.ValueLabel(CatalogueModel.Lifecycle, state) ?? ""));
+    }
+
+    private static List<ArchObject> Apps(Repository repo)
+    {
+        var types = repo.Metamodel.TypeKeysWith(Roles.Application);
+        return repo.ActiveObjects.Where(o => types.Contains(o.TypeKey)).OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>Fins de support passées (anomalie) ou dans les 12 mois ; null si la propriété n'existe pas encore.</summary>
+    public static WorkGroup? EndsOfSupport(Repository repo, DateOnly today)
+    {
+        if (repo.Metamodel.Property(EndOfSupport) is null) return null;
+        var items = repo.ActiveObjects.Select(o => (o, d: DateOf(o.Get(EndOfSupport)))).Where(x => x.d is { } d && d <= today.AddMonths(12))
+            .OrderBy(x => x.d).Select(x => new WorkItem(x.o.Id, x.o.Name, x.d < today ? "hors support" : "dans 12 mois", Day(x.d!.Value), x.d < today)).ToList();
+        return new WorkGroup("fins-de-support", "Fins de support", items.Count, items, null, null);
+    }
+
+    /// <summary>Applications arrêtées encore hébergées : une technologie leur est encore reliée (anomalie).</summary>
+    public static WorkGroup RetiredHosted(Repository repo)
+    {
+        var items = new List<WorkItem>();
+        foreach (var app in Apps(repo).Where(a => IsRetired(repo, a)))
+        {
+            var hosts = repo.ActiveRelationships.Select(r => r.SourceId == app.Id ? r.TargetId : r.TargetId == app.Id ? r.SourceId : null)
+                .Where(id => id is not null && repo.Objects.TryGetValue(id, out var h) && !h.Archived && ReadScope.IsInfrastructureType(repo.Metamodel, h.TypeKey))
+                .Select(id => repo.Objects[id!].Name).Distinct().OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (hosts.Count > 0) items.Add(new WorkItem(app.Id, app.Name, "encore sur " + string.Join(", ", hosts), null, true));
+        }
+        return new WorkGroup("arretees-hebergees", "Arrêtées, encore hébergées", items.Count, items, null, null);
+    }
+
+    /// <summary>Applications pas revues depuis 12 mois, par domaine (U12). « Revu le » vide compte comme pas revu.</summary>
+    public static WorkGroup Unreviewed(Repository repo, DateOnly today)
+    {
+        var domains = Domains.Of(repo);
+        var limit = today.AddMonths(-ReviewMonths).ToDateTime(TimeOnly.MinValue);
+        var apps = Apps(repo);
+        var rows = apps.GroupBy(a => Domains.First(domains, a.Id)).Select(g =>
+        {
+            var stale = g.Where(a => a.ReviewedAt is null || a.ReviewedAt < limit).ToList();
+            var oldest = g.Where(a => a.ReviewedAt is not null).Select(a => a.ReviewedAt!.Value).DefaultIfEmpty().Min();
+            return new DomainFreshness(g.Key, stale.Count, g.Count(), oldest == default ? null : Day(DateOnly.FromDateTime(oldest)), stale.Select(a => a.Id).ToList());
+        }).Where(d => d.Unreviewed > 0)
+          .OrderBy(d => d.Domain == Domains.None).ThenBy(d => d.Domain, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var count = rows.Sum(d => d.Unreviewed);
+        var never = apps.All(a => a.ReviewedAt is null);
+        return new WorkGroup("pas-revus", $"Pas revues depuis {ReviewMonths} mois", count, new(), null,
+            never && apps.Count > 0 ? "« Revu le » est vide au départ : il se remplit par une modification à la main ou par « Marquer revu »." : null, rows);
+    }
+
+    /// <summary>Preuves de l'évaluation du portefeuille datées de plus de 12 mois.</summary>
+    public static WorkGroup StaleEvidence(Repository repo, DateOnly today)
+    {
+        var limit = today.AddMonths(-EvidenceMonths);
+        var items = new List<WorkItem>();
+        foreach (var (id, a) in repo.Assessments)
+        {
+            if (!repo.Objects.TryGetValue(id, out var o) || o.Archived) continue;
+            foreach (var e in a.Evidences.Where(e => DateOf(e.Date) is { } d && d < limit).OrderBy(e => e.Date))
+                items.Add(new WorkItem(o.Id, o.Name, $"{e.Code} {e.SubCriterion}".Trim() + (e.Reference is { Length: > 0 } r ? " · " + r : ""), e.Date, false));
+        }
+        items = items.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(i => i.Date).ToList();
+        return new WorkGroup("preuves-perimees", $"Preuves de plus de {EvidenceMonths} mois", items.Count, items, null, null);
+    }
+
+    /// <summary>Applications dont le référent part : départ passé ou dans les 6 mois.</summary>
+    public static WorkGroup? Leaving(Repository repo, DateOnly today)
+    {
+        if (repo.Metamodel.Property(ReferentLeaving) is null) return null;
+        var items = Apps(repo).Select(a => (a, d: DateOf(a.Get(ReferentLeaving)))).Where(x => x.d is { } d && d <= today.AddMonths(LeavingMonths))
+            .OrderBy(x => x.d).Select(x => new WorkItem(x.a.Id, x.a.Name, x.d < today ? "référent parti" : "référent sur le départ", Day(x.d!.Value), false)).ToList();
+        return new WorkGroup("depart-referent", "Départ du référent", items.Count, items, null, null);
+    }
+
+    /// <summary>Les groupes calculés sur le référentiel seul, dans l'ordre de la page.</summary>
+    public static List<WorkGroup> Of(Repository repo, DateOnly today) =>
+        new[] { EndsOfSupport(repo, today), RetiredHosted(repo), Leaving(repo, today), Unreviewed(repo, today), StaleEvidence(repo, today) }
+            .OfType<WorkGroup>().ToList();
+}

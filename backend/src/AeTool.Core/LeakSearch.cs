@@ -79,6 +79,11 @@ public sealed class LeakTargets
             foreach (var p in o.Properties.Where(p => links.Contains(p.Key)))
                 foreach (var address in DocumentLinks.Removed(p.Value).Where(a => a.Length >= MinLength && !shown.Contains(a)))
                     t.Names.TryAdd(address, $"adresse d'un lien retiré de {o.Name}");
+        // Décision 988234c : une adresse interne retirée d'un fichier exporté est une fuite où qu'elle soit, adresse et hôte.
+        foreach (var o in source.Objects.Values.Where(o => o.TypeKey == AccessPoints.TypeKey && o.Get(AccessPoints.Address) is not null))
+            if (viewpointOnly.Objects.TryGetValue(o.Id, out var kept) && kept.Get(AccessPoints.Address) is null)
+                foreach (var a in new[] { o.Get(AccessPoints.Address)!, AccessPoints.HostOf(o.Get(AccessPoints.Address)!) }.Where(a => a.Length >= MinLength))
+                    t.Names.TryAdd(a, $"adresse interne de {o.Name}");
         foreach (var r in viewpointOnly.Relationships.Values) Values(source.Relationships[r.Id].Properties, r.Properties, r.Name ?? r.Id);
         return t;
     }

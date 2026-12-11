@@ -43,6 +43,10 @@ import { DrawioLinkSearch } from '../drawio-link-search';
         <span class="chip">{{ d.brief.status }}</span>
         @if (d.object.archived) { <span class="chip bad">Archivé</span> }
         @if (updated(d.object); as u) { <span class="muted small" style="margin-left: 4px">{{ u }}</span> }
+        @if (canEdit() && !session.statique()) {
+          <span class="muted small" style="margin-left: 4px">· {{ reviewed(d.object) }}</span>
+          <button type="button" class="link small" style="margin-left: 4px" (click)="markReviewed(d.brief.id)">Marquer revu</button>
+        }
       </p>
       <div class="actions">
         @if (canEdit() && !editing() && !confirmArchive()) { <button type="button" (click)="editing.set(true)">Modifier</button> }
@@ -194,6 +198,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
     .views { max-height: 180px; overflow: auto; margin-top: 6px; }
     .advanced summary { font-size: 14px; }
     .confirm { display: flex; gap: 8px; margin-top: 8px; }
+    button.link.small { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font-size: 12px; }
     .warn-note { background: var(--warn-soft); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   `,
 })
@@ -203,6 +208,15 @@ export class ObjectPage {
     const at = o.updatedAt ? new Date(o.updatedAt) : null;
     if (!at || at.getFullYear() < 2000) return '';
     return `Mis à jour le ${at.toLocaleDateString('fr-FR')}` + (o.updatedBy ? ` par ${o.updatedBy}` : '');
+  }
+
+  /** « Revu le » (032 §2 point 3) : une date à part, que l'import ne touche pas. */
+  reviewed(o: { reviewedAt?: string | null }): string {
+    return o.reviewedAt ? `revu le ${new Date(o.reviewedAt).toLocaleDateString('fr-FR')}` : 'jamais revu';
+  }
+
+  async markReviewed(id: string): Promise<void> {
+    try { await this.api.post('/objects/revu', { ids: [id] }); this.changed(); } catch { /* le bandeau d'erreur de la fiche suffit */ }
   }
 
   private api = inject(Api);

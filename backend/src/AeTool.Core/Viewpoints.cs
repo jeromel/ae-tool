@@ -6,7 +6,7 @@ namespace AeTool.Core;
 /// </summary>
 /// <param name="RemoveUnclassified">027 §1.4 : une propriété libre (inconnue de l'outil) jamais classée « visible » est retirée.</param>
 public sealed record ViewFilter(bool IncludeInfrastructure, IReadOnlySet<string>? Types, IReadOnlySet<string>? Perimeter,
-    IReadOnlySet<string> RemovedProperties, bool RemoveUnclassified = false)
+    IReadOnlySet<string> RemovedProperties, bool RemoveUnclassified = false, bool ForFile = false)
 {
     /// <summary>Le périmètre « métier » des comptes (012) : sans l'infrastructure ni les propriétés marquées (024).</summary>
     public static readonly ViewFilter Business = new(false, null, null, new HashSet<string>());

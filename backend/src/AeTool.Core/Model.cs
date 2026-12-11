@@ -38,6 +38,11 @@ public sealed class ArchObject
     public bool Archived { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
+    /// <summary>
+    /// « Revu le » (032 §2 point 3) : une date à part, que l'import ne touche pas. Elle ne bouge que sur une modification
+    /// faite à la main ou sur « Marquer revu ». Vide au départ.
+    /// </summary>
+    public DateTime? ReviewedAt { get; set; }
 
     /// <summary>Concept ArchiMate d'origine quand l'objet vient d'un import Archi ; sert à le réexporter à l'identique.</summary>
     public string? ArchimateType { get; set; }
@@ -264,7 +269,7 @@ public sealed class JournalEntry
 /// <summary>Tout l'état de l'outil. Sérialisable en un seul fichier JSON (réversibilité, exigence ED-01).</summary>
 public sealed class Repository
 {
-    public const int CurrentSchemaVersion = 9;
+    public const int CurrentSchemaVersion = 10;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;

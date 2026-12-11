@@ -71,6 +71,8 @@ public static class ScopeContext
         if (Under("/api/plan")) return true;
         // Liste de travail de l'accès à distance (023, points 4 et 11) : c'est l'assemblage qui fait la carte.
         if (Under("/api/acces")) return true;
+        // Page « À traiter » (032 §2 point 1) : une liste de travail, absente de toute vue.
+        if (Under("/api/a-traiter") || p == "/api/a-traiter.csv") return true;
         // Comptes rendus d'import : servis tels quels, ils citent des objets (formes d'un dessin, profils de poste codés).
         if (Under("/api/import")) return true;
         if (p.StartsWith("/api/projects/", StringComparison.Ordinal) && p.EndsWith("/scenarios", StringComparison.Ordinal)) return true;

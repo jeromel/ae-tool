@@ -23,8 +23,8 @@ public static class ExampleDatasetTests
             // EV-13 : DICT approfondi selon IMG_1814 (+35 éléments : 5 phases, 9 étapes, 8 services, 10 données, 3 acteurs).
             // P7, lots 1 à 4 : +89 étapes, +28 services, +7 objets métier ; les 19 processus de tête ont leur vue pleine.
             // + HYDROVISION assainissement et son service (règle de Colbert : deux instances qui tombent séparément).
-            Equal(620, repo.ActiveObjects.Count(), "objets");
-            Equal(1516, repo.ActiveRelationships.Count(), "relations");
+            Equal(621, repo.ActiveObjects.Count(), "objets");
+            Equal(1517, repo.ActiveRelationships.Count(), "relations");
             Equal(58, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
         });

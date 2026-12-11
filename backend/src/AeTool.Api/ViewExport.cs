@@ -84,6 +84,9 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         return list;
     }
 
+    /// <summary>Vrai pendant la construction d'un fichier exporté : la lecture filtrée y retire les adresses internes.</summary>
+    public static readonly AsyncLocal<bool> Exporting = new();
+
     public Task<Result> BuildAsync(ViewSpec view, ClaimsPrincipal admin, CancellationToken ct) => BuildAsync(view, admin, null, ct);
 
     /// <param name="extra">Routes ajoutées au manifeste, exigées (les tests y mettent une route fermée).</param>
@@ -95,11 +98,12 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
 
         // Ce que voit la vue, et ce que retire le point de vue seul (la fouille ne cherche pas ce qui est hors périmètre).
         Repository viewRepo, source, viewpointOnly;
+        Exporting.Value = true;
         ScopeContext.View = view;
         try { viewRepo = ws.Read((repo, _) => repo); }
         finally { ScopeContext.View = null; }
         source = ws.ReadCurrent((repo, _) => repo);
-        viewpointOnly = ReadScope.Project(source, vp.Filter(null));
+        viewpointOnly = ReadScope.Project(source, vp.Filter(null) with { ForFile = true });
         var search = new LeakSearch(LeakTargets.Of(source, viewpointOnly));
 
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);

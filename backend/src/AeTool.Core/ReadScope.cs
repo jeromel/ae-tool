@@ -106,7 +106,16 @@ public static class ReadScope
             // La valeur réduite n'est jamais lue dans la source : seule la projection la pose.
             list.RemoveAll(p => p.Key == AccessPoints.Distance);
             if (access && item is ArchObject src && AccessPoints.Reduced(src.Get(AccessPoints.Exposure), src.Get(AccessPoints.PrivateAccess)) is { } reduced)
+            {
                 list.Add(new PropertyValue { Key = AccessPoints.Distance, Value = reduced });
+                // Décision 988234c (review-029) : dans un fichier exporté, une adresse interne ne sort pas ; l'application et
+                // l'aperçu la gardent. Le nom proposé peut citer l'hôte : il est remplacé.
+                if (filter.ForFile && copy is ArchObject point && src.Get(AccessPoints.Address) is { } address)
+                {
+                    list.RemoveAll(p => p.Key is AccessPoints.Address or AccessPoints.Protocol or AccessPoints.For);
+                    point.Name = point.Name.Replace(AccessPoints.HostOf(address), "adresse interne", StringComparison.OrdinalIgnoreCase);
+                }
+            }
             return copy;
         }
         return new Repository

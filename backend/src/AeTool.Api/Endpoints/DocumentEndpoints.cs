@@ -59,6 +59,7 @@ public static class DocumentEndpoints
             else o.Set(DocumentLinks.Property, value);
             o.UpdatedAt = DateTime.UtcNow;
             o.UpdatedBy = User(req);
+            o.ReviewedAt = o.UpdatedAt;
             repo.Log(User(req), action, JournalKinds.Object, id, ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(o)), $"{detail} sur {o.Name}");
             return 200;
         }, s => s == 200, User(req), _ => action, _ => null);

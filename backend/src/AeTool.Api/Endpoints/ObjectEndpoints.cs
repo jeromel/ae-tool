@@ -136,6 +136,8 @@ public static class ObjectEndpoints
             if (changes.Count == 0) return Results.Ok(o);
             o.UpdatedAt = DateTime.UtcNow;
             o.UpdatedBy = User(req);
+            // Une modification faite à la main vaut relecture (032 §2 point 3).
+            o.ReviewedAt = o.UpdatedAt;
             repo.Log(User(req), "Objet modifié", JournalKinds.Object, id, changes, backToProposed ? $"{o.Name} : repassé à l'état proposé" : o.Name);
             return Results.Ok(o);
         }));
