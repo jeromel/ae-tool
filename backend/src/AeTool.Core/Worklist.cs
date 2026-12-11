@@ -20,7 +20,7 @@ public sealed record WorkGroup(string Key, string Label, int Count, List<WorkIte
 public static class Worklist
 {
     /// <summary>Date de fin de support (EV-22) : le groupe n'existe que si le métamodèle porte la propriété.</summary>
-    public const string EndOfSupport = "fin-support";
+    public const string EndOfSupport = Obsolescence.EndOfSupport;
     /// <summary>« Départ du référent » (032 §2 point 5) : propriété datée de l'application, livrée avec le métamodèle.</summary>
     public const string ReferentLeaving = "referent.depart";
     public const int ReviewMonths = 12;
@@ -46,24 +46,32 @@ public static class Worklist
         return repo.ActiveObjects.Where(o => types.Contains(o.TypeKey)).OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    /// <summary>Fins de support passées (anomalie) ou dans les 12 mois ; null si la propriété n'existe pas encore.</summary>
+    /// <summary>
+    /// Applications dont l'échéance est passée (anomalie, ⚠) ou dans les 12 mois, par la même fonction qu'I1 (EV-22) :
+    /// hors support d'abord, puis dans 12 mois, les plus proches en tête. Le socle en cause est nommé : la page est fermée aux vues.
+    /// </summary>
     public static WorkGroup? EndsOfSupport(Repository repo, DateOnly today)
     {
         if (repo.Metamodel.Property(EndOfSupport) is null) return null;
-        var items = repo.ActiveObjects.Select(o => (o, d: DateOf(o.Get(EndOfSupport)))).Where(x => x.d is { } d && d <= today.AddMonths(12))
-            .OrderBy(x => x.d).Select(x => new WorkItem(x.o.Id, x.o.Name, x.d < today ? "hors support" : "dans 12 mois", Day(x.d!.Value), x.d < today)).ToList();
+        var items = Obsolescence.Of(repo, today)
+            .Where(kv => kv.Value.State is Obsolescence.OutOfSupport or Obsolescence.Within12Months)
+            .Select(kv => (app: repo.Objects[kv.Key], d: kv.Value))
+            .OrderBy(x => Obsolescence.Rank(x.d.State)).ThenBy(x => x.d.Date, StringComparer.Ordinal).ThenBy(x => x.app.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(x => new WorkItem(x.app.Id, x.app.Name,
+                x.d.State + " · " + string.Join(", ", x.d.Path.Where(l => l.State == x.d.State).Select(l => l.Name)), x.d.Date, x.d.State == Obsolescence.OutOfSupport))
+            .ToList();
         return new WorkGroup("fins-de-support", "Fins de support", items.Count, items, null, null);
     }
 
     /// <summary>Applications arrêtées encore hébergées : une technologie leur est encore reliée (anomalie).</summary>
     public static WorkGroup RetiredHosted(Repository repo)
     {
+        // La seule règle d'hébergement (EV-06, reprise par EV-22) : pas de seconde lecture des voisins.
+        var hosting = Obsolescence.Hosts(repo);
         var items = new List<WorkItem>();
         foreach (var app in Apps(repo).Where(a => IsRetired(repo, a)))
         {
-            var hosts = repo.ActiveRelationships.Select(r => r.SourceId == app.Id ? r.TargetId : r.TargetId == app.Id ? r.SourceId : null)
-                .Where(id => id is not null && repo.Objects.TryGetValue(id, out var h) && !h.Archived && ReadScope.IsInfrastructureType(repo.Metamodel, h.TypeKey))
-                .Select(id => repo.Objects[id!].Name).Distinct().OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var hosts = (hosting.GetValueOrDefault(app.Id) ?? new()).Select(h => h.Name).Distinct().OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
             if (hosts.Count > 0) items.Add(new WorkItem(app.Id, app.Name, "encore sur " + string.Join(", ", hosts), null, true));
         }
         return new WorkGroup("arretees-hebergees", "Arrêtées, encore hébergées", items.Count, items, null, null);

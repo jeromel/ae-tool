@@ -65,7 +65,7 @@ public static class WorklistTests
             True(read.Objects["b"].EnteredAt is not null, "sans date, l'entrée est posée");
         });
 
-        Test("preuves de plus de 12 mois ; départ du référent passé ou dans 6 mois ; fins de support absentes sans la propriété", () =>
+        Test("preuves de plus de 12 mois ; départ du référent passé ou dans 6 mois ; fins de support vides sans date", () =>
         {
             var repo = Bench(out var a, out var b, out _);
             repo.Assessments[a.Id] = new Assessment { ObjectId = a.Id, Evidences =
@@ -76,7 +76,7 @@ public static class WorklistTests
             b.Set(Worklist.ReferentLeaving, "2028-01-01");
             var l = Worklist.Leaving(repo, Today)!;
             True(l.Count == 1 && l.Items[0].Id == a.Id, "départ dans 6 mois");
-            Equal(null, Worklist.EndsOfSupport(repo, Today), "EV-22 pas encore là : pas de groupe");
+            Equal(0, Worklist.EndsOfSupport(repo, Today)!.Count, "EV-22 : le groupe existe, vide sans date de fin de support");
         });
 
         Test("gardes : la page exige le rôle contributeur, et elle est fermée à toute vue, export compris", () =>
@@ -113,7 +113,7 @@ public static class WorklistTests
             Equal(HttpStatusCode.Forbidden, rig.Reader.Get("/api/a-traiter").StatusCode, "lecteur");
             var page = WorkflowApiTests.Client.Json(rig.Contributor.Get("/api/a-traiter"));
             var keys = page.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("key").GetString()).ToList();
-            True(keys.SequenceEqual(new[] { "arretees-hebergees", "a-decider", "a-reporter", "depart-referent", "pas-revus", "preuves-perimees", "jamais-revues" }), "groupes : " + string.Join(", ", keys));
+            True(keys.SequenceEqual(new[] { "fins-de-support", "arretees-hebergees", "a-decider", "a-reporter", "depart-referent", "pas-revus", "preuves-perimees", "jamais-revues" }), "groupes : " + string.Join(", ", keys));
             var treso = Id(rig, "TRESO");
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/objects/revu", new { ids = new[] { treso } }).StatusCode, "marquer revu");
             True(WorkflowApiTests.Client.Json(rig.Admin.Get($"/api/objects/{treso}")).GetProperty("object").GetProperty("reviewedAt").ValueKind == System.Text.Json.JsonValueKind.String, "revu le posé");

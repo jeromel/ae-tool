@@ -94,17 +94,29 @@ public static class ReadScope
         // de l'état brut et de la solution, calculée sur la source ; rien s'il est exposé sur internet.
         var reduce = !filter.IncludeInfrastructure;
         bool IsAccessPoint(object item) => reduce && item is ArchObject { TypeKey: AccessPoints.TypeKey } o && o.Properties.Any(p => p.Key == AccessPoints.Exposure);
+        // EV-22, 025 §2 et §3 : sans l'infrastructure, une application reçoit son échéance réduite (état, date), calculée sur
+        // la source complète puis réduite ; aucun socle ne sort, ni son nom, ni son nombre, ni sa source.
+        var applications = source.Metamodel.TypeKeysWith(Roles.Application);
+        var deadlines = new Lazy<Dictionary<string, Deadline>>(() => Obsolescence.Of(source, DateOnly.FromDateTime(DateTime.Today)));
+        bool IsApplication(object item) => reduce && item is ArchObject a && applications.Contains(a.TypeKey) && !a.Archived;
         T Clean<T>(T item, List<PropertyValue> props) where T : class
         {
             var access = IsAccessPoint(item);
-            if (!access && !props.Any(p => marked.Contains(p.Key) || links.Contains(p.Key) || p.Key == AccessPoints.Distance)) return item;
+            var application = IsApplication(item);
+            if (!access && !application && !props.Any(p => marked.Contains(p.Key) || links.Contains(p.Key) || p.Key is AccessPoints.Distance or Obsolescence.ReducedState or Obsolescence.ReducedDate)) return item;
             var copy = System.Text.Json.JsonSerializer.Deserialize<T>(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(item))!;
             var list = copy switch { ArchObject o => o.Properties, Relationship r => r.Properties, _ => new List<PropertyValue>() };
             list.RemoveAll(p => marked.Contains(p.Key));
             foreach (var p in list.Where(p => links.Contains(p.Key))) p.Value = DocumentLinks.ForView(p.Value);
             list.RemoveAll(p => links.Contains(p.Key) && p.Value is null);
-            // La valeur réduite n'est jamais lue dans la source : seule la projection la pose.
-            list.RemoveAll(p => p.Key == AccessPoints.Distance);
+            // Les valeurs réduites ne sont jamais lues dans la source : seule la projection les pose.
+            list.RemoveAll(p => p.Key is AccessPoints.Distance or Obsolescence.ReducedState or Obsolescence.ReducedDate);
+            if (application && item is ArchObject app && deadlines.Value.TryGetValue(app.Id, out var deadline))
+            {
+                var r = Obsolescence.Reduce(deadline);
+                list.Add(new PropertyValue { Key = Obsolescence.ReducedState, Value = r.State });
+                if (r.Date is not null) list.Add(new PropertyValue { Key = Obsolescence.ReducedDate, Value = r.Date });
+            }
             if (access && item is ArchObject src && AccessPoints.Reduced(src.Get(AccessPoints.Exposure), src.Get(AccessPoints.PrivateAccess)) is { } reduced)
             {
                 list.Add(new PropertyValue { Key = AccessPoints.Distance, Value = reduced });

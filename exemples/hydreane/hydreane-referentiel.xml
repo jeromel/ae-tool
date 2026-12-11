@@ -2759,6 +2759,12 @@
         <property propertyDefinitionRef="propid-22">
           <value xml:lang="fr">VM</value>
         </property>
+        <property propertyDefinitionRef="propid-46">
+          <value xml:lang="fr">2027-06-30</value>
+        </property>
+        <property propertyDefinitionRef="propid-47">
+          <value xml:lang="fr">éditeur du système, cycle de vie publié</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-68735d96dad55f2992a83377f99ffe35" xsi:type="Node">
@@ -2789,6 +2795,12 @@
         </property>
         <property propertyDefinitionRef="propid-22">
           <value xml:lang="fr">VM</value>
+        </property>
+        <property propertyDefinitionRef="propid-46">
+          <value xml:lang="fr">2030-12-31</value>
+        </property>
+        <property propertyDefinitionRef="propid-47">
+          <value xml:lang="fr">éditeur du système, cycle de vie publié</value>
         </property>
       </properties>
     </element>
@@ -2918,6 +2930,12 @@
       <properties>
         <property propertyDefinitionRef="propid-16">
           <value xml:lang="fr">Usine des Sablons</value>
+        </property>
+        <property propertyDefinitionRef="propid-46">
+          <value xml:lang="fr">2025-06-30</value>
+        </property>
+        <property propertyDefinitionRef="propid-47">
+          <value xml:lang="fr">constructeur, fin de maintenance matérielle</value>
         </property>
       </properties>
     </element>
@@ -5311,6 +5329,18 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         </property>
       </properties>
     </element>
+    <element identifier="id-2e70f4ccb0c8913da73032cef5af5d1c" xsi:type="SystemSoftware">
+      <name xml:lang="fr">Windows Server 2012 R2</name>
+      <documentation xml:lang="fr">Système du serveur qui porte la gestion des droits.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-46">
+          <value xml:lang="fr">2023-10-10</value>
+        </property>
+        <property propertyDefinitionRef="propid-47">
+          <value xml:lang="fr">éditeur du système, cycle de vie publié</value>
+        </property>
+      </properties>
+    </element>
   </elements>
   <relationships>
     <relationship identifier="id-b74d501000425cf8bda97d30f3c59981" source="id-15cc4ada43ec5940a7eca80c975c5b24" target="id-a9541d2cadca58b1b36fd3596f18ac59" xsi:type="Composition" />
@@ -6406,6 +6436,9 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         <property propertyDefinitionRef="propid-6">
           <value xml:lang="fr">applicatif</value>
         </property>
+        <property propertyDefinitionRef="propid-23">
+          <value xml:lang="fr">FA-009</value>
+        </property>
       </properties>
     </relationship>
     <relationship identifier="id-c9850155c0235bd4939be50b4f61779d" source="id-bf70e21cfe70589b8b9640cb4093ac78" target="id-542593690c295b8a8efae65f4aa95236" xsi:type="Association">
@@ -6453,6 +6486,9 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         </property>
         <property propertyDefinitionRef="propid-6">
           <value xml:lang="fr">applicatif</value>
+        </property>
+        <property propertyDefinitionRef="propid-23">
+          <value xml:lang="fr">FA-018</value>
         </property>
       </properties>
     </relationship>
@@ -8854,6 +8890,7 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     <relationship identifier="id-cb0fa7887408fd4323019900276dc2cd" source="id-bb67328581d75a34b04840953308a3d1" target="id-06445a264c2a958ce3c44d913c349934" xsi:type="Composition" />
     <relationship identifier="id-4a09c053e581cbe76cb11f1f90b60cf7" source="id-aa0a9de7378c535b90c6edab6cf5300d" target="id-aa98a1f930c0dae8d7a1508c249f566d" xsi:type="Composition" />
     <relationship identifier="id-22547889c184cf7e5f4a22bf39dfc54c" source="id-df00ce8ad4fa500f8909a7570d478385" target="id-b404dbe27da9abebf72049cc2c545167" xsi:type="Serving" />
+    <relationship identifier="id-d2935e662a8602c579c8a6e7b3e98ebf" source="id-2e70f4ccb0c8913da73032cef5af5d1c" target="id-c860235129c15f7b302f1f2944577a1d" xsi:type="Serving" />
   </relationships>
   <organizations>
     <item>
@@ -10603,6 +10640,12 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     </propertyDefinition>
     <propertyDefinition identifier="propid-45" type="date">
       <name xml:lang="fr">referent.depart</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-46" type="date">
+      <name xml:lang="fr">fin-support</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-47" type="string">
+      <name xml:lang="fr">fin-support.source</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

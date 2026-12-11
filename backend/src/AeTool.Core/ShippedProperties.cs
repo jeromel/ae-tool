@@ -58,6 +58,7 @@ public static class ShippedProperties
             changed++;
         }
         changed += AccessProperties(m);
+        changed += SocleProperties(m);
         changed += Listed(m, Origin, Origins, null);
         changed += Listed(m, m.Settings.FlowProtocolKey, Protocols, true);
         return changed;
@@ -68,6 +69,31 @@ public static class ShippedProperties
     /// La date de vérification et l'accès privé sont de l'infrastructure ; la solution est une liste ouverte, vide par
     /// défaut, tenue par l'administrateur (aucun produit dans le code). La valeur réduite n'est posée que par la projection.
     /// </summary>
+    /// <summary>
+    /// EV-22 : fin de support et sa source sur les socles (logiciels système, nœuds, équipements), marquées infrastructure
+    /// (024) ; la valeur réduite de l'échéance sur l'application, posée par la seule lecture projetée.
+    /// </summary>
+    private static int SocleProperties(Metamodel m)
+    {
+        var socles = Obsolescence.SocleTypes(m).Where(k => m.Type(k) is not null).OrderBy(k => k).ToList();
+        var apps = m.ObjectTypes.Where(t => t.Roles.Contains(Roles.Application)).Select(t => t.Key).ToList();
+        (string Key, string Label, string Type, List<string> Types, bool Infra)[] defs =
+        {
+            (Obsolescence.EndOfSupport, "Fin de support", PropertyTypes.Date, socles, true),
+            (Obsolescence.EndOfSupportSource, "Source de la fin de support", PropertyTypes.Text, socles, true),
+            (Obsolescence.ReducedState, "Échéance", PropertyTypes.Text, apps, false),
+            (Obsolescence.ReducedDate, "Date d'échéance", PropertyTypes.Date, apps, false),
+        };
+        var changed = 0;
+        foreach (var (key, label, type, types, infra) in defs)
+        {
+            if (m.Property(key) is not null) continue;
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = key, Label = label, DataType = type, AppliesTo = types.ToList(), Infrastructure = infra });
+            changed++;
+        }
+        return changed;
+    }
+
     private static int AccessProperties(Metamodel m)
     {
         var types = m.Type(AccessPoints.TypeKey) is null ? new List<string>() : new List<string> { AccessPoints.TypeKey };

@@ -27,6 +27,7 @@ Domain("Views", () => ViewsTests.Run());
 Domain("DocumentLinks", () => DocumentLinksTests.Run());
 Domain("AccessPoints", () => AccessPointsTests.Run());
 Domain("Worklist", () => WorklistTests.Run());
+Domain("Obsolescence", () => ObsolescenceTests.Run());
 Domain("Spaces", () => SpacesTests.Run());
 Domain("Drawing", () => DrawingTests.Run());
 Domain("Scoring", () => ScoringTests.Run());

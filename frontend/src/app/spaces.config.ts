@@ -57,6 +57,7 @@ export const APPLICATIONS: SpaceConfig = {
     { key: 'capabilities', label: 'Capacités', kind: 'nombre', role: 'capacite' },
     { key: 'projects', label: 'Projets', kind: 'nombre', role: 'projet' },
     { key: 'cm', label: 'Criticité métier', kind: 'nombre' },
+    { key: 'deadline', label: 'Échéance' },
     { key: 'decision', label: 'Décision', kind: 'chip' },
   ],
   questions: [
@@ -65,6 +66,10 @@ export const APPLICATIONS: SpaceConfig = {
     { key: 'projets', label: 'Lesquelles sont touchées par un projet ?', sort: 'projects', filter: (r) => r.projects > 0, role: 'projet' },
     { key: 'sans-capacite', label: 'Lesquelles ne servent aucune capacité connue ?', filter: (r) => r.capabilities === 0, role: 'capacite' },
     { key: 'isolees', label: 'Lesquelles ne sont reliées à rien ?', filter: isIsolated },
+    // EV-22 : le clic d'I1 ouvrira ces questions (?question=…) ; les critiques d'abord.
+    { key: 'hors-support', label: 'Lesquelles sont hors support ?', sort: 'cm', filter: (r) => r.deadline === 'hors support' },
+    { key: 'fin-support-12-mois', label: 'Lesquelles arrivent en fin de support dans 12 mois ?', sort: 'cm', filter: (r) => r.deadline === 'dans 12 mois' },
+    { key: 'echeance-inconnue', label: 'Lesquelles ont une échéance inconnue ?', sort: 'cm', filter: (r) => r.deadline === 'échéance inconnue' },
     {
       key: 'acquisition', label: 'Lesquelles sont en SaaS, achetées ou développées ?',
       missing: 'Le mode d\'acquisition et d\'hébergement n\'est renseigné sur aucune application. Ajoutez cette propriété aux applications pour appliquer la règle « SaaS avant achat avant développement ».',

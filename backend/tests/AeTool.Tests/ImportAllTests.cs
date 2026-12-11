@@ -115,10 +115,10 @@ public static class ImportAllTests
                     .SelectMany(x => x.GetProperty("toDecide").EnumerateArray().Select(d => d.GetProperty("ref").GetString())).OrderBy(x => x);
                 return string.Join("\n", rels) + "\n--\n" + string.Join(",", toDecide);
             }
-            string Once(string catalogue, bool twice)
+            string Once(string catalogue, bool twice, string? archi = null)
             {
                 using var server = new ApiTests.Server();
-                Configure(server, Entry("archi", F("hydreane-referentiel.xml")), Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")), Entry("catalogue", catalogue));
+                Configure(server, Entry("archi", archi ?? F("hydreane-referentiel.xml")), Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")), Entry("catalogue", catalogue));
                 var run = Run(server);
                 if (twice) run = Run(server);
                 return Shape(server, run);
@@ -126,8 +126,15 @@ public static class ImportAllTests
             var first = Once(F("hydreane-catalogue-donnees-flux.xlsx"), false);
             var second = Once(F("hydreane-catalogue-donnees-flux.xlsx"), true);
             True(first == second, "premier import = second : " + Diff(first, second));
-            // FA-009 et FA-021 sont aussi proches l'un que l'autre de « envoie les ordres de travail » : à décider, tous deux.
-            var decide = first[(first.LastIndexOf("--", StringComparison.Ordinal) + 3)..].Split(',');
+            // Sans le code FA-009 que le jeu pose sur « envoie les ordres de travail », FA-009 et FA-021 en sont aussi proches
+            // l'un que l'autre : à décider, tous deux, quel que soit l'ordre des lignes.
+            var bare = Path.Combine(Outside(), "referentiel-sans-code.xml");
+            var xml = File.ReadAllText(F("hydreane-referentiel.xml"));
+            var coded = "<property propertyDefinitionRef=\"propid-23\">\n          <value xml:lang=\"fr\">FA-009</value>\n        </property>\n";
+            True(xml.Contains(coded), "le jeu pose FA-009 sur la relation d'Archi");
+            File.WriteAllText(bare, xml.Replace(coded, ""));
+            var tied = Once(F("hydreane-catalogue-donnees-flux.xlsx"), false, bare);
+            var decide = tied[(tied.LastIndexOf("--", StringComparison.Ordinal) + 3)..].Split(',');
             True(decide.Contains("FA-009") && decide.Contains("FA-021"), "égalité de proximité : à décider ; " + string.Join(",", decide));
             // Même classeur, lignes de l'onglet des flux applicatifs inversées puis mélangées.
             Dictionary<string, List<string?[]>> book;

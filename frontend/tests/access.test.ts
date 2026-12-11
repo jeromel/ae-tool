@@ -41,3 +41,10 @@ test('valeur datée de la fiche : à la française ; un texte reste tel quel (re
   assert.equal(shownValue('Fonctionnelle'), 'Fonctionnelle');
   assert.equal(shownValue('2027-05-31 environ'), '2027-05-31 environ');
 });
+
+test('échéance en mots (EV-22) : hors support depuis, fin de support le, inconnue sans date', async () => {
+  const { deadlineText } = await import('../src/app/deadline-text.ts');
+  assert.equal(deadlineText('hors support', '2025-06-30'), 'Hors support depuis le 30/06/2025');
+  assert.equal(deadlineText('dans 12 mois', '2027-06-30'), 'Fin de support le 30/06/2027');
+  assert.equal(deadlineText('échéance inconnue', null), 'Échéance inconnue');
+});

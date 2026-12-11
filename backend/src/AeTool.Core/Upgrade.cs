@@ -27,7 +27,7 @@ public static class RepositoryUpgrader
         // 6 -> 7 (EV-05 R3) : mémoire des dessins par page ; se fait sur le référentiel lu, les clés étant des chaînes.
         if (version < 7) DrawioMemory.MigrateToPageKeys(repo);
         // 7 -> 8 (032 §1) : type « lien », propriété « Documents », listes de l'origine et du protocole, données et souveraineté.
-        if (version < 10) ShippedProperties.Apply(repo.Metamodel);
+        if (version < 12) ShippedProperties.Apply(repo.Metamodel);
         // 10 -> 11 (correctif 0.19.1) : date d'entrée ; à défaut de mieux, la dernière modification connue.
         if (version < 11)
             foreach (var o in repo.Objects.Values) o.EnteredAt ??= o.UpdatedAt.Year >= 2000 ? o.UpdatedAt : DateTime.UtcNow;

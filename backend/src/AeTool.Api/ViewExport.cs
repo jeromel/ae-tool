@@ -79,6 +79,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
             }
             // Section « Accès » de la fiche d'une application (023) : les points passent par la projection, valeur réduite comprise.
             if (m.IsA(o.TypeKey, AeTool.Core.Roles.Application)) list.Add(($"/objects/{Uri.EscapeDataString(o.Id)}/acces", true));
+            if (m.IsA(o.TypeKey, AeTool.Core.Roles.Application)) list.Add(($"/objects/{Uri.EscapeDataString(o.Id)}/echeance", true));
             if (m.IsA(o.TypeKey, AeTool.Core.Roles.Application) || m.IsA(o.TypeKey, AeTool.Core.Roles.Data)) list.Add(($"/parcours/{Uri.EscapeDataString(o.Id)}", false));
         }
         return list;
