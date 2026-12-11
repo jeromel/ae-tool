@@ -9,8 +9,6 @@ interface WorkGroup {
 }
 interface WorklistData { at: string; total: number; groups: WorkGroup[] }
 
-const WARN = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-
 /**
  * Page « À traiter » (décision 032 §2 ; forme de Camille, revue des cas d'usage manquants §3). Une liste de travail pour
  * qui peut modifier : un groupe par nature, replié au-delà de 5 lignes ; rien n'est recopié, chaque groupe renvoie à son
@@ -48,7 +46,7 @@ const WARN = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"
             <ul>
               @for (i of shown(g); track $index) {
                 <li [class.anomaly]="i.anomaly">
-                  @if (i.anomaly) { <span class="warn" [innerHTML]="warn"></span> }
+                  @if (i.anomaly) { <span class="warn" role="img" aria-label="anomalie"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span> }
                   <a [routerLink]="['/objets', i.id]">{{ i.name }}</a> <span class="muted">{{ i.detail }}</span>@if (i.date) { <span class="muted small"> · {{ day(i.date) }}</span> }
                 </li>
               }
@@ -77,7 +75,6 @@ const WARN = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"
 })
 export class WorklistPage {
   private api = inject(Api);
-  readonly warn = WARN;
   page = signal<WorklistData | null>(null);
   open = signal(new Set<string>());
   busy = signal(false);
