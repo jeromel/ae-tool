@@ -50,6 +50,16 @@ public static class DashboardTests
                 Equal(apps, chart.Bars.Sum(b => b.Count), "total de « " + chart.Title + " »");
         });
 
+        Test("périodes : une barre d'année couvre l'année entière ; les trimestres vont jusqu'à la fin de leur année", () =>
+        {
+            var repo = Bench();
+            var periods = Card(Dashboards.Build(Dashboards.Architecture, "Architecture", repo, new Analyzer(repo), Today), "i1").Panes[0].Charts[1].Bars;
+            foreach (var bar in periods.Where(b => System.Text.RegularExpressions.Regex.IsMatch(b.Label, @"^\d{4}$")))
+                True(bar.Link.EndsWith($"&du={bar.Label}-01-01&au={bar.Label}-12-31"), bar.Label + " : " + bar.Link);
+            var quarters = periods.Where(b => b.Label.StartsWith("T")).ToList();
+            True(quarters.Count >= 8 && quarters[^1].Label.StartsWith("T4 "), "dernier trimestre : " + quarters[^1].Label);
+        });
+
         Test("carte absente si sa propriété n'existe pas (032 §3.3)", () =>
         {
             var repo = Bench();

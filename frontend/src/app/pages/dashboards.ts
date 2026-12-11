@@ -54,7 +54,8 @@ import { type Dashboard, TABS } from '../dashboard-model';
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
     .dash header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-    .dash h2 { font-size: 16px; margin: 0 0 6px; }
+    .dash h2 { font-size: 16px; margin: 0 0 6px; flex: 1 1 auto; min-width: 0; }
+    .dash header .segmented { flex: 0 0 auto; }
     .answer { margin: 0 0 12px; }
     .foot { margin-top: 16px; }
   `],

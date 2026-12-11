@@ -134,7 +134,8 @@ public static class Dashboards
         var future = dated.Where(i => i.State != Obsolescence.OutOfSupport && i.Day is not null).Select(i => i.Day!.Value).ToList();
         var start = new DateOnly(today.Year, (today.Month - 1) / 3 * 3 + 1, 1);
         var from = today;
-        for (var q = 0; q < 8; q++)
+        // Huit trimestres, puis ceux qui restent jusqu'à la fin de l'année : une barre d'année couvre toujours une année entière.
+        for (var q = 0; q < 8 || start.Month != 1; q++)
         {
             var end = start.AddMonths(3).AddDays(-1);
             bars.Add(new DashBar($"T{(start.Month - 1) / 3 + 1} {start.Year}", future.Count(d => d >= from && d <= end), Range(list, from, end)));

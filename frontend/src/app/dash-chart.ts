@@ -31,7 +31,9 @@ import { type DashBar, type DashChart as Chart, barLength, segments, share, tick
           </svg>
           @if (legend().length) {
             <p class="legend small">
-              @for (b of legend(); track b.label) { <span><i [class]="tone(b)"></i>{{ b.label }} · {{ b.count }}</span> }
+              @for (b of legend(); track b.label) {
+                <span><i [class]="tone(b)"></i>@if (b.anomaly && b.count > 0) { <svg class="lw" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="#b91c1c" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="#b91c1c" stroke-width="1.6" stroke-linecap="round"/></svg> }{{ b.label }} · {{ b.count }}</span>
+              }
             </p>
           }
         }
@@ -92,6 +94,7 @@ import { type DashBar, type DashChart as Chart, barLength, segments, share, tick
     [role='link']:focus-visible rect { stroke: #1f2335; stroke-width: 2; }
     .axis { stroke: #c9ced8; }
     .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
+    .legend svg.lw { display: inline; vertical-align: -1px; margin-right: 3px; }
     .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; background: #6b72a8; vertical-align: -1px; }
     .legend i.anomaly { background: #b91c1c; } .legend i.soon { background: #b45309; } .legend i.unknown { background: #c9ced8; } .legend i.past { background: #e5e7ee; }
     details { margin-top: 6px; } table { margin-top: 4px; } td.num, th.num { text-align: right; }
