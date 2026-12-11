@@ -20,6 +20,8 @@ test('accès : ligne grise en mots ; HTTP seul sur internet signalé (A5)', () =
 });
 
 test('accès à distance : état de travail au « tout » ; valeur réduite seule dans une vue ; rien sur internet', () => {
+  // Décision 988234c : dans une vue, l'exposition peut manquer ; la valeur réduite suffit.
+  assert.equal(remoteLine({ ...base, exposure: null, distance: 'non accessible à distance' })?.text, 'Non accessible à distance');
   assert.deepEqual(remoteLine({ ...base, privateAccess: 'à publier' }), { text: 'accès à distance : à publier', warn: true });
   assert.equal(remoteLine({ ...base, privateAccess: 'publié', solution: 'Passerelle' })?.text, 'accès à distance : publiée dans Passerelle, le 12/11/2026');
   assert.equal(remoteLine(base)?.text, 'accès à distance : non renseigné');

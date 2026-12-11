@@ -29,7 +29,7 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
             @if (editing() === p.id) { <li><ng-container *ngTemplateOutlet="form" /></li> }
             @else {
               <li>
-                @if (!p.address) {
+                @if (!p.address && p.distance) {
                   <!-- Décision 988234c, forme de Camille : dans un fichier exporté, l'adresse interne ne sort pas ; l'absence se dit. -->
                   @if (remote(p); as r) { <div class="small">{{ r.text }}</div> }
                   <div class="muted small">adresse interne, non reprise dans ce dossier</div>
