@@ -5,11 +5,11 @@ namespace AeTool.Core;
 /// <summary>Une barre : son libellé, son nombre, et l'adresse de la liste qui compte les mêmes objets (032 §3.1).</summary>
 /// <param name="Unknown">Ce qu'on ne sait pas : barre grise, jamais retirée du total (Camille).</param>
 /// <param name="Anomaly">« hors support » seulement : la couleur d'anomalie, le mot et ⚠.</param>
-/// <param name="Past">Une période déjà passée : gris clair.</param>
-public sealed record DashBar(string Label, int Count, string Link, bool Unknown = false, bool Anomaly = false, bool Past = false);
+public sealed record DashBar(string Label, int Count, string Link, bool Unknown = false, bool Anomaly = false);
 
 /// <summary>Un graphique : « empilee » (barre unique à 100 %), « barres » (horizontales) ou « periodes » (verticales).</summary>
-public sealed record DashChart(string Kind, string Title, List<DashBar> Bars);
+/// <param name="Note">Une phrase propre au graphique, sous son titre (série du référent, écart 4 de U21).</param>
+public sealed record DashChart(string Kind, string Title, List<DashBar> Bars, string? Note = null);
 
 /// <summary>Une pastille d'une carte (« Applications », « Serveurs ») : sa phrase réponse, ses graphiques, sa liste.</summary>
 public sealed record DashPane(string Label, string Answer, List<DashChart> Charts, string ListLabel, string ListLink);
@@ -101,10 +101,21 @@ public static class Dashboards
             + $"{Count(unknown, "a une échéance inconnue", "ont une échéance inconnue", zero: "Aucune n'a d'échéance inconnue")}.";
         var states = new DashChart("empilee", "État des socles", DeadlineOrder.Select(s => new DashBar(s, N(s), Param(list, "echeance", s),
             Unknown: s == Obsolescence.Unknown, Anomaly: s == Obsolescence.OutOfSupport)).ToList());
-        var charts = new List<DashChart> { states, Periods("Échéances connues", list, apps.Select(a => (a.Deadline, a.DeadlineDate)).ToList(), today, "echeance") };
+        var charts = new List<DashChart> { states, Periods("Échéances connues", list, apps.Select(a => (a.Deadline, a.DeadlineDate)).ToList(), today, "echeance", "voir l'état des socles") };
         // Seconde cause d'arrêt (032 §2 point 5) : le départ du référent, si la propriété existe ; presque tout gris, c'est voulu.
         if (repo.Metamodel.Property(Worklist.ReferentLeaving) is not null)
+        {
             charts.Add(Referents(apps, today));
+            // Décision de Haussman (revue de Camille d'U21) : la phrase dit aussi le référent, en mots.
+            var days = apps.Select(a => Obsolescence.DateOf(a.ReferentLeaving)).ToList();
+            var horizon = new DateOnly(today.Year + 2, 12, 31);
+            var leaving = days.Count(d => d >= today && d <= horizon);
+            var gone = days.Count(d => d < today);
+            var undated = days.Count(d => d is null);
+            answer += $" {Count(leaving, "référent part", "référents partent", zero: "Aucun référent ne part")} d'ici {horizon.Year}"
+                + (gone > 0 ? $", {Count(gone, "est déjà parti", "sont déjà partis")}" : "")
+                + $" ; {Count(undated, "application n'a pas de référent daté", "applications n'ont pas de référent daté", zero: "toutes ont un référent daté")}.";
+        }
         return new DashPane("Applications", answer, charts, $"Voir les {apps.Count} applications", list);
     }
 
@@ -118,15 +129,16 @@ public static class Dashboards
         var states = new DashChart("empilee", "État des serveurs", DeadlineOrder.Select(s => new DashBar(s, N(s), Param(list, "echeance", s),
             Unknown: s == Obsolescence.Unknown, Anomaly: s == Obsolescence.OutOfSupport)).ToList());
         return new DashPane("Serveurs", answer,
-            new() { states, Periods("Échéances connues", list, rows.Select(r => (r.EndOfSupport, r.EndDate)).ToList(), today, "echeance") },
+            new() { states, Periods("Échéances connues", list, rows.Select(r => (r.EndOfSupport, r.EndDate)).ToList(), today, "echeance", "voir l'état des serveurs") },
             $"Voir les {rows.Count} serveurs", list);
     }
 
     /// <summary>
     /// Barres par période (Colbert, 11/12) : hors support ; un trimestre par barre sur 2 ans, à partir du trimestre en cours ;
-    /// une barre par année jusqu'à 5 ans ; « plus tard » ; l'inconnu en gris. Chaque élément compte dans une seule barre.
+    /// une barre par année jusqu'à 5 ans ; « plus tard ». L'inconnu n'est pas une barre ici (revue de Camille : il écrasait
+    /// l'échelle et contredisait le titre) : il est écrit sous le graphique, et compté dans l'état, juste au-dessus.
     /// </summary>
-    private static DashChart Periods(string title, string list, List<(string? State, string? Date)> items, DateOnly today, string param)
+    private static DashChart Periods(string title, string list, List<(string? State, string? Date)> items, DateOnly today, string param, string see)
     {
         var bars = new List<DashBar>();
         var dated = items.Select(i => (i.State, Day: Obsolescence.DateOf(i.Date))).ToList();
@@ -149,8 +161,8 @@ public static class Dashboards
             from = new DateOnly(from.Year + 1, 1, 1);
         }
         bars.Add(new DashBar(Obsolescence.Later, future.Count(d => d >= from), Range(list, from, null)));
-        bars.Add(new DashBar(Obsolescence.Unknown, dated.Count(i => i.State != Obsolescence.OutOfSupport && i.Day is null), Param(list, param, Obsolescence.Unknown), Unknown: true));
-        return new DashChart("periodes", title, bars);
+        var unknown = dated.Count(i => i.State != Obsolescence.OutOfSupport && i.Day is null);
+        return new DashChart("periodes", title, bars, unknown > 0 ? $"et {unknown} à échéance inconnue ({see})" : null);
     }
 
     private static DashChart Referents(List<ApplicationRow> apps, DateOnly today)
@@ -168,7 +180,9 @@ public static class Dashboards
         var later = new DateOnly(today.Year + 5, 1, 1);
         bars.Add(new DashBar(Obsolescence.Later, days.Count(d => d >= later), $"{list}&referent-du={Iso(later)}"));
         bars.Add(new DashBar(NotFilled, days.Count(d => d is null), list + "&referent=" + Uri.EscapeDataString(NotFilled), Unknown: true));
-        return new DashChart("periodes", "Départ du référent", bars);
+        var known = days.Count(d => d is not null);
+        var note = $"Départ connu pour {known} application{(known > 1 ? "s" : "")} sur {apps.Count} ; {apps.Count - known} sans référent daté.";
+        return new DashChart("periodes", "Départ du référent", bars, note);
     }
 
     // ---------- I2 : TIME ----------

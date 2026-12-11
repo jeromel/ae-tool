@@ -54,3 +54,11 @@ test('étiquettes des périodes : l\'année seulement quand elle change', async 
   assert.deepEqual(tickLines('échéance inconnue', 'plus tard'), ['inconnue']);
   assert.deepEqual(tickLines('hors support', null), ['hors', 'support']);
 });
+
+test('I3 en une teinte : la plus exposée la plus foncée ; un graphique d\'états garde ses couleurs (Camille R2)', async () => {
+  const { graded, shade } = await import('../src/app/dashboard-model.ts');
+  assert.equal(shade(0, 4), '#2f3566');
+  assert.equal(shade(3, 4), '#c3c7e6');
+  assert.equal(graded([{ label: 'internet', count: 3, link: '' }, { label: 'non renseigné', count: 5, link: '', unknown: true }]), true);
+  assert.equal(graded([{ label: 'hors support', count: 3, link: '', anomaly: true }]), false);
+});

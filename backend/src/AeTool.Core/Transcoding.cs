@@ -132,10 +132,20 @@ public sealed class Transcoder
 
     /// <summary>Propriétés Archi converties en valeurs du métamodèle ; le marqueur de type n'est jamais conservé.</summary>
     /// Un lien d'un schéma refusé (javascript:, data:…) ne s'importe pas (032 §1 point 2) : la ligne est écartée.
+    /// <summary>« true », « yes », « vrai », « 1 » → oui ; « false », « no », « faux », « 0 » → non ; le reste inchangé (la conformité le signale).</summary>
+    public static string? YesNo(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "oui" or "true" or "yes" or "vrai" or "1" => "oui",
+        "non" or "false" or "no" or "faux" or "0" => "non",
+        _ => value,
+    };
+
     public List<PropertyValue> Values(IEnumerable<ArchiProperty> raw) =>
         raw.Where(p => !IsMarker(p.Name)).Select(p => new PropertyValue { Key = KeyOf(p.Name), Value = p.Value })
             .Where(v => !ShippedProperties.Reserved.Contains(v.Key)) // clés réservées : jamais importées (Colbert, EV-22)
             .Select(v => _m.Property(v.Key)?.DataType == PropertyTypes.Link ? new PropertyValue { Key = v.Key, Value = DocumentLinks.Accepted(v.Value) } : v)
+            // Un booléen d'Archi (« true », « yes ») devient oui/non : sinon un annuaire marqué dans Archi serait ignoré (Colbert, U21).
+            .Select(v => _m.Property(v.Key)?.DataType == PropertyTypes.Boolean ? new PropertyValue { Key = v.Key, Value = YesNo(v.Value) } : v)
             .Where(v => v.Value is not null).ToList();
 
     /// <summary>Valeurs du métamodèle converties en propriétés Archi, avec éventuellement une propriété ajoutée ou corrigée.</summary>

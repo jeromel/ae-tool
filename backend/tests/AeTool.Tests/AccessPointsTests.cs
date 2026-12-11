@@ -50,8 +50,12 @@ public static class AccessPointsTests
         {
             Equal(null, AccessPoints.Reduced(AccessPoints.Internet, AccessPoints.Published), "internet");
             Equal(AccessPoints.ByPrivateAccess, AccessPoints.Reduced(AccessPoints.Internal, "Publié"), "publié");
-            foreach (var s in new[] { AccessPoints.ToPublish, AccessPoints.NotConcerned, null })
-                Equal(AccessPoints.NotRemote, AccessPoints.Reduced(AccessPoints.Internal, s), "état " + (s ?? "vide"));
+            foreach (var s in new[] { AccessPoints.ToPublish, AccessPoints.NotConcerned })
+                Equal(AccessPoints.NotRemote, AccessPoints.Reduced(AccessPoints.Internal, s), "état " + s);
+            // Écart 2 de U21 : sans état, l'inconnu se dit.
+            Equal(AccessPoints.NotFilled, AccessPoints.Reduced(AccessPoints.Internal, null), "état vide");
+            Equal(AccessPoints.NotFilled, AccessPoints.Reduced(null, " "), "ni exposition, ni état");
+            Equal(AccessPoints.NotFilled, AccessPoints.Reduced(AccessPoints.Internal, "en cours d'étude"), "hors de la liste : non renseigné");
         });
 
         Test("projection sans l'infrastructure : ni état brut, ni solution, ni date ; la valeur réduite à la place ; la source intacte", () =>

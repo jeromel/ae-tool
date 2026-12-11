@@ -50,7 +50,8 @@ export function accessLine(p: AccessPoint): { text: string; alert: string | null
  */
 export function remoteLine(p: AccessPoint): { text: string; warn: boolean } | null {
   // La valeur réduite d'abord : une vue retire l'exposition et ne garde qu'elle (elle n'existe que hors internet).
-  if (p.distance) return { text: p.distance === "par l'accès privé" ? "Depuis l'extérieur : par l'accès privé" : 'Non accessible à distance', warn: false };
+  if (p.distance) return { text: p.distance === "par l'accès privé" ? "Depuis l'extérieur : par l'accès privé"
+    : p.distance === 'non renseigné' ? 'Accès à distance non renseigné' : 'Non accessible à distance', warn: false };
   if (!p.exposure || p.exposure === 'internet') return null;
   switch (p.privateAccess) {
     case 'publié': return { text: 'accès à distance : publiée' + (p.solution ? ' dans ' + p.solution : '') + (p.verifiedOn ? ', le ' + frDay(p.verifiedOn) : ''), warn: false };

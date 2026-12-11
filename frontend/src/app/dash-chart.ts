@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
-import { type DashBar, type DashChart as Chart, barLength, segments, share, tickLines, tone, total } from './dashboard-model';
+import { type DashBar, type DashChart as Chart, barLength, graded, segments, shade, share, tickLines, tone, total } from './dashboard-model';
 
 /**
  * Un graphique de tableau de bord (Camille §2), en SVG sans bibliothèque : barre empilée à 100 %, barres horizontales ou
@@ -13,15 +13,16 @@ import { type DashBar, type DashChart as Chart, barLength, segments, share, tick
   template: `
     @let c = chart();
     <figure class="dash-chart" [attr.aria-label]="c.title">
-      <figcaption class="muted small">{{ c.title }}</figcaption>
+      <figcaption class="muted small">{{ c.title }}@if (c.note) { <span class="note-line"> · {{ c.note }}</span> }</figcaption>
       @switch (c.kind) {
         @case ('empilee') {
-          <svg [attr.viewBox]="'0 0 ' + W + ' 34'" width="100%" height="34" role="img" [attr.aria-label]="summary()">
+          <svg [attr.viewBox]="'0 0 ' + W + ' ' + (narrow() ? 50 : 34)" width="100%" [attr.height]="narrow() ? 50 : 34" role="img" [attr.aria-label]="summary()">
             @for (s of segs(); track s.bar.label) {
               <g [class]="'bar ' + tone(s.bar)" [attr.tabindex]="exported() ? null : 0" [attr.role]="exported() ? null : 'link'"
                  (click)="open(s.bar)" (keydown.enter)="open(s.bar)">
                 <title>{{ hover(s.bar) }}</title>
-                <rect [attr.x]="s.x" y="2" [attr.width]="s.w" height="30" rx="3" />
+                <rect [attr.x]="s.x" y="2" [attr.width]="s.w" height="30" rx="3" [style.fill]="fill(s.bar)" />
+                @if (!s.inside) { <text class="under" [attr.x]="s.x + s.w / 2" y="46" text-anchor="middle">{{ s.bar.count }}</text> }
                 @if (s.inside) {
                   @if (s.bar.anomaly) { <path [attr.d]="warn(s.x + 8, 10)" class="warn" /> }
                   <text class="in" [attr.x]="s.x + (s.bar.anomaly ? 26 : 8)" y="22">{{ s.bar.label }} · {{ s.bar.count }}</text>
@@ -32,7 +33,7 @@ import { type DashBar, type DashChart as Chart, barLength, segments, share, tick
           @if (legend().length) {
             <p class="legend small">
               @for (b of legend(); track b.label) {
-                <span><i [class]="tone(b)"></i>@if (b.anomaly && b.count > 0) { <svg class="lw" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="#b91c1c" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="#b91c1c" stroke-width="1.6" stroke-linecap="round"/></svg> }{{ b.label }} · {{ b.count }}</span>
+                <span><i [class]="tone(b)" [style.background]="fill(b)"></i>@if (b.anomaly && b.count > 0) { <svg class="lw" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="#b91c1c" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="#b91c1c" stroke-width="1.6" stroke-linecap="round"/></svg> }{{ b.label }} · {{ b.count }}</span>
               }
             </p>
           }
@@ -83,10 +84,11 @@ import { type DashBar, type DashChart as Chart, barLength, segments, share, tick
     .dash-chart figcaption { margin-bottom: 4px; }
     svg { display: block; overflow: visible; font-size: 12px; }
     .bar rect { fill: #6b72a8; }
-    .bar.anomaly rect { fill: #b91c1c; } .bar.soon rect { fill: #b45309; }
-    .bar.unknown rect { fill: #c9ced8; } .bar.past rect { fill: #e5e7ee; }
+    .bar.anomaly rect { fill: #b91c1c; } .bar.soon rect { fill: #d99a2b; }
+    .bar.unknown rect { fill: #c9ced8; stroke: #9aa1b1; stroke-width: 1; }
+    .bar text.under { font-size: 11px; }
     .bar text { fill: #1f2335; } .bar text.in { fill: #fff; }
-    .bar.unknown text.in, .bar.past text.in { fill: #1f2335; }
+    .bar.unknown text.in, .bar.soon text.in { fill: #1f2335; }
     .bar .tick { font-size: 10px; fill: #5b6070; }
     .warn { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
     [role='link'] { cursor: pointer; outline: none; }
@@ -96,7 +98,7 @@ import { type DashBar, type DashChart as Chart, barLength, segments, share, tick
     .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
     .legend svg.lw { display: inline; vertical-align: -1px; margin-right: 3px; }
     .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; background: #6b72a8; vertical-align: -1px; }
-    .legend i.anomaly { background: #b91c1c; } .legend i.soon { background: #b45309; } .legend i.unknown { background: #c9ced8; } .legend i.past { background: #e5e7ee; }
+    .legend i.anomaly { background: #b91c1c; } .legend i.soon { background: #d99a2b; } .legend i.unknown { background: #c9ced8; outline: 1px solid #9aa1b1; }
     details { margin-top: 6px; } table { margin-top: 4px; } td.num, th.num { text-align: right; }
   `],
 })
@@ -118,6 +120,15 @@ export class DashChartView {
   summary = computed(() => `${this.chart().title} : ` + this.chart().bars.map((b) => `${b.label} ${b.count}`).join(', '));
 
   tone(b: DashBar): string { return tone(b); }
+  /** Un segment étroit, sans son mot : son nombre s'écrit dessous (Camille, R2). */
+  narrow = computed(() => this.segs().some((s) => !s.inside));
+  /** La nuance d'une barre empilée sans état (I3), par rang parmi les barres connues ; null : la couleur de sa classe. */
+  fill(b: DashBar): string | null {
+    const c = this.chart();
+    if (c.kind !== 'empilee' || !graded(c.bars) || b.unknown) return null;
+    const known = c.bars.filter((x) => !x.unknown);
+    return shade(known.indexOf(b), known.length);
+  }
   len(count: number, full: number): number { return barLength(count, this.max(), full); }
   part(b: DashBar): string { return share(b.count, this.sum()); }
   hover(b: DashBar): string { return `${b.label} : ${b.count} (${this.part(b)})` + (this.exported() ? '' : ' · cliquer pour voir la liste'); }

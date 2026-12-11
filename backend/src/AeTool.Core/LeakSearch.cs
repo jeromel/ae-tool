@@ -56,6 +56,9 @@ public sealed class LeakTargets
         // Les solutions d'accès privé sont propres au site, retirées du métamodèle servi (023 point 11) : elles sont cherchées.
         var vocabulary = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.List && d.Key != AccessPoints.Solution)
             .SelectMany(d => d.AllowedValues).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Les mots que la projection écrit elle-même (valeurs réduites de l'accès et de l'échéance) : un site qui les aurait
+        // pour valeur d'une propriété retirée ne doit pas faire refuser l'export (Colbert, écart 2 de U21).
+        vocabulary.UnionWith(LeakSearch.ReducedWords);
         if (viewpointOnly.Metamodel.Property(AccessPoints.Solution) is { AllowedValues.Count: 0 })
             foreach (var solution in source.Metamodel.Property(AccessPoints.Solution)?.AllowedValues ?? [])
                 if (solution.Trim().Length >= MinLength) t.Names.TryAdd(solution.Trim(), "solution d'accès privé");
@@ -97,6 +100,13 @@ public sealed class LeakTargets
 /// </summary>
 public sealed class LeakSearch
 {
+    /// <summary>Mots écrits par la projection : jamais une fuite.</summary>
+    public static readonly IReadOnlySet<string> ReducedWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        AccessPoints.ByPrivateAccess, AccessPoints.NotRemote, AccessPoints.NotFilled,
+        Obsolescence.OutOfSupport, Obsolescence.Within12Months, Obsolescence.Later, Obsolescence.Unknown,
+    };
+
     public List<LeakHit> Leaks { get; } = new();
     public List<LeakHit> Ignored { get; } = new();
 

@@ -113,9 +113,11 @@ public sealed class SpaceReader
             var relations = _an.Outgoing(o.Id).Concat(_an.Incoming(o.Id)).ToList();
             var neighbours = Neighbours(o.Id).ToList();
             _repo.Assessments.TryGetValue(o.Id, out var a);
-            var decision = a is null ? null : a.RetainedDecision ?? ScoringEngine.Evaluate(_repo.Metamodel.Scoring, a, _an.IsRetired(o)).ComputedDecision;
+            // Une seule évaluation par application : la décision et la position TIME (Colbert, contrôle d'U21).
+            var scored = a is null ? null : ScoringEngine.Evaluate(_repo.Metamodel.Scoring, a, _an.IsRetired(o));
+            var decision = a is null ? null : a.RetainedDecision ?? scored!.ComputedDecision;
             var deadline = DeadlineOf(o);
-            var time = a is null ? null : ScoringEngine.Evaluate(_repo.Metamodel.Scoring, a, _an.IsRetired(o)).Quadrant;
+            var time = scored?.Quadrant;
             return new ApplicationRow(o.Id, o.Name, o.Source, relations.Count,
                 relations.Count(r => _flowTypes.Contains(r.TypeKey)),
                 neighbours.Count(n => _infrastructureTypes.Contains(TypeOf(n))),
@@ -190,7 +192,7 @@ public sealed class SpaceReader
     {
         string Of(AccessPoint p) =>
             AccessPoints.Same(p.Exposure, AccessPoints.Internet) ? AccessPoints.Internet
-            : _repo.Reduced ? (p.Distance == AccessPoints.ByPrivateAccess ? "accès privé publié" : AccessPoints.NotRemote)
+            : _repo.Reduced ? (p.Distance == AccessPoints.ByPrivateAccess ? "accès privé publié" : p.Distance == AccessPoints.NotRemote ? AccessPoints.NotRemote : Dashboards.NotFilled)
             : AccessPoints.Same(p.PrivateAccess, AccessPoints.Published) ? "accès privé publié"
             : AccessPoints.Same(p.PrivateAccess, AccessPoints.ToPublish) ? AccessPoints.ToPublish
             : AccessPoints.Same(p.PrivateAccess, AccessPoints.NotConcerned) ? AccessPoints.NotConcerned

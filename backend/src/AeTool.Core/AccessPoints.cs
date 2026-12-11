@@ -39,6 +39,7 @@ public static class AccessPoints
     public const string NotConcerned = "non concerné";
     public const string ByPrivateAccess = "par l'accès privé";
     public const string NotRemote = "non accessible à distance";
+    public const string NotFilled = "non renseigné";
 
     public static readonly string[] Protocols = { "HTTPS", "HTTP", "autre" };
     public static readonly string[] Exposures = { Internet, Internal, Partner };
@@ -73,10 +74,13 @@ public static class AccessPoints
 
     /// <summary>
     /// Valeur réduite de la 025 (point 2 bis) : rien pour un point exposé sur internet ; « par l'accès privé » s'il est
-    /// publié ; « non accessible à distance » dans tous les autres cas, valeur vide comprise.
+    /// publié ; « non accessible à distance » pour « à publier » ou « non concerné » ; « non renseigné » sinon.
     /// </summary>
     public static string? Reduced(string? exposure, string? privateAccess) =>
-        Same(exposure, Internet) ? null : Same(privateAccess, Published) ? ByPrivateAccess : NotRemote;
+        Same(exposure, Internet) ? null : Same(privateAccess, Published) ? ByPrivateAccess
+        // Écart 2 de U21 (Haussman, 025 corrigée par Colbert) : « à publier » et « non concerné » se confondent en « non
+        // accessible » ; tout le reste (vide, valeur hors de la liste) est « non renseigné », jamais dit sain.
+        : Same(privateAccess, ToPublish) || Same(privateAccess, NotConcerned) ? NotRemote : NotFilled;
 
     public static bool Same(string? a, string b) => string.Equals(a?.Trim(), b, StringComparison.OrdinalIgnoreCase);
 

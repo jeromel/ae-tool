@@ -36,7 +36,7 @@ import { firstTypeWith } from '../metamodel-types';
     @if (labels().length) {
       <p class="filters small">Filtre posé :
         @for (f of labels(); track f.label) {
-          <span class="chip">{{ f.label }} <button type="button" class="link small" [attr.aria-label]="'Retirer le filtre ' + f.label" (click)="drop(f.keys)">✕</button></span>
+          <span class="chip">{{ f.label }} <button type="button" class="link small" [attr.aria-label]="'Retirer le filtre ' + f.label" (click)="drop(f.keys)"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></span>
         }
       </p>
     }

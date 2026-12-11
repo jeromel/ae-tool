@@ -1,8 +1,8 @@
 // Tableaux de bord (U21, 032 §3) : formes de la route /tableaux/{point de vue} et géométrie des graphiques.
 // Module sans dépendance : il se teste seul sous node --test.
 
-export interface DashBar { label: string; count: number; link: string; unknown?: boolean; anomaly?: boolean; past?: boolean }
-export interface DashChart { kind: 'empilee' | 'barres' | 'periodes'; title: string; bars: DashBar[] }
+export interface DashBar { label: string; count: number; link: string; unknown?: boolean; anomaly?: boolean }
+export interface DashChart { kind: 'empilee' | 'barres' | 'periodes'; title: string; bars: DashBar[]; note?: string | null }
 export interface DashPane { label: string; answer: string; charts: DashChart[]; listLabel: string; listLink: string }
 export interface DashCard { key: string; question: string; panes: DashPane[] }
 export interface Dashboard { viewpoint: string; label: string; dataDate: string | null; cards: DashCard[] }
@@ -16,13 +16,24 @@ export const TABS = [
 ];
 
 /** Une couleur par graphique (Camille §2) ; la couleur ne signale qu'un état : anomalie, « dans 12 mois » d'EV-22, inconnu. */
-export type Tone = 'neutral' | 'anomaly' | 'soon' | 'unknown' | 'past';
+export type Tone = 'neutral' | 'anomaly' | 'soon' | 'unknown';
 export function tone(bar: DashBar): Tone {
   if (bar.anomaly) return 'anomaly';
   if (bar.unknown) return 'unknown';
-  if (bar.past) return 'past';
   if (bar.label === 'dans 12 mois') return 'soon';
   return 'neutral';
+}
+
+/** Une barre empilée sans état à signaler (I3) se lit en une teinte, du plus foncé au plus clair (revue de Camille, R2). */
+export function graded(bars: DashBar[]): boolean {
+  return !bars.some((b) => tone(b) === 'anomaly' || tone(b) === 'soon');
+}
+
+/** La i-ème nuance sur n, de #2f3566 (la première, la plus exposée) à #c3c7e6 ; l'inconnu garde son gris. */
+export function shade(i: number, n: number): string {
+  const from = [0x2f, 0x35, 0x66], to = [0xc3, 0xc7, 0xe6];
+  const t = n <= 1 ? 0 : i / (n - 1);
+  return '#' + from.map((c, k) => Math.round(c + (to[k] - c) * t).toString(16).padStart(2, '0')).join('');
 }
 
 export function total(bars: DashBar[]): number { return bars.reduce((s, b) => s + b.count, 0); }

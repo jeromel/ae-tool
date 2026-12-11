@@ -44,7 +44,8 @@ import { type Dashboard, TABS } from '../dashboard-model';
           </section>
         }
       </div>
-      <p class="muted small foot">Données au {{ b.dataDate ? day(b.dataDate) : '—' }} · point de vue {{ b.label }}</p>
+      <!-- Écart 5 de U21 : c'est la date de la dernière modification d'un objet visible, pas celle du dernier import. -->
+      <p class="muted small foot">Dernière modification le {{ b.dataDate ? day(b.dataDate) : '—' }} · point de vue {{ b.label }}</p>
     }
   `,
   styles: [`

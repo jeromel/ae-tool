@@ -38,7 +38,18 @@ public static class DashboardTests
             var rows = new SpaceReader(repo, new Analyzer(repo)).Applications().ToDictionary(r => r.Id);
             Equal(AccessPoints.Internet, rows["a"].Exposure, "A : un point internet et un point à publier");
             Equal(AccessPoints.ToPublish, rows["b"].Exposure, "B : à publier");
-            Equal(Dashboards.NotFilled, rows["c"].Exposure, "C : sans point d'accès");
+            Equal(Dashboards.NotFilled, rows["c"].Exposure, "C : un point sans état d'accès privé");
+        });
+
+        Test("I3 dans une vue sans l'infrastructure : « à publier » reste « non accessible » ; un point sans état compte dans la barre grise, et sa liste aussi (Colbert)", () =>
+        {
+            var view = ReadScope.Project(Bench());
+            var rows = new SpaceReader(view, new Analyzer(view)).Applications().ToDictionary(r => r.Id);
+            Equal(AccessPoints.NotRemote, rows["b"].Exposure, "B : à publier");
+            Equal(Dashboards.NotFilled, rows["c"].Exposure, "C : sans état");
+            var bar = Card(Dashboards.Build(Viewpoints.Portfolio, "Portefeuille", view, new Analyzer(view), Today), "i3").Panes[0].Charts[0].Bars.First(b => b.Unknown);
+            Equal(rows.Values.Count(r => Matches(bar.Link, r)), bar.Count, "barre grise = liste");
+            True(bar.Count >= 2, "C et l'annuaire sans point : " + bar.Count);
         });
 
         Test("chaque graphique compte toutes les applications : l'inconnu est une barre, comptée dans le total", () =>
@@ -47,7 +58,11 @@ public static class DashboardTests
             var d = Dashboards.Build(Dashboards.Architecture, "Architecture", repo, new Analyzer(repo), Today);
             var apps = new SpaceReader(repo, new Analyzer(repo)).Applications().Count;
             foreach (var chart in d.Cards.Where(c => c.Key != "i4").SelectMany(c => c.Panes.Where(p => p.Label == "Applications")).SelectMany(p => p.Charts))
-                Equal(apps, chart.Bars.Sum(b => b.Count), "total de « " + chart.Title + " »");
+            {
+                // Les échéances connues écrivent l'inconnu sous le graphique (Camille) : il reste compté, en mots.
+                var said = chart.Title == "Échéances connues" && chart.Note is { } n ? int.Parse(n.Split(' ')[1]) : 0;
+                Equal(apps, chart.Bars.Sum(b => b.Count) + said, "total de « " + chart.Title + " »");
+            }
         });
 
         Test("périodes : une barre d'année couvre l'année entière ; les trimestres vont jusqu'à la fin de leur année", () =>
@@ -58,6 +73,27 @@ public static class DashboardTests
                 True(bar.Link.EndsWith($"&du={bar.Label}-01-01&au={bar.Label}-12-31"), bar.Label + " : " + bar.Link);
             var quarters = periods.Where(b => b.Label.StartsWith("T")).ToList();
             True(quarters.Count >= 8 && quarters[^1].Label.StartsWith("T4 "), "dernier trimestre : " + quarters[^1].Label);
+        });
+
+        Test("série du référent : sa phrase dit les départs connus et ceux qui ne le sont pas (écart 4)", () =>
+        {
+            var repo = Bench();
+            repo.Objects["a"].Set(Worklist.ReferentLeaving, Today.AddYears(1).ToString("yyyy-MM-dd"));
+            var chart = Card(Dashboards.Build(Dashboards.Architecture, "Architecture", repo, new Analyzer(repo), Today), "i1").Panes[0].Charts.First(c => c.Title == "Départ du référent");
+            Equal("Départ connu pour 1 application sur 4 ; 3 sans référent daté.", chart.Note, "phrase");
+            var answer = Card(Dashboards.Build(Dashboards.Architecture, "Architecture", repo, new Analyzer(repo), Today), "i1").Panes[0].Answer;
+            True(answer.EndsWith($"1 référent part d'ici {Today.Year + 2} ; 3 applications n'ont pas de référent daté."), "phrase d'I1 : " + answer);
+        });
+
+        Test("un annuaire marqué « true » dans Archi est un annuaire (Colbert, point a)", () =>
+        {
+            var repo = Bench();
+            var values = new Transcoder(repo.Metamodel).Values(new[] { new ArchiProperty(ShippedProperties.Directory, "true") });
+            Equal("oui", values.Single().Value, "true → oui");
+            repo.Objects["ad"].Properties.RemoveAll(p => p.Key == ShippedProperties.Directory);
+            repo.Objects["ad"].Properties.AddRange(values);
+            var rows = new SpaceReader(repo, new Analyzer(repo)).Applications().ToDictionary(r => r.Id);
+            True(rows["a"].Directory is { Count: > 0 }, "A utilise l'annuaire");
         });
 
         Test("carte absente si sa propriété n'existe pas (032 §3.3)", () =>
@@ -117,7 +153,17 @@ public static class DashboardTests
         var web = Path.Combine(Path.GetTempPath(), "ae-web-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(web, "statique"));
         File.WriteAllText(Path.Combine(web, "statique", "app.js"), "/* interface */");
-        WorkflowApiTests.Rig Rig() => new(path => new JsonFileStore(path).Save(Hydreane()), "--webroot=" + web);
+        WorkflowApiTests.Rig Rig(Action<Repository>? more = null) => new(path => { var h = Hydreane(); more?.Invoke(h); new JsonFileStore(path).Save(h); }, "--webroot=" + web);
+
+        Test("fouille : une valeur d'accès privé « non renseigné » du site ne fait pas refuser l'export (Colbert)", () =>
+        {
+            using var rig = Rig(repo =>
+            {
+                var point = repo.ActiveObjects.First(o => o.TypeKey == AccessPoints.TypeKey && !AccessPoints.Same(o.Get(AccessPoints.Exposure), AccessPoints.Internet));
+                point.Set(AccessPoints.PrivateAccess, AccessPoints.NotFilled);
+            });
+            ReducedWordExport(rig);
+        });
 
         Test("API : un onglet par point de vue au « tout » ; dans une vue, le sien seulement, jamais Architecture ; l'export porte la page", () =>
         {
@@ -138,6 +184,13 @@ public static class DashboardTests
             var text = new StreamReader(page!.Open()).ReadToEnd();
             True(text.Contains("fin de support") && !text.Contains("SRV-SCADA-01"), "la phrase est dans l'instantané, aucun socle");
         });
+    }
+
+    /// <summary>Un site dont l'accès privé vaut « non renseigné » : le mot que la projection écrit ne fait pas refuser l'export.</summary>
+    private static void ReducedWordExport(WorkflowApiTests.Rig rig)
+    {
+        var r = rig.Admin.Post("/api/apercu/export", new { pointDeVue = "portefeuille" });
+        Equal(HttpStatusCode.OK, r.StatusCode, "export : " + r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
     }
 
     private static DashCard Card(Dashboard d, string key) => d.Cards.FirstOrDefault(c => c.Key == key) ?? throw new Exception("carte absente : " + key);
@@ -204,6 +257,7 @@ public static class DashboardTests
         }
         Point("pa1", "a", AccessPoints.Internet, null); Point("pa2", "a", AccessPoints.Internal, AccessPoints.ToPublish);
         Point("pb", "b", AccessPoints.Internal, AccessPoints.ToPublish);
+        Point("pc", "c", AccessPoints.Internal, null);
         return repo;
     }
 }

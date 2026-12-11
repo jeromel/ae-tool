@@ -89,6 +89,19 @@ public sealed class Workspace
     }
 
     /// <summary>
+    /// Lecture au travers d'une vue donnée, hors de la vue de la requête : les onglets des tableaux de bord au « tout » (U21).
+    /// Même cache borné que les vues (contrôle de Colbert).
+    /// </summary>
+    public T ReadAs<T>(ViewSpec view, Func<Repository, Analyzer, T> query)
+    {
+        lock (_gate)
+        {
+            var s = Scoped(("", "", "onglet:" + view.Key), _repo, view);
+            return query(s.Repo, s.Analyzer);
+        }
+    }
+
+    /// <summary>
     /// Référentiel vu par une vue, mis en cache par état et par vue. Le cache est vidé à chaque écriture et borné : seules
     /// les vues demandées y entrent (revue de Colbert, 10/12). Le périmètre « responsable » se calcule sur la source, à la
     /// lecture : la vue suit le référentiel sans être redéfinie (029 §6, point 4).

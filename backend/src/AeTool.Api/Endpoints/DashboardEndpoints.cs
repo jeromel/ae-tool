@@ -11,18 +11,17 @@ public static class DashboardEndpoints
 {
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/tableaux/{key}", (Workspace ws, string key) => ws.Read((repo, an) =>
+        api.MapGet("/tableaux/{key}", (Workspace ws, string key) =>
         {
             if (!Dashboards.Cards.ContainsKey(key)) return Results.NotFound();
             var today = DateOnly.FromDateTime(DateTime.Today);
             if (ScopeContext.View is { } view)
-                return view.Viewpoint?.Key == key ? Results.Ok(Dashboards.Build(key, view.Viewpoint.Label, repo, an, today)) : Results.NotFound();
-            // Un compte « métier » lit déjà une projection : il n'a pas d'onglet de point de vue.
-            if (repo.Reduced) return Results.NotFound();
-            if (key == Dashboards.Architecture) return Results.Ok(Dashboards.Build(key, "Architecture", repo, an, today));
+                return ws.Read((repo, an) => view.Viewpoint?.Key == key
+                    ? Results.Ok(Dashboards.Build(key, view.Viewpoint.Label, repo, an, today)) : Results.NotFound());
+            if (key == Dashboards.Architecture) return ws.Read((repo, an) => Results.Ok(Dashboards.Build(key, "Architecture", repo, an, today)));
+            // Au « tout », la projection du point de vue, par le cache borné des vues (Colbert) : les nombres de l'export.
             var vp = Viewpoints.Find(key)!;
-            var projected = ReadScope.Project(repo, vp.Filter(null));
-            return Results.Ok(Dashboards.Build(key, vp.Label, projected, new Analyzer(projected), today));
-        }));
+            return ws.ReadAs(new ViewSpec(vp, null), (repo, an) => Results.Ok(Dashboards.Build(key, vp.Label, repo, an, today)));
+        });
     }
 }
