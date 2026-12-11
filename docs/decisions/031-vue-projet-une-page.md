@@ -129,6 +129,42 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
   - Si Archi la refusait, le repli est une propriété `flux.chemin` portant le nom du chemin, avec perte du lien dans
     Archi seulement.
 
+## Précisions de réalisation (11/12/2026, Emmett et Colbert)
+
+Ces précisions viennent de la relecture de l'estimation d'Emmett (`shared/notes/estimation-031-emmett.md`).
+
+1. **Deux lots, une revue chacun.**
+   - **031a, le modèle**, sans écran. C'est le contrôle technique de Colbert.
+   - **031b, la page**. C'est la revue de Camille.
+
+   Le calcul des points d'attention et la projection d'une relation vers une relation sont vérifiés avant que rien ne
+   soit dessiné dessus.
+2. **Les scénarios du cas** sont dans un fichier de trajectoires que « Tout importer » charge après le XML.
+   - Son format est celui que le référentiel donne déjà aux trajectoires. On n'invente pas de second schéma.
+   - Les objets y sont désignés par leur identifiant Archi.
+   - Un identifiant inconnu est signalé dans le compte rendu. Il ne crée jamais d'objet existant.
+   - Un second chargement remplace les scénarios du même projet, sans les doubler.
+3. **Aller-retour avec Archi.** L'équipe vérifie par son propre export suivi de son propre import : même identifiant,
+   même cible, aucun « à décider ». Le PO ouvre ensuite le fichier dans Archi. Le repli `flux.chemin` n'est codé que si
+   Archi refuse.
+4. **Le périmètre « projet »** est un second genre de périmètre de la vue (029), avec sa propre clé de cache. Il
+   contient :
+   - les objets touchés par les scénarios retenus ;
+   - leurs voisins immédiats, pris dans l'existant et au SI projeté de chaque jalon des scénarios retenus, en union ;
+   - les objets touchés par un scénario écarté, nommés dans P2, mais sans leurs voisins ;
+   - pour un jalon `Apres`, le nom et la date de l'étape de l'autre projet, sans ses objets.
+
+   Les points d'attention se calculent sur le SI **projeté puis filtré**, jamais filtré puis projeté (012 point 3).
+5. **Les zones réseau de P4 se déduisent**, sans créer d'objet.
+   - Elles se lisent sur l'hébergement : « notre SI », « hébergement de l'éditeur » (`SaaS`) et « en ligne »
+     (application externe).
+   - Une application dont l'hébergement est vide n'est rangée dans aucune zone. Elle n'est pas comptée « notre SI » :
+     ce serait affirmer ce qu'on ignore.
+   - A2 et P4 appellent **la même fonction**. Une traversée d'internet et une frontière de zone ne peuvent donc pas se
+     contredire.
+6. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
+   la table ci-dessous ne comptait ni l'outillage, ni la recette, ni les reprises (recalage du 10/12, 032).
+
 ## Coût
 
 | Pièce | Tokens |
