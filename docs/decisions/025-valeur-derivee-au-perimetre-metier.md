@@ -29,6 +29,10 @@
    - sinon, s'il reste un socle sans date, ou aucun socle, l'état est « échéance inconnue » ;
    - « plus tard » veut dire que tous les socles sont datés, et loin.
 
+   Précision du 11/12/2026 (EV-22, 0.20.0) : la date retenue est celle des socles qui portent le pire état. Pour
+   « hors support », c'est la plus ancienne, qui dit depuis quand ; pour « dans 12 mois » et « plus tard », la plus
+   proche. Les clés de la forme réduite sont `echeance-socles` et `echeance-socles.date`, réservées à la projection.
+
    « Échéance inconnue » ne dit pas s'il existe un socle, et la date vide évite d'en déduire « un socle daté et un sans
    date ». La raison (« aucun socle connu », « 1 socle sans date ») ne s'affiche qu'au périmètre « tout ».
 
