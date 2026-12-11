@@ -43,6 +43,8 @@ public sealed class Scenario
     public string Name { get; set; } = "";
     public string? Description { get; set; }
     public string Status { get; set; } = ScenarioStatus.Draft;
+    /// <summary>031 §1 : le motif du verdict (retenu ou écarté), en une ligne. Provisoire et cible se déduisent (<see cref="ScenarioRoles"/>).</summary>
+    public string? Motif { get; set; }
     /// <summary>Point de départ : une étape d'un autre scénario (variante), ou l'existant si vide.</summary>
     public string? StartScenarioId { get; set; }
     public string? StartStepId { get; set; }
@@ -66,7 +68,16 @@ public sealed class TrajectoryStep
     public string? Description { get; set; }
     /// <summary>Prévue, Livrée (ses changements sont dans l'existant) ou Annulée.</summary>
     public string Status { get; set; } = "Prévue";
+    /// <summary>031 §2 : le jalon a lieu après une étape d'un autre projet ; sa date se lit alors sur celle-ci.</summary>
+    public StepRef? After { get; set; }
     public List<TrajectoryChange> Changes { get; set; } = new();
+}
+
+/// <summary>Une étape d'un scénario, désignée par les deux identifiants.</summary>
+public sealed class StepRef
+{
+    public string ScenarioId { get; set; } = "";
+    public string StepId { get; set; } = "";
 }
 
 /// <summary>
@@ -92,6 +103,11 @@ public sealed class TrajectoryChange
     public string? Note { get; set; }
 }
 
+/// <summary>
+/// Relation à ajouter. Une extrémité est un objet (existant ou envisagé), une relation existante, ou une relation ajoutée
+/// plus tôt par le même scénario : elle est alors désignée par l'identifiant du changement qui l'ajoute (031 §3 : le flux
+/// d'envoi, puis son passage par le VPN). La projection résout les extrémités dans l'ordre des changements.
+/// </summary>
 public sealed class PlannedRelation
 {
     public string TypeKey { get; set; } = "";
@@ -191,12 +207,13 @@ public static class Projection
         foreach (var step in copy.Steps)
         {
             step.Id = newId("etp");
-            foreach (var c in step.Changes)
-            {
-                c.Id = newId("chg");
-                c.ElementId = Map(c.ElementId); c.ReplacementId = Map(c.ReplacementId);
-                if (c.Relation is not null) { c.Relation.SourceId = Map(c.Relation.SourceId)!; c.Relation.TargetId = Map(c.Relation.TargetId)!; }
-            }
+            foreach (var c in step.Changes) ids[c.Id] = c.Id = newId("chg");
+        }
+        // Après le renommage de tous les changements : une extrémité peut citer une relation ajoutée par le scénario.
+        foreach (var c in copy.Steps.SelectMany(x => x.Changes))
+        {
+            c.ElementId = Map(c.ElementId); c.ReplacementId = Map(c.ReplacementId);
+            if (c.Relation is not null) { c.Relation.SourceId = Map(c.Relation.SourceId)!; c.Relation.TargetId = Map(c.Relation.TargetId)!; }
         }
         return copy;
     }

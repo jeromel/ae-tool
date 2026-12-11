@@ -34,6 +34,16 @@ public static class ProjectEndpoints
             }),
         }));
 
+        // 031a : les données de la page d'un projet (P1 à P6). Elle porte sur l'existant et ses jalons : un état projeté
+        // demandé (?etat=) n'y a pas de sens.
+        api.MapGet("/projects/{id}/page", (Workspace ws, string id, TimeProvider clock) =>
+        {
+            if (ProjectionContext.Current is not null)
+                return Results.BadRequest(new { error = "La page d'un projet montre déjà chacun de ses jalons : elle ne se lit pas sur un état projeté." });
+            var today = DateOnly.FromDateTime(clock.GetLocalNow().Date);
+            return ws.ReadProjectPage(id, repo => ProjectPage.Build(repo, id, today)) is { } page ? Results.Ok(page) : Results.NotFound(new { error = "Projet introuvable." });
+        });
+
         api.MapGet("/projects/{id}", (Workspace ws, string id) => ws.Read((repo, an) =>
         {
             if (!repo.Objects.TryGetValue(id, out var p)) return Results.NotFound();

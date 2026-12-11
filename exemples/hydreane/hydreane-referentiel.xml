@@ -2020,6 +2020,9 @@
         <property propertyDefinitionRef="propid-7">
           <value xml:lang="fr">Active</value>
         </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">PurchasedSoftware</value>
+        </property>
       </properties>
     </element>
     <element identifier="id-c58b16ee1abd514594fb58813d4914a1" xsi:type="ApplicationComponent">
@@ -5341,8 +5344,45 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         </property>
       </properties>
     </element>
+    <element identifier="id-hyd-prj-itsm" xsi:type="WorkPackage">
+      <name xml:lang="fr">2027-Outil de gestion des services IT en SaaS</name>
+      <documentation xml:lang="fr">Le Centre de services IT passe chez un nouvel éditeur (ITSM en SaaS), avec un nouveau contrat. Il reçoit les collaborateurs, les entités RH et les fournisseurs, et doit envoyer des courriels.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value xml:lang="fr">PRJ-ITSM</value>
+        </property>
+        <property propertyDefinitionRef="propid-15">
+          <value xml:lang="fr">En cours</value>
+        </property>
+        <property propertyDefinitionRef="propid-21">
+          <value xml:lang="fr">Project</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-hyd-relais-messagerie" xsi:type="ApplicationComponent">
+      <name xml:lang="fr">Relais de messagerie interne</name>
+      <documentation xml:lang="fr">Relais SMTP de la messagerie actuelle : il achemine les courriels des applications internes.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value xml:lang="fr">Active</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">DSI</value>
+        </property>
+        <property propertyDefinitionRef="propid-9">
+          <value xml:lang="fr">DSI/EXP</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value xml:lang="fr">PurchasedSoftware</value>
+        </property>
+      </properties>
+    </element>
   </elements>
   <relationships>
+    <relationship identifier="id-hyd-r-portefeuille-prj-itsm" source="id-69096f8b1bed5972b176f9d978464a22" target="id-hyd-prj-itsm" xsi:type="Aggregation" />
+    <relationship identifier="id-hyd-r-relais-sert-messagerie" source="id-hyd-relais-messagerie" target="id-eb7e1f6acceb5852959076b1a5dab6f2" xsi:type="Flow">
+      <name xml:lang="fr">achemine les courriels</name>
+    </relationship>
     <relationship identifier="id-b74d501000425cf8bda97d30f3c59981" source="id-15cc4ada43ec5940a7eca80c975c5b24" target="id-a9541d2cadca58b1b36fd3596f18ac59" xsi:type="Composition" />
     <relationship identifier="id-99105131786150a687b33b19ee7aeb56" source="id-15cc4ada43ec5940a7eca80c975c5b24" target="id-c55c38a87b535dc3a194f1797f581ed1" xsi:type="Composition" />
     <relationship identifier="id-0fadd2114c3c519d94dd5590ee74f36b" source="id-c55c38a87b535dc3a194f1797f581ed1" target="id-3055962f4a8755529ccdb7c33d2d91a8" xsi:type="Composition" />
@@ -9210,6 +9250,7 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
           <item identifierRef="id-9955203db6ba5e0183fcd7796b303aae" />
           <item identifierRef="id-3607e15021ed5dfb9db75fc936dfdedb" />
           <item identifierRef="id-5a222f5bd47555e8948b13301f127df3" />
+          <item identifierRef="id-hyd-relais-messagerie" />
         </item>
         <item>
           <label xml:lang="fr">Pilotage</label>
@@ -9438,6 +9479,7 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         <item identifierRef="id-ba438c53832e52a893d23194e5effcfb" />
         <item identifierRef="id-8763d5218f70586aa252ee0bf4d2a88d" />
         <item identifierRef="id-1e234036189855199b23efe756fbb337" />
+        <item identifierRef="id-hyd-prj-itsm" />
         <item identifierRef="id-a9b5bff408195b35ad977455416f8fbb" />
         <item identifierRef="id-90c4c51db67f53eb98e5bc405f046fdf" />
         <item identifierRef="id-8dcfee3570e75123826712d40e2f87b0" />
@@ -10329,6 +10371,8 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
       <item identifierRef="id-20e8f1f965af52afa67b1d3b01553502" />
       <item identifierRef="id-49c290026b8e5695a8ddc75a5c6a65d9" />
       <item identifierRef="id-b795ac07146a584b89da7fa079191ae7" />
+      <item identifierRef="id-hyd-r-portefeuille-prj-itsm" />
+      <item identifierRef="id-hyd-r-relais-sert-messagerie" />
       <item identifierRef="id-d3381bc6d28e5bd2bf3ea381c2ccc355" />
       <item identifierRef="id-df82c52c022f579584cf4f208f5dde22" />
       <item identifierRef="id-b8f456ba5a8751a68ada9b9debe9cf9e" />

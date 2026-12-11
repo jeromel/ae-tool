@@ -1,0 +1,374 @@
+{
+  "Scenarios": {
+    "scn-itsm-s1": {
+      "Id": "scn-itsm-s1",
+      "ProjectId": "id-hyd-prj-itsm",
+      "Name": "S1 · SMTPS mutualisé de la plateforme SaaS",
+      "Status": "Écarté",
+      "Description": "L'éditeur envoie nos courriels depuis son relais SMTPS partagé entre ses clients.",
+      "Motif": "Envoi pour notre domaine depuis une infrastructure partagée : refusé par la sécurité.",
+      "Envisioned": {
+        "env-itsm-smtps-mutualise": {
+          "Id": "env-itsm-smtps-mutualise",
+          "Name": "SMTPS mutualisé de l'éditeur",
+          "TypeKey": "application",
+          "Properties": [
+            {
+              "Key": "asset.origin",
+              "Value": "SaaS"
+            }
+          ]
+        }
+      },
+      "Steps": [
+        {
+          "Id": "etp-itsm-s1-j1",
+          "Name": "J1 · mise en service",
+          "Order": 1,
+          "Date": "2027-03-01",
+          "Changes": [
+            {
+              "Id": "chg-itsm-s1-csit",
+              "Op": "modification",
+              "Target": "objet",
+              "ElementId": "id-b20d5caa5f315ca7962cf6ca7722eca0",
+              "Set": [
+                {
+                  "Key": "vendor.name",
+                  "Value": "Novadesk"
+                },
+                {
+                  "Key": "contrat",
+                  "Value": "CT-2027-014 (Novadesk)"
+                }
+              ],
+              "Before": [
+                {
+                  "Key": "vendor.name",
+                  "Value": ""
+                },
+                {
+                  "Key": "contrat",
+                  "Value": ""
+                }
+              ]
+            },
+            {
+              "Id": "chg-itsm-s1-smtps",
+              "Op": "ajout",
+              "Target": "objet",
+              "ElementId": "env-itsm-smtps-mutualise"
+            },
+            {
+              "Id": "chg-itsm-s1-envoi",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "flux",
+                "SourceId": "id-b20d5caa5f315ca7962cf6ca7722eca0",
+                "TargetId": "env-itsm-smtps-mutualise",
+                "Properties": [
+                  {
+                    "Key": "connect.protocol",
+                    "Value": "SMTPS"
+                  },
+                  {
+                    "Key": "security.encryption",
+                    "Value": "TLS"
+                  },
+                  {
+                    "Key": "flow.kind",
+                    "Value": "applicatif"
+                  }
+                ],
+                "Name": "envoi des notifications"
+              }
+            }
+          ]
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2026-12-11T00:00:00Z"
+    },
+    "scn-itsm-s2": {
+      "Id": "scn-itsm-s2",
+      "ProjectId": "id-hyd-prj-itsm",
+      "Name": "S2 · SMTPS sur le relais interne, par le VPN",
+      "Status": "Retenu",
+      "Description": "Les courriels partent de notre relais interne, joint par un VPN site à site avec l'éditeur.",
+      "Motif": "Nos courriels partent de notre infrastructure, en attendant la fin de la migration de la messagerie.",
+      "Envisioned": {
+        "env-itsm-vpn": {
+          "Id": "env-itsm-vpn",
+          "Name": "VPN site à site",
+          "TypeKey": "chemin",
+          "Properties": []
+        }
+      },
+      "Steps": [
+        {
+          "Id": "etp-itsm-s2-j1",
+          "Name": "J1 · mise en service",
+          "Order": 1,
+          "Date": "2027-03-01",
+          "Changes": [
+            {
+              "Id": "chg-itsm-s2-csit",
+              "Op": "modification",
+              "Target": "objet",
+              "ElementId": "id-b20d5caa5f315ca7962cf6ca7722eca0",
+              "Set": [
+                {
+                  "Key": "vendor.name",
+                  "Value": "Novadesk"
+                },
+                {
+                  "Key": "contrat",
+                  "Value": "CT-2027-014 (Novadesk)"
+                }
+              ],
+              "Before": [
+                {
+                  "Key": "vendor.name",
+                  "Value": ""
+                },
+                {
+                  "Key": "contrat",
+                  "Value": ""
+                }
+              ]
+            },
+            {
+              "Id": "chg-itsm-s2-vpn",
+              "Op": "ajout",
+              "Target": "objet",
+              "ElementId": "env-itsm-vpn"
+            },
+            {
+              "Id": "chg-itsm-s2-annuaire-vpn",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "association",
+                "SourceId": "id-901bdd5690385a4fb43dde0af9f8ef87",
+                "TargetId": "env-itsm-vpn",
+                "Properties": [],
+                "Name": "passe par"
+              },
+              "Note": "Flux existant réutilisé, associé au VPN."
+            },
+            {
+              "Id": "chg-itsm-s2-collab",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "flux",
+                "SourceId": "id-b1df74b6ef5e5b37bfe376834cf6d458",
+                "TargetId": "id-b20d5caa5f315ca7962cf6ca7722eca0",
+                "Properties": [
+                  {
+                    "Key": "connect.protocol",
+                    "Value": "SFTP"
+                  },
+                  {
+                    "Key": "security.encryption",
+                    "Value": "TLS"
+                  },
+                  {
+                    "Key": "flow.kind",
+                    "Value": "applicatif"
+                  }
+                ],
+                "Name": "export des collaborateurs et des entités RH"
+              }
+            },
+            {
+              "Id": "chg-itsm-s2-collab-donnee",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "association",
+                "SourceId": "id-50a89d678ee25e6fb962712f349d44ca",
+                "TargetId": "chg-itsm-s2-collab",
+                "Properties": []
+              }
+            },
+            {
+              "Id": "chg-itsm-s2-collab-vpn",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "association",
+                "SourceId": "chg-itsm-s2-collab",
+                "TargetId": "env-itsm-vpn",
+                "Properties": [],
+                "Name": "passe par"
+              }
+            },
+            {
+              "Id": "chg-itsm-s2-fourn",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "flux",
+                "SourceId": "id-1d6a2e92c72559d69a8c2745eecfae36",
+                "TargetId": "id-b20d5caa5f315ca7962cf6ca7722eca0",
+                "Properties": [
+                  {
+                    "Key": "connect.protocol",
+                    "Value": "https"
+                  },
+                  {
+                    "Key": "security.encryption",
+                    "Value": "TLS"
+                  },
+                  {
+                    "Key": "flow.kind",
+                    "Value": "applicatif"
+                  }
+                ],
+                "Name": "liste des fournisseurs"
+              }
+            },
+            {
+              "Id": "chg-itsm-s2-fourn-donnee",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "association",
+                "SourceId": "id-0126814aed4b51ecbf69cbb5efb890b9",
+                "TargetId": "chg-itsm-s2-fourn",
+                "Properties": []
+              }
+            },
+            {
+              "Id": "chg-itsm-s2-fourn-vpn",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "association",
+                "SourceId": "chg-itsm-s2-fourn",
+                "TargetId": "env-itsm-vpn",
+                "Properties": [],
+                "Name": "passe par"
+              }
+            },
+            {
+              "Id": "chg-itsm-s2-envoi",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "flux",
+                "SourceId": "id-b20d5caa5f315ca7962cf6ca7722eca0",
+                "TargetId": "id-hyd-relais-messagerie",
+                "Properties": [
+                  {
+                    "Key": "connect.protocol",
+                    "Value": "SMTPS"
+                  },
+                  {
+                    "Key": "security.encryption",
+                    "Value": "TLS"
+                  },
+                  {
+                    "Key": "flow.kind",
+                    "Value": "applicatif"
+                  }
+                ],
+                "Name": "envoi des notifications"
+              }
+            },
+            {
+              "Id": "chg-itsm-s2-envoi-vpn",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "association",
+                "SourceId": "chg-itsm-s2-envoi",
+                "TargetId": "env-itsm-vpn",
+                "Properties": [],
+                "Name": "passe par"
+              }
+            }
+          ]
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2026-12-11T00:00:00Z"
+    },
+    "scn-itsm-s3": {
+      "Id": "scn-itsm-s3",
+      "ProjectId": "id-hyd-prj-itsm",
+      "Name": "S3 · SMTPS de la Messagerie collaborative",
+      "Status": "Retenu",
+      "Description": "Variante de S2 : après la migration, les courriels partent de la Messagerie collaborative.",
+      "Motif": "Cible : un seul service d'envoi, celui de la Messagerie collaborative.",
+      "StartScenarioId": "scn-itsm-s2",
+      "StartStepId": "etp-itsm-s2-j1",
+      "Steps": [
+        {
+          "Id": "etp-itsm-s3-j2",
+          "Name": "J2 · fin de la migration de la messagerie",
+          "Order": 2,
+          "After": {
+            "ScenarioId": "scn-migration-messagerie",
+            "StepId": "etp-migration-fin"
+          },
+          "Changes": [
+            {
+              "Id": "chg-itsm-s3-retrait-envoi",
+              "Op": "retrait",
+              "Target": "relation",
+              "ElementId": "chg-itsm-s2-envoi"
+            },
+            {
+              "Id": "chg-itsm-s3-envoi",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "flux",
+                "SourceId": "id-b20d5caa5f315ca7962cf6ca7722eca0",
+                "TargetId": "id-eb7e1f6acceb5852959076b1a5dab6f2",
+                "Properties": [
+                  {
+                    "Key": "connect.protocol",
+                    "Value": "SMTPS"
+                  },
+                  {
+                    "Key": "security.encryption",
+                    "Value": "TLS"
+                  },
+                  {
+                    "Key": "flow.kind",
+                    "Value": "applicatif"
+                  }
+                ],
+                "Name": "envoi des notifications"
+              }
+            }
+          ]
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2026-12-11T00:00:00Z"
+    },
+    "scn-migration-messagerie": {
+      "Id": "scn-migration-messagerie",
+      "ProjectId": "id-308de47046b7585b86c0d7f9b057c7db",
+      "Name": "Migration vers la Messagerie collaborative",
+      "Status": "Retenu",
+      "Description": "Dates seulement : le jalon J2 de PRJ-ITSM en dépend.",
+      "Steps": [
+        {
+          "Id": "etp-migration-fin",
+          "Name": "Fin de la migration",
+          "Order": 1,
+          "Date": "2027-09-30",
+          "Changes": []
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2026-12-11T00:00:00Z"
+    }
+  }
+}

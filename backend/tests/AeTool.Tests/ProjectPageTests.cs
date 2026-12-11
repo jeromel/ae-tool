@@ -1,0 +1,249 @@
+using AeTool.Connectors;
+using AeTool.Core;
+using static AeTool.Tests.Harness;
+
+namespace AeTool.Tests;
+
+/// <summary>031a : le modèle de la vue projet. Rôles déduits, jalons, relation vers relation, périmètre, points d'attention.</summary>
+public static class ProjectPageTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 11);
+
+    public static void Run()
+    {
+        Console.WriteLine("Vue projet (031a)");
+        var dir = ExampleDatasetTests.Locate();
+        if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
+
+        Test("rôles déduits : S2 retenu provisoire jusqu'à J2 (la première étape de S3), S3 retenu cible, S1 écarté sans rôle", () =>
+        {
+            var repo = Itsm(dir);
+            var s2 = ScenarioRoles.Of(repo, repo.Scenarios[S2])!;
+            Equal(ScenarioRole.Provisional, s2.Kind, "S2");
+            Equal(S3, s2.UntilScenarioId, "S2 jusqu'à S3");
+            Equal(J2, s2.UntilStepId, "jusqu'à J2");
+            Equal(ScenarioRole.Target, ScenarioRoles.Of(repo, repo.Scenarios[S3])!.Kind, "S3");
+            Equal(null, ScenarioRoles.Of(repo, repo.Scenarios[S1]), "S1 écarté");
+            var page = ProjectPage.Build(repo, Project, Today)!;
+            True(page.Project.Retained.StartsWith("Retenu : S2 · ") && page.Project.Retained.Contains("jusqu'à « J2 · ") && page.Project.Retained.Contains("puis S3 · "), page.Project.Retained);
+            True(page.Scenarios.Single(x => x.Id == S1).Motif!.Contains("refusé par la sécurité"), "le motif de S1");
+        });
+
+        Test("jalon `After` : J2 prend la date de la fin de la migration ; une date avant un jalon antérieur est signalée, sans recalage", () =>
+        {
+            var repo = Itsm(dir);
+            var j2 = repo.Scenarios[S3].Steps.Single();
+            var (date, label) = Milestones.DateOf(repo, j2);
+            Equal(new DateOnly(2027, 9, 30), date, "date lue sur l'autre projet");
+            True(label!.Contains("« Fin de la migration »") && label.Contains("2025-Migration de la messagerie"), label);
+            Equal(0, Milestones.DateIssues(repo, repo.Scenarios[S3]).Count, "J2 après J1 : rien");
+            repo.Scenarios["scn-migration-messagerie"].Steps[0].Date = new DateOnly(2027, 1, 15);
+            var issues = Milestones.DateIssues(repo, repo.Scenarios[S3]);
+            True(issues.Count == 1 && issues[0].Code == "jalon-avant-anterieur" && issues[0].StepId == J2, string.Join(" ; ", issues.Select(i => i.Message)));
+            Equal(new DateOnly(2027, 1, 15), Milestones.DateOf(repo, j2).Date, "la date n'est pas recalée");
+            Equal(new DateOnly(2027, 3, 1), repo.Scenarios[S2].Steps[0].Date, "ni celle de J1");
+        });
+
+        Test("relation vers relation : le passage d'un flux ajouté par le VPN se résout dans l'ordre ; dans le mauvais ordre, il est signalé", () =>
+        {
+            var repo = Itsm(dir);
+            var p = Projection.Build(repo, S2, J1);
+            var vpn = p.Repo.Relationships["chg-itsm-s2-collab-vpn"];
+            True(!vpn.Archived && vpn.SourceId == "chg-itsm-s2-collab" && vpn.TargetId == "env-itsm-vpn", "association flux → VPN");
+            True(!p.Repo.Relationships["chg-itsm-s2-collab"].Archived, "le flux qu'elle vise");
+            Equal(0, p.Issues.Count, string.Join(" ; ", p.Issues.Select(i => i.Message)));
+            // Le passage avant le flux : l'extrémité n'existe pas encore à ce point de l'étape.
+            var changes = repo.Scenarios[S2].Steps[0].Changes;
+            var link = changes.Single(c => c.Id == "chg-itsm-s2-collab-vpn");
+            changes.Remove(link); changes.Insert(0, link);
+            var q = Projection.Build(repo, S2, J1);
+            True(q.Issues.Any(i => i.ChangeId == "chg-itsm-s2-collab-vpn" && i.Code == "extremite-absente"), "ordre inversé : " + string.Join(" ; ", q.Issues.Select(i => i.Code)));
+            True(!q.Repo.Relationships.ContainsKey("chg-itsm-s2-collab-vpn"), "rien n'est créé");
+        });
+
+        Test("relation vers relation : la cible retirée à un jalon ultérieur emporte son passage par le VPN", () =>
+        {
+            var repo = Itsm(dir);
+            var p = Projection.Build(repo, S3, J2);
+            True(p.Repo.Relationships["chg-itsm-s2-envoi"].Archived, "l'envoi par le relais est retiré à J2");
+            True(p.Repo.Relationships["chg-itsm-s2-envoi-vpn"].Archived, "son passage par le VPN aussi");
+            Equal(ProjectionMarks.Removed, p.Marks["chg-itsm-s2-envoi-vpn"], "marqué retiré");
+            True(!p.Repo.Relationships["chg-itsm-s2-collab-vpn"].Archived, "les autres passages restent");
+        });
+
+        Test("copie d'un scénario : une extrémité qui cite un changement suit son nouvel identifiant", () =>
+        {
+            var repo = Itsm(dir);
+            var n = 0;
+            var copy = Projection.CloneScenario(repo.Scenarios[S2], prefix => $"{prefix}-copie-{++n}");
+            var changes = copy.Steps.SelectMany(x => x.Changes).ToList();
+            var flow = changes.Single(c => c.Relation?.Name == "export des collaborateurs et des entités RH");
+            var link = changes.Single(c => c.Relation?.SourceId == flow.Id);
+            True(link.Relation!.TargetId.StartsWith("env-copie-"), "le VPN copié : " + link.Relation.TargetId);
+            repo.Scenarios[copy.Id] = copy;
+            Equal(0, Projection.Build(repo, copy.Id, copy.Steps[0].Id).Issues.Count, "la copie se projette sans erreur");
+        });
+
+        Test("points d'attention de PRJ-ITSM : la table du §4 de la 031", () =>
+        {
+            var repo = Itsm(dir);
+            var points = Attention.Of(repo, ProjectScope.Build(repo, Project), Today);
+            List<string> At(string step, string code) => points.Where(p => p.StepId == step && p.Code == code).Select(p => p.Message).ToList();
+            True(At(J1, "A1").SequenceEqual(new[] { "VPN site à site : 4 flux le traversent." }), "A1 J1 : " + string.Join(" | ", At(J1, "A1")));
+            True(At(J2, "A1").SequenceEqual(new[] { "VPN site à site : 3 flux le traversent." }), "A1 J2 : " + string.Join(" | ", At(J2, "A1")));
+            True(At(J1, "A2").Count == 1 && At(J1, "A2")[0].StartsWith("Supervision informatique → Centre de services IT"), "A2 J1 : " + string.Join(" | ", At(J1, "A2")));
+            True(At(J2, "A2").Count == 2 && At(J2, "A2").Any(m => m.StartsWith("Centre de services IT → Messagerie collaborative") && m.Contains("traverse internet")), "A2 J2 : " + string.Join(" | ", At(J2, "A2")));
+            Equal(0, points.Count(p => p.Code is "A3" or "A5"), "ni A3 ni A5");
+            foreach (var step in new[] { J1, J2 })
+            {
+                var a4 = At(step, "A4");
+                True(a4.Count == 2 && a4.Any(m => m.Contains("export des collaborateurs et des entités RH")) && a4.Any(m => m.StartsWith("Annuaire central → Centre de services IT")), "A4 : " + string.Join(" | ", a4));
+            }
+            Equal(0, points.Count(p => p.Code == "E1"), "E1 : les données des flux ont leur maître (catalogue) : " + string.Join(" | ", points.Where(p => p.Code == "E1").Select(p => p.Message)));
+            True(points.Where(p => p.Code == "E2").All(p => !p.Message.StartsWith("Centre de services IT") && !p.Message.StartsWith("Messagerie collaborative")), "E2 : pas d'application SaaS");
+            True(At(J1, "E3").Any(m => m.StartsWith("Messagerie collaborative")), "E3 : " + string.Join(" | ", At(J1, "E3")));
+        });
+
+        Test("A2 ne se tait pas sur l'inconnu : une origine vide donne « traversée inconnue », avec le nom de l'application", () =>
+        {
+            var repo = Itsm(dir);
+            var supervision = repo.Objects["id-5a222f5bd47555e8948b13301f127df3"];
+            supervision.Properties.RemoveAll(x => x.Key == StepGrid.OriginProperty);
+            Equal(null, Zones.Of(supervision), "aucune zone, jamais « notre SI » par défaut");
+            var a2 = Attention.Of(repo, ProjectScope.Build(repo, Project), Today).Where(p => p.StepId == J1 && p.Code == "A2").Select(p => p.Message).ToList();
+            True(a2.Count == 1 && a2[0].Contains(Attention.UnknownCrossing) && a2[0].Contains("(Supervision informatique)"), string.Join(" | ", a2));
+        });
+
+        Test("A2 et P4 lisent la même zone : chaque flux entre deux applications, sans chemin, signalé si et seulement si ses zones diffèrent", () =>
+        {
+            var repo = Itsm(dir);
+            var page = ProjectPage.Build(repo, Project, Today)!;
+            foreach (var state in page.States)
+            {
+                var items = state.Items.ToDictionary(i => i.Id);
+                var paths = state.Items.Where(i => i.Kind == "relation" && items.TryGetValue(i.TargetId!, out var t) && t.TypeKey == "chemin").Select(i => i.SourceId).ToHashSet();
+                foreach (var f in state.Items.Where(i => i.Kind == "relation" && i.TypeKey == "flux" && i.Mark != ProjectionMarks.Removed))
+                {
+                    if (!items.TryGetValue(f.SourceId!, out var a) || !items.TryGetValue(f.TargetId!, out var b) || a.Zone is null || b.Zone is null || paths.Contains(f.Id)) continue;
+                    var flagged = page.Attention.Any(p => p.StepId == state.StepId && p.Code == "A2" && p.Ids.Contains(f.Id));
+                    var differ = a.Zone != b.Zone || a.Zone == Zones.Vendor;
+                    Equal(differ, flagged, $"{state.StepName} : {a.Name} ({a.Zone}) → {b.Name} ({b.Zone})");
+                }
+            }
+        });
+
+        Test("projeté puis filtré : les règles voient le SI entier du jalon (le maître d'une donnée hors du périmètre compte)", () =>
+        {
+            var repo = Itsm(dir);
+            var scope = ProjectScope.Build(repo, Project);
+            True(!scope.Contains("id-ea805bee6f0752548f7b19d190375e8c"), "l'accès PAIE RH → Dossiers salariés est hors du périmètre");
+            Equal(0, Attention.Of(repo, scope, Today).Count(p => p.Code == "E1"), "son maître compte pourtant : aucun E1");
+        });
+
+        Test("périmètre : touchés, voisins immédiats ; les objets de S1 nommés seulement ; rien de l'autre projet", () =>
+        {
+            var repo = Itsm(dir);
+            var scope = ProjectScope.Build(repo, Project);
+            foreach (var id in new[] { "id-b20d5caa5f315ca7962cf6ca7722eca0", "env-itsm-vpn", "id-af9084bc6db25b159f56666484ecc655", "id-5a222f5bd47555e8948b13301f127df3",
+                                       "id-hyd-relais-messagerie", "id-eb7e1f6acceb5852959076b1a5dab6f2", "id-50a89d678ee25e6fb962712f349d44ca", "chg-itsm-s2-collab-vpn" })
+                True(scope.Contains(id), "dans le périmètre : " + id);
+            True(!scope.Contains("env-itsm-smtps-mutualise") && scope.RejectedOnly.Contains("env-itsm-smtps-mutualise"), "S1 : nommé, hors du périmètre");
+            True(!scope.Contains("id-308de47046b7585b86c0d7f9b057c7db"), "le projet de la migration n'y entre pas");
+            var talents = repo.Objects.Values.Single(o => o.Name == "Talents").Id;
+            True(!scope.Contains(talents), "un voisin de voisin n'y est pas");
+            var page = ProjectPage.Build(repo, Project, Today)!;
+            True(page.Scenarios.Single(x => x.Id == S1).TouchedNames.Contains("SMTPS mutualisé de l'éditeur"), "P2 nomme l'objet de S1");
+            True(page.Changes.All(c => c.ScenarioName != repo.Scenarios[S1].Name), "P5 : scénarios retenus seulement");
+            Equal(11 + 2, page.Changes.Count, "P5 : 11 changements à J1, 2 à J2");
+        });
+
+        Test("import des trajectoires : un second chargement remplace les scénarios du projet, sans les doubler", () =>
+        {
+            var repo = Itsm(dir);
+            ImportReport report;
+            using (var s = File.OpenRead(Path.Combine(dir, "trajectoires-prj-itsm.json"))) report = TrajectoryImporter.Import(s, repo, "test");
+            Equal(3, repo.Scenarios.Values.Count(x => x.ProjectId == Project), "trois scénarios, pas six");
+            Equal(4, report.Counts[TrajectoryImporter.Category].Updated, "quatre remplacés");
+            Equal(0, report.Counts[TrajectoryImporter.Category].Added, "aucun ajouté");
+            // Le même fichier, réécrit avec d'autres identifiants : c'est le projet qui est remplacé, pas l'identifiant.
+            var json = File.ReadAllText(Path.Combine(dir, "trajectoires-prj-itsm.json")).Replace("scn-itsm-", "scn-v2-itsm-").Replace("scn-migration-", "scn-v2-migration-");
+            report = TrajectoryImporter.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)), repo, "test");
+            Equal(3, repo.Scenarios.Values.Count(x => x.ProjectId == Project), "toujours trois, sous leurs nouveaux identifiants");
+            True(repo.Scenarios.Keys.All(k => !k.StartsWith("scn-itsm-")), "les anciens sont partis");
+            Equal(4, report.Counts[TrajectoryImporter.Category].Archived, "quatre retirés");
+        });
+
+        Test("import des trajectoires : un identifiant inconnu est signalé, son scénario n'est pas chargé, aucun objet n'est créé", () =>
+        {
+            var repo = Itsm(dir);
+            var objects = repo.Objects.Count;
+            var json = File.ReadAllText(Path.Combine(dir, "trajectoires-prj-itsm.json")).Replace("id-hyd-relais-messagerie", "id-inconnu-relais");
+            var report = TrajectoryImporter.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)), repo, "test");
+            True(report.Anomalies.Any(a => a.Code == "identifiant-inconnu" && a.Message.Contains("id-inconnu-relais")), string.Join(" ; ", report.Anomalies.Select(a => a.Message)));
+            Equal(objects, repo.Objects.Count, "aucun objet créé");
+            True(report.Anomalies.Any(a => a.Code == "depart-absent" && a.Ref == S3), "S3 part de S2 : pas chargé non plus");
+        });
+
+        Test("aller-retour Archi : le passage d'un flux par le VPN revient avec le même identifiant et la même cible, sans « à décider »", () =>
+        {
+            var repo = Itsm(dir);
+            // J1 livré : les objets et relations de l'étape entrent dans l'existant, sous leurs identifiants.
+            var delivered = Projection.Build(repo, S2, J1).Repo;
+            foreach (var o in delivered.Objects.Values) o.Source = o.Source == "scénario" ? "outil" : o.Source;
+            var xml = ArchimateExchange.Export(delivered);
+            var back = new Repository();
+            using var ms = new MemoryStream();
+            xml.Save(ms); ms.Position = 0;
+            var report = ArchimateExchange.Import(ms, back);
+            var r = back.Relationships["chg-itsm-s2-collab-vpn"];
+            Equal("chg-itsm-s2-collab", r.SourceId, "même source (une relation)");
+            Equal("env-itsm-vpn", r.TargetId, "même cible");
+            Equal("chemin", back.Objects["env-itsm-vpn"].TypeKey, "le VPN reste un chemin");
+            True(report.Anomalies.All(a => a.Code is not ("reference-cassee" or "a-decider" or "relation-non-conforme") || !(a.Ref ?? "").StartsWith("chg-itsm")),
+                string.Join(" ; ", report.Anomalies.Where(a => (a.Ref ?? "").Contains("itsm")).Select(a => a.Code + " " + a.Message)));
+        });
+
+        Api(dir);
+    }
+
+    private const string S1 = "scn-itsm-s1", S2 = "scn-itsm-s2", S3 = "scn-itsm-s3", J1 = "etp-itsm-s2-j1", J2 = "etp-itsm-s3-j2";
+
+    private static void Api(string dir)
+    {
+        Test("API : la page au « tout » ; 400 sur un état projeté ; dans une vue, ouverte au projet seulement, avec l'infrastructure", () =>
+        {
+            using var rig = new WorkflowApiTests.Rig(path => new AeTool.Api.Storage.JsonFileStore(path).Save(Itsm(dir)));
+            var page = rig.Admin.GetJson($"/api/projects/{Project}/page");
+            True(page.GetProperty("attention").GetArrayLength() > 0, "points d'attention");
+            True(page.GetRawText().Contains("VPN site à site"), "le VPN");
+            Equal(System.Net.HttpStatusCode.BadRequest, rig.Admin.Get($"/api/projects/{Project}/page?etat={S2}:{J1}").StatusCode, "état projeté : 400");
+            // Projet au « tout » d'abord : la vue sur le projet ne doit pas reprendre son cache (la clé porte le projet).
+            Equal(System.Net.HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "projet" }).StatusCode, "aperçu Projet × tout");
+            True(rig.Admin.GetJson("/api/spaces/applications").GetRawText().Contains("ONDINE"), "au « tout », tout");
+            Equal(System.Net.HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "projet", projet = Project }).StatusCode, "aperçu Projet × PRJ-ITSM");
+            Equal(System.Net.HttpStatusCode.OK, rig.Admin.Get($"/api/projects/{Project}/page").StatusCode, "dans sa vue");
+            Equal(System.Net.HttpStatusCode.Forbidden, rig.Admin.Get("/api/projects/id-1e234036189855199b23efe756fbb337/page").StatusCode, "un autre projet : fermé");
+            var apps = rig.Admin.GetJson("/api/spaces/applications");
+            True(apps.GetRawText().Contains("Centre de services IT") && !apps.GetRawText().Contains("ONDINE"), "la vue Projet × PRJ-ITSM ne montre que son périmètre");
+            Equal(System.Net.HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "metier" }).StatusCode, "aperçu Métier");
+            Equal(System.Net.HttpStatusCode.Forbidden, rig.Admin.Get($"/api/projects/{Project}/page").StatusCode, "sans infrastructure : fermé");
+            Equal(System.Net.HttpStatusCode.BadRequest, rig.Admin.Post("/api/apercu", new { pointDeVue = "projet", projet = "id-inconnu" }).StatusCode, "projet inconnu");
+            rig.Admin.Send(System.Net.Http.HttpMethod.Delete, "/api/apercu", null);
+        });
+    }
+
+    public const string Project = "id-hyd-prj-itsm";
+
+    public static Repository Itsm(string dir)
+    {
+        var repo = new Repository();
+        using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, repo);
+        using (var s = File.OpenRead(Path.Combine(dir, "hydreane-catalogue-donnees-flux.xlsx"))) CatalogueImporter.Apply(s, "catalogue.xlsx", repo, "test", null);
+        using (var s = File.OpenRead(Path.Combine(dir, "trajectoires-prj-itsm.json")))
+        {
+            var report = TrajectoryImporter.Import(s, repo, "test");
+            True(report.Anomalies.Count == 0, string.Join(" ; ", report.Anomalies.Select(a => a.Message)));
+        }
+        return repo;
+    }
+}

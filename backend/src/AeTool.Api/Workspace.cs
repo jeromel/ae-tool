@@ -38,6 +38,7 @@ public static class BackupReasons
     public const string ArchiImport = "import-archi";
     public const string UrbaImport = "import-urbanisation";
     public const string DrawioImport = "import-drawio";
+    public const string TrajectoryImport = "import-trajectoires";
     public const string MetamodelImport = "import-metamodele";
     public const string MatrixReapplied = "matrice-reappliquee";
     public const string BeforeRestore = "avant-restauration";
@@ -94,6 +95,7 @@ public sealed class Workspace
     /// </summary>
     public T ReadAs<T>(ViewSpec view, Func<Repository, Analyzer, T> query)
     {
+        if (ProjectionContext.Current is not null) throw new InvalidOperationException("ReadAs porte sur l'existant : la requête demande un état projeté.");
         lock (_gate)
         {
             var s = Scoped(("", "", "onglet:" + view.Key), _repo, view);
@@ -112,7 +114,10 @@ public sealed class Workspace
         if (ViewExport.Exporting.Value) key = (key.Item1, key.Item2 + ":fichier", key.Item3);
         if (_scoped.TryGetValue(key, out var cached)) return cached;
         var perimeter = view.OrgId is { } org ? Responsibility.Of(source, org) ?? new ResponsibilityScope { OrgId = org } : null;
-        var filter = (view.Viewpoint is { } vp ? vp.Filter(perimeter?.Ids) : ViewFilter.Business) with { ForFile = ViewExport.Exporting.Value };
+        // Périmètre « projet » : calculé sur l'existant, qui porte les scénarios, puis appliqué à la source, projetée ou non
+        // (projeté puis filtré, 012 point 3).
+        IReadOnlySet<string>? ids = view.ProjectId is { } pid ? ProjectScope.Build(_repo, pid).Ids : perimeter?.Ids;
+        var filter = (view.Viewpoint is { } vp ? vp.Filter(ids) : ViewFilter.Business) with { ForFile = ViewExport.Exporting.Value };
         var repo = ReadScope.Project(source, filter);
         var entry = (repo, new Analyzer(repo), perimeter);
         if (_scoped.Count > 20) _scoped.Clear();
@@ -141,6 +146,23 @@ public sealed class Workspace
     {
         ScopeClosedException.ThrowIfBusiness();
         lock (_gate) return query(_repo, _analyzer ??= new Analyzer(_repo));
+    }
+
+    /// <summary>
+    /// 031a : la page d'un projet se calcule sur l'existant entier (ses jalons s'y projettent), et ne montre que le périmètre
+    /// du projet. Elle s'ouvre au « tout », et dans une vue qui garde l'infrastructure, sans organisation, au « tout » ou
+    /// sur ce projet. Ailleurs (périmètre « métier », vue sans infrastructure, autre périmètre), elle est fermée.
+    /// </summary>
+    public T ReadProjectPage<T>(string projectId, Func<Repository, T> query)
+    {
+        if (ScopeContext.View is { } view)
+        {
+            if (view.Viewpoint is not { IncludeInfrastructure: true } || view.OrgId is not null || (view.ProjectId is not null && view.ProjectId != projectId))
+                throw new ScopeClosedException();
+            ScopeContext.MarkFiltered();
+        }
+        else ScopeClosedException.ThrowIfBusiness();
+        lock (_gate) return query(_repo);
     }
 
     /// <summary>SI à une étape d'un scénario (calculé une fois par version du référentiel), non filtré : fermé au périmètre « métier ».</summary>

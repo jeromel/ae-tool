@@ -16,6 +16,7 @@ import { ScopeNote } from '../scope-note';
         @for (p of d.properties; track $index) { <span class="chip" style="margin-right: 6px">{{ p.label }} : {{ p.value }}</span> }
         <a [routerLink]="['/objets', d.project.id]">Ouvrir la fiche</a>
         @if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: d.project.id }">Voir sur les chaînes</a> }
+        @if (!session.business()) { · <a [routerLink]="['/projets', d.project.id, 'page']">Page du projet (brute)</a> }
       </p>
       @if (d.documentation) { <div class="card" style="white-space: pre-wrap">{{ d.documentation }}</div> }
       <!-- Scénarios et trajectoires : lus sans le filtre de périmètre, fermés à un accès sans l'infrastructure (décision 012). -->

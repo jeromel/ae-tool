@@ -95,6 +95,7 @@ const protectedRoutes: Routes = [
   { path: 'tableaux/:pdv', loadComponent: () => import('./pages/dashboards').then((m) => m.DashboardsPage) },
   { path: 'portefeuille/:id', loadComponent: () => import('./pages/assessment').then((m) => m.AssessmentPage) },
   { path: 'projets', component: ProjectsPage },
+  { path: 'projets/:id/page', loadComponent: () => import('./pages/project-page').then((m) => m.ProjectPageRaw) },
   { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage) },
   { path: 'impact', component: ImpactPage },
   // Contribuer.

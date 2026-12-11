@@ -9,7 +9,7 @@ namespace AeTool.Api.Endpoints;
 /// </summary>
 public static class ViewpointEndpoints
 {
-    public sealed record PreviewInput(string? PointDeVue, string? Organisation);
+    public sealed record PreviewInput(string? PointDeVue, string? Organisation, string? Projet = null);
 
     public static object Describe(Viewpoint vp) => new { vp.Key, vp.Label, vp.For, vp.Questions, vp.Restricted, vp.Pages };
 
@@ -17,10 +17,29 @@ public static class ViewpointEndpoints
     {
         pointDeVue = view.Viewpoint is { } vp ? Describe(vp) : null,
         organisation = view.OrgId is null ? null : new { id = view.OrgId, name = orgName },
+        projet = view.ProjectId is null ? null : new { id = view.ProjectId, name = orgName },
     };
 
     private static string? OrgName(Workspace ws, string? id) =>
         id is null ? null : ws.ReadCurrent((repo, _) => repo.Objects.TryGetValue(id, out var o) ? o.Name : "(organisation supprimée)");
+
+    /// <summary>La vue demandée : un point de vue, et un périmètre au plus (une organisation, ou un projet : 031).</summary>
+    private static ViewSpec? Spec(PreviewInput input, Workspace ws) => SpecError(input, ws) is null
+        ? new ViewSpec(Viewpoints.Find(input.PointDeVue)!, Clean(input.Organisation), Clean(input.Projet)) : null;
+
+    private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static string? SpecError(PreviewInput input, Workspace ws)
+    {
+        if (Viewpoints.Find(input.PointDeVue) is null) return "Point de vue inconnu.";
+        var (org, project) = (Clean(input.Organisation), Clean(input.Projet));
+        if (org is not null && project is not null) return "Un périmètre à la fois : une organisation, ou un projet.";
+        if (org is not null && !ws.ReadCurrent((repo, _) => repo.Objects.TryGetValue(org, out var o) && !o.Archived && Responsibility.IsOrganisation(repo, o)))
+            return "Organisation inconnue.";
+        if (project is not null && !ws.ReadCurrent((repo, _) => repo.Objects.TryGetValue(project, out var o) && !o.Archived && repo.Metamodel.IsA(o.TypeKey, Roles.Project)))
+            return "Projet inconnu.";
+        return null;
+    }
 
     public static void Map(RouteGroupBuilder api)
     {
@@ -32,29 +51,22 @@ public static class ViewpointEndpoints
         }));
 
         api.MapGet("/apercu", (Preview preview, Workspace ws, ClaimsPrincipal user) =>
-            preview.Get(user.FindFirstValue(ClaimTypes.NameIdentifier)) is { } view ? Results.Ok(Describe(view, OrgName(ws, view.OrgId))) : Results.NoContent());
+            preview.Get(user.FindFirstValue(ClaimTypes.NameIdentifier)) is { } view ? Results.Ok(Describe(view, OrgName(ws, view.ProjectId ?? view.OrgId))) : Results.NoContent());
 
         api.MapPost("/apercu", (PreviewInput input, Preview preview, Workspace ws, ClaimsPrincipal user) =>
         {
-            if (Viewpoints.Find(input.PointDeVue) is not { } vp) return Results.BadRequest(new { error = "Point de vue inconnu." });
-            var org = string.IsNullOrWhiteSpace(input.Organisation) ? null : input.Organisation.Trim();
-            if (org is not null && !ws.ReadCurrent((repo, _) => repo.Objects.TryGetValue(org, out var o) && !o.Archived && Responsibility.IsOrganisation(repo, o)))
-                return Results.BadRequest(new { error = "Organisation inconnue." });
-            var view = new ViewSpec(vp, org);
+            if (Spec(input, ws) is not { } view) return Results.BadRequest(new { error = SpecError(input, ws) });
             preview.Set(user.FindFirstValue(ClaimTypes.NameIdentifier)!, view);
-            return Results.Ok(Describe(view, OrgName(ws, org)));
+            return Results.Ok(Describe(view, OrgName(ws, view.ProjectId ?? view.OrgId)));
         });
 
         // Sortie B : la vue en dossier zippé, en téléchargement. Pas de chemin d'écriture : rien ne s'écrit sur la machine.
         api.MapPost("/apercu/export", async (PreviewInput input, ViewExport export, Workspace ws, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            if (Viewpoints.Find(input.PointDeVue) is not { } vp) return Results.BadRequest(new { error = "Point de vue inconnu." });
-            var org = string.IsNullOrWhiteSpace(input.Organisation) ? null : input.Organisation.Trim();
-            if (org is not null && !ws.ReadCurrent((repo, _) => repo.Objects.TryGetValue(org, out var o) && !o.Archived && Responsibility.IsOrganisation(repo, o)))
-                return Results.BadRequest(new { error = "Organisation inconnue." });
+            if (Spec(input, ws) is not { } view) return Results.BadRequest(new { error = SpecError(input, ws) });
             try
             {
-                var r = await export.BuildAsync(new ViewSpec(vp, org), user, ct);
+                var r = await export.BuildAsync(view, user, ct);
                 return Results.File(r.Zip, "application/zip", r.FileName);
             }
             catch (ExportRefused e) { return Results.Json(new { error = e.Message }, statusCode: StatusCodes.Status422UnprocessableEntity); }

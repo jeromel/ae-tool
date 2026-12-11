@@ -6,8 +6,8 @@ using UserRoles = AeTool.Api.Auth.Roles;
 
 namespace AeTool.Api.Endpoints;
 
-public sealed record ScenarioInput(string? Name, string? Description, string? Status, string? StartScenarioId, string? StartStepId);
-public sealed record StepInput(string? Name, DateOnly? Date, bool? ClearDate, string? Description, int? Order);
+public sealed record ScenarioInput(string? Name, string? Description, string? Status, string? StartScenarioId, string? StartStepId, string? Motif = null);
+public sealed record StepInput(string? Name, DateOnly? Date, bool? ClearDate, string? Description, int? Order, StepRef? After = null, bool? ClearAfter = null);
 public sealed record EnvisionedInput(string? Name, string? TypeKey, string? Documentation, List<PropertyValue>? Properties);
 public sealed record ChangeInput(string? Op, string? Target, string? ElementId, string? ReplacementId, PlannedRelation? Relation,
     string? NewName, List<PropertyValue>? Set, string? Note, EnvisionedInput? NewObject);
@@ -90,6 +90,7 @@ public static class TrajectoryEndpoints
         {
             if (input.Name is { } name) { if (name.Trim().Length == 0) return Bad("Le nom ne peut pas être vide."); s.Name = name.Trim(); }
             if (input.Description is not null) s.Description = input.Description;
+            if (input.Motif is not null) s.Motif = input.Motif.Trim().Length == 0 ? null : input.Motif.Trim().ReplaceLineEndings(" ");
             if (input.Status is { } status)
             {
                 if (!Editable.Contains(status)) return Bad("Ce statut se décide en comité, pas ici.");
@@ -134,6 +135,15 @@ public static class TrajectoryEndpoints
             if (input.Description is not null) step.Description = input.Description;
             if (input.Date is not null) step.Date = input.Date;
             if (input.ClearDate == true) step.Date = null;
+            if (input.ClearAfter == true) step.After = null;
+            if (input.After is { } after)
+            {
+                // 031 §2 : un jalon dépend de l'étape d'un autre projet, pas d'une étape du même projet.
+                if (!repo.Scenarios.TryGetValue(after.ScenarioId, out var other) || other.Steps.All(x => x.Id != after.StepId))
+                    return Bad("L'étape dont dépend ce jalon est introuvable.");
+                if (other.ProjectId == s.ProjectId) return Bad("Un jalon dépend de l'étape d'un autre projet.");
+                step.After = new StepRef { ScenarioId = after.ScenarioId, StepId = after.StepId };
+            }
             if (input.Order is { } target)
             {
                 // Déplacer une étape : on la réinsère à son nouveau rang et l'on renumérote.
@@ -252,7 +262,10 @@ public static class TrajectoryEndpoints
         var op = input.Op ?? "";
         if (!ChangeOps.All.Contains(op)) return (null, "Opération inconnue.");
         var envisioned = EnvisionedOf(repo, s);
+        var plannedRelations = Projection.ScenariosOf(repo, s).SelectMany(x => x.Steps).SelectMany(x => x.Changes)
+            .Where(x => x.Op == ChangeOps.Add && x.Target == "relation").Select(x => x.Id).ToHashSet();
         bool Known(string? id) => id is not null && (repo.Objects.TryGetValue(id, out var o) && !o.Archived || repo.Relationships.TryGetValue(id, out var r) && !r.Archived || envisioned.ContainsKey(id));
+        bool KnownEnd(string? id) => Known(id) || id is not null && plannedRelations.Contains(id);
         var c = new TrajectoryChange { Id = NewId("chg"), Op = op, Target = input.Target == "relation" ? "relation" : "objet", Note = input.Note };
 
         // Un nouvel objet envisagé peut être créé avec le changement qui le fait entrer (ajout, ou remplaçant).
@@ -271,7 +284,7 @@ public static class TrajectoryEndpoints
             case ChangeOps.Add when c.Target == "relation":
                 var spec = input.Relation;
                 if (spec is null || repo.Metamodel.RelType(spec.TypeKey) is null) return (null, "Choisissez le type de la relation.");
-                if (!Known(spec.SourceId) || !Known(spec.TargetId)) return (null, "Choisissez les deux extrémités parmi le référentiel ou les objets envisagés.");
+                if (!KnownEnd(spec.SourceId) || !KnownEnd(spec.TargetId)) return (null, "Choisissez les deux extrémités parmi le référentiel, les objets envisagés ou les relations ajoutées par le scénario.");
                 if (spec.SourceId == spec.TargetId) return (null, "Une relation relie deux éléments différents.");
                 c.Relation = spec;
                 break;
@@ -321,7 +334,10 @@ public static class TrajectoryEndpoints
     {
         var meta = repo.Metamodel;
         var envisioned = EnvisionedOf(repo, s);
-        string Name(string? id) => id is null ? "?" : envisioned.TryGetValue(id, out var e) ? e.Name : NameOf(repo, id);
+        var planned = Projection.ScenariosOf(repo, s).SelectMany(x => x.Steps).SelectMany(x => x.Changes)
+            .Where(x => x.Relation is not null).ToDictionary(x => x.Id);
+        string Name(string? id) => id is null ? "?" : envisioned.TryGetValue(id, out var e) ? e.Name
+            : planned.TryGetValue(id, out var pc) ? $"({Name(pc.Relation!.SourceId)} → {Name(pc.Relation.TargetId)})" : NameOf(repo, id);
         string? TypeOf(string? id) => id is null ? null
             : envisioned.TryGetValue(id, out var e) ? meta.Type(e.TypeKey)?.Label
             : repo.Objects.TryGetValue(id, out var o) ? meta.Type(o.TypeKey)?.Label
@@ -343,7 +359,9 @@ public static class TrajectoryEndpoints
             : null;
         return new
         {
-            s.Id, s.ProjectId, s.Name, s.Description, s.Status, Start = start, s.CreatedBy, s.CreatedAt, s.UpdatedBy, s.UpdatedAt,
+            s.Id, s.ProjectId, s.Name, s.Description, s.Status, s.Motif, Role = ScenarioRoles.Of(repo, s), Start = start,
+            s.CreatedBy, s.CreatedAt, s.UpdatedBy, s.UpdatedAt,
+            DateIssues = Milestones.DateIssues(repo, s),
             Envisioned = s.Envisioned.Values.OrderBy(o => o.Name).Select(o => new { o.Id, o.Name, o.TypeKey, TypeLabel = meta.Type(o.TypeKey)?.Label ?? o.TypeKey, o.Properties }),
             Steps = s.Steps.OrderBy(x => x.Order).Select(x =>
             {
@@ -352,7 +370,8 @@ public static class TrajectoryEndpoints
                 catch (KeyNotFoundException) { issues = new(); }
                 return new
                 {
-                    x.Id, x.Name, x.Order, x.Date, x.Status, x.Description,
+                    x.Id, x.Name, x.Order, x.Date, x.Status, x.Description, x.After,
+                    EffectiveDate = Milestones.DateOf(repo, x).Date, AfterLabel = Milestones.DateOf(repo, x).AfterLabel,
                     Changes = x.Changes.Select(c => new { c.Id, c.Op, c.Target, Label = Label(c), c.ElementId, c.ReplacementId, c.Note,
                                                            Issue = issues.FirstOrDefault(i => i.ChangeId == c.Id)?.Message }),
                     Issues = issues,

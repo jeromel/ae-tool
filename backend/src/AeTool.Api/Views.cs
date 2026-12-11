@@ -9,18 +9,25 @@ namespace AeTool.Api;
 /// Vue d'une requête (029 §6) : un point de vue appliqué à un périmètre, « tout » ou « ce dont O est responsable ».
 /// <see cref="Viewpoint"/> null : le périmètre « métier » d'un compte lecteur (012), inchangé.
 /// </summary>
-public sealed record ViewSpec(Viewpoint? Viewpoint, string? OrgId)
+/// <param name="ProjectId">031, précision 4 : second genre de périmètre, « le projet » (ses objets touchés et leurs voisins).
+/// Exclusif d'une organisation.</param>
+public sealed record ViewSpec(Viewpoint? Viewpoint, string? OrgId, string? ProjectId = null)
 {
     public static readonly ViewSpec Business012 = new(null, null);
 
-    public string Key => $"{Viewpoint?.Key ?? "012"}|{OrgId}";
+    public const string ProjectPrefix = "projet:";
+
+    /// <summary>La clé de la vue, et donc du cache : elle porte l'identifiant du projet (contrôle de Colbert).</summary>
+    public string Key => $"{Viewpoint?.Key ?? "012"}|{(ProjectId is not null ? ProjectPrefix + ProjectId : OrgId)}";
 
     public static ViewSpec? Parse(string? key)
     {
         if (string.IsNullOrEmpty(key)) return null;
         var parts = key.Split('|', 2);
         if (Viewpoints.Find(parts[0]) is not { } vp) return null;
-        return new ViewSpec(vp, parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null);
+        var scope = parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null;
+        if (scope is not null && scope.StartsWith(ProjectPrefix, StringComparison.Ordinal)) return new ViewSpec(vp, null, scope[ProjectPrefix.Length..]);
+        return new ViewSpec(vp, scope);
     }
 }
 

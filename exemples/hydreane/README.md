@@ -23,8 +23,13 @@ Sur une instance vide, **Tenir à jour › Imports et exports** :
 1. importer `hydreane-referentiel.xml` ;
 2. puis importer `hydreane-referentiel-urbanisation.xlsx`.
 
-Résultat attendu : aucune anomalie, 38 applications enrichies par le classeur (aucune créée), 7 projets avec leurs
-impacts. Ensuite, **Tenir à jour › Importer un dessin** avec `hydreane-facturation-saas.drawio` : 12 formes et liens
+Résultat attendu : aucune anomalie, 38 applications enrichies par le classeur (aucune créée), 8 projets avec leurs
+impacts.
+
+Pour la vue d'un projet (décision 031), **Tout importer** charge aussi `trajectoires-prj-itsm.json` (nature
+« Trajectoires des projets »), après le modèle Archi et le catalogue : les trois scénarios de PRJ-ITSM (S1 écarté, S2
+retenu provisoire, S3 retenu cible) et la date de fin de « 2025-Migration de la messagerie », dont dépend le jalon J2.
+Un second chargement remplace ces scénarios sans les doubler. Ensuite, **Tenir à jour › Importer un dessin** avec `hydreane-facturation-saas.drawio` : 12 formes et liens
 rattachés au référentiel, une application et quatre flux à créer, trois formes gardées comme dessin. Le modèle s'ouvre aussi dans Archi (Fichier › Importer › Modèle au format d'échange Open Group).
 
 ## Ce que le jeu couvre

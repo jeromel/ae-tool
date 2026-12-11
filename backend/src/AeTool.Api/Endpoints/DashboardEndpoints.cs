@@ -14,6 +14,9 @@ public static class DashboardEndpoints
         api.MapGet("/tableaux/{key}", (Workspace ws, string key) =>
         {
             if (!Dashboards.Cards.ContainsKey(key)) return Results.NotFound();
+            // Les tableaux portent sur l'existant : un état projeté (?etat=) n'y a pas de sens (Colbert, contrôle de 0.21.1).
+            if (ProjectionContext.Current is not null)
+                return Results.BadRequest(new { error = "Les tableaux de bord portent sur l'existant, pas sur un état projeté d'une trajectoire." });
             var today = DateOnly.FromDateTime(DateTime.Today);
             if (ScopeContext.View is { } view)
                 return ws.Read((repo, an) => view.Viewpoint?.Key == key

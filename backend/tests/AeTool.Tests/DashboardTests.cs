@@ -153,7 +153,15 @@ public static class DashboardTests
         var web = Path.Combine(Path.GetTempPath(), "ae-web-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(web, "statique"));
         File.WriteAllText(Path.Combine(web, "statique", "app.js"), "/* interface */");
-        WorkflowApiTests.Rig Rig(Action<Repository>? more = null) => new(path => { var h = Hydreane(); more?.Invoke(h); new JsonFileStore(path).Save(h); }, "--webroot=" + web);
+        WorkflowApiTests.Rig Rig(Action<Repository>? more = null) => new(path =>
+        {
+            var h = Hydreane();
+            // Un scénario retenu, pour demander un état projeté.
+            var project = h.ActiveObjects.First(o => h.Metamodel.TypeKeysWith(Roles.Project).Contains(o.TypeKey));
+            h.Scenarios["scn-t"] = new Scenario { Id = "scn-t", ProjectId = project.Id, Name = "T", Status = ScenarioStatus.Retained, Steps = { new TrajectoryStep { Id = "e1", Name = "J1", Order = 1 } } };
+            more?.Invoke(h);
+            new JsonFileStore(path).Save(h);
+        }, "--webroot=" + web);
 
         Test("fouille : une valeur d'accès privé « non renseigné » du site ne fait pas refuser l'export (Colbert)", () =>
         {
@@ -170,6 +178,7 @@ public static class DashboardTests
             using var rig = Rig();
             foreach (var key in Dashboards.Cards.Keys)
                 Equal(HttpStatusCode.OK, rig.Admin.Get("/api/tableaux/" + key).StatusCode, "tout : " + key);
+            Equal(HttpStatusCode.BadRequest, rig.Admin.Get("/api/tableaux/portefeuille?etat=scn-t:e1").StatusCode, "état projeté : 400 (Colbert)");
             Equal(HttpStatusCode.NotFound, rig.Admin.Get("/api/tableaux/metier").StatusCode, "Métier : pas de carte dans cette tranche");
             Equal(HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "portefeuille" }).StatusCode, "aperçu");
             Equal(HttpStatusCode.OK, rig.Admin.Get("/api/tableaux/portefeuille").StatusCode, "aperçu : le sien");

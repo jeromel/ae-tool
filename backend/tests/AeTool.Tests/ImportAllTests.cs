@@ -219,7 +219,7 @@ public static class ImportAllTests
             Configure(server, Entry("archi", F("hydreane-referentiel.xml"), included: false));
             var list = server.GetJson("/api/import/tout/sources");
             True(list.GetProperty("entries")[0].GetProperty("exists").GetBoolean(), "le fichier est trouvé");
-            Equal(5, list.GetProperty("natures").GetArrayLength(), "natures");
+            Equal(6, list.GetProperty("natures").GetArrayLength(), "natures (031 : trajectoires)");
             Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, "/api/import/tout").Status, "aucune source incluse");
             Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, "/api/import/tout/fichier/7").Status, "ligne inconnue");
             Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "fichier d'une ligne");
