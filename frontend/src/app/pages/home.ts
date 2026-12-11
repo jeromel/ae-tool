@@ -44,6 +44,8 @@ const ENTRIES: Entry[] = [
   template: `
     <h1>{{ data()?.modelName ?? 'Référentiel d\\'architecture' }}</h1>
     <p class="lead">Partez d'une question. Chaque question ouvre l'espace qui y répond, déjà réglé.</p>
+    <!-- U21 (Camille §2) : l'Accueil n'est pas un tableau de bord ; un lien seulement, absent du « métier ». -->
+    @if (!session.business() && !session.apercu()) { <p class="small"><a routerLink="/tableaux">Tableaux de bord</a> : l'état du SI par point de vue, pour un comité.</p> }
     @if (todo(); as t) {
       <!-- 032 §2 point 1 : une seule ligne en tête, pour qui peut modifier ; absente d'une vue. -->
       <p class="note todo">{{ t.total }} point{{ t.total > 1 ? 's' : '' }} à traiter : {{ todoLine(t) }} · <a routerLink="/a-traiter">voir</a></p>

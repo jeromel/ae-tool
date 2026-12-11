@@ -1,0 +1,128 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { Router } from '@angular/router';
+import { type DashBar, type DashChart as Chart, barLength, segments, share, tickLines, tone, total } from './dashboard-model';
+
+/**
+ * Un graphique de tableau de bord (Camille §2), en SVG sans bibliothèque : barre empilée à 100 %, barres horizontales ou
+ * barres par période. Chaque barre porte son nombre écrit ; le survol dit le nombre, la part et « cliquer pour voir la
+ * liste » ; le clic ouvre la liste filtrée. « Voir en tableau » donne les mêmes nombres. À l'export (`exported`) : pas de
+ * lien, tableau déplié (032 §3.2).
+ */
+@Component({
+  selector: 'app-dash-chart',
+  template: `
+    @let c = chart();
+    <figure class="dash-chart" [attr.aria-label]="c.title">
+      <figcaption class="muted small">{{ c.title }}</figcaption>
+      @switch (c.kind) {
+        @case ('empilee') {
+          <svg [attr.viewBox]="'0 0 ' + W + ' 34'" width="100%" height="34" role="img" [attr.aria-label]="summary()">
+            @for (s of segs(); track s.bar.label) {
+              <g [class]="'bar ' + tone(s.bar)" [attr.tabindex]="exported() ? null : 0" [attr.role]="exported() ? null : 'link'"
+                 (click)="open(s.bar)" (keydown.enter)="open(s.bar)">
+                <title>{{ hover(s.bar) }}</title>
+                <rect [attr.x]="s.x" y="2" [attr.width]="s.w" height="30" rx="3" />
+                @if (s.inside) {
+                  @if (s.bar.anomaly) { <path [attr.d]="warn(s.x + 8, 10)" class="warn" /> }
+                  <text class="in" [attr.x]="s.x + (s.bar.anomaly ? 26 : 8)" y="22">{{ s.bar.label }} · {{ s.bar.count }}</text>
+                }
+              </g>
+            }
+          </svg>
+          @if (legend().length) {
+            <p class="legend small">
+              @for (b of legend(); track b.label) { <span><i [class]="tone(b)"></i>{{ b.label }} · {{ b.count }}</span> }
+            </p>
+          }
+        }
+        @case ('barres') {
+          <svg [attr.viewBox]="'0 0 ' + W + ' ' + (c.bars.length * 26 + 4)" width="100%" [attr.height]="c.bars.length * 26 + 4" role="img" [attr.aria-label]="summary()">
+            @for (b of c.bars; track b.label; let i = $index) {
+              <g [class]="'bar ' + tone(b)" [attr.tabindex]="exported() ? null : 0" [attr.role]="exported() ? null : 'link'" (click)="open(b)" (keydown.enter)="open(b)">
+                <title>{{ hover(b) }}</title>
+                <text class="label" x="0" [attr.y]="i * 26 + 18">{{ b.label }}</text>
+                <rect x="190" [attr.y]="i * 26 + 5" [attr.width]="len(b.count, W - 240)" height="18" rx="3" />
+                <text class="num" [attr.x]="196 + len(b.count, W - 240)" [attr.y]="i * 26 + 18">{{ b.count }}</text>
+              </g>
+            }
+          </svg>
+        }
+        @case ('periodes') {
+          @let step = W / c.bars.length;
+          <svg [attr.viewBox]="'0 0 ' + W + ' 160'" width="100%" height="160" role="img" [attr.aria-label]="summary()">
+            <line x1="0" [attr.x2]="W" y1="120.5" y2="120.5" class="axis" />
+            @for (b of c.bars; track b.label; let i = $index) {
+              <g [class]="'bar ' + tone(b)" [attr.tabindex]="exported() ? null : 0" [attr.role]="exported() ? null : 'link'" (click)="open(b)" (keydown.enter)="open(b)">
+                <title>{{ hover(b) }}</title>
+                <rect [attr.x]="i * step + 3" [attr.y]="120 - len(b.count, 96)" [attr.width]="step - 6" [attr.height]="len(b.count, 96)" rx="2" />
+                <text class="num" [attr.x]="i * step + step / 2" [attr.y]="114 - len(b.count, 96)" text-anchor="middle">{{ b.count }}</text>
+                @for (line of ticks(b.label, i); track $index; let j = $index) {
+                  <text class="tick" [attr.x]="i * step + step / 2" [attr.y]="134 + j * 12" text-anchor="middle">{{ line }}</text>
+                }
+              </g>
+            }
+          </svg>
+        }
+      }
+      <details [open]="exported()">
+        <summary class="small">Voir en tableau</summary>
+        <table class="small">
+          <tr><th scope="col">{{ c.title }}</th><th scope="col" class="num">Nombre</th><th scope="col" class="num">Part</th></tr>
+          @for (b of c.bars; track b.label) {
+            <tr><td>{{ b.label }}</td><td class="num">{{ b.count }}</td><td class="num">{{ part(b) }}</td></tr>
+          }
+          <tr><td><b>Total</b></td><td class="num"><b>{{ sum() }}</b></td><td></td></tr>
+        </table>
+      </details>
+    </figure>
+  `,
+  styles: [`
+    .dash-chart { margin: 0 0 12px; }
+    .dash-chart figcaption { margin-bottom: 4px; }
+    svg { display: block; overflow: visible; font-size: 12px; }
+    .bar rect { fill: #6b72a8; }
+    .bar.anomaly rect { fill: #b91c1c; } .bar.soon rect { fill: #b45309; }
+    .bar.unknown rect { fill: #c9ced8; } .bar.past rect { fill: #e5e7ee; }
+    .bar text { fill: #1f2335; } .bar text.in { fill: #fff; }
+    .bar.unknown text.in, .bar.past text.in { fill: #1f2335; }
+    .bar .tick { font-size: 10px; fill: #5b6070; }
+    .warn { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+    [role='link'] { cursor: pointer; outline: none; }
+    [role='link']:hover rect, [role='link']:focus-visible rect { opacity: .82; }
+    [role='link']:focus-visible rect { stroke: #1f2335; stroke-width: 2; }
+    .axis { stroke: #c9ced8; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; background: #6b72a8; vertical-align: -1px; }
+    .legend i.anomaly { background: #b91c1c; } .legend i.soon { background: #b45309; } .legend i.unknown { background: #c9ced8; } .legend i.past { background: #e5e7ee; }
+    details { margin-top: 6px; } table { margin-top: 4px; } td.num, th.num { text-align: right; }
+  `],
+})
+export class DashChartView {
+  private router = inject(Router);
+  readonly W = 560;
+  chart = input.required<Chart>();
+  /** Mode export (032 §3.2) : nombres écrits, tableau déplié, aucun lien. */
+  exported = input(false);
+
+  sum = computed(() => total(this.chart().bars));
+  segs = computed(() => segments(this.chart().bars, this.W));
+  /** Segments trop étroits pour leur mot : nommés dans la légende ; un segment vide y est aussi, pour ne rien taire. */
+  legend = computed(() => {
+    const inside = new Set(this.segs().filter((s) => s.inside).map((s) => s.bar.label));
+    return this.chart().bars.filter((b) => !inside.has(b.label));
+  });
+  private max = computed(() => Math.max(0, ...this.chart().bars.map((b) => b.count)));
+  summary = computed(() => `${this.chart().title} : ` + this.chart().bars.map((b) => `${b.label} ${b.count}`).join(', '));
+
+  tone(b: DashBar): string { return tone(b); }
+  len(count: number, full: number): number { return barLength(count, this.max(), full); }
+  part(b: DashBar): string { return share(b.count, this.sum()); }
+  hover(b: DashBar): string { return `${b.label} : ${b.count} (${this.part(b)})` + (this.exported() ? '' : ' · cliquer pour voir la liste'); }
+  /** Sous une barre étroite, deux lignes : « T1 » puis l'année (au premier trimestre affiché et à chaque T1), ou deux mots. */
+  ticks(label: string, i: number): string[] { return tickLines(label, i === 0 ? null : this.chart().bars[i - 1].label); }
+  warn(x: number, y: number): string { return `M${x + 7} ${y - 1}L${x + 14} ${y + 12}H${x}Z M${x + 7} ${y + 4}v3.5 M${x + 7} ${y + 9.5}v.4`; }
+
+  open(b: DashBar): void {
+    if (!this.exported()) this.router.navigateByUrl(b.link);
+  }
+}

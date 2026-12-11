@@ -4,11 +4,17 @@ import { isIsolated, isOrphan } from './space-filters';
 /** Colonne d'un espace en liste. « objet » rend un lien vers la fiche, d'après l'identifiant porté par « idKey ». */
 /** « infra » : colonne ou question qui n'a de sens qu'avec l'infrastructure ; retirée pour un accès sans elle (décision 012). */
 /** « role » : rôle des objets que compte la colonne ; hors du périmètre d'une vue, elle dit « hors de cette vue », jamais 0. */
-export interface Column { key: string; label: string; kind?: 'objet' | 'nombre' | 'liste' | 'chip'; idKey?: string; infra?: boolean; role?: string; }
+export interface Column { key: string; label: string; kind?: 'objet' | 'nombre' | 'liste' | 'chip' | 'date'; idKey?: string; infra?: boolean; role?: string;
+  /** Colonne montrée pour ces questions seulement (U21 : la colonne de ce qu'on compte, sans élargir la liste ordinaire). */
+  onlyFor?: string[]; }
 
 /** Question d'un espace en liste : un filtre, un tri décroissant, ou les deux. */
 /** `to` : la question mène à un autre écran plutôt que de filtrer la liste (ex. données personnelles, maquette « Mes saisies » §3). */
-export interface SpaceQuestion extends Question { filter?: (row: any) => boolean; sort?: string; infra?: boolean; to?: string; role?: string; }
+export interface SpaceQuestion extends Question { filter?: (row: any) => boolean; sort?: string; infra?: boolean; to?: string; role?: string;
+  /** Question ouverte par un tableau de bord (?question=…) : absente de la barre tant qu'elle n'est pas posée (U21). */
+  hidden?: boolean;
+  /** Partition au-dessus du tableau (Camille, revue d'EV-22) : une pastille par valeur, avec son nombre, qui pose le filtre. */
+  partition?: { param: string; field: string; values: string[]; unknown?: string }; }
 
 /**
  * Un espace est une donnée : son titre, la projection qu'il lit, ses colonnes et ses questions.
@@ -58,6 +64,11 @@ export const APPLICATIONS: SpaceConfig = {
     { key: 'projects', label: 'Projets', kind: 'nombre', role: 'projet' },
     { key: 'cm', label: 'Criticité métier', kind: 'nombre' },
     { key: 'deadline', label: 'Échéance' },
+    { key: 'deadlineDate', label: 'Date d\'échéance', kind: 'date', onlyFor: ['fin-support'] },
+    { key: 'time', label: 'Position TIME', onlyFor: ['time'] },
+    { key: 'exposure', label: 'Point d\'accès le plus exposé', onlyFor: ['exposition'] },
+    { key: 'directory', label: 'Annuaire, protocoles', kind: 'liste', onlyFor: ['annuaire'] },
+    { key: 'referentLeaving', label: 'Départ du référent', kind: 'date', onlyFor: ['depart-referent'] },
     { key: 'decision', label: 'Décision', kind: 'chip' },
   ],
   questions: [
@@ -66,10 +77,16 @@ export const APPLICATIONS: SpaceConfig = {
     { key: 'projets', label: 'Lesquelles sont touchées par un projet ?', sort: 'projects', filter: (r) => r.projects > 0, role: 'projet' },
     { key: 'sans-capacite', label: 'Lesquelles ne servent aucune capacité connue ?', filter: (r) => r.capabilities === 0, role: 'capacite' },
     { key: 'isolees', label: 'Lesquelles ne sont reliées à rien ?', filter: isIsolated },
-    // EV-22 : le clic d'I1 ouvrira ces questions (?question=…) ; les critiques d'abord.
-    { key: 'hors-support', label: 'Lesquelles sont hors support ?', sort: 'cm', filter: (r) => r.deadline === 'hors support' },
-    { key: 'fin-support-12-mois', label: 'Lesquelles arrivent en fin de support dans 12 mois ?', sort: 'cm', filter: (r) => r.deadline === 'dans 12 mois' },
-    { key: 'echeance-inconnue', label: 'Lesquelles ont une échéance inconnue ?', sort: 'cm', filter: (r) => r.deadline === 'échéance inconnue' },
+    // EV-22 et U21 : une seule question, et la partition de ses états au-dessus du tableau (Camille) ; les critiques d'abord.
+    { key: 'fin-support', label: 'Lesquelles arrivent en fin de support ?', sort: 'cm',
+      partition: { param: 'echeance', field: 'deadline', values: ['hors support', 'dans 12 mois', 'plus tard', 'échéance inconnue'], unknown: 'échéance inconnue' } },
+    // Questions ouvertes par les tableaux de bord : la liste compte ce que la barre compte (032 §3.1).
+    { key: 'time', label: 'Où en est le portefeuille ?', hidden: true, sort: 'cm',
+      partition: { param: 'time', field: 'time', values: ['Tolérer', 'Maintenir', 'Moderniser / Migrer', 'Éliminer', 'pas encore notée'], unknown: 'pas encore notée' } },
+    { key: 'exposition', label: 'Comment sont-elles exposées ?', hidden: true, sort: 'cm',
+      partition: { param: 'exposition', field: 'exposure', values: ['internet', 'accès privé publié', 'à publier', 'non concerné', 'non accessible à distance', 'non renseigné'], unknown: 'non renseigné' } },
+    { key: 'annuaire', label: 'Lesquelles dépendent de l\'annuaire ?', hidden: true, sort: 'cm', filter: (r) => (r.directory ?? []).length > 0 },
+    { key: 'depart-referent', label: 'Quand leur référent part-il ?', hidden: true, sort: 'cm' },
     {
       key: 'acquisition', label: 'Lesquelles sont en SaaS, achetées ou développées ?',
       missing: 'Le mode d\'acquisition et d\'hébergement n\'est renseigné sur aucune application. Ajoutez cette propriété aux applications pour appliquer la règle « SaaS avant achat avant développement ».',
@@ -148,14 +165,15 @@ export const INFRASTRUCTURE: SpaceConfig = {
     { key: 'typeLabel', label: 'Type' },
     { key: 'applications', label: 'Applications portées', kind: 'nombre' },
     { key: 'relations', label: 'Relations', kind: 'nombre' },
+    { key: 'endOfSupport', label: 'Fin de support', onlyFor: ['fin-support'] },
+    { key: 'endDate', label: 'Date de fin de support', kind: 'date', onlyFor: ['fin-support'] },
   ],
   questions: [
     { key: 'tout', label: 'Toute l\'infrastructure' },
     { key: 'portant', label: 'Qu\'est-ce qui porte le plus d\'applications ?', sort: 'applications', filter: (r) => r.applications > 0 },
     { key: 'sans-application', label: 'Qu\'est-ce qui ne porte aucune application ?', filter: (r) => r.applications === 0 },
-    {
-      key: 'fin-support', label: 'Qu\'est-ce qui arrive en fin de support ?',
-      missing: 'Les versions et dates de fin de support ne sont pas dans le référentiel. Elles viendront de la CMDB, déclarée comme source externe.',
-    },
+    // EV-22 : la fin de support propre des serveurs (nœuds, équipements) ; la pastille « Serveurs » d'I1 ouvre cette question.
+    { key: 'fin-support', label: 'Qu\'est-ce qui arrive en fin de support ?', filter: (r) => !!r.endOfSupport,
+      partition: { param: 'echeance', field: 'endOfSupport', values: ['hors support', 'dans 12 mois', 'plus tard', 'échéance inconnue'], unknown: 'échéance inconnue' } },
   ],
 };

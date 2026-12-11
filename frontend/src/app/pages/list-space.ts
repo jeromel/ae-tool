@@ -1,5 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { QUESTION_ALIASES, URL_FILTERS, filterLabels, matchesParams } from '../list-filters';
 import { Api } from '../api';
 import { MatrixView } from '../matrix-view';
 import { QuestionBar } from '../questions';
@@ -22,7 +24,22 @@ import { firstTypeWith } from '../metamodel-types';
     @if (!session.business() && !session.statique() && c.links?.length) {
       <p class="small">@for (l of c.links; track l.path) { <a [routerLink]="l.path">{{ l.label }}</a> }</p>
     }
-    <app-questions [questions]="c.questions" [selected]="selected()" (pick)="pick($event)" />
+    <app-questions [questions]="barQuestions()" [selected]="selected()" (pick)="pick($event)" />
+    @if (partition(); as parts) {
+      <!-- La partition de la question (Camille) : chaque pastille compte et pose son filtre ; l'inconnu en gris, jamais retiré. -->
+      <div class="partition" role="group" aria-label="Répartition">
+        @for (p of parts; track p.value) {
+          <button type="button" class="question" [class.unknown]="p.unknown" [attr.aria-pressed]="p.on" (click)="partitionPick(p.value)">{{ p.value }} · {{ p.count }}</button>
+        }
+      </div>
+    }
+    @if (labels().length) {
+      <p class="filters small">Filtre posé :
+        @for (f of labels(); track f.label) {
+          <span class="chip">{{ f.label }} <button type="button" class="link small" [attr.aria-label]="'Retirer le filtre ' + f.label" (click)="drop(f.keys)">✕</button></span>
+        }
+      </p>
+    }
     @if (session.business() && c.endpoint !== '/spaces/data' && c.endpoint !== '/spaces/capabilities') { <app-scope-note /> }
 
     <div class="card flush">
@@ -46,7 +63,7 @@ import { firstTypeWith } from '../metamodel-types';
         <div class="scroll tall" style="--above: 330px">
           <table>
             <tr>
-              @for (col of c.columns; track col.key) {
+              @for (col of columns(); track col.key) {
                 <th [class.num]="col.kind === 'nombre'" [attr.aria-sort]="sortKey() === col.key ? (descending() ? 'descending' : 'ascending') : null">
                   @if (outside(col.role)) { {{ col.label }} <span class="muted small">hors de cette vue</span> }
                   @else { <button type="button" class="sort" (click)="sortBy(col.key)">{{ col.label }}{{ sortKey() === col.key ? (descending() ? ' ↓' : ' ↑') : '' }}</button> }
@@ -56,12 +73,13 @@ import { firstTypeWith } from '../metamodel-types';
             </tr>
             @for (r of shown(); track $index) {
               <tr>
-                @for (col of c.columns; track col.key) {
+                @for (col of columns(); track col.key) {
                   <td [class.num]="col.kind === 'nombre'">
                     @switch (col.kind) {
                       @case ('objet') { <a [routerLink]="['/objets', r[col.idKey!]]"><b>{{ r[col.key] || '(sans nom)' }}</b></a><app-mark [id]="r[col.idKey!]" /> }
                       @case ('nombre') { @if (outside(col.role)) { <span class="muted" title="hors de cette vue">—</span> } @else { <span [class.muted]="!r[col.key]">{{ r[col.key] ?? '–' }}</span> } }
-                      @case ('liste') { {{ r[col.key].join(', ') }} }
+                      @case ('liste') { {{ (r[col.key] ?? []).join(', ') }} }
+                      @case ('date') { @if (r[col.key]; as d) { {{ day(d) }} } @else { <span class="muted">–</span> } }
                       @case ('chip') { @if (r[col.key]) { <span class="chip">{{ r[col.key] }}</span> } }
                       @default { {{ r[col.key] }} }
                     }
@@ -77,15 +95,43 @@ import { firstTypeWith } from '../metamodel-types';
                 }
               </tr>
             } @empty {
-              <tr><td [attr.colspan]="c.columns.length + 1" class="muted">Rien ne correspond à cette question {{ session.where() }}.</td></tr>
+              <tr><td [attr.colspan]="columns().length + 1" class="muted">Rien ne correspond à cette question {{ session.where() }}.</td></tr>
             }
           </table>
         </div>
       }
     </div>
   `,
+  styles: [`
+    .partition { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+    .partition .unknown { color: var(--muted, #666); border-style: dashed; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+  `],
 })
 export class ListSpacePage {
+  private route = inject(ActivatedRoute);
+  /** Les filtres de l'adresse (U21) : ce que le clic d'une barre de tableau de bord a posé. */
+  private query = toSignal(this.route.queryParamMap);
+  params = computed<Record<string, string>>(() => {
+    const q = this.query();
+    const out: Record<string, string> = {};
+    for (const k of URL_FILTERS) { const v = q?.get(k); if (v !== null && v !== undefined) out[k] = v; }
+    return out;
+  });
+  labels = computed(() => filterLabels(this.params()));
+  /** La barre ne montre une question cachée que lorsqu'elle est posée. */
+  barQuestions = computed(() => this.scoped().questions.filter((q) => !q.hidden || q.key === this.selected()));
+  columns = computed(() => this.scoped().columns.filter((col) => !col.onlyFor || col.onlyFor.includes(this.selected())));
+  /** Les pastilles de la partition, comptées sur la question et les autres filtres, sans celui de la partition. */
+  partition = computed(() => {
+    const p = this.current()?.partition;
+    if (!p) return null;
+    const others = { ...this.params() };
+    delete others[p.param];
+    const base = this.rows().filter((r) => (!this.current()?.filter || this.current()!.filter!(r)) && matchesParams(others, r));
+    return p.values.map((value) => ({ value, count: base.filter((r) => r[p.field] === value).length, unknown: value === p.unknown, on: this.params()[p.param] === value }))
+      .filter((x) => x.count > 0 || x.unknown);
+  });
   private api = inject(Api);
   private router = inject(Router);
   session = inject(Session);
@@ -123,7 +169,8 @@ export class ListSpacePage {
     const q = this.current();
     const needle = this.filter().trim().toLowerCase();
     const keys = this.config().searchKeys;
-    let rows = this.rows().filter((r) => (!q?.filter || q.filter(r)) && (!needle || keys.some((k) => String(r[k] ?? '').toLowerCase().includes(needle))));
+    const params = this.params();
+    let rows = this.rows().filter((r) => (!q?.filter || q.filter(r)) && matchesParams(params, r) && (!needle || keys.some((k) => String(r[k] ?? '').toLowerCase().includes(needle))));
     const key = this.sortKey();
     if (key) {
       const sign = this.descending() ? -1 : 1;
@@ -143,6 +190,11 @@ export class ListSpacePage {
       if (role) this.api.get('/metamodel').then((m) => this.createType.set(firstTypeWith(m, role)));
     });
     effect(() => {
+      // Les anciennes adresses d'EV-22 (?question=hors-support…) ouvrent la question unique et sa pastille.
+      const alias = QUESTION_ALIASES[this.question() ?? ''];
+      if (alias) this.router.navigate([], { queryParams: alias, replaceUrl: true });
+    });
+    effect(() => {
       const c = this.scoped();
       const wanted = c.questions.find((q) => q.key === this.question()) ?? c.questions[0];
       this.selected.set(wanted.key);
@@ -159,6 +211,19 @@ export class ListSpacePage {
     }
     this.router.navigate([], { queryParams: { question: key }, replaceUrl: true }); // l'adresse porte la question : le lien se partage
   }
+
+  partitionPick(value: string): void {
+    const p = this.current()?.partition;
+    if (!p) return;
+    const same = this.params()[p.param] === value;
+    this.router.navigate([], { queryParams: { [p.param]: same ? null : value }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  drop(keys: string[]): void {
+    this.router.navigate([], { queryParams: Object.fromEntries(keys.map((k) => [k, null])), queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  day(iso: string): string { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
 
   sortBy(key: string): void {
     if (this.sortKey() === key) this.descending.update((d) => !d);

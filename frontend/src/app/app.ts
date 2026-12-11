@@ -56,7 +56,8 @@ import { ProjectionState } from './projection';
         @if (!session.business() || session.apercu()?.pointDeVue?.pages?.includes('infrastructure')) { @if (session.shows('infrastructure')) { <a routerLink="/infrastructure" routerLinkActive="on">Infrastructure</a> } }
         @if (session.shows('vues')) { <a routerLink="/vues" routerLinkActive="on">Vues</a> }
 
-        @if (session.shows('portefeuille') || session.shows('projets')) { <div class="group">Décider</div> }
+        @if (session.shows('portefeuille') || session.shows('projets') || showsDashboards()) { <div class="group">Décider</div> }
+        @if (showsDashboards()) { <a routerLink="/tableaux" routerLinkActive="on">Tableaux de bord</a> }
         @if (session.shows('portefeuille')) { <a routerLink="/portefeuille" routerLinkActive="on">Portefeuille</a> }
         @if (session.shows('projets')) { <a routerLink="/projets" routerLinkActive="on">Projets</a> }
 
@@ -147,6 +148,10 @@ export class App {
   private router = inject(Router);
   private api = inject(Api);
   session = inject(Session);
+  /** U21 : au « tout », les onglets de tous les points de vue ; dans une vue, si son point de vue a une page ; jamais au « métier » (012). */
+  showsDashboards(): boolean {
+    return this.session.apercu() ? this.session.shows('tableaux') : !this.session.business();
+  }
   projection = inject(ProjectionState);
   /** Étapes des scénarios visibles, proposées au sélecteur d'état ; null tant que le premier chargement n'a pas répondu. */
   states = signal<any[] | null>(null);

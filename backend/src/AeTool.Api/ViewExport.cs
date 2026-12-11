@@ -52,6 +52,8 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         var list = new List<(string, bool)> { ("/metamodel", true), ("/summary", true), ("/vue", true) };
         var pages = vp.Pages.ToHashSet();
         if (pages.Contains("chaines")) list.Add(("/chaines", true));
+        // U21 : la page des tableaux de bord est un instantané de plus ; sa phrase et ses libellés passent dans la fouille.
+        if (pages.Contains("tableaux")) list.Add(($"/tableaux/{vp.Key}", true));
         if (pages.Contains("capacites")) list.Add(("/spaces/capabilities", true));
         if (pages.Contains("applications")) list.Add(("/spaces/applications", true));
         if (pages.Contains("flux")) list.Add(("/spaces/flows", true));

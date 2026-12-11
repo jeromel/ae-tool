@@ -6,12 +6,14 @@ namespace AeTool.Core;
 public sealed record LinkedApplication(string Id, string Name, string Via);
 public sealed record CapabilityNode(string Id, string Name, List<CapabilityNode> Children, List<LinkedApplication> Applications);
 public sealed record ApplicationRow(string Id, string Name, string Source, int Relations, int Flows, int Technical, int Data,
-    int Capabilities, int Projects, int? Cm, string? Decision, bool ScopeTrimmed = false, string? Deadline = null, string? DeadlineDate = null);
+    int Capabilities, int Projects, int? Cm, string? Decision, bool ScopeTrimmed = false, string? Deadline = null, string? DeadlineDate = null,
+    string? Time = null, string? Exposure = null, List<string>? Directory = null, string? ReferentLeaving = null);
 public sealed record FlowRow(string Id, string? Name, string SourceId, string SourceName, string TargetId, string TargetName,
     string? Protocol, string? Encryption, List<string> Carried, bool ProtocolExpected);
 /// <remarks>ScopeTrimmed : au périmètre « métier », l'objet a perdu au moins une relation (décision 012) ; un zéro n'y prouve rien.</remarks>
 public sealed record DataRow(string Id, string Name, string TypeLabel, int Applications, int Artifacts, bool ScopeTrimmed = false);
-public sealed record InfrastructureRow(string Id, string Name, string TypeLabel, int Applications, int Relations);
+/// <remarks>EndOfSupport : la fin de support propre d'un serveur (nœud, équipement), null pour un autre objet (EV-22, I1).</remarks>
+public sealed record InfrastructureRow(string Id, string Name, string TypeLabel, int Applications, int Relations, string? EndOfSupport = null, string? EndDate = null);
 
 public sealed class SpaceReader
 {
@@ -101,6 +103,8 @@ public sealed class SpaceReader
         var capabilityCount = ApplicationsByCapability().SelectMany(kv => kv.Value).GroupBy(a => a.Id).ToDictionary(g => g.Key, g => g.Count());
         var projectCount = _an.Projects().SelectMany(p => _an.ImpactsOf(p.Id)).GroupBy(i => i.ObjectId).ToDictionary(g => g.Key, g => g.Count());
         // EV-22 : l'échéance réduite dans une vue sans l'infrastructure (décidé par la vue), sinon calculée sur ce que la lecture voit.
+        var exposure = Exposures();
+        var directory = DirectoryUses();
         var deadlines = new Lazy<Dictionary<string, Deadline>>(() => Obsolescence.Of(_repo, DateOnly.FromDateTime(DateTime.Today)));
         ReducedDeadline DeadlineOf(ArchObject o) => Obsolescence.ReducedOf(_repo, o)
             ?? Obsolescence.Reduce(deadlines.Value.TryGetValue(o.Id, out var d) ? d : new Deadline(Obsolescence.Unknown, null, new()));
@@ -111,12 +115,14 @@ public sealed class SpaceReader
             _repo.Assessments.TryGetValue(o.Id, out var a);
             var decision = a is null ? null : a.RetainedDecision ?? ScoringEngine.Evaluate(_repo.Metamodel.Scoring, a, _an.IsRetired(o)).ComputedDecision;
             var deadline = DeadlineOf(o);
+            var time = a is null ? null : ScoringEngine.Evaluate(_repo.Metamodel.Scoring, a, _an.IsRetired(o)).Quadrant;
             return new ApplicationRow(o.Id, o.Name, o.Source, relations.Count,
                 relations.Count(r => _flowTypes.Contains(r.TypeKey)),
                 neighbours.Count(n => _infrastructureTypes.Contains(TypeOf(n))),
                 neighbours.Count(n => _dataTypes.Contains(TypeOf(n)) || _carrierTypes.Contains(TypeOf(n))),
                 capabilityCount.GetValueOrDefault(o.Id), projectCount.GetValueOrDefault(o.Id), a?.Cm, decision, _repo.Scope?.Objects.Contains(o.Id) == true,
-                deadline.State, deadline.Date);
+                deadline.State, deadline.Date, time ?? Dashboards.NotRated, exposure.GetValueOrDefault(o.Id) ?? Dashboards.NotFilled,
+                directory.GetValueOrDefault(o.Id), o.Get(Worklist.ReferentLeaving));
         }).ToList();
     }
 
@@ -160,9 +166,63 @@ public sealed class SpaceReader
         }).ToList();
 
     /// <summary>Objets techniques, avec le nombre d'applications qu'ils portent en aval, jusqu'à trois relations de distance.</summary>
-    public List<InfrastructureRow> Infrastructure() =>
-        _repo.ActiveObjects.Where(o => _infrastructureTypes.Contains(o.TypeKey)).OrderBy(o => o.Name).Select(o =>
-            new InfrastructureRow(o.Id, o.Name, _repo.Metamodel.Type(o.TypeKey)?.Label ?? o.TypeKey,
+    public List<InfrastructureRow> Infrastructure()
+    {
+        var servers = Obsolescence.ServerTypes(_repo.Metamodel);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        return _repo.ActiveObjects.Where(o => _infrastructureTypes.Contains(o.TypeKey)).OrderBy(o => o.Name).Select(o =>
+        {
+            var end = Obsolescence.DateOf(o.Get(Obsolescence.EndOfSupport));
+            var isServer = servers.Contains(o.TypeKey);
+            return new InfrastructureRow(o.Id, o.Name, _repo.Metamodel.Type(o.TypeKey)?.Label ?? o.TypeKey,
                 _an.Impact(o.Id, 3, "aval").Count(r => _appTypes.Contains(r.TypeKey)),
-                _an.Outgoing(o.Id).Count() + _an.Incoming(o.Id).Count())).ToList();
+                _an.Outgoing(o.Id).Count() + _an.Incoming(o.Id).Count(),
+                isServer ? Obsolescence.StateOf(end, today) : null, isServer ? end?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null);
+        }).ToList();
+    }
+
+    /// <summary>
+    /// I3 (Colbert, 11/12) : l'état le plus exposé des points d'accès de chaque application. Au « tout » : internet, accès
+    /// privé publié, à publier, non concerné, non renseigné. Dans une vue sans l'infrastructure, l'accès privé n'est connu
+    /// que par la valeur réduite (025) : internet, accès privé publié, non accessible à distance.
+    /// </summary>
+    private Dictionary<string, string> Exposures()
+    {
+        string Of(AccessPoint p) =>
+            AccessPoints.Same(p.Exposure, AccessPoints.Internet) ? AccessPoints.Internet
+            : _repo.Reduced ? (p.Distance == AccessPoints.ByPrivateAccess ? "accès privé publié" : AccessPoints.NotRemote)
+            : AccessPoints.Same(p.PrivateAccess, AccessPoints.Published) ? "accès privé publié"
+            : AccessPoints.Same(p.PrivateAccess, AccessPoints.ToPublish) ? AccessPoints.ToPublish
+            : AccessPoints.Same(p.PrivateAccess, AccessPoints.NotConcerned) ? AccessPoints.NotConcerned
+            : Dashboards.NotFilled;
+        return AccessPoints.Of(_repo).GroupBy(p => p.ApplicationId)
+            .ToDictionary(g => g.Key, g => g.Select(Of).OrderBy(s => Array.IndexOf(Dashboards.ExposureOrder, s)).First());
+    }
+
+    /// <summary>
+    /// I4 (Colbert, 11/12) : un usage est une paire distincte (application, protocole) avec une application marquée
+    /// annuaire, dans un sens ou dans l'autre. Un protocole hors de la liste est « autre » ; un flux sans protocole, « non renseigné ».
+    /// </summary>
+    private Dictionary<string, List<string>> DirectoryUses()
+    {
+        var m = _repo.Metamodel;
+        var directories = _repo.ActiveObjects.Where(o => _appTypes.Contains(o.TypeKey)
+            && string.Equals(o.Get(ShippedProperties.Directory)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase)).Select(o => o.Id).ToHashSet();
+        var result = new Dictionary<string, List<string>>();
+        if (directories.Count == 0) return result;
+        var key = m.Settings.FlowProtocolKey;
+        var known = m.Property(key)?.AllowedValues ?? new List<string>();
+        foreach (var f in new DataFlowRule(_repo).DataFlows)
+        {
+            var other = directories.Contains(f.TargetId) ? f.SourceId : directories.Contains(f.SourceId) ? f.TargetId : null;
+            if (other is null || directories.Contains(other) || !_repo.Objects.TryGetValue(other, out var app) || app.Archived || !_appTypes.Contains(app.TypeKey)) continue;
+            var raw = f.Properties.FirstOrDefault(p => p.Key == key)?.Value?.Trim();
+            var protocol = string.IsNullOrEmpty(raw) ? Dashboards.NotFilled
+                : known.FirstOrDefault(k => string.Equals(k, raw, StringComparison.OrdinalIgnoreCase)) ?? (known.Count == 0 ? raw : Dashboards.Other);
+            var list = result.TryGetValue(other, out var l) ? l : result[other] = new();
+            if (!list.Contains(protocol)) list.Add(protocol);
+        }
+        foreach (var l in result.Values) l.Sort(StringComparer.Ordinal);
+        return result;
+    }
 }

@@ -90,6 +90,9 @@ const protectedRoutes: Routes = [
   { path: 'parcours/:id', loadComponent: () => import('./pages/lineage').then((m) => m.LineagePage) },
   // Décider.
   { path: 'portefeuille', component: PortfolioPage },
+  // U21 : tableaux de bord ; un onglet par point de vue au « tout », la page de son point de vue dans une vue.
+  { path: 'tableaux', loadComponent: () => import('./pages/dashboards').then((m) => m.DashboardsPage) },
+  { path: 'tableaux/:pdv', loadComponent: () => import('./pages/dashboards').then((m) => m.DashboardsPage) },
   { path: 'portefeuille/:id', loadComponent: () => import('./pages/assessment').then((m) => m.AssessmentPage) },
   { path: 'projets', component: ProjectsPage },
   { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage) },
