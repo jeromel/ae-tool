@@ -28,7 +28,7 @@ avant la 030. Le métamodèle reste configurable (029 §4).
   **retenu cible**. Une donnée saisie deux fois finirait par se contredire.
 - Le cas PRJ-ITSM, selon la règle du PO du 10/12 : **si un objet existe déjà, on le réutilise**, sans doublon.
   - **L'ITSM n'est pas une nouvelle application.** C'est « Centre de services IT », **modifiée** (`~`) à J1 :
-    `hebergement` passe d'interne à `SaaS`, avec un nouvel éditeur et un nouveau contrat.
+    nouvel éditeur et nouveau contrat ; elle est déjà en `SaaS` (voir Précisions, point 6).
   - **S1** est écarté, avec son motif. Son étape J1 porte la même modification, plus l'envoi vers le SMTPS mutualisé
     de l'éditeur.
   - **S2** est retenu. Son étape J1 porte :
@@ -66,7 +66,7 @@ avant la 030. Le métamodèle reste configurable (029 §4).
 | **VPN site à site** | Type `chemin` (Path d'ArchiMate), couche technique, envisagé dans S2 à J1 | C'est un chemin de communication entre deux sites, pas une application. Il est d'infrastructure, absent du « métier » |
 | **Le flux passe par le VPN** | **Association du flux vers le chemin** (une relation qui vise une relation, permise par ArchiMate et déjà lue par `ReadScope`), libellée « passe par » | C'est natif dans Archi, et un flux peut passer par plusieurs chemins |
 | **Relais de messagerie interne** | **Application** (« Relais de messagerie interne »), existante, à créer dans Hydréane s'il n'y est pas | L'envoi est un flux d'application à application, comme vers la Messagerie collaborative dans S3. Un nœud obligerait à faire passer un flux entre couches |
-| **ITSM en SaaS** | « Centre de services IT », existante, modifiée à J1 : `hebergement` = `SaaS` | C'est elle qui fait de ses flux avec l'interne des traversées de frontière |
+| **ITSM en SaaS** | « Centre de services IT », existante, déjà en `SaaS` (`asset.origin`), modifiée à J1 : éditeur et contrat | C'est elle qui fait de ses flux avec l'interne des traversées de frontière |
 
 **Manque sur `main`** : un changement « ajout de relation » ne peut viser qu'un objet. Il faut qu'il puisse viser une
 relation ajoutée **par le même scénario** (le flux d'envoi, puis son passage par le VPN). `PlannedRelation` reçoit donc
@@ -156,13 +156,31 @@ Ces précisions viennent de la relecture de l'estimation d'Emmett (`shared/notes
 
    Les points d'attention se calculent sur le SI **projeté puis filtré**, jamais filtré puis projeté (012 point 3).
 5. **Les zones réseau de P4 se déduisent**, sans créer d'objet.
-   - Elles se lisent sur l'hébergement : « notre SI », « hébergement de l'éditeur » (`SaaS`) et « en ligne »
-     (application externe).
-   - Une application dont l'hébergement est vide n'est rangée dans aucune zone. Elle n'est pas comptée « notre SI » :
-     ce serait affirmer ce qu'on ignore.
+   - Elles se lisent sur l'origine de l'application, `asset.origin`, la clé que lit déjà la règle d'hébergement
+     (`StepGrid`).
+     - « Hébergement de l'éditeur » pour `SaaS`.
+     - « Notre SI » pour un progiciel acheté, un développement interne, un développement métier ou un script.
+   - **Il n'y a pas de zone « en ligne »** tant qu'aucun marqueur d'application externe n'existe dans le métamodèle. On
+     ne code pas de branche pour une valeur que rien ne porte.
+   - Une application sans origine n'est rangée dans aucune zone. Elle n'est pas comptée « notre SI » : ce serait
+     affirmer ce qu'on ignore.
    - A2 et P4 appellent **la même fonction**. Une traversée d'internet et une frontière de zone ne peuvent donc pas se
      contredire.
-6. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
+   - **A2 ne se tait pas sur l'inconnu.** Un flux entre une application interne et une application sans origine donne
+     en P6 la ligne « traversée inconnue : origine non renseignée », avec le nom de l'application.
+   - `urba:Hébergement` (sur site, SaaS, cloud), venue du classeur d'urbanisation, n'est pas lue ici. On garde une
+     seule source pour la frontière.
+6. **Correction du cas PRJ-ITSM (relevé du 11/12).** Dans Hydréane, Centre de services IT est **déjà** en SaaS
+   (`asset.origin` = `SaaS`, preuves « Sans objet : saas »). La propriété `hebergement` citée aux §1 et §3 n'existe pas.
+   - Le projet est donc un **changement d'éditeur SaaS**. La modification `~` de J1 porte sur l'éditeur (`vendor.name`)
+     et le contrat. L'origine reste `SaaS`.
+   - Les flux de Centre de services IT avec l'interne traversaient déjà une frontière. Le VPN de S2 les y fait
+     passer.
+   - Pour que le flux avec Supervision informatique soit vu par A2 dès J1, comme le §4 l'attend, Supervision
+     informatique reçoit `asset.origin` = `PurchasedSoftware` dans le jeu.
+   - Le jeu Hydréane est modifié (origine de Supervision, relais, flux de référentiel, données personnelles), et la
+     note de livraison le dit.
+7. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
    la table ci-dessous ne comptait ni l'outillage, ni la recette, ni les reprises (recalage du 10/12, 032).
 
 ## Coût
