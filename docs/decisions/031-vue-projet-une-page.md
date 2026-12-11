@@ -120,6 +120,10 @@ périmètre du projet. Il n'y a pas de règle nouvelle à maintenir.
   - ensuite, à mesure que les jalons sont **livrés** (`Livrée`), les objets et relations qu'ils font entrer dans
     l'existant : modification de Centre de services IT (mêmes identifiants, Archi garde l'objet), VPN, flux nouveaux
     et associations « passe par ».
+
+    Cette seconde partie suppose le paquet **R**, « Reporter dans l'existant », qui fera entrer dans l'existant ce
+    qu'une étape `Livrée` décrit, en un geste qu'on peut défaire (roadmap du PO du 10/12, tranche 3). Avant R, le
+    statut `Livrée` se lit mais n'agit sur rien. 031b se fait sans R.
 - **Ce qui ne part pas** : les scénarios, leurs verdicts et motifs, les jalons et les objets envisagés non livrés. Ils
   vivent dans l'outil, comme toutes les trajectoires (on n'exporte ni Plateau ni Gap). Archi reçoit ce qui existe, pas
   ce qui est étudié.
