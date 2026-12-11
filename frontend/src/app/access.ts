@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Api } from './api';
+import { Session } from './session';
 import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale, remoteLine } from './access-model';
 
 /**
@@ -11,7 +12,8 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
 @Component({
   selector: 'app-access',
   template: `
-    @if (application()) {
+    <!-- Revue de Camille (EV-22, R1) : dans une vue, une section qui n'a rien à montrer est retirée. -->
+    @if (application() && (!inView() || visible().length)) {
       <section class="access" aria-labelledby="access-title">
         <h3 id="access-title">Accès</h3>
         @if (error()) {
@@ -25,11 +27,16 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
           </p>
         }
         <ul>
-          @for (p of points(); track p.id) {
+          @for (p of visible(); track p.id) {
             @if (editing() === p.id) { <li><ng-container *ngTemplateOutlet="form" /></li> }
             @else {
               <li>
-                @if (!p.address && p.distance) {
+                @if (!p.address && !p.distance) {
+                  <!-- Une interface sans adresse : elle se dit, et l'adresse se donne d'ici (Camille, EV-22 R1). -->
+                  <div class="muted small">Une interface sans adresse
+                    @if (canEdit()) { · <button type="button" class="link small" (click)="open(p)">Donner l'adresse</button> }
+                  </div>
+                } @else if (!p.address && p.distance) {
                   <!-- Décision 988234c, forme de Camille : dans un fichier exporté, l'adresse interne ne sort pas ; l'absence se dit. -->
                   @if (remote(p); as r) { <div class="small">{{ r.text }}</div> }
                   <div class="muted small">adresse interne, non reprise dans ce dossier</div>
@@ -131,6 +138,10 @@ export class Access {
 
   application = signal(false);
   points = signal<AccessPoint[]>([]);
+  private session = inject(Session);
+  /** Une vue (aperçu, lecteur métier, dossier exporté) : on n'y montre que ce qui dit quelque chose. */
+  inView = computed(() => this.session.business() || !!this.session.statique());
+  visible = computed(() => this.inView() ? this.points().filter((p) => !!p.address || !!p.distance) : this.points());
   solutions = signal<string[]>([]);
   editing = signal<string | null>(null);
   address = signal('');

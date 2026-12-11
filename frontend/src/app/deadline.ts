@@ -28,7 +28,7 @@ interface DeadlineView { application: boolean; state: string | null; date: strin
             @else {
               <ul class="small">
                 @for (l of v.path; track l.id) {
-                  <li><a [routerLink]="['/objets', l.id]">{{ l.name }}</a> <span class="muted">{{ l.type }} · {{ l.date ? day(l.date) : 'sans date' }} · {{ l.state }}</span></li>
+                  <li><a [routerLink]="['/objets', l.id]">{{ l.name }}</a><span class="muted"> · {{ l.type }} · {{ l.date ? day(l.date) : 'sans date' }} · {{ l.state }}</span></li>
                 }
               </ul>
             }

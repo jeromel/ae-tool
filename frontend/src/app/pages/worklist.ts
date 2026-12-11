@@ -60,7 +60,6 @@ interface WorklistData { at: string; total: number; groups: WorkGroup[] }
           @if (g.link && g.count > 0) { <p><a [routerLink]="g.link">{{ linkLabel(g.key) }}</a></p> }
         </section>
       }
-      <p class="muted small">Les fins de support viendront avec l'obsolescence des socles (EV-22).</p>
     }
   `,
   styles: [`
