@@ -85,7 +85,11 @@ démonstration demande.
    - Les cartes du directeur vont au point de vue **Portefeuille**.
    - **Architecture** est un onglet du PO dans l'application, sans export.
    - La liste des cinq points de vue de la 029 ne change pas.
-5. **Pas de tendance dans le temps** : il n'y a pas d'instantanés datés (backlog).
+5. **Correction du 11/12/2026** : I1 (fins de support) et le groupe « Fins de support » d'« À traiter » dépendent
+   d'**EV-22** (fins de support des socles, propagées aux applications ; 025). EV-22 n'est pas construit, et ne figurait pas
+   au plan du 10/12. Tant qu'il ne l'est pas, le groupe est absent, et I1 ne porte que le départ du référent. Sa place
+   dans le plan est soumise au PO.
+6. **Pas de tendance dans le temps** : il n'y a pas d'instantanés datés (backlog).
 
 ## Coût (recalé ×3 le 10/12, après le réel du 029 lot 3)
 
