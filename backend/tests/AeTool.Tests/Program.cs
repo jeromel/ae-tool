@@ -18,6 +18,7 @@ StableIdsTests.Run();
 InfrastructureMarkTests.Run();
 ViewsTests.Run();
 DocumentLinksTests.Run();
+AccessPointsTests.Run();
 SpacesTests.Run();
 DrawingTests.Run();
 ScoringTests.Run();

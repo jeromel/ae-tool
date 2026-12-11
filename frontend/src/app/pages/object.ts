@@ -5,6 +5,7 @@ import { Mark } from '../projection';
 import { Api, SOURCE_LABELS } from '../api';
 import { Session } from '../session';
 import { Documents } from '../documents';
+import { Access } from '../access';
 import { DOCUMENTS } from '../documents-model';
 import { ObjectForm } from './object-form';
 import { ObjectRelations } from './object-relations';
@@ -23,7 +24,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents],
+  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -100,6 +101,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
               </dd>
             }
           </dl>
+          <app-access [objectId]="d.brief.id" [canEdit]="canEdit()" />
           <app-documents [objectId]="d.brief.id" [value]="documents()" [canEdit]="canEdit()" (changed)="changed()" />
           <details>
             <summary>Autres propriétés ({{ props().rest.length + 1 + d.folders.length }})</summary>

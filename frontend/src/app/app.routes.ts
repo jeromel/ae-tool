@@ -75,6 +75,7 @@ const protectedRoutes: Routes = [
   { path: 'flux', component: ListSpacePage, data: { config: FLOWS } },
   { path: 'donnees', component: ListSpacePage, data: { config: DATA } },
   { path: 'infrastructure', component: ListSpacePage, data: { config: INFRASTRUCTURE } },
+  { path: 'infrastructure/acces-a-distance', loadComponent: () => import('./pages/remote-access').then((m) => m.RemoteAccessPage) },
   { path: 'donnees-personnelles', loadComponent: () => import('./pages/personal-data').then((m) => m.PersonalDataPage) },
   { path: 'parcours/:id', loadComponent: () => import('./pages/lineage').then((m) => m.LineagePage) },
   // Décider.

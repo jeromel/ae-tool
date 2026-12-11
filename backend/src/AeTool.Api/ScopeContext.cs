@@ -69,6 +69,8 @@ public static class ScopeContext
         if (Under("/api/scenarios") || Under("/api/trajectoires")) return true;
         // Plan de création (vue en couloirs) : il lit l'existant sans le filtre, et un lecteur ne modifie rien (SEC-01 point 9).
         if (Under("/api/plan")) return true;
+        // Liste de travail de l'accès à distance (023, points 4 et 11) : c'est l'assemblage qui fait la carte.
+        if (Under("/api/acces")) return true;
         // Comptes rendus d'import : servis tels quels, ils citent des objets (formes d'un dessin, profils de poste codés).
         if (Under("/api/import")) return true;
         if (p.StartsWith("/api/projects/", StringComparison.Ordinal) && p.EndsWith("/scenarios", StringComparison.Ordinal)) return true;

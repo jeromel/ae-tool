@@ -37,6 +37,11 @@ public static class ReadScope
                 || (filter.Types is { } types && !types.Contains(o.TypeKey))
                 || (filter.Perimeter is { } perimeter && !perimeter.Contains(o.Id)))
             .Select(o => o.Id).ToHashSet();
+        // Un point d'accès (une interface applicative qui porte une adresse) suit son application (023, point 4) : l'adresse se lit sur la fiche de toute application gardée,
+        // quels que soient les types ou le périmètre du point de vue.
+        foreach (var r in source.Relationships.Values.Where(r => r.TypeKey == "composition" && !removedObjects.Contains(r.SourceId)
+                     && source.Objects.TryGetValue(r.TargetId, out var t) && t.TypeKey == AccessPoints.TypeKey && t.Get(AccessPoints.Address) is not null))
+            removedObjects.Remove(r.TargetId);
         // Une relation peut viser une autre relation (ArchiMate le permet) : on retire jusqu'à ce que plus rien ne change.
         var removedRelations = new HashSet<string>();
         bool changed;
@@ -85,20 +90,29 @@ public static class ReadScope
         // 032 §1 point 4 : dans une vue, un lien ne reste que s'il est web et coché « visible dans les vues exportées » ;
         // un chemin local ou réseau ne sort jamais.
         var links = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.Link).Select(d => d.Key).ToHashSet();
+        // 025 point 2 bis : sans l'infrastructure, un point d'accès reçoit la valeur réduite « accès à distance » à la place
+        // de l'état brut et de la solution, calculée sur la source ; rien s'il est exposé sur internet.
+        var reduce = !filter.IncludeInfrastructure;
+        bool IsAccessPoint(object item) => reduce && item is ArchObject { TypeKey: AccessPoints.TypeKey } o && o.Properties.Any(p => p.Key == AccessPoints.Exposure);
         T Clean<T>(T item, List<PropertyValue> props) where T : class
         {
-            if (!props.Any(p => marked.Contains(p.Key) || links.Contains(p.Key))) return item;
+            var access = IsAccessPoint(item);
+            if (!access && !props.Any(p => marked.Contains(p.Key) || links.Contains(p.Key) || p.Key == AccessPoints.Distance)) return item;
             var copy = System.Text.Json.JsonSerializer.Deserialize<T>(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(item))!;
             var list = copy switch { ArchObject o => o.Properties, Relationship r => r.Properties, _ => new List<PropertyValue>() };
             list.RemoveAll(p => marked.Contains(p.Key));
             foreach (var p in list.Where(p => links.Contains(p.Key))) p.Value = DocumentLinks.ForView(p.Value);
             list.RemoveAll(p => links.Contains(p.Key) && p.Value is null);
+            // La valeur réduite n'est jamais lue dans la source : seule la projection la pose.
+            list.RemoveAll(p => p.Key == AccessPoints.Distance);
+            if (access && item is ArchObject src && AccessPoints.Reduced(src.Get(AccessPoints.Exposure), src.Get(AccessPoints.PrivateAccess)) is { } reduced)
+                list.Add(new PropertyValue { Key = AccessPoints.Distance, Value = reduced });
             return copy;
         }
         return new Repository
         {
             SchemaVersion = source.SchemaVersion, ModelId = source.ModelId, ModelName = source.ModelName, Language = source.Language,
-            SchemaLocation = source.SchemaLocation, Metamodel = source.Metamodel,
+            SchemaLocation = source.SchemaLocation, Metamodel = reduce ? WithoutSiteVocabulary(source.Metamodel) : source.Metamodel,
             Objects = source.Objects.Where(kv => !removedObjects.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => Clean(kv.Value, kv.Value.Properties)),
             Relationships = source.Relationships.Where(kv => !removedRelations.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => Clean(kv.Value, kv.Value.Properties)),
             Diagrams = diagrams,
@@ -113,6 +127,18 @@ public static class ReadScope
             Replacements = source.Replacements?.Where(kv => keep(kv.Key) && keep(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value),
             Scope = trim,
         };
+    }
+
+    /// <summary>
+    /// Les solutions d'accès privé sont propres au site et décrivent son périmètre de sécurité (023, point 11) : sans
+    /// l'infrastructure, le métamodèle est servi sans leur liste. Copie seulement s'il y a quelque chose à retirer.
+    /// </summary>
+    private static Metamodel WithoutSiteVocabulary(Metamodel m)
+    {
+        if (m.Property(AccessPoints.Solution) is not { AllowedValues.Count: > 0 }) return m;
+        var copy = System.Text.Json.JsonSerializer.Deserialize<Metamodel>(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(m))!;
+        copy.Property(AccessPoints.Solution)!.AllowedValues.Clear();
+        return copy;
     }
 
     /// <summary>Copie d'une vue sans les formes d'infrastructure ni les traits qui y aboutissent ; null si rien n'en reste.</summary>

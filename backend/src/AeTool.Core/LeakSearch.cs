@@ -53,13 +53,19 @@ public sealed class LeakTargets
             .Concat(PropertyDefinition.DefaultInfrastructure).ToHashSet();
         // Une valeur d'une liste du métamodèle (« LDAPS », liste du protocole) est un mot de l'outil, publié avec le métamodèle :
         // elle n'est pas cherchée, et le rapport le dit.
-        var vocabulary = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.List)
+        // Les solutions d'accès privé sont propres au site, retirées du métamodèle servi (023 point 11) : elles sont cherchées.
+        var vocabulary = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.List && d.Key != AccessPoints.Solution)
             .SelectMany(d => d.AllowedValues).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (viewpointOnly.Metamodel.Property(AccessPoints.Solution) is { AllowedValues.Count: 0 })
+            foreach (var solution in source.Metamodel.Property(AccessPoints.Solution)?.AllowedValues ?? [])
+                if (solution.Trim().Length >= MinLength) t.Names.TryAdd(solution.Trim(), "solution d'accès privé");
         void Values(IEnumerable<PropertyValue> before, IEnumerable<PropertyValue> after, string owner)
         {
             var kept = after.Select(p => (p.Key, p.Value)).ToHashSet();
             foreach (var p in before.Where(p => marked.Contains(p.Key) && !kept.Contains((p.Key, p.Value))))
                 if (p.Value?.Trim() is { } w && vocabulary.Contains(w)) t.Skipped.Add($"« {w} » ({p.Key} de {owner}) : valeur d'une liste du métamodèle");
+                // Une date de vérification seule ne désigne rien, et d'autres dates gardées peuvent l'égaler (025 point 2 bis).
+                else if (p.Key == AccessPoints.VerifiedOn) t.Skipped.Add($"« {p.Value} » ({p.Key} de {owner}) : une date seule");
                 else if (p.Value?.Trim() is { Length: >= MinLength } v && !keptNames.Contains(v)) t.Values.TryAdd(v, $"{p.Key} de {owner}");
                 else if (p.Value?.Trim() is { Length: > 0 } s) t.Skipped.Add($"« {s} » ({p.Key} de {owner}) : trop court ou homonyme");
         }

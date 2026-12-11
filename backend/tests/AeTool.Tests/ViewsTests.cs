@@ -103,8 +103,11 @@ public static class ViewsTests
             CreationPlan.AddAlias(repo.Objects["org-fa"], "DAF", repo.Metamodel);
             var scope = Responsibility.Of(repo, "org-fa")!;
             var view = ReadScope.Project(repo, Viewpoints.Find(Viewpoints.Business)!.Filter(scope.Ids));
-            Equal(scope.Ids.OrderBy(x => x).ToList().Count, view.Objects.Count, "objets");
-            True(view.Objects.Keys.All(scope.Ids.Contains), "rien hors du périmètre");
+            // Un point d'accès suit son application (023 point 4) : FINEO, dans le périmètre, garde le sien.
+            var points = view.Objects.Values.Where(o => o.TypeKey == AccessPoints.TypeKey && !scope.Ids.Contains(o.Id)).ToList();
+            True(points.Count == 1 && points[0].Name == "FINEO · administration", "point d'accès gardé avec son application");
+            Equal(scope.Ids.Count + points.Count, view.Objects.Count, "objets");
+            True(view.Objects.Keys.All(k => scope.Ids.Contains(k) || points.Any(p => p.Id == k)), "rien hors du périmètre");
             True(view.Relationships.Values.All(r => view.Objects.ContainsKey(r.SourceId) || view.Relationships.ContainsKey(r.SourceId)), "relations");
             Id(repo, "FINEO", out var fineo);
             True(!view.Objects[fineo].Properties.Any(p => p.Value == Witness), "propriété libre jamais classée : retirée (027 §1.4)");

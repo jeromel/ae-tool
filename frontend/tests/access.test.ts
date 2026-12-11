@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AccessPoint } from '../src/app/access-model.ts';
+import { accessLine, deducedProtocol, isStale, remoteLine } from '../src/app/access-model.ts';
+
+const base: AccessPoint = {
+  id: 'p', name: 'RH · agents', applicationId: 'rh', applicationName: 'RH', address: 'https://rh.intra.local', protocol: 'HTTPS',
+  exposure: 'réseau interne', for: 'agents', verifiedOn: '2026-11-12', privateAccess: null, solution: null, distance: null,
+};
+
+test('accès : protocole déduit du préfixe collé ; rien pour un nom nu', () => {
+  assert.equal(deducedProtocol(' HTTPS://dict.hydreane.com'), 'HTTPS');
+  assert.equal(deducedProtocol('http://a.fr'), 'HTTP');
+  assert.equal(deducedProtocol('dict.hydreane.com'), null);
+});
+
+test('accès : ligne grise en mots ; HTTP seul sur internet signalé (A5)', () => {
+  assert.deepEqual(accessLine(base), { text: 'HTTPS · réseau interne seulement · agents', warn: false });
+  const http = accessLine({ ...base, protocol: 'HTTP', exposure: 'internet', for: null });
+  assert.ok(http?.warn && http.text.endsWith('⚠ HTTP sans HTTPS'));
+});
+
+test('accès à distance : état de travail au « tout » ; valeur réduite seule dans une vue ; rien sur internet', () => {
+  assert.deepEqual(remoteLine({ ...base, privateAccess: 'à publier' }), { text: 'accès à distance : à publier', warn: true });
+  assert.equal(remoteLine({ ...base, privateAccess: 'publié', solution: 'Passerelle' })?.text, 'accès à distance : publiée dans Passerelle, le 12/11/2026');
+  assert.equal(remoteLine(base)?.text, 'accès à distance : non renseigné');
+  assert.equal(remoteLine({ ...base, distance: 'non accessible à distance' })?.text, 'Non accessible à distance');
+  assert.equal(remoteLine({ ...base, distance: "par l'accès privé" })?.text, "Depuis l'extérieur : par l'accès privé");
+  assert.equal(remoteLine({ ...base, exposure: 'internet', privateAccess: 'publié' }), null);
+});
+
+test('vérification de plus d\'un an signalée', () => {
+  assert.equal(isStale('2025-03-14', new Date('2026-12-11T12:00:00')), true);
+  assert.equal(isStale('2026-11-12', new Date('2026-12-11T12:00:00')), false);
+  assert.equal(isStale(null, new Date()), false);
+});

@@ -69,6 +69,7 @@ public static class AppHost
         MetamodelInsightEndpoints.Map(api);
         ObjectEndpoints.Map(api);
         DocumentEndpoints.Map(api);
+        AccessEndpoints.Map(api);
         EditingEndpoints.Map(api);
         ValidationEndpoints.Map(api);
         ChainEndpoints.Map(api);

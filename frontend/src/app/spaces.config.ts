@@ -32,6 +32,8 @@ export interface SpaceConfig {
   createRole?: string;
   /** Libellé du bouton de création (« Nouvelle application »). */
   createLabel?: string;
+  /** Pages voisines, sous le chapeau ; retirées pour un accès sans l'infrastructure. */
+  links?: { label: string; path: string }[];
   matrix?: { rows: string; cols: string; relation?: string; label: string };
 }
 
@@ -135,6 +137,7 @@ export const INFRASTRUCTURE: SpaceConfig = {
   actionsIdKey: 'id',
   createRole: 'infrastructure',
   createLabel: 'Nouvel élément technique',
+  links: [{ label: 'Accès à distance : la liste de travail de l\'accès privé', path: '/infrastructure/acces-a-distance' }],
   columns: [
     { key: 'name', label: 'Élément', kind: 'objet', idKey: 'id' },
     { key: 'typeLabel', label: 'Type' },

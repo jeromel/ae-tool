@@ -27,7 +27,7 @@ public static class RepositoryUpgrader
         // 6 -> 7 (EV-05 R3) : mémoire des dessins par page ; se fait sur le référentiel lu, les clés étant des chaînes.
         if (version < 7) DrawioMemory.MigrateToPageKeys(repo);
         // 7 -> 8 (032 §1) : type « lien », propriété « Documents », listes de l'origine et du protocole, données et souveraineté.
-        if (version < 8) ShippedProperties.Apply(repo.Metamodel);
+        if (version < 9) ShippedProperties.Apply(repo.Metamodel);
         repo.SchemaVersion = Repository.CurrentSchemaVersion;
         // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :
         // la valeur seule change, et un fichier ancien se relit de toute façon.

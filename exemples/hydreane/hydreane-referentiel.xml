@@ -5115,6 +5115,181 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         </property>
       </properties>
     </element>
+    <element identifier="id-92e67f00d1de20cfe3693e851d7a8453" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">DICT Express · usagers</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">https://dict.hydreane.fr</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">internet</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">usagers</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2026-12-02</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-5228afec2beb6b854a9e3e0409a51566" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">DICT Express · administration</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">https://dict-admin.intra.hydreane.local</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">réseau interne</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">administration</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2025-03-14</value>
+        </property>
+        <property propertyDefinitionRef="propid-43">
+          <value xml:lang="fr">non concerné</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-6c13140bd932949619a0837e57a6df5d" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">Messagerie collaborative · agents</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">https://messagerie.hydreane.fr</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">internet</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">agents</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2026-11-20</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-fd8d94e89909c57833101a48a7c3f3c7" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">Portail fournisseurs · partenaires</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">http://fournisseurs.hydreane.fr</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTP</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">internet</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">partenaires</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2026-10-05</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-23e699d2225fe8a131c5e30403e24bf2" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">MAINTEO · agents</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">https://gmao.intra.hydreane.local</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">réseau interne</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">agents</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2026-11-12</value>
+        </property>
+        <property propertyDefinitionRef="propid-43">
+          <value xml:lang="fr">publié</value>
+        </property>
+        <property propertyDefinitionRef="propid-44">
+          <value xml:lang="fr">Passerelle d'accès privé</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-338a59d65c833e1b7e66cb78f0cdfc1f" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">PAIE RH · agents</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">https://paie.intra.hydreane.local</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">réseau interne</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">agents</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2026-11-30</value>
+        </property>
+        <property propertyDefinitionRef="propid-43">
+          <value xml:lang="fr">à publier</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-06445a264c2a958ce3c44d913c349934" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">FINEO · administration</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">https://compta.intra.hydreane.local:8443</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTPS</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">réseau interne</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">administration</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2026-09-18</value>
+        </property>
+        <property propertyDefinitionRef="propid-43">
+          <value xml:lang="fr">non concerné</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-aa98a1f930c0dae8d7a1508c249f566d" xsi:type="ApplicationInterface">
+      <name xml:lang="fr">Intranet · agents</name>
+      <properties>
+        <property propertyDefinitionRef="propid-38">
+          <value xml:lang="fr">http://intranet.hydreane.local</value>
+        </property>
+        <property propertyDefinitionRef="propid-39">
+          <value xml:lang="fr">HTTP</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value xml:lang="fr">réseau interne</value>
+        </property>
+        <property propertyDefinitionRef="propid-41">
+          <value xml:lang="fr">agents</value>
+        </property>
+        <property propertyDefinitionRef="propid-42">
+          <value xml:lang="fr">2026-06-01</value>
+        </property>
+      </properties>
+    </element>
   </elements>
   <relationships>
     <relationship identifier="id-b74d501000425cf8bda97d30f3c59981" source="id-15cc4ada43ec5940a7eca80c975c5b24" target="id-a9541d2cadca58b1b36fd3596f18ac59" xsi:type="Composition" />
@@ -8649,6 +8824,14 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         </property>
       </properties>
     </relationship>
+    <relationship identifier="id-6ca0776e2af4b96222ccc9615b8d63fd" source="id-1d3bbe6f614153069e52b2337c2fa86a" target="id-92e67f00d1de20cfe3693e851d7a8453" xsi:type="Composition" />
+    <relationship identifier="id-bfead1c86c49a895dfc869d7aa880f01" source="id-1d3bbe6f614153069e52b2337c2fa86a" target="id-5228afec2beb6b854a9e3e0409a51566" xsi:type="Composition" />
+    <relationship identifier="id-d9ff58316bfaf545e3145300219d2abe" source="id-eb7e1f6acceb5852959076b1a5dab6f2" target="id-6c13140bd932949619a0837e57a6df5d" xsi:type="Composition" />
+    <relationship identifier="id-c543207ab0233d1760eead2b51d4c4bb" source="id-6e2e6a3afb2d59d985b0da9c01e6ef47" target="id-fd8d94e89909c57833101a48a7c3f3c7" xsi:type="Composition" />
+    <relationship identifier="id-8bca8ca9230c8b6b06bbeb29c799c4f3" source="id-b4d23d415c2f51dea9ba085361f2c2c7" target="id-23e699d2225fe8a131c5e30403e24bf2" xsi:type="Composition" />
+    <relationship identifier="id-c02b236575efad3d16943d4509c0e833" source="id-b1df74b6ef5e5b37bfe376834cf6d458" target="id-338a59d65c833e1b7e66cb78f0cdfc1f" xsi:type="Composition" />
+    <relationship identifier="id-cb0fa7887408fd4323019900276dc2cd" source="id-bb67328581d75a34b04840953308a3d1" target="id-06445a264c2a958ce3c44d913c349934" xsi:type="Composition" />
+    <relationship identifier="id-4a09c053e581cbe76cb11f1f90b60cf7" source="id-aa0a9de7378c535b90c6edab6cf5300d" target="id-aa98a1f930c0dae8d7a1508c249f566d" xsi:type="Composition" />
   </relationships>
   <organizations>
     <item>
@@ -10374,6 +10557,27 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     </propertyDefinition>
     <propertyDefinition identifier="propid-37" type="boolean">
       <name xml:lang="fr">app.annuaire</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-38" type="string">
+      <name xml:lang="fr">adresse</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-39" type="string">
+      <name xml:lang="fr">protocole</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-40" type="string">
+      <name xml:lang="fr">exposition</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-41" type="string">
+      <name xml:lang="fr">pour</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-42" type="date">
+      <name xml:lang="fr">verifie-le</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-43" type="string">
+      <name xml:lang="fr">acces-prive</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-44" type="string">
+      <name xml:lang="fr">acces-prive.solution</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

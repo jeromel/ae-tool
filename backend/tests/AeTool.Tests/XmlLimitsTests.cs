@@ -159,11 +159,11 @@ public static class XmlLimitsTests
             {
                 var doc = SafeXml.Load(s);
                 var depth = doc.Descendants().Max(d => d.Ancestors().Count() + 1);
-                Equal(11, depth, "profondeur"); Equal(16_596, doc.Descendants().Count(), "éléments");
+                Equal(11, depth, "profondeur"); Equal(16_732, doc.Descendants().Count(), "éléments");
             }
             var repo = new Repository();
             using (var s = File.OpenRead(path)) Equal(0, ArchimateExchange.Import(s, repo).Anomalies.Count(a => a.Code is "xml-invalide" or "fichier-trop-grand"), "aucun refus");
-            Equal(612, repo.ActiveObjects.Count(), "objets");
+            Equal(620, repo.ActiveObjects.Count(), "objets");
         });
 
         Test("jeu Hydréane : les quatre dessins draw.io et les deux classeurs se lisent sous les limites", () =>

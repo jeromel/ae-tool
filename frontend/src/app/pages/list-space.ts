@@ -19,6 +19,9 @@ import { firstTypeWith } from '../metamodel-types';
     @let c = scoped();
     <h1>{{ c.title }}</h1>
     <p class="lead">{{ c.lead }}</p>
+    @if (!session.business() && !session.statique() && c.links?.length) {
+      <p class="small">@for (l of c.links; track l.path) { <a [routerLink]="l.path">{{ l.label }}</a> }</p>
+    }
     <app-questions [questions]="c.questions" [selected]="selected()" (pick)="pick($event)" />
     @if (session.business() && c.endpoint !== '/spaces/data' && c.endpoint !== '/spaces/capabilities') { <app-scope-note /> }
 

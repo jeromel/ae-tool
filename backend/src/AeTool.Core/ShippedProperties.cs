@@ -55,8 +55,41 @@ public static class ShippedProperties
             });
             changed++;
         }
+        changed += AccessProperties(m);
         changed += Listed(m, Origin, Origins, null);
         changed += Listed(m, m.Settings.FlowProtocolKey, Protocols, true);
+        return changed;
+    }
+
+    /// <summary>
+    /// Propriétés d'un point d'accès (023, points 1, 7, 8, 9 ; 025 point 2 bis), sur le type « interface applicative ».
+    /// La date de vérification et l'accès privé sont de l'infrastructure ; la solution est une liste ouverte, vide par
+    /// défaut, tenue par l'administrateur (aucun produit dans le code). La valeur réduite n'est posée que par la projection.
+    /// </summary>
+    private static int AccessProperties(Metamodel m)
+    {
+        var types = m.Type(AccessPoints.TypeKey) is null ? new List<string>() : new List<string> { AccessPoints.TypeKey };
+        (string Key, string Label, string Type, string[] Values, bool Infra)[] defs =
+        {
+            (AccessPoints.Address, "Adresse", PropertyTypes.Text, [], false),
+            (AccessPoints.Protocol, "Protocole d'accès", PropertyTypes.List, AccessPoints.Protocols, false),
+            (AccessPoints.Exposure, "Exposition", PropertyTypes.List, AccessPoints.Exposures, false),
+            (AccessPoints.For, "Pour", PropertyTypes.List, AccessPoints.Uses, false),
+            (AccessPoints.VerifiedOn, "Vérifié le", PropertyTypes.Date, [], true),
+            (AccessPoints.PrivateAccess, "Accès privé", PropertyTypes.List, AccessPoints.PrivateStates, true),
+            (AccessPoints.Solution, "Solution d'accès privé", PropertyTypes.List, [], true),
+            (AccessPoints.Distance, "Accès à distance", PropertyTypes.Text, [], false),
+        };
+        var changed = 0;
+        foreach (var (key, label, type, values, infra) in defs)
+        {
+            if (m.Property(key) is not null) continue;
+            m.PropertyDefinitions.Add(new PropertyDefinition
+            {
+                Key = key, Label = label, DataType = type, AllowedValues = values.ToList(), AppliesTo = types.ToList(), Infrastructure = infra,
+            });
+            changed++;
+        }
         return changed;
     }
 
