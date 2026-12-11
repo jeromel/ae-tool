@@ -34,12 +34,14 @@ export function deducedProtocol(address: string): string | null {
   return a.startsWith('https://') ? 'HTTPS' : a.startsWith('http://') ? 'HTTP' : null;
 }
 
-/** Ligne grise d'une adresse : protocole, exposition, usage. Une adresse internet en HTTP seul est signalée (A5). */
-export function accessLine(p: AccessPoint): { text: string; warn: boolean } | null {
+/**
+ * Ligne grise d'une adresse : protocole, exposition, usage. Une adresse internet en HTTP seul porte une alerte (A5),
+ * dite à part : l'écran la précède d'un ⚠ en SVG (le glyphe manque dans la police, revue de Camille R2).
+ */
+export function accessLine(p: AccessPoint): { text: string; alert: string | null } | null {
   const parts = [p.protocol, exposureLabel(p.exposure), p.for].filter((x): x is string => !!x);
-  const warn = p.exposure === 'internet' && p.protocol === 'HTTP';
-  if (warn) return { text: [...parts, '⚠ HTTP sans HTTPS'].join(' · '), warn };
-  return parts.length ? { text: parts.join(' · '), warn: false } : null;
+  const alert = p.exposure === 'internet' && p.protocol === 'HTTP' ? 'HTTP sans HTTPS' : null;
+  return parts.length || alert ? { text: parts.join(' · '), alert } : null;
 }
 
 /**

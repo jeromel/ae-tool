@@ -146,7 +146,7 @@ public static class ExchangeEndpoints
 
         api.MapGet("/export/objects.csv", (Workspace ws) => ws.Read((repo, _) =>
         {
-            static string Csv(string? v) => "\"" + (v ?? "").Replace("\"", "\"\"") + "\"";
+            static string Csv(string? v) => CsvCell.Escape(v);
             var keys = repo.ActiveObjects.SelectMany(o => o.Properties.Select(p => p.Key)).Distinct().OrderBy(k => k).ToList();
             var sb = new StringBuilder();
             sb.AppendLine(string.Join(";", new[] { "id", "type", "couche", "nom", "source", "statut" }.Concat(keys).Select(Csv)));

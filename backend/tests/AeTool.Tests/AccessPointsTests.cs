@@ -27,6 +27,25 @@ public static class AccessPointsTests
             Equal("HTTP", AccessPoints.ProtocolOf(AccessPoints.Normalize("http://a.fr")), "protocole déduit");
         });
 
+        Test("CSV (028 §3) : une valeur qui commence par =, +, -, @, tabulation ou retour chariot sort préfixée d'une apostrophe", () =>
+        {
+            Equal("\"'=HYPERLINK(\"\"http://x\"\")\"", CsvCell.Escape("=HYPERLINK(\"http://x\")"), "formule neutralisée, guillemets doublés");
+            foreach (var v in new[] { "+1", "-2", "@SOMME(A1)", "\tx", "\rx" }) Equal("\"'" + v + "\"", CsvCell.Escape(v), "préfixée : " + v);
+            Equal("\"TRESO\"", CsvCell.Escape("TRESO"), "inchangée");
+            Equal("\"\"", CsvCell.Escape(null), "vide");
+        });
+
+        Test("import : le nom de l'application se rapproche à la casse et aux accents près (029 §6)", () =>
+        {
+            var repo = Seeded(out var app, out _);
+            repo.Objects["sec"] = new ArchObject { Id = "sec", Name = "Sécurité des accès", TypeKey = app.TypeKey };
+            var table = new SourceTable { Columns = { "URL", "Application" } };
+            table.Rows.Add(new() { ["URL"] = "https://securite.intra.local", ["Application"] = "SECURITE DES ACCES" });
+            var r = AccessImport.Run(table, repo, "test", new DateOnly(2026, 12, 11), false);
+            Equal(AccessImport.New, r.Lines[0].State, "rapprochée : " + r.Lines[0].Note);
+            Equal("sec", r.Lines[0].ApplicationId, "Sécurité des accès");
+        });
+
         Test("valeur réduite (025 point 2 bis) : rien sur internet ; « par l'accès privé » si publié ; sinon « non accessible à distance »", () =>
         {
             Equal(null, AccessPoints.Reduced(AccessPoints.Internet, AccessPoints.Published), "internet");
@@ -162,6 +181,9 @@ public static class AccessPointsTests
             var done = WorkflowApiTests.Client.Json(rig.Admin.Post("/api/import/acces", new { name = "inventaire.csv", content = Convert.ToBase64String(bytes) }));
             Equal(1, done.GetProperty("created").GetInt32(), "importée");
             Equal(1, WorkflowApiTests.Client.Json(rig.Admin.Get($"/api/objects/{Treso(rig)}/acces")).GetProperty("points").GetArrayLength(), "point créé");
+            var undecided = rig.Admin.Post("/api/import/acces/a-decider", new { name = "inventaire.csv", content = Convert.ToBase64String(Encoding.UTF8.GetBytes(csv + "https://y.fr;=Inconnue();internet;\n")) });
+            var text = undecided.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            True(text.Contains("\"Inconnue\"") && text.Contains("\"'=Inconnue()\"") && !text.Contains("TRESO"), "lignes à décider, formule neutralisée : " + text);
         });
     }
 

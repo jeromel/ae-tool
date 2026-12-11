@@ -15,9 +15,8 @@ test('accès : protocole déduit du préfixe collé ; rien pour un nom nu', () =
 });
 
 test('accès : ligne grise en mots ; HTTP seul sur internet signalé (A5)', () => {
-  assert.deepEqual(accessLine(base), { text: 'HTTPS · réseau interne seulement · agents', warn: false });
-  const http = accessLine({ ...base, protocol: 'HTTP', exposure: 'internet', for: null });
-  assert.ok(http?.warn && http.text.endsWith('⚠ HTTP sans HTTPS'));
+  assert.deepEqual(accessLine(base), { text: 'HTTPS · réseau interne seulement · agents', alert: null });
+  assert.deepEqual(accessLine({ ...base, protocol: 'HTTP', exposure: 'internet', for: null }), { text: 'HTTP · internet', alert: 'HTTP sans HTTPS' });
 });
 
 test('accès à distance : état de travail au « tout » ; valeur réduite seule dans une vue ; rien sur internet', () => {

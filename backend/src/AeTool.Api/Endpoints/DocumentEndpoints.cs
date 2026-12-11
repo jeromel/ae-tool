@@ -17,8 +17,10 @@ public static class DocumentEndpoints
         api.MapPost("/objects/{id}/documents", (Workspace ws, string id, DocumentInput input, HttpRequest req) =>
         {
             var address = (input.Address ?? "").Trim();
-            var label = (input.Label ?? "").Trim().Replace("|", "/");
+            var label = (input.Label ?? "").Trim();
             if (address.Length == 0) return Results.BadRequest(new { error = "L'adresse est obligatoire." });
+            // « | » sépare le libellé, l'adresse et la case dans la valeur : il décalerait les parties à la relecture.
+            if (address.Contains('|') || label.Contains('|')) return Results.BadRequest(new { error = "Le caractère « | » n'est pas accepté dans l'adresse ni dans le libellé." });
             if (DocumentLinks.Problem(address) is { } problem) return Results.BadRequest(new { error = problem[..1].ToUpper() + problem[1..] });
             if (label.Length == 0) return Results.BadRequest(new { error = "Le libellé est obligatoire." });
             return Change(ws, id, req, "Document ajouté", $"« {label} »", links =>

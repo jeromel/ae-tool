@@ -102,6 +102,8 @@ public static class DocumentLinksTests
             using var rig = Rig();
             var id = Treso(rig);
             Equal(HttpStatusCode.BadRequest, rig.Admin.Post($"/api/objects/{id}/documents", new { address = "javascript:alert(1)", label = "Piège", exported = true }).StatusCode, "javascript: refusé");
+            Equal(HttpStatusCode.BadRequest, rig.Admin.Post($"/api/objects/{id}/documents", new { address = "https://a.fr/x", label = "Avant | après", exported = false }).StatusCode, "« | » refusé dans le libellé");
+            Equal(HttpStatusCode.BadRequest, rig.Admin.Post($"/api/objects/{id}/documents", new { address = "https://a.fr/x|y", label = "X", exported = false }).StatusCode, "« | » refusé dans l'adresse");
             var added = rig.Admin.Post($"/api/objects/{id}/documents", new { address = @"C:\Docs\note.docx", label = "Note", exported = true });
             Equal(HttpStatusCode.OK, added.StatusCode, "chemin accepté");
             Equal("Document ajouté.", WorkflowApiTests.Client.Json(added).GetProperty("message").GetString(), "réponse JSON, lue par l'interface");

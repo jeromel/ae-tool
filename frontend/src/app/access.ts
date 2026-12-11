@@ -31,15 +31,24 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
               <li>
                 <div class="line">
                   @if (web(p)) { <a [href]="p.address" target="_blank" rel="noopener noreferrer">{{ p.address }}</a> } @else { <span>{{ p.address }}</span> }
-                  @if (line(p); as l) { <span [class]="l.warn ? 'warn small' : 'muted small'">{{ l.text }}</span> }
+                  @if (line(p); as l) {
+                    <span class="muted small">{{ l.text }}</span>
+                    @if (l.alert) { <span class="warn small"><svg class="warn-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> {{ l.alert }}</span> }
+                  }
                   @if (canEdit()) {
-                    <button type="button" class="link small" (click)="open(p)">Modifier</button>
-                    <button type="button" class="link small" (click)="remove(p)" [disabled]="busy()">Retirer</button>
+                    @if (removing() === p.id) {
+                      <span class="small" role="group" aria-label="Confirmer le retrait">Retirer cette adresse ?
+                        <button type="button" class="ghost small" (click)="remove(p)" [disabled]="busy()">Retirer</button>
+                        <button type="button" class="link small" (click)="removing.set(null)">Annuler</button></span>
+                    } @else {
+                      <button type="button" class="link small" (click)="open(p)">Modifier</button>
+                      <button type="button" class="link small" (click)="removing.set(p.id)">Retirer</button>
+                    }
                   }
                 </div>
                 @if (remote(p); as r) { <div [class]="r.warn ? 'warn small sub' : 'muted small sub'">{{ r.text }}</div> }
                 @if (p.verifiedOn) {
-                  <div class="muted small sub">vérifié le {{ day(p.verifiedOn) }}@if (stale(p)) { · <span class="warn">⚠ plus d'un an</span> }</div>
+                  <div class="muted small sub">vérifié le {{ day(p.verifiedOn) }}@if (stale(p)) { · <span class="warn"><svg class="warn-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> plus d'un an</span> }</div>
                 }
               </li>
             }
@@ -58,7 +67,7 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
           @for (v of protocols; track v) { <label><input type="radio" name="acc-proto" [checked]="protocol() === v" (change)="protocol.set(v)" /> {{ v }}</label> }
         </fieldset>
         <fieldset><legend>Exposition</legend>
-          @for (v of exposures; track v.key) { <label><input type="radio" name="acc-expo" [checked]="exposure() === v.key" (change)="exposure.set(v.key)" /> {{ v.label }}</label> }
+          @for (v of exposures; track v.key) { <label><input type="radio" name="acc-expo" [checked]="exposure() === v.key" (change)="exposure.set(v.key); error.set('')" /> {{ v.label }}</label> }
         </fieldset>
         <label for="acc-for">Pour <span class="muted small">facultatif</span></label>
         <select id="acc-for" [value]="use()" (change)="use.set($any($event.target).value)">
@@ -95,6 +104,7 @@ import { type AccessPoint, EXPOSURES, USES, accessLine, deducedProtocol, isStale
     .access .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
     .access .sub { margin-left: 16px; }
     .access .warn { color: #b45309; }
+    .access .warn-icon { vertical-align: -2px; }
     .access button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
     .access .add { display: grid; gap: 6px; max-width: 620px; margin-top: 8px; }
     .access fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 14px; }
@@ -127,6 +137,7 @@ export class Access {
   busy = signal(false);
   error = signal('');
   confirm = signal(false);
+  removing = signal<string | null>(null);
 
   constructor() {
     effect(() => { this.load(this.objectId()); });
@@ -181,6 +192,7 @@ export class Access {
   }
 
   remove(p: AccessPoint): Promise<void> {
+    this.removing.set(null);
     return this.run(() => this.api.post(`/objects/${this.objectId()}/acces/retrait`, { pointId: p.id }));
   }
 

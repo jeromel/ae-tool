@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 
 namespace AeTool.Core;
 
@@ -34,11 +32,8 @@ public static class AccessImport
         ("acces-prive", new[] { "acces prive", "statut d'acces prive", "statut acces prive", "acces a distance", "publication", "statut" }),
     };
 
-    private static string Plain(string s)
-    {
-        var d = s.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        return new string(d.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).Replace('’', '\'');
-    }
+    /// <summary>Minuscules et sans accents (Text.Plain : le mode de globalisation invariant ne décompose pas).</summary>
+    private static string Plain(string s) => Text.Plain(s).Trim().Replace('’', '\'');
 
     /// <summary>Colonne du fichier pour chaque champ : un nom exact d'abord, puis un nom qui le contient.</summary>
     public static Dictionary<string, string> Columns(IReadOnlyList<string> columns)
@@ -63,9 +58,10 @@ public static class AccessImport
 
         var appTypes = repo.Metamodel.TypeKeysWith(Roles.Application);
         var apps = repo.ActiveObjects.Where(o => appTypes.Contains(o.TypeKey)).ToList();
-        var byName = new Dictionary<string, List<ArchObject>>(StringComparer.OrdinalIgnoreCase);
+        // À la casse et aux accents près (029 §6) : « Securite » rejoint « Sécurité ».
+        var byName = new Dictionary<string, List<ArchObject>>();
         foreach (var a in apps)
-            foreach (var n in new[] { a.Name }.Concat(CreationPlan.Aliases(a)).Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var n in new[] { a.Name }.Concat(CreationPlan.Aliases(a)).Select(Plain).Where(n => n.Length > 0).Distinct())
                 (byName.TryGetValue(n, out var l) ? l : byName[n] = new()).Add(a);
 
         var lines = new List<AccessImportLine>();
@@ -84,7 +80,7 @@ public static class AccessImport
             var normal = AccessPoints.Normalize(raw);
             AccessImportLine Line(string state, string? appId, string? note) => new(row, normal ?? raw, name, appId, exposure, priv, state, note);
             if (normal is null) { lines.Add(Line(Rejected, null, raw is null ? "adresse vide" : "ce n'est ni une URL http ou https, ni un nom d'hôte")); continue; }
-            if (name is null || !byName.TryGetValue(name, out var matches)) { lines.Add(Line(Undecided, null, name is null ? "application vide" : "application inconnue")); continue; }
+            if (name is null || !byName.TryGetValue(Plain(name), out var matches)) { lines.Add(Line(Undecided, null, name is null ? "application vide" : "application inconnue")); continue; }
             if (matches.Count > 1) { lines.Add(Line(Undecided, null, "nom porté par " + string.Join(" et ", matches.Select(m => m.Name)))); continue; }
             var app = matches[0];
             if (!seen.Add((app.Id, normal))) { lines.Add(Line(Rejected, app.Id, "en double dans le fichier")); continue; }

@@ -13,6 +13,9 @@ interface ImportReport {
   columns: Record<string, string>; ignored: string[]; lines: ImportLine[]; created: number; verified: number; toDecide: number; applied: boolean;
 }
 
+/** Libellés des champs reconnus dans un inventaire (la clé brute ne s'affiche pas). */
+const FIELDS: Record<string, string> = { adresse: 'adresse', application: 'application', exposition: 'exposition', 'acces-prive': 'accès privé' };
+
 const GROUPS = [
   { key: 'a-publier', label: 'À publier' },
   { key: 'non-renseigne', label: 'Non renseigné' },
@@ -49,7 +52,7 @@ const GROUPS = [
             @for (r of shown(); track r.pointId) {
               <tr>
                 <td><a [routerLink]="['/objets', r.applicationId]">{{ r.application }}</a></td>
-                <td>{{ r.address }}</td><td>{{ r.protocol }}</td><td>{{ r.port }}</td><td>{{ r.for }}</td>
+                <td>{{ r.address }}</td><td>{{ r.protocol }}</td><td>{{ r.port }}</td><td>{{ r.for || '—' }}</td>
                 <td [class.warn]="r.group === 'a-publier'">{{ r.state }}@if (r.solution && r.group === 'publies') { · {{ r.solution }} }</td>
                 <td>{{ r.verifiedOn ? day(r.verifiedOn) : '' }}</td>
                 @if (canEdit()) { <td>@if (r.group === 'a-publier') { <button type="button" class="ghost small" [disabled]="busy()" (click)="publish(r)">Marquer publiée</button> }</td> }
@@ -79,7 +82,8 @@ const GROUPS = [
           <ul class="small">
             @for (l of problems(r); track l.row) { <li>ligne {{ l.row }} · {{ l.address }} · {{ l.application }} : {{ l.state }}@if (l.note) { ({{ l.note }}) }</li> }
           </ul>
-          <p class="muted small">Une ligne « à décider » se règle dans le fichier, ou en donnant à l'application un autre nom sur sa fiche.</p>
+          <p class="muted small">Une ligne « à décider » se règle dans le fichier, ou en donnant à l'application un autre nom sur sa fiche.
+            <button type="button" class="ghost small" (click)="exportUndecided()">Exporter les lignes à décider</button></p>
         }
         @if (!r.applied && r.created + r.verified > 0) { <button type="button" [disabled]="busy()" (click)="apply()">Importer</button> }
       }
@@ -110,7 +114,7 @@ export class RemoteAccessPage {
 
   count(key: string): number { return this.rows().filter((r) => r.group === key).length; }
   day(iso: string): string { return frDay(iso); }
-  columns(r: ImportReport): string { return Object.entries(r.columns).map(([k, v]) => `${k} (« ${v} »)`).join(', '); }
+  columns(r: ImportReport): string { return Object.entries(r.columns).map(([k, v]) => `${FIELDS[k] ?? k} (« ${v} »)`).join(', '); }
   problems(r: ImportReport): ImportLine[] { return r.lines.filter((l) => l.state === 'à décider' || l.state === 'refusée'); }
 
   async load(): Promise<void> {
@@ -129,6 +133,19 @@ export class RemoteAccessPage {
   async exportCsv(): Promise<void> {
     try {
       const file = await this.api.file(`/acces/distance.csv?groupe=${encodeURIComponent(this.group())}`);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (e) { this.error.set((e as Error).message); }
+  }
+
+  /** Les lignes à décider et refusées, pour corriger le classeur et le réimporter (l'import est idempotent). */
+  async exportUndecided(): Promise<void> {
+    if (!this.file) return;
+    try {
+      const file = await this.api.postForFile('/import/acces/a-decider', { name: this.file.name, content: await toBase64(this.file) });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(file);
       link.download = file.name;

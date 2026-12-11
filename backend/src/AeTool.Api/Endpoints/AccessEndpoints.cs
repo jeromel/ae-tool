@@ -83,15 +83,29 @@ public static class AccessEndpoints
         api.MapGet("/acces/distance.csv", (Workspace ws, string? groupe) => ws.Read((repo, _) =>
         {
             var rows = Remote(repo).Where(r => groupe is null || r.Group == groupe).ToList();
-            static string Csv(string? v) => "\"" + (v ?? "").Replace("\"", "\"\"") + "\"";
-            var sb = new StringBuilder();
             // Dans l'ordre où l'on configure une application dans un accès privé : hôte, protocole, port, puis application.
-            sb.AppendLine(string.Join(";", new[] { "hôte", "protocole", "port", "application", "adresse", "pour", "état", "solution", "vérifié le" }.Select(Csv)));
-            foreach (var r in rows)
-                sb.AppendLine(string.Join(";", new[] { r.Host, r.Protocol, r.Port, r.Application, r.Address, r.For, r.State, r.Solution, r.VerifiedOn }.Select(Csv)));
-            var name = $"acces-a-distance-{groupe ?? "tout"}-{DateTime.Today:yyyy-MM-dd}.csv";
-            return Results.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", name);
+            var lines = new List<IEnumerable<string?>> { new[] { "hôte", "protocole", "port", "application", "adresse", "pour", "état", "solution", "vérifié le" } };
+            lines.AddRange(rows.Select(r => new[] { r.Host, r.Protocol, r.Port, r.Application, r.Address, r.For, r.State, r.Solution, r.VerifiedOn }));
+            return Results.File(CsvCell.File(lines), "text/csv", $"acces-a-distance-{groupe ?? "tout"}-{DateTime.Today:yyyy-MM-dd}.csv");
         }));
+
+        // Lignes « à décider » d'un inventaire (contrôle de Colbert, point 2) : le PO corrige son classeur et le réimporte ;
+        // l'import est idempotent. Le classeur n'est pas gardé : il est renvoyé, comme pour l'import.
+        api.MapPost("/import/acces/a-decider", (Workspace ws, HttpRequest req, AccessImportInput input) =>
+        {
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(input.Content ?? ""); }
+            catch (FormatException) { return Bad("Contenu du fichier illisible."); }
+            try
+            {
+                var report = ws.Read((repo, _) => AccessImport.Run(TabularReader.Read(new MemoryStream(bytes), input.Name), repo, User(req), DateOnly.FromDateTime(DateTime.Today), false));
+                var lines = new List<IEnumerable<string?>> { new[] { "ligne", "adresse", "application", "exposition", "accès privé", "état", "raison" } };
+                lines.AddRange(report.Lines.Where(l => l.State is AccessImport.Undecided or AccessImport.Rejected)
+                    .Select(l => new[] { l.Row.ToString(), l.Address, l.Application, l.Exposure, l.PrivateAccess, l.State, l.Note }));
+                return Results.File(CsvCell.File(lines), "text/csv", "inventaire-a-decider.csv");
+            }
+            catch (InvalidDataException e) { return Bad(e.Message); }
+        });
 
         api.MapPost("/import/acces/analyse", async (Workspace ws, HttpRequest req, string? name) =>
         {
