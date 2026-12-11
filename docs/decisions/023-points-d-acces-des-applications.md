@@ -51,6 +51,10 @@ transverse est fermée dans toute vue qui exclut l'infrastructure. Chiffrage : `
    - **Les vues transverses sont fermées au périmètre « métier »** (403 au serveur, comme le journal) : la liste des
      adresses (A2), la liste des IP (A3), les signaux (A5), la recherche à partir d'une adresse (A4) et leur export.
      L'assemblage fait la carte, pas une adresse isolée.
+   - **Précision du 11/12/2026, export d'une vue (029, sortie B)** : un dossier zippé réunit toutes les fiches de la
+     vue, c'est-à-dire l'assemblage. Sans l'infrastructure, une adresse exposée sur internet sort donc dans l'export,
+     mais une adresse interne n'en sort pas, et la fouille la cherche. Elle reste lisible dans l'application et dans
+     l'aperçu. Réalisation au lot A. L'autre option, marquer l'export « diffusion restreinte », est soumise au PO.
 5. **Pas de vérification par le réseau.** L'outil n'appelle ni le DNS ni les adresses pour savoir si elles répondent :
    ce serait un appel sortant (souveraineté, 019), et sonder ses propres IP publiques depuis un poste peut déclencher la
    détection d'intrusion. La fraîcheur vient de l'import (export DNS, pare-feu, CMDB) et de `verifie-le`. Une adresse

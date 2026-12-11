@@ -8,7 +8,7 @@ Chaque mesure citée renvoie au code qui la porte et, quand il existe, au test q
 
 | Bien | Pourquoi il compte |
 |---|---|
-| Le référentiel | c'est la cartographie du SI, informatique et industriel : applications, flux, protocoles, serveurs, réseaux, zones. Entre de mauvaises mains, c'est un plan d'attaque. **Classé en diffusion restreinte** (PO, 02/12/2026). Avec EV-20 (décision 023), il porte aussi la carte d'exposition : adresses publiques, IP, protocole. Les sauvegardes, les exports complets et le dossier de données de l'exécutable portable (décision 022) ont le même classement. |
+| Le référentiel | c'est la cartographie du SI, informatique et industriel : applications, flux, protocoles, serveurs, réseaux, zones. Entre de mauvaises mains, c'est un plan d'attaque. **Classé en diffusion restreinte** (PO, 02/12/2026). Avec EV-20 (décision 023), il porte aussi la carte d'exposition : adresses publiques, IP, protocole. Les sauvegardes, les exports complets et le dossier de données de l'exécutable portable (décision 022) ont le même classement. L'export zippé d'une vue sans infrastructure ne contient pas les adresses internes, que la fouille cherche (023, précision du 11/12/2026). |
 | Les comptes | un compte administrateur donne tout le référentiel et le droit de le modifier |
 | Les secrets des sources externes | le compte de lecture de la CMDB |
 | Le journal | il fonde la confiance dans le référentiel : qui a changé quoi |
