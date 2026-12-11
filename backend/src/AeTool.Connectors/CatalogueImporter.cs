@@ -246,22 +246,33 @@ public static class CatalogueImporter
             if (existing!.FirstOrDefault(r => string.Equals(Prop(r, CatalogueModel.Code), item.Code, StringComparison.OrdinalIgnoreCase)) is { } same) Take(item, same, "même code catalogue");
         foreach (var (item, existing) in pending.Where(p => p.Existing is not null && p.Item.TargetId is null))
             if (existing!.FirstOrDefault(r => !taken.Contains(r.Id) && Prop(r, CatalogueModel.Code) is null && Text.Key(r.Name) == Text.Key(item.Label)) is { } named) Take(item, named, "même nom");
-        // Plusieurs flux du catalogue pour une seule relation existante : elle va au nom le plus proche, les autres seront créés.
+        // Plusieurs flux du catalogue pour une relation existante sans code : elle va au nom le plus proche, sur l'ensemble des
+        // paires (relation, flux) entre ces deux applications, les plus proches d'abord ; l'ordre des lignes n'y fait rien.
+        // À égalité de proximité, ni l'un ni l'autre ne la prend : elle reste candidate, donc « à décider » (Colbert, 11/12).
         foreach (var group in pending.Where(p => p.Existing is not null && p.Item.TargetId is null).GroupBy(p => p.Item.Detail))
         {
-            var items = group.ToList();
+            var items = group.Select(p => p.Item).ToList();
             if (items.Count < 2) continue;
-            foreach (var r in items[0].Existing!.Where(r => Prop(r, CatalogueModel.Code) is null && !taken.Contains(r.Id)))
+            var relations = group.First().Existing!.Where(r => Prop(r, CatalogueModel.Code) is null && !taken.Contains(r.Id)).ToList();
+            var pairs = (from r in relations from i in items select (r, i, score: Similarity(i.Label, r.Name ?? ""))).ToList();
+            var contested = new HashSet<string>();
+            foreach (var (r, i, score) in pairs.OrderByDescending(x => x.score).ThenBy(x => x.r.Id, StringComparer.Ordinal).ThenBy(x => x.i.Code, StringComparer.OrdinalIgnoreCase))
             {
-                var best = items.Where(p => p.Item.TargetId is null).OrderByDescending(p => Similarity(p.Item.Label, r.Name ?? "")).FirstOrDefault();
-                if (best.Item is not null) Take(best.Item, r, "nom le plus proche parmi les flux du catalogue entre ces deux applications");
+                if (i.TargetId is not null || taken.Contains(r.Id) || contested.Contains(r.Id) || contested.Contains("flux:" + i.Code)) continue;
+                var tiedItem = pairs.Any(x => x.r.Id == r.Id && x.i != i && x.i.TargetId is null && x.score == score);
+                var tiedRelation = pairs.Any(x => x.i == i && x.r.Id != r.Id && !taken.Contains(x.r.Id) && x.score == score);
+                if (tiedItem) { contested.Add(r.Id); continue; }
+                if (tiedRelation) { contested.Add("flux:" + i.Code); continue; }
+                Take(i, r, "nom le plus proche parmi les flux du catalogue entre ces deux applications");
             }
         }
         foreach (var (item, existing) in pending)
         {
             if (existing is null) { item.Reason = "une des deux applications sera créée : le flux aussi"; continue; }
             var free = existing.Where(r => Prop(r, CatalogueModel.Code) is null && !taken.Contains(r.Id)).ToList();
-            item.Candidates = existing.Where(r => Prop(r, CatalogueModel.Code) is null || r.Id == item.TargetId)
+            // Une relation prise par un autre flux du catalogue dans cette même analyse n'est plus candidate : sinon le premier
+            // import tient ce flux pour douteux, et le second, où la relation porte déjà l'autre code, le crée.
+            item.Candidates = existing.Where(r => (Prop(r, CatalogueModel.Code) is null && !taken.Contains(r.Id)) || r.Id == item.TargetId)
                 .Select(r => new CatalogueCandidate(r.Id, r.Name ?? item.Detail ?? "", null)).ToList();
             if (item.TargetId is not null) continue;
             var siblings = pending.Count(p => p.Existing is not null && p.Item.TargetId is null && p.Item.Detail == item.Detail);

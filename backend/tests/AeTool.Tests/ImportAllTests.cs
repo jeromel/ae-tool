@@ -38,6 +38,12 @@ public static class ImportAllTests
 
     private static int Objects(ApiTests.Server server) => server.GetJson("/api/export/json").GetProperty("Objects").EnumerateObject().Count();
 
+    private static string Diff(string a, string b)
+    {
+        var x = a.Split('\n').ToHashSet(); var y = b.Split('\n').ToHashSet();
+        return $"en moins {string.Join(" ; ", x.Except(y).Take(4))} · en plus {string.Join(" ; ", y.Except(x).Take(4))}";
+    }
+
     /// <summary>Un dossier temporaire hors du dossier de données du banc.</summary>
     private static string Outside()
     {
@@ -93,6 +99,49 @@ public static class ImportAllTests
             // Le dernier compte rendu se relit, et chaque import reste aussi dans la liste ordinaire des imports.
             Equal(4, server.GetJson("/api/import/tout").GetProperty("sections").GetArrayLength(), "dernier compte rendu");
             True(server.GetJson("/api/import/reports").GetArrayLength() >= 4, "rapports d'import ordinaires");
+        });
+
+        Test("tout importer : le premier import donne déjà le référentiel du second ; lignes du catalogue mélangées, même résultat", () =>
+        {
+            // Les relations actives, sans identifiant : extrémités, type, code catalogue ; et ce qui reste à décider.
+            static string Shape(ApiTests.Server server, JsonElement run)
+            {
+                var rels = server.GetJson("/api/export/json").GetProperty("Relationships").EnumerateObject().Select(r => r.Value)
+                    .Where(r => !r.GetProperty("Archived").GetBoolean())
+                    .Select(r => string.Join("|", r.GetProperty("SourceId").GetString(), r.GetProperty("TargetId").GetString(), r.GetProperty("TypeKey").GetString(),
+                        r.GetProperty("Properties").EnumerateArray().FirstOrDefault(p => p.GetProperty("Key").GetString() == "asset.code") is { ValueKind: JsonValueKind.Object } c ? c.GetProperty("Value").GetString() : ""))
+                    .OrderBy(x => x, StringComparer.Ordinal);
+                var toDecide = run.GetProperty("sections").EnumerateArray().Where(x => x.GetProperty("nature").GetString() == "catalogue")
+                    .SelectMany(x => x.GetProperty("toDecide").EnumerateArray().Select(d => d.GetProperty("ref").GetString())).OrderBy(x => x);
+                return string.Join("\n", rels) + "\n--\n" + string.Join(",", toDecide);
+            }
+            string Once(string catalogue, bool twice)
+            {
+                using var server = new ApiTests.Server();
+                Configure(server, Entry("archi", F("hydreane-referentiel.xml")), Entry("urbanisation", F("hydreane-referentiel-urbanisation.xlsx")), Entry("catalogue", catalogue));
+                var run = Run(server);
+                if (twice) run = Run(server);
+                return Shape(server, run);
+            }
+            var first = Once(F("hydreane-catalogue-donnees-flux.xlsx"), false);
+            var second = Once(F("hydreane-catalogue-donnees-flux.xlsx"), true);
+            True(first == second, "premier import = second : " + Diff(first, second));
+            // FA-009 et FA-021 sont aussi proches l'un que l'autre de « envoie les ordres de travail » : à décider, tous deux.
+            var decide = first[(first.LastIndexOf("--", StringComparison.Ordinal) + 3)..].Split(',');
+            True(decide.Contains("FA-009") && decide.Contains("FA-021"), "égalité de proximité : à décider ; " + string.Join(",", decide));
+            // Même classeur, lignes de l'onglet des flux applicatifs inversées puis mélangées.
+            Dictionary<string, List<string?[]>> book;
+            using (var f = File.OpenRead(F("hydreane-catalogue-donnees-flux.xlsx"))) book = AeTool.Connectors.XlsxReader.Read(f);
+            var flows = book["Flux applicatifs"];
+            var header = flows.FindIndex(r => r.Contains("Code app. source"));
+            var body = flows.Skip(header + 1).ToList();
+            body.Reverse();
+            var mixed = body.Where((_, i) => i % 2 == 0).Concat(body.Where((_, i) => i % 2 == 1)).ToList();
+            book["Flux applicatifs"] = flows.Take(header + 1).Concat(mixed).ToList();
+            var path = Path.Combine(Outside(), "catalogue-melange.xlsx");
+            using (var x = Fixtures.Xlsx(book.Select(kv => (kv.Key, kv.Value.ToArray())).ToArray())) using (var o = File.Create(path)) x.CopyTo(o);
+            var shuffled = Once(path, false);
+            True(first == shuffled, "lignes mélangées : " + Diff(first, shuffled));
         });
 
         Test("tout importer deux fois : la date d'entrée est gardée par l'identifiant ; « pas revues » vaut 0 le premier jour, « jamais revues » hors du total (0.19.1)", () =>
