@@ -180,7 +180,20 @@ Ces précisions viennent de la relecture de l'estimation d'Emmett (`shared/notes
      informatique reçoit `asset.origin` = `PurchasedSoftware` dans le jeu.
    - Le jeu Hydréane est modifié (origine de Supervision, relais, flux de référentiel, données personnelles), et la
      note de livraison le dit.
-7. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
+7. **Contrôle de 031a (11/12/2026).**
+   - **A2 entre deux éditeurs.** Deux applications SaaS traversent internet, sauf si elles ont le même éditeur
+     (`vendor.name`). Un éditeur vide est nommé dans le message.
+   - **A2 entre deux origines inconnues.** Un flux dont les deux applications n'ont pas d'origine donne lui aussi la
+     ligne « traversée inconnue », avec les deux noms. L'inconnu se dit toujours.
+   - **Calculer, puis montrer par la vue.** Les règles se calculent sur le SI projeté entier : c'est la première
+     moitié de « projeté puis filtré ». La seconde moitié porte sur ce qui est montré. Dans une vue, la page n'écrit
+     que ce que le point de vue garde : une valeur de propriété que le filtre de la vue retire n'apparaît dans aucun
+     texte de la page, P5 compris, ni dans un message de P6. Un compte lecteur à qui l'on a donné une vue ne doit pas lire
+     sur cette page ce que les autres pages lui cachent.
+   - **Le `~` d'un flux associé à un chemin.** Un flux existant dont l'association à un chemin est ajoutée ou retirée
+     à un jalon est marqué `~` dans les données de P4 (§1 : « réutilisé et seulement associé au VPN (`~`) »). La
+     marque se calcule côté serveur. L'interface ne la déduit pas.
+8. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
    la table ci-dessous ne comptait ni l'outillage, ni la recette, ni les reprises (recalage du 10/12, 032).
 
 ## Coût
