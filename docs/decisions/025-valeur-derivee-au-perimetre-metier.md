@@ -49,6 +49,26 @@
    Il ne reçoit **jamais** l'état « à publier », ni la solution, ni la date de vérification. Un point d'accès exposé
    sur internet ne reçoit pas cette ligne. La forme réduite est un type à un seul champ, avec le même test de structure
    que pour l'échéance.
+
+   **Correction du 11/12/2026** (Haussman, recette d'U21 ; contrôle de fuite par Colbert). Elle modifie la ligne
+   ratifiée le 04/12 : la valeur vide ne tombe plus dans « non accessible à distance ». Ce serait dire sain ce qu'on
+   ignore, la même faute que l'échéance « inconnue, jamais saine ». Le « métier » reçoit donc **trois états** :
+   - « par l'accès privé » si `acces-prive` vaut « publié » ;
+   - « non accessible à distance » si `acces-prive` vaut « à publier » ou « non concerné » ;
+   - « non renseigné » dans tous les autres cas : valeur vide, ou valeur hors de la liste.
+
+   **Contrôle de fuite.** Le troisième état ne dit qu'une chose : personne n'a renseigné l'accès privé de ce point
+   d'accès. C'est un fait sur le référentiel, pas sur l'infrastructure.
+   - « À publier » reste confondu avec « non concerné ». Le « métier » ne peut toujours pas isoler un accès à publier,
+     ce qui était la raison de la réduction.
+   - Le point d'accès figure déjà dans la vue. Le troisième état n'apprend donc pas son existence.
+   - La forme reste un type à un seul champ : le test de structure ne change pas, seule la liste des valeurs change.
+
+   Les tests suivent :
+   - un point « à publier » donne « non accessible à distance », jamais « non renseigné » ;
+   - un point vide donne « non renseigné » ;
+   - au Portefeuille, I3 compte ces points dans sa barre grise, et la liste ouverte compte le même nombre ;
+   - la fouille ne refuse pas l'export à cause du mot « non renseigné ».
 3. **Calcul.**
    - Un service du cœur calcule l'échéance **sur le référentiel complet**, puis la réduit à cette forme **avant** de la
      joindre à la lecture « métier ».
