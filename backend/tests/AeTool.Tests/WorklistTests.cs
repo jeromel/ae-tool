@@ -113,7 +113,7 @@ public static class WorklistTests
             Equal(HttpStatusCode.Forbidden, rig.Reader.Get("/api/a-traiter").StatusCode, "lecteur");
             var page = WorkflowApiTests.Client.Json(rig.Contributor.Get("/api/a-traiter"));
             var keys = page.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("key").GetString()).ToList();
-            True(keys.SequenceEqual(new[] { "fins-de-support", "arretees-hebergees", "a-decider", "a-reporter", "depart-referent", "pas-revus", "preuves-perimees", "jamais-revues" }), "groupes : " + string.Join(", ", keys));
+            True(keys.SequenceEqual(new[] { "decisions-a-confirmer", "decisions-a-reexaminer", "fins-de-support", "arretees-hebergees", "a-decider", "a-reporter", "depart-referent", "pas-revus", "preuves-perimees", "jamais-revues" }), "groupes : " + string.Join(", ", keys));
             var treso = Id(rig, "TRESO");
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/objects/revu", new { ids = new[] { treso } }).StatusCode, "marquer revu");
             True(WorkflowApiTests.Client.Json(rig.Admin.Get($"/api/objects/{treso}")).GetProperty("object").GetProperty("reviewedAt").ValueKind == System.Text.Json.JsonValueKind.String, "revu le posé");

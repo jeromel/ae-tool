@@ -39,6 +39,7 @@ public static class BackupReasons
     public const string UrbaImport = "import-urbanisation";
     public const string DrawioImport = "import-drawio";
     public const string TrajectoryImport = "import-trajectoires";
+    public const string DecisionImport = "import-decisions";
     public const string MetamodelImport = "import-metamodele";
     public const string MatrixReapplied = "matrice-reappliquee";
     public const string BeforeRestore = "avant-restauration";
@@ -193,6 +194,7 @@ public sealed class Workspace
     {
         lock (_gate)
         {
+            RefuseIfReadOnly();
             _writes++;
             DailyBackup();
             if (backupReason is not null) _store.Backup(_repo, backupReason, Now());
@@ -233,6 +235,7 @@ public sealed class Workspace
     {
         lock (_gate)
         {
+            RefuseIfReadOnly();
             _writes++;
             _store.Backup(_repo, BackupReasons.Reset, Now());
             var journal = _repo.Journal;
@@ -269,6 +272,7 @@ public sealed class Workspace
     {
         lock (_gate)
         {
+            RefuseIfReadOnly();
             var before = JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions);
             T result;
             _writes++;
@@ -297,6 +301,35 @@ public sealed class Workspace
         }
     }
 
+    /// <summary>
+    /// Une écriture du registre des décisions (033 §3 règles 7 et 8) : tout ou rien. Si la commande échoue en route, l'état
+    /// d'avant est rendu et rien n'est enregistré ; si elle rend null (décision introuvable), rien n'est enregistré non plus.
+    /// </summary>
+    public T? WriteDecision<T>(Func<Repository, T?> command) where T : class
+    {
+        lock (_gate)
+        {
+            RefuseIfReadOnly();
+            var before = JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions);
+            var journal = _repo.Journal.Count;
+            T? result;
+            try { result = command(_repo); }
+            catch
+            {
+                Rewind(before);
+                // Le journal n'est pas dans la photographie : une ligne écrite par une opération refusée est retirée.
+                if (_repo.Journal.Count > journal) _repo.Journal.RemoveRange(journal, _repo.Journal.Count - journal);
+                throw;
+            }
+            if (result is null) return null;
+            _writes++;
+            DailyBackup();
+            _analyzer = null; _projections.Clear(); _scoped.Clear();
+            _store.Save(_repo);
+            return result;
+        }
+    }
+
     /// <summary>Ce que « Annuler » annulerait pour cet utilisateur, ou null : rien, ou quelqu'un a écrit depuis.</summary>
     public (string Label, DateTime At, string? ProcessId)? Undoable(string user)
     {
@@ -312,6 +345,7 @@ public sealed class Workspace
         lock (_gate)
         {
             if (_undo is not { } u || u.User != user || u.Write != _writes) return null;
+            RefuseIfReadOnly();
             Rewind(u.Before);
             _undo = null;
             _writes++;
@@ -361,6 +395,9 @@ public sealed class Workspace
             if (_store.BackupPath(name) is not { } path) return null;
             // Lu avant toute écriture : une sauvegarde illisible ne détruit rien.
             var restored = _store.ReadBackup(path);
+            // 033 §7 : en lecture seule, restaurer reste permis (c'est le retour arrière), mais jamais une sauvegarde plus
+            // récente que l'exe : elle rouvrirait la même lecture seule, après avoir écrasé l'état courant.
+            if (restored.ReadOnly) throw new ReadOnlyRepositoryException(restored.SchemaVersion);
             _store.Backup(_repo, BackupReasons.BeforeRestore, Now());
             restored.Journal = AeTool.Api.Storage.JournalFile.Union(_repo.Journal, restored.Journal);
             _repo = restored;
@@ -374,6 +411,23 @@ public sealed class Workspace
 
     private DateTime Now() => _clock.GetUtcNow().UtcDateTime;
 
+    /// <summary>L'horloge de l'outil (remplacée dans les tests) : les dates du registre des décisions s'y lisent (033 §3 règle 4).</summary>
+    public TimeProvider Clock => _clock;
+
+    /// <summary>Vrai si le référentiel vient d'une version plus récente de l'outil (033 §7) : le bandeau le dit (/summary).</summary>
+    public bool ReadOnly { get { lock (_gate) return _repo.ReadOnly; } }
+    public int SchemaVersion { get { lock (_gate) return _repo.SchemaVersion; } }
+
+    /// <summary>
+    /// 033 §7, le seul point de la garde : toute écriture du référentiel passe ici avant de toucher quoi que ce soit (écrire,
+    /// écrire en annulable, annuler, remettre à zéro). Restent permises : les lectures, la sauvegarde complète, et la
+    /// restauration d'une sauvegarde dont le schéma ne dépasse pas celui de l'exe.
+    /// </summary>
+    private void RefuseIfReadOnly()
+    {
+        if (_repo.ReadOnly) throw new ReadOnlyRepositoryException(_repo.SchemaVersion);
+    }
+
     private void DailyBackup()
     {
         var today = DateOnly.FromDateTime(Now());
@@ -381,4 +435,12 @@ public sealed class Workspace
         _store.Backup(_repo, BackupReasons.Daily, Now());
         _lastDaily = today;
     }
+}
+
+/// <summary>Une écriture refusée parce que le référentiel vient d'une version plus récente (033 §7) ; rendue en 409.</summary>
+public sealed class ReadOnlyRepositoryException(int schema) : InvalidOperationException(
+    $"Ce référentiel a été écrit par une version plus récente de l'outil (schéma {schema}, cette version lit jusqu'au schéma {Repository.CurrentSchemaVersion}). " +
+    "Il est ouvert en lecture seule : aucune modification n'est enregistrée.")
+{
+    public int Schema { get; } = schema;
 }

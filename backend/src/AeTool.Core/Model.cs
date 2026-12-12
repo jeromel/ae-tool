@@ -280,7 +280,7 @@ public sealed class JournalEntry
 /// <summary>Tout l'état de l'outil. Sérialisable en un seul fichier JSON (réversibilité, exigence ED-01).</summary>
 public sealed class Repository
 {
-    public const int CurrentSchemaVersion = 12;
+    public const int CurrentSchemaVersion = 13;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -302,6 +302,16 @@ public sealed class Repository
     public Dictionary<string, List<DataAttribute>> DataAttributes { get; set; } = new();
     /// <summary>Listes de valeurs de référence du catalogue (onglet « Listes ») : nom de liste → valeurs.</summary>
     public Dictionary<string, List<string>> CatalogueLists { get; set; } = new();
+    /// <summary>
+    /// Registre des décisions d'architecture (033, schéma 13). Jamais recopié par la projection d'une vue : on ne l'ajoute pas
+    /// à ce que recopie `ReadScope.Project` sans une décision qui définisse sa valeur réduite (033 §1, règle durable).
+    /// </summary>
+    public Dictionary<string, ArchDecision> Decisions { get; set; } = new();
+    /// <summary>
+    /// Vrai si le fichier vient d'une version plus récente de l'outil (033 §7) : il s'ouvre en lecture seule, pour qu'un
+    /// exe plus ancien n'efface pas ce qu'il ne connaît pas à sa première écriture.
+    /// </summary>
+    [JsonIgnore] public bool ReadOnly => SchemaVersion > CurrentSchemaVersion;
     /// <summary>Dernier comptage des postes de travail lus dans la CMDB, par profil de poste.</summary>
     public WorkstationCensus? Workstations { get; set; }
 
@@ -351,8 +361,10 @@ public static class JournalKinds
     public const string Metamodel = "métamodèle";
     public const string Import = "import";
     public const string Account = "compte";
+    /// <summary>033 §4 point 5 : une ligne par action sur une décision, sans aucun texte libre.</summary>
+    public const string Decision = DecisionRegister.Kind;
 
-    public static readonly string[] All = { Object, Relationship, Impact, Assessment, Metamodel, Import, Account };
+    public static readonly string[] All = { Object, Relationship, Impact, Assessment, Metamodel, Import, Account, Decision };
 
     /// <summary>Nature déduite du libellé d'une action écrite sans nature explicite (métamodèle, imports, rapprochements).</summary>
     public static string? Infer(string action) =>

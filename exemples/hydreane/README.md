@@ -29,7 +29,16 @@ impacts.
 Pour la vue d'un projet (décision 031), ajoutez dans **Sources de « Tout importer »** une ligne de nature
 **« Trajectoires des projets »**, qui désigne `trajectoires-prj-itsm.json`, après le modèle Archi et le catalogue. Elle charge : les trois scénarios de PRJ-ITSM (S1 écarté, S2
 retenu provisoire, S3 retenu cible) et la date de fin de « 2025-Migration de la messagerie », dont dépend le jalon J2.
-Un second chargement remplace ces scénarios sans les doubler. Ensuite, **Tenir à jour › Importer un dessin** avec `hydreane-facturation-saas.drawio` : 12 formes et liens
+Un second chargement remplace ces scénarios sans les doubler.
+
+Pour le registre des décisions (décision 033), ajoutez une ligne de nature **« Décisions d'architecture »**, qui désigne
+`decisions-hydreane.json`, après le modèle Archi. Elle charge sept décisions, dans les cinq statuts : la supervision
+industrielle authentifiée temporairement sur l'Annuaire central (sans pilote), les courriels du Centre de services IT par
+le relais interne (liée à PRJ-ITSM, date de revue passée), « FINEO fait foi pour le Référentiel fournisseurs »
+(rapportée, à confirmer), une décision remplacée avec son successeur, une piste et une annulée. Un second chargement
+remplace ces décisions sans les doubler.
+
+Ensuite, **Tenir à jour › Importer un dessin** avec `hydreane-facturation-saas.drawio` : 12 formes et liens
 rattachés au référentiel, une application et quatre flux à créer, trois formes gardées comme dessin. Le modèle s'ouvre aussi dans Archi (Fichier › Importer › Modèle au format d'échange Open Group).
 
 ## Ce que le jeu couvre

@@ -31,7 +31,9 @@ public static class RepositoryUpgrader
         // 10 -> 11 (correctif 0.19.1) : date d'entrée ; à défaut de mieux, la dernière modification connue.
         if (version < 11)
             foreach (var o in repo.Objects.Values) o.EnteredAt ??= o.UpdatedAt.Year >= 2000 ? o.UpdatedAt : DateTime.UtcNow;
-        repo.SchemaVersion = Repository.CurrentSchemaVersion;
+        // 12 -> 13 (033) : le registre des décisions, vide par défaut ; aucune transformation.
+        // Un fichier d'une version plus récente garde son numéro : le référentiel s'ouvre alors en lecture seule (033 §7).
+        repo.SchemaVersion = Math.Max(version, Repository.CurrentSchemaVersion);
         // Clés réservées (Colbert) : à chaque lecture, une définition ou une valeur du site sous ces clés est refusée.
         ShippedProperties.RefuseReserved(repo);
         // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :

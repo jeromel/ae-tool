@@ -62,9 +62,10 @@ public static class WorkflowApiTests
             Validator = Account("vera", Roles.Validator);
         }
 
-        private Client Account(string login, string role)
+        /// <param name="readScope">Pour un lecteur : « tout » ou « metier » (défaut du serveur : « metier »).</param>
+        public Client Account(string login, string role, string? readScope = null)
         {
-            var created = Admin.Post("/api/users", new { login, name = login, role });
+            var created = Admin.Post("/api/users", new { login, name = login, role, readScope });
             Equal(HttpStatusCode.Created, created.StatusCode, "compte " + login);
             var temporary = Client.Json(created).GetProperty("temporaryPassword").GetString()!;
             var client = new Client(Server);

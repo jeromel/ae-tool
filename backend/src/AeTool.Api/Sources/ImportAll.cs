@@ -38,8 +38,8 @@ public sealed record ImportAllRun(DateTime At, string User, List<ImportAllSectio
 /// </summary>
 public sealed class ImportAll
 {
-    public const string Archi = "archi", Urba = "urbanisation", Catalogue = "catalogue", Drawio = "drawio", Source = "source", Trajectories = "trajectoires";
-    public static readonly string[] Natures = { Archi, Urba, Catalogue, Drawio, Source, Trajectories };
+    public const string Archi = "archi", Urba = "urbanisation", Catalogue = "catalogue", Drawio = "drawio", Source = "source", Trajectories = "trajectoires", Decisions = "decisions";
+    public static readonly string[] Natures = { Archi, Urba, Catalogue, Drawio, Source, Trajectories, Decisions };
     public const int MaxEntries = 50;
     public const long MaxFileBytes = 100 * 1024 * 1024;
     /// <summary>Le compte rendu garde au plus ce nombre de lignes « à décider » par source ; le total est donné.</summary>
@@ -69,7 +69,7 @@ public sealed class ImportAll
     {
         [Archi] = new[] { ".xml", ".archimate" }, [Urba] = new[] { ".xlsx" }, [Catalogue] = new[] { ".xlsx" },
         [Drawio] = new[] { ".drawio", ".xml" }, [Source] = new[] { ".csv", ".json", ".xlsx" },
-        [Trajectories] = new[] { ".json" },
+        [Trajectories] = new[] { ".json" }, [Decisions] = new[] { ".json" },
     };
 
     public ImportAllRun? Last { get; private set; }
@@ -90,7 +90,8 @@ public sealed class ImportAll
     public static string NatureLabel(string nature) => nature switch
     {
         Archi => "Modèle Archi", Urba => "Classeur d'urbanisation", Catalogue => "Catalogue des données et des flux",
-        Drawio => "Dessin draw.io", Source => "Source externe", Trajectories => "Trajectoires des projets", _ => nature,
+        Drawio => "Dessin draw.io", Source => "Source externe", Trajectories => "Trajectoires des projets",
+        Decisions => "Décisions d'architecture", _ => nature,
     };
 
     public List<ImportAllEntry> List()
@@ -106,7 +107,7 @@ public sealed class ImportAll
         foreach (var (e, i) in entries.Select((e, i) => (e, i + 1)))
         {
             var path = (e.Path ?? "").Trim();
-            if (!Natures.Contains(e.Nature)) return $"Ligne {i} : nature inconnue (Archi, urbanisation, catalogue, draw.io, source externe ou trajectoires).";
+            if (!Natures.Contains(e.Nature)) return $"Ligne {i} : nature inconnue (Archi, urbanisation, catalogue, draw.io, source externe, trajectoires ou décisions).";
             SourceProfile? profile = null;
             if (e.Nature == Source && (string.IsNullOrWhiteSpace(e.SourceKey) || (profile = _sources.Get(e.SourceKey)) is null))
                 return $"Ligne {i} : source externe inconnue. Créez-la d'abord sur l'écran Sources.";
@@ -270,6 +271,8 @@ public sealed class ImportAll
                 }
                 case Trajectories:
                     return Done(_ws.Import(repo => TrajectoryImporter.Import(new MemoryStream(bytes!), repo, user), BackupReasons.TrajectoryImport), new());
+                case Decisions:
+                    return Done(_ws.Import(repo => DecisionImporter.Import(new MemoryStream(bytes!), repo, user), BackupReasons.DecisionImport), new());
                 case Drawio:
                 {
                     // Une forme douteuse se décide une fois (EV-05 R3) : importée en dessin, elle ne serait plus redemandée. Un

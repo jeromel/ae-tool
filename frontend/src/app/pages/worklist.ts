@@ -47,7 +47,7 @@ interface WorklistData { at: string; total: number; groups: WorkGroup[] }
               @for (i of shown(g); track $index) {
                 <li [class.anomaly]="i.anomaly">
                   @if (i.anomaly) { <span class="warn" role="img" aria-label="anomalie"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5L15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span> }
-                  <a [routerLink]="['/objets', i.id]">{{ i.name }}</a> <span class="muted">{{ i.detail }}</span>@if (i.date) { <span class="muted small"> · {{ day(i.date) }}</span> }
+                  @if (decision(g)) { <span>{{ i.name }}</span> } @else { <a [routerLink]="['/objets', i.id]">{{ i.name }}</a> } <span class="muted">{{ i.detail }}</span>@if (i.date) { <span class="muted small"> · {{ day(i.date) }}</span> }
                 </li>
               }
             </ul>
@@ -57,7 +57,7 @@ interface WorklistData { at: string; total: number; groups: WorkGroup[] }
           } @else if (!g.domains?.length && g.count === 0 && !g.note) {
             <p class="muted small">Rien.</p>
           }
-          @if (g.link && g.count > 0) { <p><a [routerLink]="g.link">{{ linkLabel(g.key) }}</a></p> }
+          @if (g.link && g.count > 0 && !decision(g)) { <p><a [routerLink]="g.link">{{ linkLabel(g.key) }}</a></p> }
         </section>
       }
     }
@@ -90,6 +90,8 @@ export class WorklistPage {
   unfold(key: string): void { this.open.set(new Set([...this.open(), key])); }
   day(iso: string): string { const [y, m, d] = iso.slice(0, 10).split('-'); return `${d}/${m}/${y}`; }
   when(iso: string): string { return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); }
+  /** 033 lot 1a : les groupes du registre se comptent ; la fiche et le registre arrivent avec les écrans (1b), sans lien d'ici là. */
+  decision(g: WorkGroup): boolean { return g.key.startsWith('decisions-'); }
   linkLabel(key: string): string { return key === 'a-decider' ? 'Ouvrir les cas à décider' : key === 'a-reporter' ? 'Ouvrir ce qui est à reporter' : 'Ouvrir'; }
 
   async markReviewed(d: DomainFreshness): Promise<void> {

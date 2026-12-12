@@ -29,6 +29,14 @@ public static class AccessRules
         if (read && IsUnder(p, "/api/journal")) return Roles.Validator;
         // Page « À traiter » : pour qui peut modifier (032 §2 point 1).
         if (read && (IsUnder(p, "/api/a-traiter") || p == "/api/a-traiter.csv")) return Roles.Contributor;
+        // Registre des décisions (033 §4) : lire et consigner dès le contributeur ; un lecteur reçoit 403, même par identifiant.
+        if (IsUnder(p, "/api/decisions"))
+        {
+            if (read) return Roles.Contributor;
+            // Acter, maintenir, remplacer, annuler, clore : valideur. Signaler, corriger, consigner : contributeur.
+            var action = p.Split('/') is { Length: 5 } parts ? parts[4] : null;
+            return action is null or "signaler" ? Roles.Contributor : Roles.Validator;
+        }
         if (read) return Roles.Reader;
 
         if (IsUnder(p, "/api/objects") || IsUnder(p, "/api/relationships") || IsUnder(p, "/api/projects") || IsUnder(p, "/api/portfolio"))

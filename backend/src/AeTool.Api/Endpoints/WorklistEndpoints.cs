@@ -16,11 +16,11 @@ public static class WorklistEndpoints
 {
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/a-traiter", (Workspace ws, ImportAll all) => ws.Read((repo, _) => Results.Ok(Page(repo, all))));
+        api.MapGet("/a-traiter", (Workspace ws, ImportAll all) => ws.Read((repo, _) => Results.Ok(Page(repo, all, DecisionRegister.Today(ws.Clock)))));
 
         api.MapGet("/a-traiter.csv", (Workspace ws, ImportAll all) => ws.Read((repo, _) =>
         {
-            var page = Page(repo, all);
+            var page = Page(repo, all, DecisionRegister.Today(ws.Clock));
             var lines = new List<IEnumerable<string?>> { new[] { "groupe", "objet", "détail", "date", "anomalie" } };
             foreach (var g in page.Groups)
             {
@@ -56,7 +56,7 @@ public static class WorklistEndpoints
     public sealed record WorklistPage(DateTime At, int Total, List<WorkGroup> Groups);
 
     /// <summary>Les groupes du référentiel, plus ceux qui demandent le serveur : à décider après import, à reporter dans Archi.</summary>
-    public static WorklistPage Page(Repository repo, ImportAll all)
+    public static WorklistPage Page(Repository repo, ImportAll all, DateOnly? decisionsToday = null)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var groups = Worklist.Of(repo, today);
@@ -69,6 +69,8 @@ public static class WorklistEndpoints
             all.Last is null ? "Aucun « Tout importer » encore." : null));
         groups.Insert(at + 1, new WorkGroup("a-reporter", "À reporter dans Archi", report.Count + pending.RelationCount, report, "/validations",
             pending.RelationCount > 0 ? $"{(report.Count > 0 ? "dont " : "")}{pending.RelationCount} relation{(pending.RelationCount > 1 ? "s" : "")} créée{(pending.RelationCount > 1 ? "s" : "")} ici" : null));
+        // 033 §6 : les décisions à confirmer et à réexaminer viennent en tête ; les incomplètes, hors du total.
+        groups.InsertRange(0, DecisionRegister.WorkGroups(repo, decisionsToday ?? today));
         return new WorklistPage(DateTime.Now, groups.Where(g => g.InTotal).Sum(g => g.Count), groups);
     }
 }

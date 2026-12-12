@@ -17,6 +17,8 @@ public static class ProjectionContext
     {
         "/api/scenarios", "/api/trajectoires", "/api/auth", "/api/users", "/api/admin", "/api/journal",
         "/api/metamodel", "/api/import", "/api/export", "/api/sources", "/api/validation", "/api/health", "/api/openapi.json",
+        // Le registre des décisions porte sur l'existant : ses écritures refusent « etat » elles-mêmes, en 400 (033 §4 point 6).
+        "/api/decisions",
     };
 
     /// <summary>

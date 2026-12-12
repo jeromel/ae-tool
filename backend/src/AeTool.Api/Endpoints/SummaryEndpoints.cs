@@ -14,6 +14,9 @@ public static class SummaryEndpoints
         api.MapGet("/summary", (Workspace ws) => ws.Read((repo, an) => new
         {
             repo.ModelName,
+            // 033 §7 : un référentiel d'une version plus récente s'ouvre en lecture seule ; le bandeau le dit.
+            ReadOnly = ws.ReadOnly,
+            SchemaVersion = ws.SchemaVersion,
             Objects = repo.ActiveObjects.Count(),
             Relationships = repo.ActiveRelationships.Count(),
             Diagrams = repo.ActiveDiagrams.Count(),
