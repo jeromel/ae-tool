@@ -197,7 +197,22 @@ Ces précisions viennent de la relecture de l'estimation d'Emmett (`shared/notes
    - **Le `~` d'un flux associé à un chemin.** Un flux existant dont l'association à un chemin est ajoutée ou retirée
      à un jalon est marqué `~` dans les données de P4 (§1 : « réutilisé et seulement associé au VPN (`~`) »). La
      marque se calcule côté serveur. L'interface ne la déduit pas.
-8. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
+8. **Contrôle de 031b (12/12/2026).**
+   - **Le projet entre dans son propre périmètre**, en tant qu'objet seul : ni ses impacts ni ses affectations n'y
+     entrent. Sans lui, l'export ne peut pas le lister ni porter son nom.
+   - **Deux voisinages, à deux usages.**
+     - Le périmètre de l'export garde l'union sur les jalons (point 4).
+     - **P4 dessine chaque jalon avec les voisins de ce jalon** : ceux qui touchent un élément touché dans le SI
+       projeté à ce jalon. Une application qui ne devient voisine qu'à J2 (la Messagerie collaborative) n'est pas
+       dessinée à J1.
+   - **Les marques d'un jalon se calculent au serveur, par rapport au jalon précédent** (pour le premier jalon, par
+     rapport à l'existant). L'interface ne compare pas deux états. Un objet modifié à J1 puis de nouveau à J2 porte
+     `~` aux deux jalons. Les comptes par couche suivent la même règle.
+   - **« Commun » dans P5 se calcule.** Un changement d'un scénario retenu est dit « commun » quand chaque autre
+     scénario non brouillon du projet porte un changement égal : même opération, même élément, même remplaçant,
+     mêmes valeurs posées. On ne saisit rien, et un changement n'est rattaché qu'à un scénario.
+   - La zone d'une application d'origine inconnue est la chaîne vide, et `null` signifie « pas une application ».
+9. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
    la table ci-dessous ne comptait ni l'outillage, ni la recette, ni les reprises (recalage du 10/12, 032).
 
 ## Coût
