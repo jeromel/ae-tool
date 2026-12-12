@@ -118,21 +118,32 @@ public static class Milestones
 /// </summary>
 public static class Zones
 {
-    public const string Ours = "notre SI", Vendor = "hébergement de l'éditeur";
+    public const string Ours = "notre SI";
+    /// <summary>Une application dont l'origine est inconnue : sa zone de P4 (A2 la dit « traversée inconnue »).</summary>
+    public const string Unknown = "";
+    public const string VendorPrefix = "hébergement de ", NoVendorPrefix = "SaaS, éditeur non renseigné : ";
     /// <summary>L'éditeur d'une application : deux applications SaaS du même éditeur ne traversent pas internet entre elles.</summary>
     public const string VendorProperty = "vendor.name";
 
     private static readonly HashSet<string> Internal = new(StringComparer.OrdinalIgnoreCase)
         { "PurchasedSoftware", "DevelopedInHouse", ShippedProperties.BusinessDeveloped, ShippedProperties.Script };
 
-    /// <summary>La zone d'une application, ou null si son origine est vide ou inconnue (jamais « notre SI » par défaut).</summary>
+    /// <summary>
+    /// La zone d'une application, ou null si son origine est vide ou inconnue (jamais « notre SI » par défaut). 0.23.1 (S1) :
+    /// une zone par hébergeur. Un SaaS est chez son éditeur (« hébergement de Novadesk ») ; sans éditeur renseigné, il a sa
+    /// propre zone : deux SaaS sans éditeur ne se fondent jamais dans une même zone.
+    /// </summary>
     public static string? Of(ArchObject o)
     {
         var origin = o.Get(StepGrid.OriginProperty)?.Trim();
         if (string.IsNullOrEmpty(origin)) return null;
-        if (string.Equals(origin, "SaaS", StringComparison.OrdinalIgnoreCase)) return Vendor;
+        if (string.Equals(origin, "SaaS", StringComparison.OrdinalIgnoreCase))
+            return o.Get(VendorProperty)?.Trim() is { Length: > 0 } v ? VendorPrefix + v : NoVendorPrefix + o.Name;
         return Internal.Contains(origin) ? Ours : null;
     }
+
+    /// <summary>Vrai pour une zone d'hébergement d'un éditeur (avec ou sans éditeur renseigné).</summary>
+    public static bool IsSaaS(string? zone) => zone is not null && (zone.StartsWith(VendorPrefix, StringComparison.Ordinal) || zone.StartsWith(NoVendorPrefix, StringComparison.Ordinal));
 }
 
 /// <summary>
@@ -236,12 +247,14 @@ public static class Attention
             var p = Projection.Build(repo, m.Scenario.Id, m.Step.Id);
             var explicitRemovals = Milestones.ChainWithOwner(repo, m.Scenario, m.Step)
                 .SelectMany(x => x.Step.Changes).Where(c => c.Op == ChangeOps.Remove && c.ElementId is not null).Select(c => c.ElementId!).ToHashSet();
-            points.AddRange(Evaluate(p.Repo, p.Marks, explicitRemovals, scope, m.Step.Id, today));
+            points.AddRange(Evaluate(p.Repo, p.Marks, ProjectPage.WithReused(p.Repo, p.Marks).Keys.ToHashSet(), explicitRemovals, scope, m.Step.Id, today));
         }
         return points;
     }
 
-    private static List<AttentionPoint> Evaluate(Repository r, Dictionary<string, string> marks, HashSet<string> explicitRemovals,
+    /// <param name="touched">Ce que le projet a marqué (+, ~, −) jusqu'à ce jalon : les écarts aux principes (E1 à E3) ne visent
+    /// que cela, les voisins restent sans écart (0.23.1, S3).</param>
+    private static List<AttentionPoint> Evaluate(Repository r, Dictionary<string, string> marks, HashSet<string> touched, HashSet<string> explicitRemovals,
                                                  ProjectScope scope, string stepId, DateOnly today)
     {
         var meta = r.Metamodel;
@@ -300,12 +313,11 @@ public static class Attention
                 Add("A2", $"{FlowName(f)} : {UnknownCrossing} ({unknown}).", f.Id);
                 continue;
             }
-            if (za != zb) Add("A2", $"{FlowName(f)} : traverse internet, sans chemin. À faire passer par un chemin, ou à justifier.", f.Id);
-            else if (za == Zones.Vendor)
+            if (za == zb) continue;
+            if (!Zones.IsSaaS(za) || !Zones.IsSaaS(zb)) Add("A2", $"{FlowName(f)} : traverse internet, sans chemin. À faire passer par un chemin, ou à justifier.", f.Id);
+            else
             {
-                // Deux applications SaaS : chacune chez son éditeur. Le même éditeur seul garde le flux chez lui.
-                var (va, vb) = (a.Get(Zones.VendorProperty)?.Trim(), b.Get(Zones.VendorProperty)?.Trim());
-                if (!string.IsNullOrEmpty(va) && string.Equals(va, vb, StringComparison.OrdinalIgnoreCase)) continue;
+                // Deux applications SaaS, chez deux hébergeurs : le même éditeur seul garde le flux chez lui (même zone).
                 var missing = string.Join(", ", new[] { a, b }.Where(o => string.IsNullOrWhiteSpace(o.Get(Zones.VendorProperty))).Select(o => o.Name));
                 Add("A2", $"{FlowName(f)} : traverse internet d'un éditeur à l'autre, sans chemin{(missing.Length > 0 ? $" (éditeur non renseigné : {missing})" : "")}. À faire passer par un chemin, ou à justifier.", f.Id);
             }
@@ -322,7 +334,7 @@ public static class Attention
                 var o = r.Objects[d];
                 if (string.Equals(o.Get(CatalogueModel.DataPersonal)?.Trim(), "Oui", StringComparison.OrdinalIgnoreCase))
                     Add("A4", $"{FlowName(f)} porte une donnée personnelle : {o.Name}.", f.Id, d);
-                if (DataMasters.Masters(r, d).Count == 0)
+                if (touched.Contains(f.Id) && DataMasters.Masters(r, d).Count == 0)
                     Add("E1", $"{FlowName(f)} porte « {o.Name} », donnée sans maître.", f.Id, d);
             }
         }
@@ -340,12 +352,12 @@ public static class Attention
                     still.Select(x => x.Id).Prepend(gone.Id).ToArray());
         }
 
-        // E2 et E3 : les applications du périmètre.
+        // E2 et E3 : les applications que le projet touche (S3) ; ses voisins n'ont pas d'écart.
         var socles = Obsolescence.Socles(r);
-        foreach (var app in r.Objects.Values.Where(o => !o.Archived && apps.Contains(o.TypeKey) && scope.Contains(o.Id)).OrderBy(o => o.Name, StringComparer.CurrentCulture))
+        foreach (var app in r.Objects.Values.Where(o => !o.Archived && apps.Contains(o.TypeKey) && scope.Contains(o.Id) && touched.Contains(o.Id)).OrderBy(o => o.Name, StringComparer.CurrentCulture))
         {
             // Une application SaaS n'a pas de socle à nous : la règle ne s'y applique pas (031 §4).
-            if (Zones.Of(app) != Zones.Vendor && Obsolescence.For(r, socles.GetValueOrDefault(app.Id) ?? new(), today).State == Obsolescence.Unknown)
+            if (!Zones.IsSaaS(Zones.Of(app)) && Obsolescence.For(r, socles.GetValueOrDefault(app.Id) ?? new(), today).State == Obsolescence.Unknown)
                 AddCounted("E2", $"{app.Name} n'a pas d'échéance de socle connue.", app.Name, 1, app.Id);
             foreach (var ap in AccessPoints.Of(r, app.Id).Where(a => AccessPoints.Same(a.Exposure, AccessPoints.Internet) && string.IsNullOrWhiteSpace(a.PrivateAccess)))
                 Add("E3", $"{app.Name} est exposée à internet ({ap.Name}) sans accès privé décidé.", app.Id, ap.Id);
@@ -379,11 +391,14 @@ public static class ProjectPage
     };
     public sealed record MilestoneLine(string ScenarioId, string ScenarioName, string StepId, string StepName, string? Status, DateOnly? Date, string? AfterLabel);
     /// <param name="ElementId">L'objet existant que le changement vise, pour le lien vers sa fiche ; null pour une relation ou un objet envisagé.</param>
+    /// <param name="What">Pour une modification : ce qui change, par les libellés des propriétés, sans leurs valeurs (« éditeur et contrat »).</param>
+    /// <param name="Common">Vrai si chaque scénario compté du projet porte ce changement (0.23.1, S2) : P5 écrit « commun ».</param>
     public sealed record ChangeLine(string ChangeId, string Sign, string Action, string Element, string StepId, string StepName, string ScenarioName,
-                                    string? ElementId = null);
+                                    string? ElementId = null, string? What = null, bool Common = false);
+    /// <param name="Since">Sans marque à ce jalon, le nom du jalon qui a marqué l'élément plus tôt (« (J1) ») ; null sinon.</param>
     /// <param name="Band">La bande de P4 (031 §5) : « metier », « applications » ou « infrastructure » ; null hors des trois couches.</param>
     public sealed record Item(string Id, string Kind, string Name, string TypeKey, string Layer, string? Mark, bool Touched,
-                              string? SourceId = null, string? TargetId = null, string? Zone = null, string? Band = null);
+                              string? SourceId = null, string? TargetId = null, string? Zone = null, string? Band = null, string? Since = null);
 
     public const string BandBusiness = "metier", BandApplications = "applications", BandInfrastructure = "infrastructure";
 
@@ -435,47 +450,135 @@ public static class ProjectPage
         var milestones = scope.Milestones.Select(m => new MilestoneLine(m.Scenario.Id, m.Scenario.Name, m.Step.Id, m.Step.Name, m.Step.Status, m.Date, m.AfterLabel)).ToList();
         var retained = RetainedSentence(repo, scenarios);
 
-        // P5 : les changements des scénarios retenus, dans l'ordre des jalons.
+        // P5 : les changements des scénarios retenus, dans l'ordre des jalons. 0.23.1 (R1, revue de Camille) : une ligne par
+        // flux ; le chemin par lequel il passe et les données qu'il porte s'y écrivent, au lieu de lignes « passe par » et
+        // « est associé à » imbriquées.
+        var common = Common.Of(repo, projectId);
+        var flowKinds = repo.Metamodel.RelTypeKeysWith(Roles.Flow);
+        var pathKinds = repo.Metamodel.Transcoding.Elements.Where(e => e.ArchimateType == "Path").Select(e => e.TypeKey).ToHashSet();
+        var dataKinds = repo.Metamodel.TypeKeysWith(Roles.Data);
+        var envisionedAll = scenarios.SelectMany(s => Projection.ScenariosOf(repo, s)).SelectMany(s => s.Envisioned)
+            .GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.First().Value);
+        var plannedAll = scenarios.SelectMany(s => Projection.ScenariosOf(repo, s)).SelectMany(s => s.Steps).SelectMany(s => s.Changes)
+            .Where(c => c.Relation is not null).GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
+        string? TypeOf(string id) => repo.Objects.TryGetValue(id, out var o) ? o.TypeKey : envisionedAll.TryGetValue(id, out var e) ? e.TypeKey : null;
+        bool IsFlow(string id) => repo.Relationships.TryGetValue(id, out var x) ? flowKinds.Contains(x.TypeKey)
+            : plannedAll.TryGetValue(id, out var c) && flowKinds.Contains(c.Relation!.TypeKey);
         var changes = new List<ChangeLine>();
         foreach (var m in scope.Milestones.Where(m => m.Scenario.ProjectId == projectId))
+        {
+            // Les associations d'un flux à un chemin ou à une donnée : rangées sous leur flux.
+            var folded = new Dictionary<string, (List<string> Paths, List<string> Data, List<TrajectoryChange> Changes)>();
+            var kept = new List<TrajectoryChange>();
             foreach (var c in m.Step.Changes)
-                changes.Add(new ChangeLine(c.Id, Sign(c.Op), c.Op, names.OfChange(c), m.Step.Id, m.Step.Name, m.Scenario.Name,
-                    c.ElementId is { } e && repo.Objects.ContainsKey(e) ? e : null));
+            {
+                if (c.Relation is { } rel && c.Op is ChangeOps.Add && !flowKinds.Contains(rel.TypeKey))
+                {
+                    var (flow, other) = IsFlow(rel.SourceId) ? (rel.SourceId, rel.TargetId) : IsFlow(rel.TargetId) ? (rel.TargetId, rel.SourceId) : (null, null);
+                    var t = other is null ? null : TypeOf(other);
+                    if (flow is not null && t is not null && (pathKinds.Contains(t) || dataKinds.Contains(t)))
+                    {
+                        if (!folded.TryGetValue(flow, out var f)) folded[flow] = f = (new(), new(), new());
+                        (pathKinds.Contains(t) ? f.Paths : f.Data).Add(names.Of(other!));
+                        f.Changes.Add(c);
+                        continue;
+                    }
+                }
+                kept.Add(c);
+            }
+            string Suffix(string flow) => folded.TryGetValue(flow, out var f)
+                ? (f.Paths.Count > 0 ? $", par {string.Join(", ", f.Paths)}" : "") + (f.Data.Count > 0 ? $" · données : {string.Join(", ", f.Data)}" : "") : "";
+            var used = new HashSet<string>();
+            foreach (var c in kept)
+            {
+                var flow = c.Op == ChangeOps.Add && c.Relation is not null ? c.Id : c.ElementId;
+                var suffix = flow is not null && c.Op == ChangeOps.Add ? Suffix(flow) : "";
+                if (flow is not null && suffix.Length > 0) used.Add(flow);
+                var isCommon = common.Contains(c) && (flow is null || !folded.TryGetValue(flow, out var ff) || ff.Changes.All(common.Contains));
+                changes.Add(new ChangeLine(c.Id, Sign(c.Op), c.Op, names.OfChange(c) + suffix, m.Step.Id, m.Step.Name, m.Scenario.Name,
+                    c.ElementId is { } e && repo.Objects.ContainsKey(e) ? e : null, c.Op == ChangeOps.Modify ? names.What(c.Set) : null, isCommon));
+            }
+            // Un flux existant que le projet fait passer par un chemin (ou associe à une donnée) : sa ligne, « ~ ».
+            foreach (var (flow, f) in folded.Where(kv => !used.Contains(kv.Key)))
+                changes.Add(new ChangeLine(f.Changes[0].Id, "~", ChangeOps.Modify, names.Of(flow) + Suffix(flow), m.Step.Id, m.Step.Name, m.Scenario.Name,
+                    null, null, f.Changes.All(common.Contains)));
+        }
 
         var dateIssues = scenarios.Where(s => s.Status == ScenarioStatus.Retained).SelectMany(s => Milestones.DateIssues(repo, s)).ToList();
         var attention = Attention.Of(repo, scope, today);
 
+        // P4, jalon par jalon (contrôle de Colbert, 031 Précisions point 8) : la marque d'un élément dit ce que CE jalon change,
+        // par rapport au jalon précédent de sa chaîne (à l'existant pour le premier). Une marque posée plus tôt donne
+        // « Since » (le jalon qui l'a posée). Les voisins sont ceux de ce jalon, sur le SI projeté à ce jalon.
         var states = new List<State>();
+        var cumulative = new Dictionary<string, Dictionary<string, string>>();
+        var since = new Dictionary<string, Dictionary<string, string>>();
         foreach (var m in scope.Milestones)
         {
             var p = Projection.Build(repo, m.Scenario.Id, m.Step.Id);
             var r = p.Repo;
             var marks = WithReused(r, p.Marks);
-            var items = new List<Item>();
-            foreach (var id in scope.Ids)
+            var previous = Milestones.ChainWithOwner(repo, m.Scenario, m.Step).Select(x => x.Step.Id)
+                .TakeWhile(id => id != m.Step.Id).LastOrDefault(cumulative.ContainsKey);
+            var before = previous is null ? new Dictionary<string, string>() : cumulative[previous];
+            var origin = previous is null ? new Dictionary<string, string>() : new Dictionary<string, string>(since[previous]);
+            // Ce que ce jalon vise lui-même : un objet modifié à J1 puis à J2 porte « ~ » aux deux.
+            var aimed = new HashSet<string>();
+            foreach (var c in m.Step.Changes)
             {
-                var mark = marks.GetValueOrDefault(id);
+                if (c.ElementId is { } e) aimed.Add(e);
+                // Une relation ajoutée vise aussi la relation qu'elle cite (le flux « passe par » le VPN), jamais l'objet à son bout.
+                if (c.Relation is { } rel) { aimed.Add(c.Id); foreach (var end in new[] { rel.SourceId, rel.TargetId }) if (r.Relationships.ContainsKey(end)) aimed.Add(end); }
+            }
+            string? StepMark(string id)
+            {
+                var now = marks.GetValueOrDefault(id);
+                if (now is null) return null;
+                if (before.GetValueOrDefault(id) != now) return now;
+                return now == ProjectionMarks.Modified && aimed.Contains(id) ? now : null;
+            }
+            foreach (var (id, mark) in marks)
+                if (before.GetValueOrDefault(id) != mark || !origin.ContainsKey(id)) origin[id] = m.Step.Name;
+
+            bool Present(string id) => r.Objects.TryGetValue(id, out var o) ? !o.Archived : r.Relationships.TryGetValue(id, out var x) && !x.Archived;
+            bool Gone(string id) => marks.GetValueOrDefault(id) == ProjectionMarks.Removed && before.GetValueOrDefault(id) == ProjectionMarks.Removed;
+            var core = scope.Ids.Where(id => !Gone(id) && (Present(id) ? scope.Touched.Contains(id) || marks.ContainsKey(id) : StepMark(id) is not null)).ToHashSet();
+            var shown = new HashSet<string>(core);
+            var active = r.Relationships.Values.Where(x => !x.Archived && scope.Ids.Contains(x.Id)).ToList();
+            foreach (var x in active.Where(x => core.Contains(x.SourceId) || core.Contains(x.TargetId)))
+                foreach (var id in new[] { x.Id, x.SourceId, x.TargetId }) if (scope.Ids.Contains(id) && !Gone(id)) shown.Add(id);
+            // Les relations qui en visent une montrée (un flux « passe par » un chemin, une donnée portée par un flux).
+            foreach (var x in active.Where(x => (shown.Contains(x.SourceId) && r.Relationships.ContainsKey(x.SourceId)) || (shown.Contains(x.TargetId) && r.Relationships.ContainsKey(x.TargetId))))
+                foreach (var id in new[] { x.Id, x.SourceId, x.TargetId }) if (scope.Ids.Contains(id) && !Gone(id)) shown.Add(id);
+
+            var items = new List<Item>();
+            foreach (var id in shown)
+            {
+                var mark = StepMark(id);
+                var earlier = mark is null && marks.ContainsKey(id) ? origin.GetValueOrDefault(id) : null;
                 if (r.Objects.TryGetValue(id, out var o))
                 {
                     if (o.Archived && mark is null) continue;
                     items.Add(new Item(id, "objet", o.Name, o.TypeKey, r.Metamodel.LayerOf(o.TypeKey), mark, scope.Touched.Contains(id),
-                        Zone: r.Metamodel.IsA(o.TypeKey, Roles.Application) ? Zones.Of(o) ?? "" : null, Band: BandOf(r.Metamodel, o.TypeKey)));
+                        Zone: r.Metamodel.IsA(o.TypeKey, Roles.Application) ? Zones.Of(o) ?? Zones.Unknown : null, Band: BandOf(r.Metamodel, o.TypeKey), Since: earlier));
                 }
                 else if (r.Relationships.TryGetValue(id, out var x))
                 {
                     if (x.Archived && mark is null) continue;
-                    items.Add(new Item(id, "relation", x.Name ?? "", x.TypeKey, "relation", mark, scope.Touched.Contains(id), x.SourceId, x.TargetId));
+                    items.Add(new Item(id, "relation", x.Name ?? "", x.TypeKey, "relation", mark, scope.Touched.Contains(id), x.SourceId, x.TargetId, Since: earlier));
                 }
             }
             items = items.OrderBy(i => i.Kind).ThenBy(i => i.Name, StringComparer.CurrentCulture).ToList();
-            // Chaque couche dit son nombre de changements, pour qu'une couche non cochée ne cache rien en silence (maquette §4).
-            // Par bande : les objets, et les flux dans « Applications et données » ; une association (« passe par ») ne compte pas.
+            // Chaque couche dit son nombre de changements à CE jalon, pour qu'une couche non cochée ne cache rien en silence
+            // (maquette §4). Les objets par leur bande, les flux dans « Applications et données » ; une association ne compte pas.
             var flowTypes = r.Metamodel.RelTypeKeysWith(Roles.Flow);
             var byLayer = items.Where(i => i.Mark is not null)
                 .Select(i => i.Kind == "objet" ? i.Band : flowTypes.Contains(i.TypeKey) ? BandApplications : null)
                 .Where(b => b is not null).GroupBy(b => b!).ToDictionary(g => g.Key, g => g.Count());
             foreach (var band in new[] { BandBusiness, BandApplications, BandInfrastructure }) byLayer.TryAdd(band, 0);
             states.Add(new State(m.Step.Id, m.Step.Name, items, byLayer, p.Issues));
+            cumulative[m.Step.Id] = marks;
+            since[m.Step.Id] = origin;
         }
         var header = new Header(project.Id, project.Name, project.Get("project.id"), project.Get("project.status"), project.Documentation, retained, project.Owner);
         return new Page(header, lines, milestones, dateIssues, changes, attention, states, repo.Metamodel.RelTypeKeysWith(Roles.Flow).OrderBy(k => k, StringComparer.Ordinal).ToList());
@@ -542,10 +645,29 @@ public static class ProjectPage
             if (set is not { Count: > 0 }) return "";
             var shown = set.Where(v => !hidden.Contains(v.Key)).ToList();
             if (shown.Count == 0) return $" ({HiddenProperties})";
-            // Le libellé du métamodèle, sauf s'il n'est que la clé venue d'Archi : alors celui des propriétés connues (N9).
-            string Label(string k) => repo.Metamodel.Property(k)?.Label is { Length: > 0 } l && l != k ? l : PropertyLabels.LabelOf(k) ?? k;
             return $" ({string.Join(", ", shown.Select(v => $"{Label(v.Key)} = {v.Value}"))})";
         }
+
+        /// <summary>
+        /// R2 (revue de Camille) : ce qu'une modification change, par les libellés des propriétés, sans leurs valeurs, derrière
+        /// le filtre de la vue : « éditeur », « éditeur et contrat », « éditeur, contrat et 2 autres ».
+        /// </summary>
+        public string? What(List<PropertyValue>? set)
+        {
+            if (set is not { Count: > 0 }) return null;
+            var shown = set.Where(v => !hidden.Contains(v.Key)).Select(v => Lower(Label(v.Key))).Distinct().ToList();
+            return shown.Count switch
+            {
+                0 => HiddenProperties,
+                1 => shown[0],
+                2 => $"{shown[0]} et {shown[1]}",
+                _ => $"{shown[0]}, {shown[1]} et {shown.Count - 2} autre{(shown.Count > 3 ? "s" : "")}",
+            };
+            static string Lower(string s) => s.Length > 0 && !(s.Length > 1 && char.IsUpper(s[1])) ? char.ToLowerInvariant(s[0]) + s[1..] : s;
+        }
+
+        /// <summary>Le libellé du métamodèle, sauf s'il n'est que la clé venue d'Archi : alors celui des propriétés connues (N9).</summary>
+        private string Label(string k) => repo.Metamodel.Property(k)?.Label is { Length: > 0 } l && l != k ? l : PropertyLabels.LabelOf(k) ?? k;
 
         public string OfChange(TrajectoryChange c) => c.Op switch
         {
@@ -554,5 +676,48 @@ public static class ProjectPage
             ChangeOps.Modify => Of(c.ElementId ?? "") + Values(c.Set),
             _ => Of(c.ElementId ?? ""),
         };
+    }
+}
+
+/// <summary>
+/// 0.23.1 (S2, 031 Précisions point 8) : « commun » dans P5. Comptent les scénarios du projet ni écartés ni brouillons (au
+/// moins deux). Un scénario porte ses changements et ceux de la chaîne d'où il part. Un changement est commun si chacun
+/// porte la même action (opération, et remplaçant pour un remplacement) sur le même objet ; pour une relation ajoutée, le
+/// même type et les mêmes extrémités, résolues jusqu'aux éléments. Les valeurs posées ne comptent pas.
+/// </summary>
+public static class Common
+{
+    public sealed class Set(HashSet<string> keys, Func<TrajectoryChange, string> key)
+    {
+        public bool Contains(TrajectoryChange c) => keys.Contains(key(c));
+    }
+
+    public static Set Of(Repository repo, string projectId)
+    {
+        var counted = repo.Scenarios.Values.Where(s => s.ProjectId == projectId && s.Status != ScenarioStatus.Rejected && s.Status != ScenarioStatus.Draft).ToList();
+        var planned = counted.SelectMany(s => Projection.ScenariosOf(repo, s)).SelectMany(s => s.Steps).SelectMany(s => s.Changes)
+            .Where(c => c.Relation is not null).GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
+        string Resolve(string id, int depth = 0) =>
+            depth < 8 && planned.TryGetValue(id, out var c) ? $"[{c.Relation!.TypeKey}:{Resolve(c.Relation.SourceId, depth + 1)}>{Resolve(c.Relation.TargetId, depth + 1)}]" : id;
+        string Key(TrajectoryChange c) =>
+            $"{c.Op}|{(c.Op == ChangeOps.Replace ? c.ReplacementId : "")}|{(c.Op == ChangeOps.Add && c.Relation is not null ? Resolve(c.Id) : Resolve(c.ElementId ?? ""))}";
+        if (counted.Count < 2) return new Set(new HashSet<string>(), Key);
+        HashSet<string>? all = null;
+        foreach (var s in counted)
+        {
+            var carried = Carried(repo, s).Select(Key).ToHashSet();
+            all = all is null ? carried : all.Intersect(carried).ToHashSet();
+        }
+        return new Set(all ?? new HashSet<string>(), Key);
+    }
+
+    /// <summary>Les changements que porte un scénario : les siens, et ceux de sa chaîne de départ jusqu'au branchement.</summary>
+    private static IEnumerable<TrajectoryChange> Carried(Repository repo, Scenario s)
+    {
+        if (s.Steps.OrderBy(x => x.Order).LastOrDefault() is { } last)
+            return Milestones.ChainWithOwner(repo, s, last).SelectMany(x => x.Step.Changes);
+        if (s.StartScenarioId is { } p && repo.Scenarios.TryGetValue(p, out var parent) && parent.Steps.FirstOrDefault(x => x.Id == s.StartStepId) is { } start)
+            return Milestones.ChainWithOwner(repo, parent, start).SelectMany(x => x.Step.Changes);
+        return Enumerable.Empty<TrajectoryChange>();
     }
 }

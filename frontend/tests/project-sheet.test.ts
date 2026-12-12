@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bandOffsets, byDate, layerCount, changeRows, changesTsv, flowSummary, groupedBands, layout, linkingObjects, look, pointGroups, position,
+  bandOffsets, byDate, layerCount, zoneColumns, zoneLabel, changeRows, changesTsv, flowSummary, groupedBands, layout, linkingObjects, look, pointGroups, position,
   shortCode, timeline, verdict, GROUP_ABOVE,
   type SheetItem, type SheetMilestone, type SheetState, type SheetScenario,
 } from '../src/app/project-sheet-model.ts';
@@ -25,12 +25,12 @@ test('les jalons se rangent par date, un jalon sans date après les datés', () 
 
 test("les positions sont calculées sur l'union des jalons : un objet ajouté à J2 a sa place dès J1", () => {
   const s1 = st('j1', 'J1', [obj('a', 'applications', { zone: 'notre SI', touched: true })]);
-  const s2 = st('j2', 'J2', [obj('a', 'applications', { zone: 'notre SI', touched: true }), obj('b', 'applications', { zone: "hébergement de l'éditeur", mark: 'ajouté', touched: true })]);
+  const s2 = st('j2', 'J2', [obj('a', 'applications', { zone: 'notre SI', touched: true }), obj('b', 'applications', { zone: 'hébergement de Novadesk', mark: 'ajouté', touched: true })]);
   const lay = layout([s1, s2]);
   assert.ok(lay.boxes.has('b'));
   // La frontière : « notre SI » à gauche, l'éditeur à droite.
   assert.ok(lay.boxes.get('a')!.x < lay.boxes.get('b')!.x);
-  assert.deepEqual(lay.zones.map((z) => z.label), ['Notre SI', "Hébergement de l'éditeur"]);
+  assert.deepEqual(lay.zones.map((z) => z.label), ['Notre SI', 'Hébergement de Novadesk']);
 });
 
 test('cocher une couche fait glisser les bandes sans déplacer les objets dans leur bande', () => {
@@ -49,7 +49,7 @@ test('cocher une couche fait glisser les bandes sans déplacer les objets dans l
 
 test("un objet de liaison d'une couche non cochée se dessine en pointillé ; un objet non relié, non", () => {
   const items = [
-    obj('a', 'applications', { zone: 'notre SI' }), obj('c', 'applications', { zone: "hébergement de l'éditeur" }),
+    obj('a', 'applications', { zone: 'notre SI' }), obj('c', 'applications', { zone: 'hébergement de Novadesk' }),
     obj('vpn', 'infrastructure', { typeKey: 'chemin', mark: 'ajouté' }), obj('srv', 'infrastructure', { typeKey: 'noeud' }),
     rel('f', 'a', 'c'), rel('p', 'f', 'vpn', { typeKey: 'association', mark: 'ajouté' }),
   ];
@@ -66,21 +66,23 @@ test("un objet de liaison d'une couche non cochée se dessine en pointillé ; un
   assert.equal(position('vpn', lay, bandOffsets(all, lay.heights), linkingObjects(s, all))!.ghost, false);
 });
 
-test('signes : + au jalon qui ajoute, noir avec « (J1) » ensuite (marques cumulées du serveur), gris pour un voisin', () => {
+test('signes : la marque du jalon vient du serveur ; « (J1) » pour une marque posée plus tôt ; gris pour un voisin', () => {
   const s1 = st('j1', 'J1 · mise en service', [obj('b', 'applications', { mark: 'ajouté', touched: true }), obj('n', 'applications')]);
-  const s2 = st('j2', 'J2 · bascule', [obj('b', 'applications', { mark: 'ajouté', touched: true }), obj('n', 'applications')]);
+  const s2 = st('j2', 'J2 · bascule', [obj('b', 'applications', { touched: true, since: 'J1 · mise en service' }), obj('n', 'applications')]);
   assert.deepEqual(look([s1, s2], 0, 'b'), { tone: 'added', sign: '+', since: null });
   assert.deepEqual(look([s1, s2], 1, 'b'), { tone: 'earlier', sign: '', since: 'J1' });
   assert.equal(look([s1, s2], 1, 'n').tone, 'neighbour');
-  const s3 = st('j2', 'J2', [obj('b', 'applications', { mark: 'retiré', touched: true })]);
-  assert.deepEqual(look([s1, s3], 1, 'b'), { tone: 'removed', sign: '−', since: null });
-  // Retiré à J2, encore marqué « retiré » à J3 : il n'est plus là.
-  const s4 = st('j3', 'J3', [obj('b', 'applications', { mark: 'retiré', touched: true })]);
-  assert.equal(look([s1, s3, s4], 2, 'b').tone, 'gone');
-  // Les comptes des cases : ce que le jalon change.
-  const flux = new Set(['flux']);
-  assert.equal(layerCount([s1, s2], 0, 'applications', flux), 1);
-  assert.equal(layerCount([s1, s2], 1, 'applications', flux), 0);
+  // Modifié de nouveau à J2 : le serveur remet la marque, l'interface la montre telle quelle.
+  const s3 = st('j2', 'J2', [obj('b', 'applications', { mark: 'modifié', touched: true })]);
+  assert.deepEqual(look([s1, s3], 1, 'b'), { tone: 'modified', sign: '~', since: null });
+  assert.equal(layerCount({ ...s1, changesByLayer: { applications: 3 } }, 'applications'), 3);
+});
+
+test('zones : notre SI, l’origine inconnue s’il y en a, puis un hébergeur par colonne', () => {
+  assert.deepEqual(zoneColumns(['hébergement de Novadesk', 'notre SI', 'SaaS, éditeur non renseigné : B', 'notre SI']),
+    ['notre SI', 'hébergement de Novadesk', 'SaaS, éditeur non renseigné : B']);
+  assert.deepEqual(zoneColumns(['', 'notre SI']), ['notre SI', '']);
+  assert.equal(zoneLabel(''), 'Origine inconnue');
 });
 
 test(`au-delà de ${GROUP_ABOVE} objets touchés, une bande se regroupe ; les flux changés se comptent par application`, () => {
@@ -105,6 +107,8 @@ test('P5 : tri par jalon (dates), puis créer, modifier, retirer ; « Copier » 
   assert.equal(tsv[0], 'Jalon\tAction\tObjet\tScénario');
   assert.equal(tsv[1].split('\t').length, 4);
   assert.equal(tsv[1].split('\t')[3], 'S2');
+  // « commun » (S2, calculé au serveur) remplace le code du scénario.
+  assert.equal(changeRows([{ ...ch('c', 'ajout', 'j1', 'J1 · x'), common: true }], [J1])[0].scenario, 'commun');
 });
 
 test('P6 : anomalies en tête, A1 en une ligne par chemin avec ses nombres par jalon, E2 en une seule ligne', () => {

@@ -6,6 +6,8 @@ export type Mark = 'ajouté' | 'modifié' | 'retiré' | null;
 export interface SheetItem {
   id: string; kind: 'objet' | 'relation'; name: string; typeKey: string; layer: string; mark: Mark; touched: boolean;
   sourceId?: string | null; targetId?: string | null; zone?: string | null; band?: string | null;
+  /** Sans marque à ce jalon, le jalon qui l'a marqué plus tôt (calculé au serveur, 0.23.1). */
+  since?: string | null;
 }
 export interface SheetState { stepId: string; stepName: string; items: SheetItem[]; changesByLayer: Record<string, number>; issues: unknown[] }
 export interface SheetMilestone { scenarioId: string; scenarioName: string; stepId: string; stepName: string; status?: string | null; date: string | null; afterLabel: string | null }
@@ -13,7 +15,7 @@ export interface SheetScenario {
   id: string; name: string; status: string; description?: string | null; motif?: string | null; role?: string | null;
   until?: { scenarioName: string; stepName?: string | null; date?: string | null } | null; startLabel?: string | null; touchedNames: string[]; verdict?: string;
 }
-export interface SheetChange { changeId: string; sign: string; action: string; element: string; stepId: string; stepName: string; scenarioName: string; elementId?: string | null }
+export interface SheetChange { changeId: string; sign: string; action: string; element: string; stepId: string; stepName: string; scenarioName: string; elementId?: string | null; what?: string | null; common?: boolean }
 export interface SheetPoint { code: string; stepId: string; message: string; ids: string[]; subject?: string | null; count?: number | null }
 export interface SheetPage {
   project: { id: string; name: string; code?: string | null; status?: string | null; documentation?: string | null; retained: string };
@@ -30,10 +32,23 @@ export const BANDS = [
 export type BandKey = (typeof BANDS)[number]['key'];
 
 export const ZONE_OURS = 'notre SI';
-export const ZONE_VENDOR = "hébergement de l'éditeur";
-/** Les colonnes de la bande « Applications et données », de gauche à droite : la frontière se lit entre elles. « » : sans origine connue. */
-export const ZONE_COLUMNS = [ZONE_OURS, '', ZONE_VENDOR] as const;
-export const ZONE_LABELS: Record<string, string> = { [ZONE_OURS]: 'Notre SI', '': 'Sans origine connue', [ZONE_VENDOR]: "Hébergement de l'éditeur" };
+export const ZONE_UNKNOWN = '';
+
+/** Le libellé d'une zone : « Notre SI », « Origine inconnue », « Hébergement de Novadesk »… */
+export function zoneLabel(zone: string): string {
+  if (zone === ZONE_UNKNOWN) return 'Origine inconnue';
+  return zone.charAt(0).toUpperCase() + zone.slice(1);
+}
+
+/**
+ * Les colonnes de la bande « Applications et données », de gauche à droite (0.23.1, S1) : notre SI, l'origine inconnue
+ * s'il y en a, puis une colonne par hébergeur, dans l'ordre des noms. La frontière se lit entre elles.
+ */
+export function zoneColumns(zones: Iterable<string>): string[] {
+  const set = new Set(zones);
+  const hosts = [...set].filter((z) => z !== ZONE_OURS && z !== ZONE_UNKNOWN).sort((a, b) => a.localeCompare(b, 'fr'));
+  return [ZONE_OURS, ...(set.has(ZONE_UNKNOWN) ? [ZONE_UNKNOWN] : []), ...hosts];
+}
 
 /** Au-delà, une bande regroupe ses flux sous leur application (maquette §4). */
 export const GROUP_ABOVE = 25;
@@ -120,11 +135,10 @@ export function layout(states: SheetState[]): Layout {
       const apps = list.filter((i) => i.zone !== null && i.zone !== undefined);
       const others = list.filter((i) => i.zone === null || i.zone === undefined);
       let x0 = LABEL_W;
-      for (const zone of ZONE_COLUMNS) {
-        const inZone = apps.filter((i) => (i.zone ?? '') === zone);
-        if (zone === '' && !inZone.length) continue;
+      for (const zone of zoneColumns(apps.map((i) => i.zone ?? ZONE_UNKNOWN))) {
+        const inZone = apps.filter((i) => (i.zone ?? ZONE_UNKNOWN) === zone);
         const per = inZone.length > 4 ? PER_ROW : 1;
-        zones.push({ x: x0, label: ZONE_LABELS[zone] });
+        zones.push({ x: x0, label: zoneLabel(zone) });
         rows = Math.max(rows, place(inZone, 'applications', x0, per));
         x0 += per * (BOX_W + GAP_X) + GAP_X;
       }
@@ -178,44 +192,27 @@ export function position(id: string, lay: Layout, offsets: Partial<Record<BandKe
 
 // ------------------------------------------------------------------ P4 : signes et tons
 
-export type Tone = 'added' | 'modified' | 'removed' | 'earlier' | 'project' | 'neighbour' | 'gone';
+export type Tone = 'added' | 'modified' | 'removed' | 'earlier' | 'project' | 'neighbour';
 export interface Look { tone: Tone; sign: string; since: string | null }
 
 const SIGNS: Record<string, string> = { 'ajouté': '+', 'modifié': '~', 'retiré': '−' };
 
 /**
- * Le ton d'un élément au jalon <index> (maquette §4, la grammaire). Les marques du serveur se cumulent depuis l'existant ;
- * le signe dit ce que CE jalon change : une marque déjà portée au jalon précédent passe en noir, avec le code du jalon
- * qui l'a posée ; un élément déjà retiré n'est plus là (« gone »). Le gris est réservé à ce que le projet ne touche pas.
+ * Le ton d'un élément au jalon <index> (maquette §4, la grammaire). Le serveur donne la marque du jalon (ce que CE jalon
+ * change) et, sinon, le jalon qui l'a marqué plus tôt : noir, avec son code. Le gris est réservé à ce que le projet ne
+ * touche pas. L'interface ne compare pas deux états (contrôle de Colbert, 031 Précisions point 8).
  */
 export function look(states: SheetState[], index: number, id: string): Look {
-  const markAt = (k: number) => states[k]?.items.find((i) => i.id === id)?.mark ?? null;
   const here = states[index]?.items.find((i) => i.id === id);
   const mark = here?.mark ?? null;
-  if (mark && (index === 0 || markAt(index - 1) !== mark))
-    return { tone: mark === 'ajouté' ? 'added' : mark === 'modifié' ? 'modified' : 'removed', sign: SIGNS[mark], since: null };
-  if (mark === 'retiré') return { tone: 'gone', sign: '', since: null };
-  if (mark) {
-    let k = index - 1;
-    while (k > 0 && markAt(k - 1) === mark) k--;
-    return { tone: 'earlier', sign: '', since: shortCode(states[k].stepName) };
-  }
+  if (mark) return { tone: mark === 'ajouté' ? 'added' : mark === 'modifié' ? 'modified' : 'removed', sign: SIGNS[mark], since: null };
+  if (here?.since) return { tone: 'earlier', sign: '', since: shortCode(here.since) };
   return { tone: here?.touched ? 'project' : 'neighbour', sign: '', since: null };
 }
 
-/**
- * Le nombre de changements d'une couche à ce jalon, pour sa case à cocher : « Infrastructure (1) ». Les objets par leur
- * bande, les flux dans « Applications et données » ; une association (« passe par ») ne compte pas.
- */
-export function layerCount(states: SheetState[], index: number, band: string, flowTypes: ReadonlySet<string>): number {
-  let n = 0;
-  for (const it of states[index]?.items ?? []) {
-    const b = it.kind === 'objet' ? it.band : flowTypes.has(it.typeKey) ? 'applications' : null;
-    if (b !== band) continue;
-    const t = look(states, index, it.id).tone;
-    if (t === 'added' || t === 'modified' || t === 'removed') n++;
-  }
-  return n;
+/** Le nombre de changements d'une couche à ce jalon, pour sa case à cocher : « Infrastructure (1) » (calculé au serveur). */
+export function layerCount(state: SheetState | undefined, band: string): number {
+  return state?.changesByLayer?.[band] ?? 0;
 }
 
 /** Les objets du projet par bande (touchés) : au-delà de GROUP_ABOVE, la bande regroupe ses flux sous leur application. */
@@ -290,7 +287,7 @@ export function changeRows(changes: SheetChange[], milestones: SheetMilestone[])
   return sorted.map((c) => {
     const first = c.stepId !== last;
     last = c.stepId;
-    return { ...c, milestone: first ? c.stepName : shortCode(c.stepName), scenario: shortCode(c.scenarioName), word: ACTION_WORD[c.action] ?? c.action };
+    return { ...c, milestone: first ? c.stepName : shortCode(c.stepName), scenario: c.common ? 'commun' : shortCode(c.scenarioName), word: ACTION_WORD[c.action] ?? c.action };
   });
 }
 
@@ -469,10 +466,7 @@ export function scene(states: SheetState[], index: number, checked: ReadonlySet<
     if (it.kind !== 'objet') continue;
     const p = position(it.id, lay, offsets, linking);
     if (!p) continue;
-    let l = look(states, index, it.id);
-    if (l.tone === 'gone') continue;
-    // Modifié à nouveau à ce jalon (une ligne de P5 l'y vise) : le signe revient.
-    if (l.tone === 'earlier' && it.mark === 'modifié' && notes.has(it.id)) l = { tone: 'modified', sign: '~', since: null };
+    const l = look(states, index, it.id);
     const s = summary.get(it.id);
     const box: SceneBox = {
       id: it.id, x: p.x, y: p.y, w: BOX_W, h: BOX_H, name: it.name, label: clip(it.name), ghost: p.ghost,
@@ -500,7 +494,6 @@ export function scene(states: SheetState[], index: number, checked: ReadonlySet<
       const [x1, y1] = a ? exit(a, cb[0], cb[1]) : ca;
       const [x2, y2] = b ? exit(b, ca[0], ca[1]) : cb;
       const l = look(states, index, r.id);
-      if (l.tone === 'gone') continue;
       edges.push({ id: r.id, x1, y1, x2, y2, tone: l.tone, sign: l.sign, name: r.name, kind: flow ? 'flow' : pass ? 'via' : 'link', ghost: !!(a?.ghost || b?.ghost) });
       mid.set(r.id, [(x1 + x2) / 2, (y1 + y2) / 2]);
     }
@@ -511,6 +504,6 @@ export function scene(states: SheetState[], index: number, checked: ReadonlySet<
     width: lay.width, height: bands.reduce((n, b) => n + b.h, 0), bands, boxes, edges,
     zones: apps ? lay.zones.map((z) => ({ x: z.x, y: apps.y, h: lay.dataTop === null ? apps.h : lay.dataTop - GAP_Y / 2, label: z.label })) : [],
     dataY: apps && lay.dataTop !== null ? apps.y + lay.dataTop : null,
-    hidden: BANDS.filter((b) => !checked.has(b.key)).map((b) => ({ label: b.label, count: layerCount(states, index, b.key, flowTypes) })),
+    hidden: BANDS.filter((b) => !checked.has(b.key)).map((b) => ({ label: b.label, count: layerCount(state, b.key) })),
   };
 }

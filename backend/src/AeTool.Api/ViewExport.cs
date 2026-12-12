@@ -141,7 +141,9 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         var session = JsonSerializer.SerializeToUtf8Bytes(new
         {
             mode = "local", setupRequired = false, authenticated = true, csrfToken = (string?)null, construction = Hosting.Construction,
-            user = new { login = "lecteur", name = "Lecteur", role = AeTool.Api.Auth.Roles.Reader, mustChangePassword = false, readScope = ReadScope.Business },
+            user = new { login = "lecteur", name = "Lecteur", role = AeTool.Api.Auth.Roles.Reader, mustChangePassword = false,
+                // Le lecteur du dossier voit ce que la vue garde : l'infrastructure pour une vue qui la garde (Projet, case Infrastructure de P4).
+                readScope = vp.IncludeInfrastructure ? ReadScope.All : ReadScope.Business },
             apercu = new { pointDeVue = Endpoints.ViewpointEndpoints.Describe(vp), organisation = view.OrgId, projet = view.ProjectId, projetNom = view.ProjectId is null ? null : org },
             statique = new { date = at.ToString("dd/MM/yyyy"), organisation = org, restreinte = vp.Restricted },
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));

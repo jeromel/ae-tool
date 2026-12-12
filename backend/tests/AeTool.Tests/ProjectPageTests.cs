@@ -110,7 +110,20 @@ public static class ProjectPageTests
             }
             Equal(0, points.Count(p => p.Code == "E1"), "E1 : les données des flux ont leur maître (catalogue) : " + string.Join(" | ", points.Where(p => p.Code == "E1").Select(p => p.Message)));
             True(points.Where(p => p.Code == "E2").All(p => !p.Message.StartsWith("Centre de services IT") && !p.Message.StartsWith("Messagerie collaborative")), "E2 : pas d'application SaaS");
-            True(At(J1, "E3").Any(m => m.StartsWith("Messagerie collaborative")), "E3 : " + string.Join(" | ", At(J1, "E3")));
+            // 0.23.1 (S3) : la Messagerie collaborative, exposée sans accès privé, est une voisine : pas d'écart.
+            Equal(0, points.Count(p => p.Code == "E3"), "E3 : " + string.Join(" | ", points.Where(p => p.Code == "E3").Select(p => p.Message)));
+        });
+
+        Test("0.23.1 (S3) : les écarts aux principes ne visent que le touché ; une voisine exposée n'en a pas, la même touchée en a un", () =>
+        {
+            var repo = Itsm(dir);
+            var scope = ProjectScope.Build(repo, Project);
+            Equal(0, Attention.Of(repo, scope, Today).Count(p => p.Code is "E2" or "E3"), "voisins sans écart");
+            // Le projet modifie la Messagerie collaborative à J1 : elle devient touchée, et son exposition se dit.
+            var j1 = repo.Scenarios[S2].Steps.Single(x => x.Id == J1);
+            j1.Changes.Add(new TrajectoryChange { Id = "chg-test-msg", Op = ChangeOps.Modify, ElementId = Messagerie,
+                Set = new() { new PropertyValue { Key = "vendor.name", Value = "Autre" } } });
+            True(Attention.Of(repo, ProjectScope.Build(repo, Project), Today).Any(p => p.Code == "E3" && p.StepId == J1 && p.Message.StartsWith("Messagerie collaborative")), "touchée : E3");
         });
 
         Test("A2 ne se tait pas sur l'inconnu : une origine vide donne « traversée inconnue », avec le nom de l'application", () =>
@@ -133,9 +146,9 @@ public static class ProjectPageTests
                 var paths = state.Items.Where(i => i.Kind == "relation" && items.TryGetValue(i.TargetId!, out var t) && t.TypeKey == "chemin").Select(i => i.SourceId).ToHashSet();
                 foreach (var f in state.Items.Where(i => i.Kind == "relation" && i.TypeKey == "flux" && i.Mark != ProjectionMarks.Removed))
                 {
-                    if (!items.TryGetValue(f.SourceId!, out var a) || !items.TryGetValue(f.TargetId!, out var b) || a.Zone is null || b.Zone is null || paths.Contains(f.Id)) continue;
+                    if (!items.TryGetValue(f.SourceId!, out var a) || !items.TryGetValue(f.TargetId!, out var b) || a.Zone is null or Zones.Unknown || b.Zone is null or Zones.Unknown || paths.Contains(f.Id)) continue;
                     var flagged = page.Attention.Any(p => p.StepId == state.StepId && p.Code == "A2" && p.Ids.Contains(f.Id));
-                    var differ = a.Zone != b.Zone || a.Zone == Zones.Vendor;
+                    var differ = a.Zone != b.Zone;
                     Equal(differ, flagged, $"{state.StepName} : {a.Name} ({a.Zone}) → {b.Name} ({b.Zone})");
                 }
             }
@@ -163,7 +176,7 @@ public static class ProjectPageTests
             var page = ProjectPage.Build(repo, Project, Today)!;
             True(page.Scenarios.Single(x => x.Id == S1).TouchedNames.Contains("SMTPS mutualisé de l'éditeur"), "P2 nomme l'objet de S1");
             True(page.Changes.All(c => c.ScenarioName != repo.Scenarios[S1].Name), "P5 : scénarios retenus seulement");
-            Equal(11 + 2, page.Changes.Count, "P5 : 11 changements à J1, 2 à J2");
+            Equal(6 + 2, page.Changes.Count, "P5 (0.23.1, une ligne par flux) : 6 lignes à J1, 2 à J2");
         });
 
         Test("import des trajectoires : un second chargement remplace les scénarios du projet, sans les doubler", () =>
@@ -233,9 +246,65 @@ public static class ProjectPageTests
         {
             var repo = Itsm(dir);
             var page = ProjectPage.Build(repo, Project, Today)!;
-            foreach (var st in page.States)
-                Equal(ProjectionMarks.Modified, st.Items.Single(i => i.Id == "id-901bdd5690385a4fb43dde0af9f8ef87").Mark, st.StepName + " : Annuaire central → Centre de services IT");
+            var annuaire = "id-901bdd5690385a4fb43dde0af9f8ef87";
+            Equal(ProjectionMarks.Modified, page.States[0].Items.Single(i => i.Id == annuaire).Mark, "J1 : Annuaire central → Centre de services IT");
+            // 0.23.1 : la marque dit ce que le jalon change ; à J2, le flux est « (J1) ».
+            var j2 = page.States[1].Items.Single(i => i.Id == annuaire);
+            True(j2.Mark is null && j2.Since!.StartsWith("J1"), $"J2 : {j2.Mark} / {j2.Since}");
             Equal(null, page.States[0].Items.Single(i => i.Id == "id-f07071c599f857f29bc31e57f43cebdc").Mark, "le flux de Supervision ne passe par rien : inchangé");
+        });
+
+        Test("0.23.1 : marques par jalon au serveur ; « (J1) » ensuite ; un objet modifié à J1 puis à J2 porte « ~ » aux deux", () =>
+        {
+            var repo = Itsm(dir);
+            var page = ProjectPage.Build(repo, Project, Today)!;
+            Equal(ProjectionMarks.Added, page.States[0].Items.Single(i => i.Name == "VPN site à site").Mark, "J1 : + VPN");
+            var vpn = page.States[1].Items.Single(i => i.Name == "VPN site à site");
+            True(vpn.Mark is null && vpn.Since!.StartsWith("J1"), "J2 : VPN (J1)");
+            var csit = page.States[1].Items.Single(i => i.Id == Csit);
+            True(csit.Mark is null && csit.Since!.StartsWith("J1"), "J2 : Centre de services IT (J1)");
+            Equal(0, page.States[1].ChangesByLayer[ProjectPage.BandInfrastructure], "J2 : rien en infrastructure");
+            Equal(2, page.States[1].ChangesByLayer[ProjectPage.BandApplications], "J2 : un envoi ajouté, un retiré");
+            // Modifié de nouveau à J2.
+            repo.Scenarios[S3].Steps.Single(x => x.Id == J2).Changes.Add(new TrajectoryChange { Id = "chg-test-csit", Op = ChangeOps.Modify, ElementId = Csit,
+                Set = new() { new PropertyValue { Key = "contract.id", Value = "CT-2027-099" } } });
+            Equal(ProjectionMarks.Modified, ProjectPage.Build(repo, Project, Today)!.States[1].Items.Single(i => i.Id == Csit).Mark, "J2 : ~ de nouveau");
+        });
+
+        Test("0.23.1 (R1, R2, S2) : P5, une ligne par flux avec son chemin et ses données ; le ~ dit ses libellés ; « commun » sans compter S1", () =>
+        {
+            var page = ProjectPage.Build(Itsm(dir), Project, Today)!;
+            string Dump() => string.Join(" | ", page.Changes.Select(c => $"{c.StepName[..2]} {c.Sign} {c.Element} [{c.What}]{(c.Common ? " commun" : "")}"));
+            True(page.Changes.All(c => !c.Element.StartsWith("passe par") && !c.Element.StartsWith("Est associé")), "aucune ligne d'association : " + Dump());
+            var export = page.Changes.Single(c => c.Element.StartsWith("export des collaborateurs"));
+            True(export.Element.Contains(", par VPN site à site") && export.Element.Contains("· données : Dossiers salariés"), Dump());
+            var annuaire = page.Changes.Single(c => c.Element.StartsWith("synchronise les comptes"));
+            True(annuaire.Sign == "~" && annuaire.Element.Contains(", par VPN site à site"), "le flux existant : ~ " + Dump());
+            var csit = page.Changes.Single(c => c.ElementId == Csit);
+            Equal("éditeur et contrat", csit.What, Dump());
+            // Comptent S2 et S3 (retenus), pas S1 (écarté) : le VPN, que S1 ne porte pas, est commun.
+            True(csit.Common && page.Changes.Single(c => c.Element == "VPN site à site").Common, "commun : " + Dump());
+            True(page.Changes.Where(c => c.StepId == J2).All(c => !c.Common), "J2 n'est que dans S3 : " + Dump());
+        });
+
+        Test("0.23.1 : P4 dessine chaque jalon avec ses seuls voisins ; la Messagerie collaborative est absente à J1, voisine à J2", () =>
+        {
+            var page = ProjectPage.Build(Itsm(dir), Project, Today)!;
+            True(page.States[0].Items.All(i => i.Id != Messagerie), "J1 : pas de Messagerie collaborative");
+            True(page.States[1].Items.Any(i => i.Id == Messagerie), "J2 : elle reçoit l'envoi");
+        });
+
+        Test("0.23.1 (S1) : une zone par hébergeur ; un SaaS sans éditeur a sa propre zone", () =>
+        {
+            var repo = Itsm(dir);
+            var page = ProjectPage.Build(repo, Project, Today)!;
+            var csit = page.States[1].Items.Single(i => i.Id == Csit).Zone;
+            var msg = page.States[1].Items.Single(i => i.Id == Messagerie).Zone;
+            Equal(Zones.VendorPrefix + "Novadesk", csit, "Centre de services IT, au SI projeté");
+            Equal(Zones.NoVendorPrefix + "Messagerie collaborative", msg, "Messagerie collaborative, sans éditeur");
+            var a = new ArchObject { Name = "A" }; a.Set(StepGrid.OriginProperty, "SaaS");
+            var b = new ArchObject { Name = "B" }; b.Set(StepGrid.OriginProperty, "SaaS");
+            True(Zones.Of(a) != Zones.Of(b), "deux SaaS sans éditeur ne se fondent jamais");
         });
 
         Test("031b, A2 : un flux entre deux applications sans origine donne « traversée inconnue », avec les deux noms", () =>
@@ -283,10 +352,11 @@ public static class ProjectPageTests
             True(zip.GetEntry(key) is not null, "contient " + key + " ; " + string.Join(", ", zip.Entries.Select(e => e.FullName).Where(n => n.Contains("projects"))));
             True(Read(key).Contains("VPN site à site"), "la page porte le VPN");
             True(Read("index.html").Contains($"#/projets/{Project}/page"), "s'ouvre sur la page");
+            True(Read("data/existant/auth~2Fsession.js").Contains("\"readScope\":\"tout\""), "la vue Projet garde l'infrastructure : le lecteur du dossier aussi (case Infrastructure)");
         });
     }
 
-    private const string Csit = "id-b20d5caa5f315ca7962cf6ca7722eca0";
+    private const string Csit = "id-b20d5caa5f315ca7962cf6ca7722eca0", Messagerie = "id-eb7e1f6acceb5852959076b1a5dab6f2";
 
     private const string S1 = "scn-itsm-s1", S2 = "scn-itsm-s2", S3 = "scn-itsm-s3", J1 = "etp-itsm-s2-j1", J2 = "etp-itsm-s3-j2";
 

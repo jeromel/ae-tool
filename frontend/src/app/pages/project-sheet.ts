@@ -24,6 +24,7 @@ import {
     .p1 .line { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .p1 h1 { margin: 0; font-size: 1.35rem; }
     .p1 .meta { color: var(--muted); white-space: nowrap; }
+    .p1 .unset { color: var(--muted); font-style: italic; opacity: .8; }
     .p1 .doc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0; }
     .p1 .retained { font-weight: 700; margin: 4px 0 0; }
     .p1 .retained.none { color: var(--muted); font-weight: 400; }
@@ -94,7 +95,7 @@ import {
           <div class="restricted">DIFFUSION RESTREINTE</div>
           <div class="line">
             <h1>{{ p.project.name }}</h1>
-            <span class="meta">{{ meta() }}</span>
+            <span class="meta">{{ meta() }}@if (missing()) { <span class="unset">{{ meta() ? ' · ' : '' }}{{ missing() }}</span> }</span>
           </div>
           @if (p.project.documentation) { <p class="doc" [title]="p.project.documentation">{{ p.project.documentation }}</p> }
           <p class="retained" [class.none]="noneRetained()">{{ noneRetained() ? 'Retenu : aucun scénario encore' : p.project.retained }}</p>
@@ -304,6 +305,12 @@ export class ProjectSheet {
     const p = this.page()?.project as (SheetPage['project'] & { owner?: string | null }) | undefined;
     return p ? [p.code, p.owner, p.status].filter((x) => !!x).join(' · ') : '';
   });
+  /** R3 : ce que l'en-tête ne sait pas se dit, en gris (Hydréane ne porte pas les dates d'un projet). */
+  missing = computed(() => {
+    const p = this.page()?.project as { owner?: string | null } | undefined;
+    if (!p) return '';
+    return p.owner ? 'dates non renseignées' : 'responsable et dates non renseignés';
+  });
   orderedStates = computed(() => {
     const p = this.page();
     if (!p) return [];
@@ -312,13 +319,13 @@ export class ProjectSheet {
   });
   private flowTypes = computed(() => new Set((this.page() as (SheetPage & { flowTypes?: string[] }) | null)?.flowTypes ?? ['flux']));
   private lay = computed(() => layout(this.orderedStates()));
-  /** « ~ modifié » dit ce qui change, en infobulle : la ligne de P5 de ce jalon. */
+  /** « ~ modifié » dit ce qui change, par les libellés des propriétés (R2) : « éditeur et contrat ». */
   private notes = computed(() => {
     const m = new Map<string, Map<string, string>>();
     for (const c of this.page()?.changes ?? []) {
-      if (!c.elementId || c.action === 'ajout') continue;
+      if (!c.elementId || !c.what) continue;
       const byStep = m.get(c.stepId) ?? new Map<string, string>();
-      byStep.set(c.elementId, c.element);
+      byStep.set(c.elementId, c.what);
       m.set(c.stepId, byStep);
     }
     return m;
@@ -361,7 +368,7 @@ export class ProjectSheet {
   day = frDay;
   verdictOf = verdict;
   today(): string { return this.session.statique()?.date ?? new Date().toLocaleDateString('fr-FR'); }
-  count(band: string): number { const st = this.orderedStates(); return layerCount(st, st.findIndex((s) => s.stepId === this.selectedStep()), band, this.flowTypes()); }
+  count(band: string): number { return layerCount(this.orderedStates().find((s) => s.stepId === this.selectedStep()), band); }
   toggle(band: string): void { this.checked.update((s) => { const n = new Set(s); n.has(band) ? n.delete(band) : n.add(band); return n; }); }
   selectStep(stepId: string): void { if (this.orderedStates().some((s) => s.stepId === stepId)) this.selectedStep.set(stepId); }
   pillClass(s: SheetScenario): string { return 'pill ' + (s.role === 'cible' ? 'cible' : s.role === 'provisoire' ? 'provisoire' : s.status === 'Écarté' ? 'ecarte' : ''); }
