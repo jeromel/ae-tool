@@ -41,7 +41,7 @@ public static class ProjectEndpoints
             if (ProjectionContext.Current is not null)
                 return Results.BadRequest(new { error = "La page d'un projet montre déjà chacun de ses jalons : elle ne se lit pas sur un état projeté." });
             var today = DateOnly.FromDateTime(clock.GetLocalNow().Date);
-            return ws.ReadProjectPage(id, repo => ProjectPage.Build(repo, id, today)) is { } page ? Results.Ok(page) : Results.NotFound(new { error = "Projet introuvable." });
+            return ws.ReadProjectPage(id, (repo, view) => ProjectPage.Build(repo, id, today, view)) is { } page ? Results.Ok(page) : Results.NotFound(new { error = "Projet introuvable." });
         });
 
         api.MapGet("/projects/{id}", (Workspace ws, string id) => ws.Read((repo, an) =>

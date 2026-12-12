@@ -153,16 +153,19 @@ public sealed class Workspace
     /// du projet. Elle s'ouvre au « tout », et dans une vue qui garde l'infrastructure, sans organisation, au « tout » ou
     /// sur ce projet. Ailleurs (périmètre « métier », vue sans infrastructure, autre périmètre), elle est fermée.
     /// </summary>
-    public T ReadProjectPage<T>(string projectId, Func<Repository, T> query)
+    public T ReadProjectPage<T>(string projectId, Func<Repository, ViewFilter?, T> query)
     {
+        ViewFilter? filter = null;
         if (ScopeContext.View is { } view)
         {
-            if (view.Viewpoint is not { IncludeInfrastructure: true } || view.OrgId is not null || (view.ProjectId is not null && view.ProjectId != projectId))
+            if (view.Viewpoint is not { IncludeInfrastructure: true } vp || view.OrgId is not null || (view.ProjectId is not null && view.ProjectId != projectId))
                 throw new ScopeClosedException();
             ScopeContext.MarkFiltered();
+            // Ce que la page écrit d'une propriété passe par le filtre de la vue (contrôle de Colbert, 031a).
+            filter = vp.Filter(null) with { ForFile = ViewExport.Exporting.Value };
         }
         else ScopeClosedException.ThrowIfBusiness();
-        lock (_gate) return query(_repo);
+        lock (_gate) return query(_repo, filter);
     }
 
     /// <summary>SI à une étape d'un scénario (calculé une fois par version du référentiel), non filtré : fermé au périmètre « métier ».</summary>

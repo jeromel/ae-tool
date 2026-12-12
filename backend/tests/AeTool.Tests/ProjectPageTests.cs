@@ -29,6 +29,15 @@ public static class ProjectPageTests
             True(page.Scenarios.Single(x => x.Id == S1).Motif!.Contains("refusé par la sécurité"), "le motif de S1");
         });
 
+        Test("arbitrage du 12/12 : la cible se dit « cible déduite, à confirmer », dans l'en-tête et le verdict", () =>
+        {
+            var page = ProjectPage.Build(Itsm(dir), Project, Today)!;
+            True(page.Project.Retained.Contains($"S3 · ") && page.Project.Retained.EndsWith($"({ProjectPage.DeducedTarget})"), page.Project.Retained);
+            Equal("retenu, cible déduite, à confirmer", page.Scenarios.Single(x => x.Id == S3).Verdict, "S3");
+            Equal("retenu provisoire", page.Scenarios.Single(x => x.Id == S2).Verdict, "S2");
+            Equal("écarté", page.Scenarios.Single(x => x.Id == S1).Verdict, "S1");
+        });
+
         Test("jalon `After` : J2 prend la date de la fin de la migration ; une date avant un jalon antérieur est signalée, sans recalage", () =>
         {
             var repo = Itsm(dir);
@@ -203,8 +212,81 @@ public static class ProjectPageTests
                 string.Join(" ; ", report.Anomalies.Where(a => (a.Ref ?? "").Contains("itsm")).Select(a => a.Code + " " + a.Message)));
         });
 
+        Test("031b, fuite : dans une vue, une propriété que le point de vue retire ne s'écrit pas dans P5 ; au « tout », si", () =>
+        {
+            var repo = Itsm(dir);
+            string Csit(ProjectPage.Page page) => page.Changes.First(c => c.ChangeId == "chg-itsm-s2-csit").Element;
+            var all = Csit(ProjectPage.Build(repo, Project, Today)!);
+            True(all.Contains("CT-2027-014") && all.Contains("Novadesk"), "au « tout » : " + all);
+            True(!all.Contains("vendor.name ="), "la clé passe par son libellé : " + all);
+            var vp = Viewpoints.Find(Viewpoints.Project)!;
+            var view = vp.Filter(null) with { RemovedProperties = new HashSet<string> { "contrat" } };
+            var page = ProjectPage.Build(repo, Project, Today, view)!;
+            var shown = Csit(page);
+            True(!shown.Contains("CT-2027-014") && shown.Contains("Novadesk"), "dans la vue : " + shown);
+            True(!System.Text.Json.JsonSerializer.Serialize(page).Contains("CT-2027-014"), "nulle part dans la réponse");
+            var none = Csit(ProjectPage.Build(repo, Project, Today, view with { RemovedProperties = new HashSet<string> { "contrat", "vendor.name" } })!);
+            True(none.EndsWith($"({ProjectPage.HiddenProperties})") && !none.Contains("Novadesk"), "aucune clé gardée : " + none);
+        });
+
+        Test("031b, P4 : le flux existant associé au VPN est « modifié » (~), calculé côté serveur", () =>
+        {
+            var repo = Itsm(dir);
+            var page = ProjectPage.Build(repo, Project, Today)!;
+            foreach (var st in page.States)
+                Equal(ProjectionMarks.Modified, st.Items.Single(i => i.Id == "id-901bdd5690385a4fb43dde0af9f8ef87").Mark, st.StepName + " : Annuaire central → Centre de services IT");
+            Equal(null, page.States[0].Items.Single(i => i.Id == "id-f07071c599f857f29bc31e57f43cebdc").Mark, "le flux de Supervision ne passe par rien : inchangé");
+        });
+
+        Test("031b, A2 : un flux entre deux applications sans origine donne « traversée inconnue », avec les deux noms", () =>
+        {
+            var repo = Itsm(dir);
+            foreach (var id in new[] { "id-5a222f5bd47555e8948b13301f127df3", "id-b20d5caa5f315ca7962cf6ca7722eca0" })
+                repo.Objects[id].Properties.RemoveAll(x => x.Key == StepGrid.OriginProperty);
+            var a2 = Attention.Of(repo, ProjectScope.Build(repo, Project), Today).Where(p => p.StepId == J1 && p.Code == "A2" && p.Message.StartsWith("Supervision")).Select(p => p.Message).ToList();
+            True(a2.Count == 1 && a2[0].Contains(Attention.UnknownCrossing) && a2[0].Contains("(Supervision informatique, Centre de services IT)"), string.Join(" | ", a2));
+        });
+
         Api(dir);
+        Sheet(dir);
     }
+
+    private static void Sheet(string dir)
+    {
+        Test("031b : chaque objet a sa bande ; les changements se comptent par bande ; un changement d'objet existant donne son identifiant", () =>
+        {
+            var page = ProjectPage.Build(Itsm(dir), Project, Today)!;
+            var j1 = page.States.First(x => x.StepId == J1);
+            Equal(ProjectPage.BandApplications, j1.Items.Single(i => i.Id == Csit).Band, "Centre de services IT");
+            Equal(ProjectPage.BandInfrastructure, j1.Items.Single(i => i.Name == "VPN site à site").Band, "le VPN");
+            True(j1.ChangesByLayer.Keys.ToHashSet().SetEquals(new[] { ProjectPage.BandBusiness, ProjectPage.BandApplications, ProjectPage.BandInfrastructure }), string.Join(",", j1.ChangesByLayer.Keys));
+            Equal(1, j1.ChangesByLayer[ProjectPage.BandInfrastructure], "le VPN, seul changement d'infrastructure");
+            True(j1.ChangesByLayer[ProjectPage.BandApplications] > 0, "applications");
+            True(page.Changes.Any(c => c.ElementId == Csit), "la modification du Centre de services IT mène à sa fiche");
+            True(page.Changes.Where(c => c.Action == ChangeOps.Add).All(c => c.ElementId is null), "un ajout n'a pas de fiche");
+            True(page.FlowTypes!.Contains("flux"), "les types de flux");
+        });
+
+        Test("031b : l'export Projet × PRJ-ITSM emporte la page du projet et s'ouvre dessus", () =>
+        {
+            var web = Path.Combine(Path.GetTempPath(), "ae-web-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path.Combine(web, "statique"));
+            File.WriteAllText(Path.Combine(web, "statique", "app.js"), "/* interface */");
+            File.WriteAllText(Path.Combine(web, "statique", "styles.css"), "");
+            using var rig = new WorkflowApiTests.Rig(path => new AeTool.Api.Storage.JsonFileStore(path).Save(Itsm(dir)), "--webroot=" + web);
+            var r = rig.Admin.Post("/api/apercu/export", new { pointDeVue = "projet", projet = Project });
+            Equal(System.Net.HttpStatusCode.OK, r.StatusCode, r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            True(r.Content.Headers.ContentDisposition?.FileName?.Contains("outil-de-gestion-des-services-it") == true, "nom : " + r.Content.Headers.ContentDisposition?.FileName);
+            using var zip = new System.IO.Compression.ZipArchive(r.Content.ReadAsStream());
+            string Read(string n) { using var st = new StreamReader(zip.GetEntry(n)!.Open()); return st.ReadToEnd(); }
+            var key = $"data/existant/projects~2F{Project}~2Fpage.js";
+            True(zip.GetEntry(key) is not null, "contient " + key + " ; " + string.Join(", ", zip.Entries.Select(e => e.FullName).Where(n => n.Contains("projects"))));
+            True(Read(key).Contains("VPN site à site"), "la page porte le VPN");
+            True(Read("index.html").Contains($"#/projets/{Project}/page"), "s'ouvre sur la page");
+        });
+    }
+
+    private const string Csit = "id-b20d5caa5f315ca7962cf6ca7722eca0";
 
     private const string S1 = "scn-itsm-s1", S2 = "scn-itsm-s2", S3 = "scn-itsm-s3", J1 = "etp-itsm-s2-j1", J2 = "etp-itsm-s3-j2";
 

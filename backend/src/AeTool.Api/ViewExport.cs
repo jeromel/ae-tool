@@ -47,10 +47,12 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
     }
 
     /// <summary>Les routes de lecture que les pages du point de vue appellent, pour les objets et les vues gardés.</summary>
-    private static List<(string Path, bool Required)> Manifest(Viewpoint vp, Repository view)
+    private static List<(string Path, bool Required)> Manifest(Viewpoint vp, Repository view, string? projectId = null)
     {
         var list = new List<(string, bool)> { ("/metamodel", true), ("/summary", true), ("/vue", true) };
         var pages = vp.Pages.ToHashSet();
+        // 031b : une vue sur un projet emporte la page de ce projet ; le fichier s'ouvre dessus.
+        if (projectId is not null && pages.Contains("projets")) list.Add(($"/projects/{Uri.EscapeDataString(projectId)}/page", true));
         if (pages.Contains("chaines")) list.Add(("/chaines", true));
         // U21 : la page des tableaux de bord est un instantané de plus ; sa phrase et ses libellés passent dans la fouille.
         if (pages.Contains("tableaux")) list.Add(($"/tableaux/{vp.Key}", true));
@@ -112,7 +114,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         var routes = 0;
         var skipped = new List<string>();
-        foreach (var (path, required) in Manifest(vp, viewRepo).Concat((extra ?? []).Select(e => (e, true))))
+        foreach (var (path, required) in Manifest(vp, viewRepo, view.ProjectId).Concat((extra ?? []).Select(e => (e, true))))
         {
             ct.ThrowIfCancellationRequested();
             var (status, body) = await InvokeAsync(path, principal, view, ct);
@@ -134,19 +136,21 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         }
 
         // La session d'un export : un lecteur à cette vue, sans serveur. L'interface en tire le menu et le bandeau.
-        var org = view.OrgId is null ? null : viewRepo.Objects.TryGetValue(view.OrgId, out var o) ? o.Name : null;
+        var scopeId = view.ProjectId ?? view.OrgId;
+        var org = scopeId is null ? null : viewRepo.Objects.TryGetValue(scopeId, out var o) ? o.Name : null;
         var session = JsonSerializer.SerializeToUtf8Bytes(new
         {
             mode = "local", setupRequired = false, authenticated = true, csrfToken = (string?)null, construction = Hosting.Construction,
             user = new { login = "lecteur", name = "Lecteur", role = AeTool.Api.Auth.Roles.Reader, mustChangePassword = false, readScope = ReadScope.Business },
-            apercu = new { pointDeVue = Endpoints.ViewpointEndpoints.Describe(vp), organisation = view.OrgId },
+            apercu = new { pointDeVue = Endpoints.ViewpointEndpoints.Describe(vp), organisation = view.OrgId, projet = view.ProjectId },
             statique = new { date = at.ToString("dd/MM/yyyy"), organisation = org, restreinte = vp.Restricted },
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         files[$"data/{Jalon}/{DataKey("/auth/session")}.js"] = Script("/auth/session", session);
         files[$"data/{Jalon}/{DataKey("/health")}.js"] = Script("/health", JsonSerializer.SerializeToUtf8Bytes(new { status = "ok", version = Hosting.Version }));
 
         var title = $"Référentiel d'architecture · {vp.Label}" + (org is null ? "" : $" · {org}");
-        var index = Index(title, vp);
+        var start = view.ProjectId is { } pid && vp.Pages.Contains("projets") ? $"projets/{Uri.EscapeDataString(pid)}/page" : vp.Pages[0];
+        var index = Index(title, vp, start);
         search.Text("index.html", index);
         if (search.Leaks.Count > 0)
         {
@@ -181,7 +185,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
     private static byte[] Script(string path, byte[] json) =>
         Encoding.UTF8.GetBytes($"__aeData({JsonSerializer.Serialize(DataKey(path))},").Concat(json).Concat(Encoding.UTF8.GetBytes(");\n")).ToArray();
 
-    private static string Index(string title, Viewpoint vp)
+    private static string Index(string title, Viewpoint vp, string start)
     {
         var restricted = vp.Restricted
             ? "<div style=\"background:#7a1f1f;color:#fff;text-align:center;padding:4px;font:600 13px sans-serif\">Diffusion restreinte : ce dossier montre l'infrastructure.</div>\n  " : "";
@@ -197,7 +201,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
             </head>
             <body>
               {{restricted}}<app-root></app-root>
-              <script>window.__AE_STATIQUE__ = true; if (!location.hash) location.hash = '#/{{vp.Pages[0]}}';</script>
+              <script>window.__AE_STATIQUE__ = true; if (!location.hash) location.hash = '#/{{start}}';</script>
               <script src="statique/app.js"></script>
             </body>
             </html>

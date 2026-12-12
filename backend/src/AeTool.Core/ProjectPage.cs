@@ -184,6 +184,8 @@ public sealed class ProjectScope
                     || (ids.Contains(r.SourceId) && state.Relationships.ContainsKey(r.SourceId))
                     || (ids.Contains(r.TargetId) && state.Relationships.ContainsKey(r.TargetId)))
                 { ids.Add(r.Id); ids.Add(r.SourceId); ids.Add(r.TargetId); }
+        // 031b : le projet est de son périmètre (sa fiche, la liste « Projets » et le nom de l'export d'une vue sur lui).
+        ids.Add(projectId);
         return new ProjectScope { ProjectId = projectId, Touched = touched, Ids = ids, RejectedOnly = rejected, Milestones = milestones };
     }
 
@@ -214,7 +216,8 @@ public sealed class ProjectScope
 }
 
 /// <summary>Un point d'attention de P6, calculé sur le SI projeté à un jalon (031 §4). Rien n'y est saisi.</summary>
-public sealed record AttentionPoint(string Code, string StepId, string Message, List<string> Ids);
+/// <param name="Subject">Ce dont parle le point (le chemin d'A1, l'application d'E2), pour regrouper les jalons ; <paramref name="Count"/> : son nombre.</param>
+public sealed record AttentionPoint(string Code, string StepId, string Message, List<string> Ids, string? Subject = null, int? Count = null);
 
 public static class Attention
 {
@@ -270,6 +273,8 @@ public static class Attention
 
         var points = new List<AttentionPoint>();
         void Add(string code, string message, params string[] ids) => points.Add(new AttentionPoint(code, stepId, message, ids.ToList()));
+        void AddCounted(string code, string message, string subject, int count, params string[] ids) =>
+            points.Add(new AttentionPoint(code, stepId, message, ids.ToList(), subject, count));
         var inScopeFlows = flows.Where(f => scope.Contains(f.Id)).OrderBy(FlowName, StringComparer.CurrentCulture).ToList();
 
         // A1 et A3 : les flux qui traversent chaque chemin du périmètre ; un chemin sans flux, « à retirer ? ».
@@ -277,7 +282,7 @@ public static class Attention
         {
             var crossing = flows.Where(f => PathsOf(f.Id).Contains(path.Id)).ToList();
             if (crossing.Count > 0)
-                Add("A1", $"{path.Name} : {crossing.Count} flux le traversent.", crossing.Select(f => f.Id).Prepend(path.Id).ToArray());
+                AddCounted("A1", $"{path.Name} : {crossing.Count} flux le traversent.", path.Name, crossing.Count, crossing.Select(f => f.Id).Prepend(path.Id).ToArray());
             else
                 Add("A3", $"{path.Name} ne porte plus aucun flux : à retirer ?", path.Id);
         }
@@ -290,9 +295,9 @@ public static class Attention
             var (za, zb) = (Zones.Of(a), Zones.Of(b));
             if (za is null || zb is null)
             {
+                // L'inconnu ne se tait pas, même aux deux bouts (contrôle de Colbert, 031a).
                 var unknown = string.Join(", ", new[] { a, b }.Where(o => Zones.Of(o) is null).Select(o => o.Name));
-                if (za is not null || zb is not null)
-                    Add("A2", $"{FlowName(f)} : {UnknownCrossing} ({unknown}).", f.Id);
+                Add("A2", $"{FlowName(f)} : {UnknownCrossing} ({unknown}).", f.Id);
                 continue;
             }
             if (za != zb) Add("A2", $"{FlowName(f)} : traverse internet, sans chemin. À faire passer par un chemin, ou à justifier.", f.Id);
@@ -323,7 +328,7 @@ public static class Attention
         }
         // Le risque de la 031 : un flux sans donnée associée ne déclenche ni A4 ni E1. La page le dit plutôt que de se taire.
         if (withoutData.Count > 0)
-            Add("sans-donnee", $"{withoutData.Count} flux sans donnée associée : A4 et E1 ne peuvent rien en dire.", withoutData.ToArray());
+            AddCounted("sans-donnee", $"{withoutData.Count} flux sans donnée associée : A4 et E1 ne peuvent rien en dire.", "flux", withoutData.Count, withoutData.ToArray());
 
         // A5 : une application ou un hébergement retirés dont des relations ne tombent que par ce retrait (non retirées pour elles-mêmes).
         foreach (var gone in r.Objects.Values.Where(o => o.Archived && explicitRemovals.Contains(o.Id) && scope.Contains(o.Id)))
@@ -341,7 +346,7 @@ public static class Attention
         {
             // Une application SaaS n'a pas de socle à nous : la règle ne s'y applique pas (031 §4).
             if (Zones.Of(app) != Zones.Vendor && Obsolescence.For(r, socles.GetValueOrDefault(app.Id) ?? new(), today).State == Obsolescence.Unknown)
-                Add("E2", $"{app.Name} n'a pas d'échéance de socle connue.", app.Id);
+                AddCounted("E2", $"{app.Name} n'a pas d'échéance de socle connue.", app.Name, 1, app.Id);
             foreach (var ap in AccessPoints.Of(r, app.Id).Where(a => AccessPoints.Same(a.Exposure, AccessPoints.Internet) && string.IsNullOrWhiteSpace(a.PrivateAccess)))
                 Add("E3", $"{app.Name} est exposée à internet ({ap.Name}) sans accès privé décidé.", app.Id, ap.Id);
         }
@@ -355,27 +360,59 @@ public static class Attention
 /// </summary>
 public static class ProjectPage
 {
-    public sealed record Header(string Id, string Name, string? Code, string? Status, string? Documentation, string Retained);
+    public sealed record Header(string Id, string Name, string? Code, string? Status, string? Documentation, string Retained, string? Owner = null);
     public sealed record Until(string ScenarioName, string? StepName, DateOnly? Date);
     public sealed record ScenarioLine(string Id, string Name, string Status, string? Description, string? Motif, string? Role, Until? Until,
-                                      string? StartLabel, List<string> TouchedNames);
+                                      string? StartLabel, List<string> TouchedNames, string Verdict = "");
+
+    /// <summary>
+    /// Arbitrage du 12/12 (voie (a) de Colbert) : la cible est déduite, faute d'intention saisie ; la page le dit. L'intention
+    /// explicite viendra avec le registre des décisions (lot 2).
+    /// </summary>
+    public const string DeducedTarget = "cible déduite, à confirmer";
+
+    public static string VerdictOf(string status, string? role) => role switch
+    {
+        ScenarioRole.Target => $"retenu, {DeducedTarget}",
+        ScenarioRole.Provisional => "retenu provisoire",
+        _ => status == ScenarioStatus.Rejected ? "écarté" : status.ToLowerInvariant(),
+    };
     public sealed record MilestoneLine(string ScenarioId, string ScenarioName, string StepId, string StepName, string? Status, DateOnly? Date, string? AfterLabel);
-    public sealed record ChangeLine(string ChangeId, string Sign, string Action, string Element, string StepId, string StepName, string ScenarioName);
+    /// <param name="ElementId">L'objet existant que le changement vise, pour le lien vers sa fiche ; null pour une relation ou un objet envisagé.</param>
+    public sealed record ChangeLine(string ChangeId, string Sign, string Action, string Element, string StepId, string StepName, string ScenarioName,
+                                    string? ElementId = null);
+    /// <param name="Band">La bande de P4 (031 §5) : « metier », « applications » ou « infrastructure » ; null hors des trois couches.</param>
     public sealed record Item(string Id, string Kind, string Name, string TypeKey, string Layer, string? Mark, bool Touched,
-                              string? SourceId = null, string? TargetId = null, string? Zone = null);
+                              string? SourceId = null, string? TargetId = null, string? Zone = null, string? Band = null);
+
+    public const string BandBusiness = "metier", BandApplications = "applications", BandInfrastructure = "infrastructure";
+
+    /// <summary>La bande d'un type : l'infrastructure (024) d'abord, puis la couche du métamodèle. Rien ne se saisit.</summary>
+    public static string? BandOf(Metamodel m, string typeKey) =>
+        ReadScope.IsInfrastructureType(m, typeKey) ? BandInfrastructure
+        : m.LayerOf(typeKey) switch { "metier" or "strategie" => BandBusiness, "applicative" or "fonctionnelle" or "donnees" => BandApplications, _ => null };
     public sealed record State(string StepId, string StepName, List<Item> Items, Dictionary<string, int> ChangesByLayer, List<ProjectionIssue> Issues);
     public sealed record Page(Header Project, List<ScenarioLine> Scenarios, List<MilestoneLine> Milestones, List<ProjectionIssue> DateIssues,
-                              List<ChangeLine> Changes, List<AttentionPoint> Attention, List<State> States);
+                              List<ChangeLine> Changes, List<AttentionPoint> Attention, List<State> States, List<string>? FlowTypes = null);
 
     private static string Sign(string op) => op switch { ChangeOps.Add => "+", ChangeOps.Remove => "−", _ => "~" };
 
-    public static Page? Build(Repository repo, string projectId, DateOnly today)
+    /// <summary>Le texte de remplacement d'une modification dont aucune propriété ne passe par la vue.</summary>
+    public const string HiddenProperties = "propriétés hors de cette vue";
+
+    /// <param name="view">Le filtre de la vue de la requête, ou null au « tout ». Les règles se calculent sur le SI entier ;
+    /// ce que la page écrit d'une propriété passe par la vue (contrôle de Colbert, 031a) : une clé retirée ne s'écrit pas.</param>
+    public static Page? Build(Repository repo, string projectId, DateOnly today, ViewFilter? view = null)
     {
         if (!repo.Objects.TryGetValue(projectId, out var project) || project.Archived || !repo.Metamodel.IsA(project.TypeKey, Roles.Project)) return null;
         var scenarios = repo.Scenarios.Values.Where(s => s.ProjectId == projectId && s.Status != ScenarioStatus.Draft)
             .OrderBy(s => s.Name, StringComparer.CurrentCulture).ToList();
         var scope = ProjectScope.Build(repo, projectId);
-        var names = new Names(repo, scenarios);
+        var allKeys = scenarios.SelectMany(s => s.Steps).SelectMany(s => s.Changes).SelectMany(c => c.Set ?? new()).Select(v => v.Key).ToList();
+        var hidden = view is null ? new HashSet<string>() : ReadScope.RemovedKeys(repo, view, allKeys);
+        // Un lien ne sort d'une vue que web et coché : la page n'écrit pas sa valeur.
+        if (view is not null) hidden.UnionWith(ReadScope.LinkKeys(repo.Metamodel));
+        var names = new Names(repo, scenarios, hidden);
 
         ScenarioLine Line(Scenario s)
         {
@@ -391,7 +428,7 @@ public static class ProjectPage
             // Un scénario écarté nomme ce qu'il touchait, sans ses voisins (031, précision 4).
             var touched = s.Status == ScenarioStatus.Rejected
                 ? ProjectScope.TouchedBy(s).Select(names.Of).Distinct().OrderBy(n => n, StringComparer.CurrentCulture).ToList() : new List<string>();
-            return new ScenarioLine(s.Id, s.Name, s.Status, s.Description, s.Motif, role?.Kind, until, start, touched);
+            return new ScenarioLine(s.Id, s.Name, s.Status, s.Description, s.Motif, role?.Kind, until, start, touched, VerdictOf(s.Status, role?.Kind));
         }
         var lines = scenarios.Select(Line).ToList();
 
@@ -402,7 +439,8 @@ public static class ProjectPage
         var changes = new List<ChangeLine>();
         foreach (var m in scope.Milestones.Where(m => m.Scenario.ProjectId == projectId))
             foreach (var c in m.Step.Changes)
-                changes.Add(new ChangeLine(c.Id, Sign(c.Op), c.Op, names.OfChange(c), m.Step.Id, m.Step.Name, m.Scenario.Name));
+                changes.Add(new ChangeLine(c.Id, Sign(c.Op), c.Op, names.OfChange(c), m.Step.Id, m.Step.Name, m.Scenario.Name,
+                    c.ElementId is { } e && repo.Objects.ContainsKey(e) ? e : null));
 
         var dateIssues = scenarios.Where(s => s.Status == ScenarioStatus.Retained).SelectMany(s => Milestones.DateIssues(repo, s)).ToList();
         var attention = Attention.Of(repo, scope, today);
@@ -412,15 +450,16 @@ public static class ProjectPage
         {
             var p = Projection.Build(repo, m.Scenario.Id, m.Step.Id);
             var r = p.Repo;
+            var marks = WithReused(r, p.Marks);
             var items = new List<Item>();
             foreach (var id in scope.Ids)
             {
-                var mark = p.Marks.GetValueOrDefault(id);
+                var mark = marks.GetValueOrDefault(id);
                 if (r.Objects.TryGetValue(id, out var o))
                 {
                     if (o.Archived && mark is null) continue;
                     items.Add(new Item(id, "objet", o.Name, o.TypeKey, r.Metamodel.LayerOf(o.TypeKey), mark, scope.Touched.Contains(id),
-                        Zone: r.Metamodel.IsA(o.TypeKey, Roles.Application) ? Zones.Of(o) : null));
+                        Zone: r.Metamodel.IsA(o.TypeKey, Roles.Application) ? Zones.Of(o) ?? "" : null, Band: BandOf(r.Metamodel, o.TypeKey)));
                 }
                 else if (r.Relationships.TryGetValue(id, out var x))
                 {
@@ -430,11 +469,33 @@ public static class ProjectPage
             }
             items = items.OrderBy(i => i.Kind).ThenBy(i => i.Name, StringComparer.CurrentCulture).ToList();
             // Chaque couche dit son nombre de changements, pour qu'une couche non cochée ne cache rien en silence (maquette §4).
-            var byLayer = items.Where(i => i.Kind == "objet" && i.Mark is not null).GroupBy(i => i.Layer).ToDictionary(g => g.Key, g => g.Count());
+            // Par bande : les objets, et les flux dans « Applications et données » ; une association (« passe par ») ne compte pas.
+            var flowTypes = r.Metamodel.RelTypeKeysWith(Roles.Flow);
+            var byLayer = items.Where(i => i.Mark is not null)
+                .Select(i => i.Kind == "objet" ? i.Band : flowTypes.Contains(i.TypeKey) ? BandApplications : null)
+                .Where(b => b is not null).GroupBy(b => b!).ToDictionary(g => g.Key, g => g.Count());
+            foreach (var band in new[] { BandBusiness, BandApplications, BandInfrastructure }) byLayer.TryAdd(band, 0);
             states.Add(new State(m.Step.Id, m.Step.Name, items, byLayer, p.Issues));
         }
-        var header = new Header(project.Id, project.Name, project.Get("project.id"), project.Get("project.status"), project.Documentation, retained);
-        return new Page(header, lines, milestones, dateIssues, changes, attention, states);
+        var header = new Header(project.Id, project.Name, project.Get("project.id"), project.Get("project.status"), project.Documentation, retained, project.Owner);
+        return new Page(header, lines, milestones, dateIssues, changes, attention, states, repo.Metamodel.RelTypeKeysWith(Roles.Flow).OrderBy(k => k, StringComparer.Ordinal).ToList());
+    }
+
+    /// <summary>
+    /// 031 §1 : une relation existante que le projet réutilise (un flux associé au VPN) est « modifiée ». La projection ne
+    /// la marque pas, puisqu'aucun changement ne la vise : elle gagne, ou perd, une relation qui la cite.
+    /// </summary>
+    public static Dictionary<string, string> WithReused(Repository r, Dictionary<string, string> marks)
+    {
+        var result = new Dictionary<string, string>(marks);
+        foreach (var (id, mark) in marks)
+        {
+            if (mark is not (ProjectionMarks.Added or ProjectionMarks.Removed) || !r.Relationships.TryGetValue(id, out var x)) continue;
+            foreach (var end in new[] { x.SourceId, x.TargetId })
+                if (!result.ContainsKey(end) && r.Relationships.TryGetValue(end, out var e) && !e.Archived)
+                    result[end] = ProjectionMarks.Modified;
+        }
+        return result;
     }
 
     /// <summary>« Retenu : S2 jusqu'à « J2 », puis S3 », lu sur les rôles déduits.</summary>
@@ -446,7 +507,7 @@ public static class ProjectPage
         foreach (var s in retained.OrderBy(s => ScenarioRoles.Of(repo, s)?.Kind == ScenarioRole.Target ? 1 : 0).ThenBy(s => s.Name, StringComparer.CurrentCulture))
         {
             var role = ScenarioRoles.Of(repo, s)!;
-            if (role.Kind == ScenarioRole.Target) { parts.Add(parts.Count == 0 ? s.Name : $"puis {s.Name}"); continue; }
+            if (role.Kind == ScenarioRole.Target) { parts.Add($"{(parts.Count == 0 ? "" : "puis ")}{s.Name} ({DeducedTarget})"); continue; }
             var until = role.UntilScenarioId is { } u && repo.Scenarios.TryGetValue(u, out var v) ? v.Steps.FirstOrDefault(x => x.Id == role.UntilStepId) : null;
             parts.Add(until is null ? s.Name : $"{s.Name} jusqu'à « {until.Name} »");
         }
@@ -454,7 +515,7 @@ public static class ProjectPage
     }
 
     /// <summary>Les noms d'un objet, d'une relation ou d'une relation ajoutée par un scénario (désignée par son changement).</summary>
-    private sealed class Names(Repository repo, List<Scenario> scenarios)
+    private sealed class Names(Repository repo, List<Scenario> scenarios, HashSet<string> hidden)
     {
         private readonly Dictionary<string, ArchObject> _envisioned = scenarios.SelectMany(s => Projection.ScenariosOf(repo, s))
             .SelectMany(s => s.Envisioned).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.First().Value);
@@ -475,11 +536,22 @@ public static class ProjectPage
             return name is { Length: > 0 } n ? $"{n} ({label})" : $"{typeLabel} : {label}";
         }
 
+        /// <summary>« (Éditeur = …, …) » : les clés gardées par la vue, sous leur libellé ; aucune gardée, « (propriétés hors de cette vue) ».</summary>
+        private string Values(List<PropertyValue>? set)
+        {
+            if (set is not { Count: > 0 }) return "";
+            var shown = set.Where(v => !hidden.Contains(v.Key)).ToList();
+            if (shown.Count == 0) return $" ({HiddenProperties})";
+            // Le libellé du métamodèle, sauf s'il n'est que la clé venue d'Archi : alors celui des propriétés connues (N9).
+            string Label(string k) => repo.Metamodel.Property(k)?.Label is { Length: > 0 } l && l != k ? l : PropertyLabels.LabelOf(k) ?? k;
+            return $" ({string.Join(", ", shown.Select(v => $"{Label(v.Key)} = {v.Value}"))})";
+        }
+
         public string OfChange(TrajectoryChange c) => c.Op switch
         {
             ChangeOps.Add when c.Relation is not null => Of(c.Id),
             ChangeOps.Replace => $"{Of(c.ElementId ?? "")} par {Of(c.ReplacementId ?? "")}",
-            ChangeOps.Modify => Of(c.ElementId ?? "") + (c.Set is { Count: > 0 } set ? $" ({string.Join(", ", set.Select(v => $"{v.Key} = {v.Value}"))})" : ""),
+            ChangeOps.Modify => Of(c.ElementId ?? "") + Values(c.Set),
             _ => Of(c.ElementId ?? ""),
         };
     }

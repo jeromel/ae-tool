@@ -26,6 +26,29 @@ public static class ReadScope
     public static Repository Project(Repository source) => Project(source, ViewFilter.Business);
 
     /// <summary>
+    /// Les clés de propriété qu'une vue retire, parmi celles données : marquées « infrastructure » (024) sans l'infrastructure,
+    /// exclues par le point de vue, libres et non classées si le point de vue les retire. Une seule règle, pour la projection
+    /// et pour ce qu'une page écrit elle-même (031b, contrôle de Colbert : P5 et P6).
+    /// </summary>
+    public static HashSet<string> RemovedKeys(Repository source, ViewFilter filter, IEnumerable<string> keys)
+    {
+        var marked = (filter.IncludeInfrastructure ? Enumerable.Empty<string>()
+                : source.Metamodel.PropertyDefinitions.Where(d => d.EffectiveInfrastructure == true).Select(d => d.Key)
+                    .Concat(PropertyDefinition.DefaultInfrastructure.Where(k => source.Metamodel.Property(k) is null)))
+            .Concat(filter.RemovedProperties).ToHashSet();
+        if (filter.RemoveUnclassified)
+        {
+            var visible = source.Metamodel.PropertyDefinitions.Where(d => d.Infrastructure == false).Select(d => d.Key).ToHashSet();
+            foreach (var key in keys.Distinct().Where(k => PropertyLabels.LabelOf(k) is null && !visible.Contains(k)).ToList())
+                marked.Add(key);
+        }
+        return marked;
+    }
+
+    /// <summary>Les propriétés de type lien : dans une vue, leur valeur passe par <see cref="DocumentLinks.ForView"/>.</summary>
+    public static HashSet<string> LinkKeys(Metamodel m) => m.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.Link).Select(d => d.Key).ToHashSet();
+
+    /// <summary>
     /// Référentiel vu par une vue (029 §6, point 3) : on garde un objet s'il est d'un type du point de vue, hors
     /// infrastructure si le point de vue l'exclut, et dans le périmètre ; une relation si ses deux extrémités sont gardées ;
     /// on retire les propriétés que le point de vue exclut. Le « métier » de la 012 est le cas <see cref="ViewFilter.Business"/>.
@@ -76,20 +99,10 @@ public static class ReadScope
         // 024 : une valeur de propriété marquée « infrastructure » ne passe pas. L'objet ou la relation qui en porte une est
         // copié sans elle ; la source n'est jamais touchée, les autres restent partagés.
         // Un point de vue qui inclut l'infrastructure (sécurité, exploitation) garde les propriétés marquées (029 §6, point 6).
-        var marked = (filter.IncludeInfrastructure ? Enumerable.Empty<string>()
-                : source.Metamodel.PropertyDefinitions.Where(d => d.EffectiveInfrastructure == true).Select(d => d.Key)
-                    .Concat(PropertyDefinition.DefaultInfrastructure.Where(k => source.Metamodel.Property(k) is null)))
-            .Concat(filter.RemovedProperties).ToHashSet();
-        if (filter.RemoveUnclassified)
-        {
-            var visible = source.Metamodel.PropertyDefinitions.Where(d => d.Infrastructure == false).Select(d => d.Key).ToHashSet();
-            foreach (var key in source.Objects.Values.SelectMany(o => o.Properties).Concat(source.Relationships.Values.SelectMany(r => r.Properties))
-                         .Select(p => p.Key).Distinct().Where(k => PropertyLabels.LabelOf(k) is null && !visible.Contains(k)).ToList())
-                marked.Add(key);
-        }
+        var marked = RemovedKeys(source, filter, source.Objects.Values.SelectMany(o => o.Properties).Concat(source.Relationships.Values.SelectMany(r => r.Properties)).Select(p => p.Key));
         // 032 §1 point 4 : dans une vue, un lien ne reste que s'il est web et coché « visible dans les vues exportées » ;
         // un chemin local ou réseau ne sort jamais.
-        var links = source.Metamodel.PropertyDefinitions.Where(d => d.DataType == PropertyTypes.Link).Select(d => d.Key).ToHashSet();
+        var links = LinkKeys(source.Metamodel);
         // 025 point 2 bis : sans l'infrastructure, un point d'accès reçoit la valeur réduite « accès à distance » à la place
         // de l'état brut et de la solution, calculée sur la source ; rien s'il est exposé sur internet.
         var reduce = !filter.IncludeInfrastructure;
