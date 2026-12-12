@@ -102,7 +102,8 @@ public static class ExchangeEndpoints
             catch (InvalidDataException e) { return Results.BadRequest(new { error = e.Message }); }
         });
 
-        api.MapPost("/import/drawio", async (Workspace ws, HttpRequest req, DrawioImportInput input) =>
+        // Pas d'« async » : rien n'y est attendu. Le SDK 8 en fait un avertissement (CS1998), bloquant ici (Cadre.props).
+        api.MapPost("/import/drawio", (Workspace ws, HttpRequest req, DrawioImportInput input) =>
         {
             byte[] bytes;
             try { bytes = Convert.FromBase64String(input.Content ?? ""); }
