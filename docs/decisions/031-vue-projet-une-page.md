@@ -208,9 +208,19 @@ Ces précisions viennent de la relecture de l'estimation d'Emmett (`shared/notes
    - **Les marques d'un jalon se calculent au serveur, par rapport au jalon précédent** (pour le premier jalon, par
      rapport à l'existant). L'interface ne compare pas deux états. Un objet modifié à J1 puis de nouveau à J2 porte
      `~` aux deux jalons. Les comptes par couche suivent la même règle.
-   - **« Commun » dans P5 se calcule.** Un changement d'un scénario retenu est dit « commun » quand chaque autre
-     scénario non brouillon du projet porte un changement égal : même opération, même élément, même remplaçant,
-     mêmes valeurs posées. On ne saisit rien, et un changement n'est rattaché qu'à un scénario.
+   - **« Commun » dans P5 se calcule** (sens tranché par Haussman, review-029 ; définition technique de Colbert). Un
+     changement est « commun » quand **tous les scénarios non écartés du projet** portent la même action sur le même
+     objet. On ne saisit rien, et un changement reste rattaché à un seul scénario.
+     - **Les scénarios comptés** : ceux du projet qui ne sont ni écartés ni brouillons, comme sur la page. Il en faut
+       au moins deux, sinon rien n'est commun.
+     - **Ce que porte un scénario** : ses propres changements, plus ceux de la chaîne d'où il part (une variante porte
+       ce que son départ a fait jusqu'à l'étape de départ).
+     - **La même action** : la même opération, et pour un remplacement le même remplaçant. Les valeurs posées par une
+       modification ne comptent pas.
+     - **Le même objet** : le même identifiant. Pour une relation ajoutée, chaque scénario lui donne un identifiant de
+       changement différent ; on compare alors son type et ses deux extrémités, résolues jusqu'aux éléments.
+     - Sur PRJ-ITSM, la modification du Centre de services IT à J1, portée par S2 et héritée par S3, est commune. S1,
+       écarté, ne compte pas.
    - La zone d'une application d'origine inconnue est la chaîne vide, et `null` signifie « pas une application ».
 9. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
    la table ci-dessous ne comptait ni l'outillage, ni la recette, ni les reprises (recalage du 10/12, 032).
