@@ -84,7 +84,12 @@ public static class AuthEndpoints
             // à tout client quel code tourne (revue de Colbert) ; /api/health ne rend que l'état et la version.
             construction = authenticated || settings.IsOpen ? Hosting.Construction : null,
             // Aperçu en cours (029, sortie A) : le bandeau permanent et le menu restreint de l'interface en dépendent.
-            apercu = preview is { Viewpoint: { } vp } ? new { pointDeVue = ViewpointEndpoints.Describe(vp), organisation = preview.OrgId } : null,
+            // 031b : un aperçu sur un projet le nomme (bandeau) et le transmet à l'export.
+            apercu = preview is { Viewpoint: { } vp } ? new
+            {
+                pointDeVue = ViewpointEndpoints.Describe(vp), organisation = preview.OrgId, projet = preview.ProjectId,
+                projetNom = preview.ProjectId is { } pid ? ctx.RequestServices.GetRequiredService<Workspace>().ReadCurrent((repo, _) => repo.Objects.GetValueOrDefault(pid)?.Name) : null,
+            } : null,
         };
     }
 

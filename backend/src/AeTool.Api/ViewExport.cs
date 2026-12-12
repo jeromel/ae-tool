@@ -142,7 +142,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         {
             mode = "local", setupRequired = false, authenticated = true, csrfToken = (string?)null, construction = Hosting.Construction,
             user = new { login = "lecteur", name = "Lecteur", role = AeTool.Api.Auth.Roles.Reader, mustChangePassword = false, readScope = ReadScope.Business },
-            apercu = new { pointDeVue = Endpoints.ViewpointEndpoints.Describe(vp), organisation = view.OrgId, projet = view.ProjectId },
+            apercu = new { pointDeVue = Endpoints.ViewpointEndpoints.Describe(vp), organisation = view.OrgId, projet = view.ProjectId, projetNom = view.ProjectId is null ? null : org },
             statique = new { date = at.ToString("dd/MM/yyyy"), organisation = org, restreinte = vp.Restricted },
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         files[$"data/{Jalon}/{DataKey("/auth/session")}.js"] = Script("/auth/session", session);

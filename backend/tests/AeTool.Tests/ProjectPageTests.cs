@@ -304,6 +304,9 @@ public static class ProjectPageTests
             True(rig.Admin.GetJson("/api/spaces/applications").GetRawText().Contains("ONDINE"), "au « tout », tout");
             Equal(System.Net.HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "projet", projet = Project }).StatusCode, "aperçu Projet × PRJ-ITSM");
             Equal(System.Net.HttpStatusCode.OK, rig.Admin.Get($"/api/projects/{Project}/page").StatusCode, "dans sa vue");
+            var apercu = rig.Admin.GetJson("/api/auth/session").GetProperty("apercu");
+            Equal(Project, apercu.GetProperty("projet").GetString(), "la session de l'aperçu porte le projet (export du bandeau)");
+            Equal("2027-Outil de gestion des services IT en SaaS", apercu.GetProperty("projetNom").GetString(), "et son nom (bandeau)");
             Equal(System.Net.HttpStatusCode.Forbidden, rig.Admin.Get("/api/projects/id-1e234036189855199b23efe756fbb337/page").StatusCode, "un autre projet : fermé");
             var apps = rig.Admin.GetJson("/api/spaces/applications");
             True(apps.GetRawText().Contains("Centre de services IT") && !apps.GetRawText().Contains("ONDINE"), "la vue Projet × PRJ-ITSM ne montre que son périmètre");

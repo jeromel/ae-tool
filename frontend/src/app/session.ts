@@ -30,7 +30,7 @@ interface SessionPayload {
 }
 
 /** Aperçu en cours (029, sortie A) : le point de vue et l'organisation du périmètre, s'il y en a une. */
-export interface Preview { pointDeVue: { key: string; label: string; restricted: boolean; pages: string[] }; organisation: string | null; }
+export interface Preview { pointDeVue: { key: string; label: string; restricted: boolean; pages: string[] }; organisation: string | null; projet?: string | null; projetNom?: string | null; }
 
 /**
  * Utilisateur connecté et ce que son rôle autorise. Les écrans s'en servent pour masquer ce qu'il ne peut pas faire ;

@@ -23,11 +23,11 @@ interface Perimeter {
     @if (session.apercu(); as a) {
       <div class="preview" role="status">
         @if (session.statique(); as st) {
-          <span>Vue <b>{{ a.pointDeVue.label }}</b>@if (perimeter(); as p) { · ce dont <b>{{ p.organisation.name }}</b> est responsable} @else { · tout le référentiel}.
+          <span>Vue <b>{{ a.pointDeVue.label }}</b>@if (perimeter(); as p) { · ce dont <b>{{ p.organisation.name }}</b> est responsable} @else if (a.projetNom) { · le projet <b>{{ a.projetNom }}</b>} @else { · tout le référentiel}.
             Exportée le {{ st.date }}, en lecture seule : ce dossier ne se met pas à jour.</span>
           @if (a.pointDeVue.restricted) { <span class="chip warn">diffusion restreinte</span> }
         } @else {
-          <span>Aperçu : <b>{{ a.pointDeVue.label }}</b>@if (perimeter(); as p) { · ce dont <b>{{ p.organisation.name }}</b> est responsable} @else { · tout le référentiel}.
+          <span>Aperçu : <b>{{ a.pointDeVue.label }}</b>@if (perimeter(); as p) { · ce dont <b>{{ p.organisation.name }}</b> est responsable} @else if (a.projetNom) { · le projet <b>{{ a.projetNom }}</b>} @else { · tout le référentiel}.
             Vous voyez ce que verrait un lecteur, en lecture seule.</span>
           @if (a.pointDeVue.restricted) { <span class="chip warn">diffusion restreinte</span> }
           <button type="button" class="ghost" (click)="exportZip()" [disabled]="busy()">Exporter en dossier zippé</button>
@@ -106,7 +106,7 @@ export class ViewBanner {
     this.busy.set(true);
     this.error.set('');
     try {
-      const file = await this.api.postForFile('/apercu/export', { pointDeVue: a.pointDeVue.key, organisation: a.organisation });
+      const file = await this.api.postForFile('/apercu/export', { pointDeVue: a.pointDeVue.key, organisation: a.organisation, projet: a.projet ?? null });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(file);
       link.download = file.name;
