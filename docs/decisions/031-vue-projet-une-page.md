@@ -222,6 +222,16 @@ Ces précisions viennent de la relecture de l'estimation d'Emmett (`shared/notes
      - Sur PRJ-ITSM, la modification du Centre de services IT à J1, portée par S2 et héritée par S3, est commune. S1,
        écarté, ne compte pas.
    - La zone d'une application d'origine inconnue est la chaîne vide, et `null` signifie « pas une application ».
+   - **Ce que marque un changement** (0.23.1) : ce qu'il désigne lui-même. Une modification marque l'objet. Une
+     relation ajoutée marque la relation, et `~` la relation qu'elle cite (un flux « passe par » un chemin), jamais
+     les objets à ses bouts : ajouter un flux vers une application ne la modifie pas.
+   - **Les éléments dessinés à un jalon** sont, sur le SI projeté à ce jalon :
+     - les éléments touchés ou marqués ;
+     - les extrémités des relations qui les touchent ;
+     - les relations qui citent une relation dessinée ;
+     - les extrémités d'une relation retirée.
+
+     Un élément retiré à un jalon précédent n'est plus dessiné.
 9. **Coût recalé** : ~94 à 122 k de bout en bout, dont ~45 à 58 k pour 031a et ~50 à 64 k pour 031b. Le chiffre de
    la table ci-dessous ne comptait ni l'outillage, ni la recette, ni les reprises (recalage du 10/12, 032).
 
