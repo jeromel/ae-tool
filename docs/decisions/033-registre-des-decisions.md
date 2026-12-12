@@ -42,7 +42,7 @@ arbitrage. « Revu le » (032 §2) dit « regardé », pas « réexaminé ».
 | Motif, cadre, qui a tranché, réserves, date de la décision | Facultatifs. « Non renseigné » s'ils sont vides. La date et l'auteur de la décision sont indépendants de l'horodatage et du rédacteur |
 | Cible | Pour une transitoire : un texte, ou la marque explicite « Cible à définir ». Aucun produit ni scénario requis |
 | Réalisation | Inconnue (par défaut), envisagée, en cours, réalisée, abandonnée. On n'en déduit jamais le statut ni l'état du suivi |
-| Suivi | Pilote (texte libre ou compte), « Quand y revenir » (texte), date de revue, condition de sortie, signalé « à réexaminer », état (ouvert ou clos), justification de clôture |
+| Suivi | Pilote (texte libre au lot 1 : une personne, une équipe ou une instance, avec ou sans compte ; « sans pilote » si le texte est vide après nettoyage des blancs), « Quand y revenir » (texte), date de revue, condition de sortie, signalé « à réexaminer », état (ouvert ou clos), justification de clôture |
 | Liens | Zéro ou plusieurs objets et projets, par identifiant. Documents par `DocumentLinks` (032 §1), **sans** la case « visible dans les vues exportées » |
 | Traçabilité | Créé et modifié par, horodatages du serveur, `Version`, successeur, historique des actions (chacune avec son auteur, sa date et son commentaire) |
 
@@ -101,8 +101,10 @@ pas utiliser n'est pas affiché, plutôt que désactivé.
    portait les décisions, l'export les emporterait.
 4. **La recherche d'objets ne renvoie aucune décision.** La recherche du registre est `GET /api/decisions?q=…`. Elle
    ignore la casse et les accents (`Text.Plain`), et porte sur le sujet, le choix, la cible et le nom des objets liés.
-5. **Le journal** note chaque action avec la nature « décision ». Il est lisible par le valideur, et il est vide dans
-   une vue (la projection ne le recopie pas).
+5. **L'historique d'une décision est rangé dans la décision**, et servi sur sa fiche seulement. Le journal général
+   reçoit une ligne par action, avec la nature « décision », l'identifiant et l'action, **sans aucun texte libre** :
+   ni sujet, ni choix, ni commentaire. Il est lisible par le valideur, et vide dans une vue (la projection ne le
+   recopie pas).
 6. **Les écritures portent sur l'état courant** : 400 si la requête porte `?etat=`.
 7. **La sauvegarde JSON complète** (administrateur) contient les décisions.
 
@@ -199,7 +201,10 @@ et suivi », replié. Elle ne s'affiche jamais à côté du statut, pour qu'« a
   - **Constat** : aujourd'hui, rien ne refuse un fichier écrit par une version plus récente. Un exe plus ancien
     ignorerait les décisions, puis les effacerait à la première écriture.
   - **Règle** : dès ce lot, un référentiel dont le schéma dépasse celui de l'exe s'ouvre en lecture seule. Un bandeau
-    le dit, et toute écriture est refusée.
+    le dit, et toute écriture est refusée, en un seul point du chemin d'écriture de `Workspace`.
+  - **Ce qui reste permis en lecture seule** : les lectures, la sauvegarde complète par l'administrateur (un
+    téléchargement), les sauvegardes quotidiennes (une copie du fichier), et **la restauration d'une sauvegarde dont
+    le schéma ne dépasse pas celui de l'exe**, puisque c'est la procédure de retour arrière elle-même.
 - **Le retour vers 0.22 n'a pas cette garde.** La procédure est écrite dans la note de livraison et dans le guide :
   restaurer la sauvegarde faite avant la mise à niveau. Les décisions saisies depuis sont perdues, et la note le dit
   en toutes lettres.
