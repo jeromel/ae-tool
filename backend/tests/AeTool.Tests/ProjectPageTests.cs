@@ -292,6 +292,9 @@ public static class ProjectPageTests
             var page = ProjectPage.Build(Itsm(dir), Project, Today)!;
             True(page.States[0].Items.All(i => i.Id != Messagerie), "J1 : pas de Messagerie collaborative");
             True(page.States[1].Items.Any(i => i.Id == Messagerie), "J2 : elle reçoit l'envoi");
+            // L'envoi retiré à J2 se dessine, avec ses deux extrémités.
+            var removed = page.States[1].Items.Single(i => i.Mark == ProjectionMarks.Removed && i.Kind == "relation" && i.TypeKey == "flux");
+            True(page.States[1].Items.Any(i => i.Id == removed.TargetId) && page.States[1].Items.Any(i => i.Id == removed.SourceId), "J2 : le relais est là pour l'envoi retiré");
         });
 
         Test("0.23.1 (S1) : une zone par hébergeur ; un SaaS sans éditeur a sa propre zone", () =>

@@ -92,7 +92,7 @@ export interface Layout {
   heights: Record<BandKey, number>;
   width: number;
   /** Les frontières de zone dans « Applications et données » : abscisse et libellé de chaque colonne. */
-  zones: { x: number; label: string }[];
+  zones: { x: number; label: string; key: string }[];
   /** Les objets d'infrastructure, dessinés aussi en pointillé dans la bande des applications quand l'infrastructure n'est pas cochée. */
   ghosts: Map<string, Box>;
   /** L'ordonnée, dans la bande des applications, des rangées des données ; null s'il n'y en a pas. */
@@ -118,7 +118,7 @@ export function layout(states: SheetState[]): Layout {
   const items = objects(states);
   const boxes = new Map<string, Box>();
   const heights = { metier: 0, applications: 0, infrastructure: 0 } as Record<BandKey, number>;
-  const zones: { x: number; label: string }[] = [];
+  const zones: { x: number; label: string; key: string }[] = [];
   let width = LABEL_W;
   let dataTop: number | null = null;
   const place = (list: SheetItem[], band: BandKey, x0: number, per: number) => {
@@ -138,7 +138,7 @@ export function layout(states: SheetState[]): Layout {
       for (const zone of zoneColumns(apps.map((i) => i.zone ?? ZONE_UNKNOWN))) {
         const inZone = apps.filter((i) => (i.zone ?? ZONE_UNKNOWN) === zone);
         const per = inZone.length > 4 ? PER_ROW : 1;
-        zones.push({ x: x0, label: zoneLabel(zone) });
+        zones.push({ x: x0, label: zoneLabel(zone), key: zone });
         rows = Math.max(rows, place(inZone, 'applications', x0, per));
         x0 += per * (BOX_W + GAP_X) + GAP_X;
       }
@@ -314,8 +314,8 @@ export const CHECKED_WORDS: Record<string, string> = {
   A4: 'aucun flux ne porte de donnée personnelle',
   A5: 'aucun objet retiré ne sert encore',
   E1: 'toutes les données portées ont un maître',
-  E2: 'toutes les applications ont une échéance de socle connue',
-  E3: "aucune exposition à internet sans accès privé décidé",
+  E2: 'toutes les applications touchées ont une échéance de socle connue',
+  E3: "aucune application touchée exposée à internet sans accès privé décidé",
 };
 
 /**
@@ -502,7 +502,8 @@ export function scene(states: SheetState[], index: number, checked: ReadonlySet<
   const apps = bands.find((b) => b.key === 'applications');
   return {
     width: lay.width, height: bands.reduce((n, b) => n + b.h, 0), bands, boxes, edges,
-    zones: apps ? lay.zones.map((z) => ({ x: z.x, y: apps.y, h: lay.dataTop === null ? apps.h : lay.dataTop - GAP_Y / 2, label: z.label })) : [],
+    // Une zone vide à ce jalon ne dit pas son nom (la Messagerie collaborative n'est pas là à J1) ; sa place reste.
+    zones: apps ? lay.zones.filter((z) => state?.items.some((i) => (i.zone ?? null) === z.key)).map((z) => ({ x: z.x, y: apps.y, h: lay.dataTop === null ? apps.h : lay.dataTop - GAP_Y / 2, label: z.label })) : [],
     dataY: apps && lay.dataTop !== null ? apps.y + lay.dataTop : null,
     hidden: BANDS.filter((b) => !checked.has(b.key)).map((b) => ({ label: b.label, count: layerCount(state, b.key) })),
   };

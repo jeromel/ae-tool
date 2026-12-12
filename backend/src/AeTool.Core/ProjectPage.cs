@@ -544,6 +544,9 @@ public static class ProjectPage
             bool Gone(string id) => marks.GetValueOrDefault(id) == ProjectionMarks.Removed && before.GetValueOrDefault(id) == ProjectionMarks.Removed;
             var core = scope.Ids.Where(id => !Gone(id) && (Present(id) ? scope.Touched.Contains(id) || marks.ContainsKey(id) : StepMark(id) is not null)).ToHashSet();
             var shown = new HashSet<string>(core);
+            // Une relation retirée à ce jalon garde ses extrémités : l'envoi retiré vers le relais se dessine barré.
+            foreach (var id in core) if (r.Relationships.TryGetValue(id, out var gone) && gone.Archived)
+                foreach (var end in new[] { gone.SourceId, gone.TargetId }) if (scope.Ids.Contains(end) && !Gone(end)) shown.Add(end);
             var active = r.Relationships.Values.Where(x => !x.Archived && scope.Ids.Contains(x.Id)).ToList();
             foreach (var x in active.Where(x => core.Contains(x.SourceId) || core.Contains(x.TargetId)))
                 foreach (var id in new[] { x.Id, x.SourceId, x.TargetId }) if (scope.Ids.Contains(id) && !Gone(id)) shown.Add(id);

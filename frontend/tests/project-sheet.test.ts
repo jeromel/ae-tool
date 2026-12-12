@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   bandOffsets, byDate, layerCount, zoneColumns, zoneLabel, changeRows, changesTsv, flowSummary, groupedBands, layout, linkingObjects, look, pointGroups, position,
-  shortCode, timeline, verdict, GROUP_ABOVE,
+  scene, shortCode, timeline, verdict, GROUP_ABOVE,
   type SheetItem, type SheetMilestone, type SheetState, type SheetScenario,
 } from '../src/app/project-sheet-model.ts';
 
@@ -31,6 +31,8 @@ test("les positions sont calculées sur l'union des jalons : un objet ajouté à
   // La frontière : « notre SI » à gauche, l'éditeur à droite.
   assert.ok(lay.boxes.get('a')!.x < lay.boxes.get('b')!.x);
   assert.deepEqual(lay.zones.map((z) => z.label), ['Notre SI', 'Hébergement de Novadesk']);
+  // À J1, la zone de Novadesk est vide : sa place reste, son nom ne se dit pas.
+  assert.deepEqual(scene([s1, s2], 0, new Set(['applications']), new Set(['flux']), lay, new Map()).zones.map((z) => z.label), ['Notre SI']);
 });
 
 test('cocher une couche fait glisser les bandes sans déplacer les objets dans leur bande', () => {
