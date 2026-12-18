@@ -20,7 +20,10 @@ const labels = new Map([
     </div>
     @if (!session.statique() && session.shows('projets')) {
       <nav class="no-print" aria-label="Projet">
-        <a [routerLink]="['/projets', id(), 'pilotage']" [attr.aria-current]="active() === 'pilotage' ? 'page' : null">Pilotage</a>
+        <a [routerLink]="['/projets', id(), 'pilotage']" [attr.aria-current]="active() === 'pilotage' ? 'page' : null">Objectif et impacts</a>
+        @if (!session.business() && !api.etat) {
+          <a [routerLink]="['/projets', id(), 'pilotage']" [queryParams]="{vue:'etude'}" [attr.aria-current]="active() === 'etude' ? 'page' : null">Choix et calendrier</a>
+        }
         <a [routerLink]="['/projets', id()]" [attr.aria-current]="active() === 'dossier' ? 'page' : null">Dossier et impacts</a>
         @if (!session.business() && !api.etat) {
           <a [routerLink]="['/projets', id(), 'page']" [attr.aria-current]="active() === 'page' ? 'page' : null">Architecture par jalon</a>
@@ -30,7 +33,7 @@ const labels = new Map([
     }
     @if (properties().length || owner() !== undefined) {
       <div class="properties">
-        @if (owner() !== undefined) { <span>Responsable · {{ owner() || 'À désigner' }}</span> }
+        @if (owner() !== undefined) { <span>Pilote du projet · {{ owner() || 'À désigner' }}</span> }
         @for (p of properties(); track $index) { <span>{{ labels.get(p.label) ?? p.label }} · {{ p.value }}</span> }
       </div>
     }
@@ -52,7 +55,7 @@ export class ProjectHeader {
   readonly api = inject(Api);
   readonly id = input.required<string>();
   readonly name = input.required<string>();
-  readonly active = input.required<'pilotage' | 'dossier' | 'page' | 'fiche'>();
+  readonly active = input.required<'etude' | 'pilotage' | 'dossier' | 'page' | 'fiche'>();
   readonly owner = input<string | null>();
   readonly properties = input<{ label: string; value: string }[]>([]);
   readonly labels = labels;

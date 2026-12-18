@@ -24,10 +24,21 @@ public static class ExampleDatasetTests
             // P7, lots 1 à 4 : +89 étapes, +28 services, +7 objets métier ; les 19 processus de tête ont leur vue pleine.
             // + HYDROVISION assainissement et son service (règle de Colbert : deux instances qui tombent séparément).
             // 031 : le projet PRJ-ITSM et le relais de messagerie interne (+2), le rattachement du projet et l'envoi du relais (+2).
-            Equal(624, repo.ActiveObjects.Count(), "objets");
-            Equal(1520, repo.ActiveRelationships.Count(), "relations");
-            Equal(58, repo.ActiveDiagrams.Count(), "vues");
+            // ITSM : sept fiches liées au projet et une vue de quatre applications.
+            Equal(631, repo.ActiveObjects.Count(), "objets");
+            Equal(1527, repo.ActiveRelationships.Count(), "relations");
+            Equal(59, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
+        });
+        Test("jeu Hydréane : le projet ITSM donne accès aux contrôles et aux applications à vérifier", () =>
+        {
+            const string project = "id-hyd-prj-itsm";
+            var vision = AeTool.Application.Projects.ProjectVision.Read(repo, project);
+            Equal(3, vision.Count(v => v.Concept == "Deliverable"), "fiches de préparation");
+            True(vision.Any(v => v.Concept == "Requirement" && v.Name.Contains("RSSI")), "exigence du RSSI");
+            var impacts = new Analyzer(repo).ImpactsOf(project).ToList();
+            Equal(4, impacts.Count, "applications à tester");
+            True(impacts.All(i => i.Nature == ImpactNature.ToQualify), "aucune validation supposée");
         });
         Test("jeu Hydréane, EV-06 : chaînes par étapes, ordre, colonne « Toute la chaîne », chaîne sans étapes (C1, C2)", () =>
         {

@@ -3,15 +3,9 @@
   <app-retry-notice message="Projet indisponible pour cet accès." (retry)="reload()" />
 } @else if (data(); as d) {
   @let m = impacts();
-  <app-project-header active="pilotage" [id]="id()" [name]="d.project.name" [properties]="d.properties" [owner]="d.project.owner">
+  <app-project-header [active]="delivery() ? 'etude' : 'pilotage'" [id]="id()" [name]="d.project.name" [properties]="d.properties" [owner]="d.project.owner">
     <button class="btn ghost" (click)="print()">Imprimer la vue</button>
   </app-project-header>
-  <nav aria-label="Étapes de l’étude">
-    <a [routerLink]="['/projets', id(), 'pilotage']" [attr.aria-current]="!delivery() ? 'page' : null">A &nbsp; Vision et impacts</a>
-    @if (canStudy()) {
-      <a [routerLink]="['/projets', id(), 'pilotage']" [queryParams]="{vue:'etude'}" [attr.aria-current]="delivery() ? 'page' : null">E &nbsp; Options et trajectoire</a>
-    }
-  </nav>
   @if (session.business()) { <p class="muted">Périmètre métier · Les infrastructures et scénarios ne sont pas affichés.</p> }
   @else if (!canStudy()) { <p>Revenez à l’existant pour comparer les scénarios.</p> }
   @if (!delivery()) {
@@ -23,38 +17,118 @@
       </section>
       <section>
         <h2>Qualification des impacts</h2>
+        @if (m.total) {
         <div class="summary">
           <div class="ring" [style.--part]="(m.percent ?? 0) + '%'"><b>{{ m.percent === null ? '—' : m.percent + ' %' }}</b></div>
           <div><strong>{{ m.known }} / {{ m.total }}</strong> qualifiés<br>
             <b class="warn">{{ m.pending.length }} à vérifier</b><br>
             <span class="muted">{{ m.excluded }} hors périmètre</span></div>
         </div>
-        @if (!m.total) { <p>Aucun impact visible dans le périmètre. Vérifier la couverture des vues.</p> }
+        } @else { <p>Impacts inconnus dans ce périmètre. Vérifiez les données disponibles.</p> }
       </section>
     </div>
+    <ol class="story" aria-label="Le projet en quatre questions">
+      @for (block of blocks(); track block.title; let n = $index) {
+        <li>
+          <h3><span>{{ n + 1 }}</span>{{ block.title }}</h3>
+          @for (item of block.items.slice(0, 3); track item.id) {
+            <a [routerLink]="['/objets', item.id]">{{ item.name }}</a>
+          } @empty { <span class="muted">À préciser dans ce périmètre</span> }
+          @if (block.items.length > 3) {
+            <details>
+              <summary class="peer">Voir les {{ block.items.length - 3 }} autres fiches</summary>
+              @for (item of block.items.slice(3); track item.id) {
+                <a [routerLink]="['/objets', item.id]">{{ item.name }}</a>
+              }
+            </details>
+          }
+        </li>
+      }
+    </ol>
+    @if (m.total) {
     <section>
-      <h2>Où se concentrent les impacts ?</h2>
+      <h2>Quels éléments du SI faut-il vérifier ?</h2>
       <p class="key"><i></i> Qualifiés <i class="pending"></i> À vérifier · Ouvrir une couche pour voir les objets</p>
       @for (g of m.groups; track g.label) {
-        <details>
+        <details [open]="m.total <= 5 && m.groups.length === 1">
           <summary><span>{{ g.label }}</span>
             <span class="track" aria-hidden="true"><i [style.width.%]="100 * (g.rows.length - g.pending) / m.maximum"></i><i class="pending" [style.width.%]="100 * g.pending / m.maximum"></i></span>
             <b>{{ g.rows.length }}</b><span>{{ g.pending }} à vérifier</span>
           </summary>
           @for (i of g.rows; track i.object.id) {
-            <p><a [routerLink]="['/objets', i.object.id]">{{ i.object.name }}</a> · {{ i.nature || 'À qualifier' }}</p>
+            <div class="impact"><a [routerLink]="['/objets', i.object.id]">{{ i.object.name }}</a> · {{ i.nature || 'À qualifier' }}</div>
           }
         </details>
       } @empty { <p class="muted">Répartition indisponible.</p> }
     </section>
+    }
+    @if (canStudy()) {
+      <div class="next"><a class="btn" [routerLink]="['/projets', id(), 'pilotage']" [queryParams]="{vue:'etude'}">Voir les choix et les dates →</a></div>
+    }
   } @else if (studyFailed()) {
     <app-retry-notice message="Étude indisponible dans cette vue." (retry)="reload()" />
   } @else if (sheet(); as s) {
-    <div class="decision">
-      <div class="overline">Orientation retenue</div>
-      <h2>{{ s.project.retained || 'Scénario à arbitrer' }}</h2>
+    <div class="grid">
+      @for (option of chosen(); track option.id) {
+        <section class="decision">
+          <div class="overline">{{ option.role === 'provisoire' ? 'Solution provisoire' : option.role === 'cible' ? 'Cible à confirmer' : verdict(option) }}</div>
+          <h2>{{ label(option.name) }}</h2>
+          {{ option.motif || 'Motif à préciser' }}
+        </section>
+      } @empty { <section class="decision">{{ s.project.retained || 'Choix à confirmer avec le responsable du projet.' }}</section> }
     </div>
-    <h2>Options étudiées</h2>
+    <div class="split">
+      <section>
+        <h2>Points à examiner avant le démarrage</h2>
+        @for (item of checks(); track item.id) {
+          <a class="check" [routerLink]="['/objets', item.id]"><span class="muted">{{ kinds[item.concept] }}</span> {{ item.name }} →</a>
+        } @empty { <p>Préciser avec le responsable du projet les tests à réaliser et les conditions de mise en service.</p> }
+        <a [routerLink]="['/projets', id()]">Examiner les impacts du projet →</a>
+      </section>
+      <section>
+        <h2>Quand intervient le changement ?</h2>
+        @for (j of milestones(); track j.stepId) {
+          <div class="step">
+            <b>{{ date(j.date) }}</b> · {{ label(j.scenarioName) }}
+            <h3>{{ label(j.stepName) }}</h3>
+            @if (j.afterLabel) { <small>{{ j.afterLabel }}</small> }
+            @if (j.changes.length) {
+              <details>
+                <summary class="peer">{{ j.changes.length }} changement{{ j.changes.length > 1 ? 's' : '' }}</summary>
+                @for (c of j.changes; track $index) {
+                  <div>{{ c.sign }} {{ c.action }} · {{ c.element }} @if (c.what) { ({{ c.what }}) }</div>
+                }
+              </details>
+            }
+          </div>
+        } @empty { <p>Aucun jalon visible. Identifier la première transition.</p> }
+      </section>
+    </div>
+    <section>
+        <h2>Alertes et coordination</h2>
+        @if (s.dateIssues.length + s.attention.length) {
+          <details [open]="s.dateIssues.length + s.attention.length <= 3">
+            <summary class="peer">Alertes du référentiel ({{ s.dateIssues.length + s.attention.length }})</summary>
+            @for (issue of s.dateIssues; track $index) { <p class="flag">{{ issue.message }}</p> }
+            @for (a of s.attention; track $index) { <p class="flag"><b>{{ a.code }}</b> · {{ a.message }}</p> }
+          </details>
+        } @else { <p>Aucune alerte calculée. Les dépendances restent à confirmer.</p> }
+        <h3>Projets à coordonner</h3>
+        @if (matrixFailed()) { <p>Dépendances indisponibles dans cette vue.</p> }
+        @else if (matrix()) {
+          @for (other of related(); track other.id) {
+            <details>
+              <summary class="peer">{{ other.name }} · {{ other.shared.length }} en commun · {{ other.linked.length }} liens</summary>
+              @for (o of other.shared; track $index) { <div>{{ o.name }}</div> }
+              @for (pair of other.linked; track $index) { <div>{{ pair[0] }} ↔ {{ pair[1] }}</div> }
+              <a [routerLink]="['/projets', other.id, 'pilotage']">Voir le projet →</a>
+            </details>
+          } @empty { <p>Aucune dépendance connue avec un autre projet dans ce périmètre.</p> }
+        } @else { <p>Recherche des dépendances…</p> }
+        <a routerLink="/projets">Comparer les projets →</a>
+    </section>
+    <details>
+      <summary class="peer">Comparer les solutions et leurs motifs ({{ s.scenarios.length }})</summary>
     <div class="grid">
       @for (option of s.scenarios; track option.id) {
         <section [class.chosen]="option.status === 'Retenu'">
@@ -69,62 +143,19 @@
         </section>
       } @empty { <p>Aucune option visible hors brouillons. <a [routerLink]="['/projets', id()]">Ouvrir les scénarios</a></p> }
     </div>
-    <div class="split">
-      <section>
-        <h2>Feuille de route</h2>
-        @for (j of milestones(); track j.stepId) {
-          <div class="step">
-            <b>{{ date(j.date) }}</b> · {{ j.scenarioName }}
-            <h3>{{ j.stepName }}</h3>
-            @if (j.afterLabel) { <small>{{ j.afterLabel }}</small> }
-            @if (j.changes.length) {
-              <details>
-                <summary class="peer">{{ j.changes.length }} changement{{ j.changes.length > 1 ? 's' : '' }}</summary>
-                @for (c of j.changes; track $index) {
-                  <div>{{ c.sign }} {{ c.action }} · {{ c.element }} @if (c.what) { ({{ c.what }}) }</div>
-                }
-              </details>
-            }
-          </div>
-        } @empty { <p>Aucun jalon visible. Identifier la première transition.</p> }
-      </section>
-      <section>
-        <h2>À traiter avant réalisation</h2>
-        @if (s.dateIssues.length + s.attention.length) {
-          <details [open]="s.dateIssues.length + s.attention.length <= 3">
-            <summary class="peer">Points d’attention ({{ s.dateIssues.length + s.attention.length }})</summary>
-            @for (issue of s.dateIssues; track $index) { <p class="flag">{{ issue.message }}</p> }
-            @for (a of s.attention; track $index) { <p class="flag"><b>{{ a.code }}</b> · {{ a.message }}</p> }
-          </details>
-        } @else { <p>Aucune alerte calculée. Les dépendances restent à confirmer.</p> }
-        <details><summary class="peer">Questions au comité</summary>
-        <ul><li>Chaque lot a-t-il un responsable et des ressources ?</li><li>Quels coûts, bénéfices et risques justifient le scénario ?</li><li>Quelles dépendances conditionnent la première bascule ?</li></ul></details>
-        <h3>Projets à coordonner</h3>
-        @if (matrixFailed()) { <p>Adhérences indisponibles dans cette vue.</p> }
-        @else if (matrix()) {
-          @for (other of related(); track other.id) {
-            <details>
-              <summary class="peer">{{ other.name }} · {{ other.shared.length }} en commun · {{ other.linked.length }} liens</summary>
-              @for (o of other.shared; track $index) { <div>{{ o.name }}</div> }
-              @for (pair of other.linked; track $index) { <div>{{ pair[0] }} ↔ {{ pair[1] }}</div> }
-              <a [routerLink]="['/projets', other.id, 'pilotage']">Voir le projet →</a>
-            </details>
-          } @empty { <p>Aucune adhérence identifiée dans le périmètre visible.</p> }
-        } @else { <p>Recherche des adhérences…</p> }
-        <a routerLink="/projets">Ouvrir la matrice des adhérences →</a>
-      </section>
-    </div>
+    </details>
   } @else { <p role="status">Lecture des scénarios…</p> }
-  <h2>{{ delivery() ? 'Préparation des lots' : 'Vision partagée' }}</h2>
-  <p class="muted">Liens directs visibles dans le référentiel.</p>
-  <div class="grid">
-    @for (block of blocks(); track block.title) {
-      <section>
-        <h3>{{ block.title }}</h3>
-        @for (item of block.items; track item.id) {
-          <div><a [routerLink]="['/objets', item.id]">{{ item.name }}</a></div>
-        } @empty { <span class="muted">Aucun lien visible · à préciser</span> }
-      </section>
-    }
-  </div>
+  @if (delivery() && blocks().length) {
+    <h2>Étapes et projets liés</h2>
+    <div class="grid">
+      @for (block of blocks(); track block.title) {
+        <section>
+          <h3>{{ block.title }}</h3>
+          @for (item of block.items; track item.id) {
+            <div><a [routerLink]="['/objets', item.id]">{{ item.name }}</a></div>
+          }
+        </section>
+      }
+    </div>
+  }
 } @else { <p role="status">Chargement du projet…</p> }

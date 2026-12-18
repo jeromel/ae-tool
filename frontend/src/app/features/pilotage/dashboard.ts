@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../api';
 import { Session } from '../../session';
 import { RetryNotice } from '../../design-system/molecules/retry-notice';
-import { byDate, frDay, verdict, type SheetPage } from '../../project-sheet-model';
+import { byDate, frDay, shortLabel, verdict, type SheetPage } from '../../project-sheet-model';
 import { scope, sections, neighbours, type Matrix, type Project } from './model';
 
 @Component({
@@ -28,7 +28,8 @@ export class ProjectDashboard {
   readonly studyFailed = signal(false);
   readonly retry = signal(0);
   readonly impacts = computed(() => scope(this.data()?.impacts ?? []));
-  readonly blocks = computed(() => sections(this.data()?.vision ?? [], this.delivery()));
+  readonly blocks = computed(() => sections(this.data()?.vision ?? [], this.delivery())
+    .filter(block => !this.delivery() || block.items.some(i => ['Plateau', 'WorkPackage'].includes(i.concept))));
   readonly milestones = computed(() => {
     const sheet = this.sheet();
     if (!sheet) return [];
@@ -40,6 +41,10 @@ export class ProjectDashboard {
     }
     return byDate(sheet.milestones).map(step => ({ ...step, changes: changes.get(step.stepId) ?? [] }));
   });
+  readonly label = (name: string) => /^[SJ]\d+ · /.test(name) ? shortLabel(name) : name;
+  readonly chosen = computed(() => this.sheet()?.scenarios.filter(o => o.status === 'Retenu') ?? []);
+  readonly kinds: Record<string, string> = { Requirement: 'Exigence', Constraint: 'Contrainte', Deliverable: 'Livrable', Gap: 'Écart' };
+  readonly checks = computed(() => this.data()?.vision?.filter(o => Object.hasOwn(this.kinds, o.concept)) ?? []);
   readonly date = frDay;
   readonly verdict = verdict;
 

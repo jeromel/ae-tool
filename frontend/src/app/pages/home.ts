@@ -30,7 +30,7 @@ const ENTRIES: Entry[] = [
   { label: 'Quelles applications ne sont pas encore notées ?', where: 'Portefeuille', to: '/portefeuille', question: 'non-notees', profiles: ['architecte'] },
   { label: 'Quelles capacités n\'ont aucune application ?', where: 'Capacités', to: '/capacites', question: 'non-couvertes', profiles: ['direction', 'metier', 'architecte'] },
   { label: 'Où y a-t-il des doublons applicatifs possibles ?', where: 'Capacités', to: '/capacites', question: 'doublons', profiles: ['direction', 'architecte'] },
-  { label: 'Que touche mon projet, et avec quels autres est-il en adhérence ?', where: 'Projets', to: '/projets', profiles: ['projet', 'architecte', 'direction'] },
+  { label: 'Que change ce projet et qui est concerné ?', where: 'Projets', to: '/projets', profiles: ['projet', 'architecte', 'direction', 'metier', 'exploitation'] },
   { label: 'Si cet élément tombe ou change, qu\'est-ce qui est touché ?', where: 'Analyse d\'impact', to: '/impact', profiles: ['exploitation', 'projet', 'architecte'] },
   { label: 'Quelles applications échangent le plus ?', where: 'Applications', to: '/applications', question: 'echanges', profiles: ['projet', 'architecte'] },
   { label: 'Qu\'est-ce qui porte le plus d\'applications ?', where: 'Infrastructure', to: '/infrastructure', question: 'portant', profiles: ['exploitation'] },

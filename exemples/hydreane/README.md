@@ -8,7 +8,7 @@ rien anonymiser.
 
 | Fichier | Contenu |
 |---|---|
-| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 622 éléments, 1518 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Traitement d'une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
+| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 631 éléments, 1527 relations, 59 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Traitement d'une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
 | `hydreane-catalogue-donnees-flux.xlsx` | catalogue des données et des flux : 23 applications, 18 objets de données, 87 attributs, 30 flux applicatifs, 11 flux techniques, 57 liens de traçabilité, listes de référence |
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
@@ -132,3 +132,21 @@ potable (usines, réservoirs, stations de pompage) ; « HYDROVISION assainisseme
 station de Valrive, sert les étapes de « Traiter les eaux usées ». L'impact d'un automate d'usine n'atteint donc pas la
 station d'épuration.
 
+
+## Démonstration guidée du changement d’outil de support
+
+Importer le modèle Archi, le catalogue puis les trajectoires du projet comme indiqué plus haut.
+Depuis **Accueil → Projets**, ouvrir **2027-Outil de gestion des services IT en SaaS**.
+Les quatre applications sont à vérifier. Les dix tickets sont un objectif de test. Aucune recette n’est présumée réussie.
+
+| Acteur | Question en réunion | Parcours |
+|---|---|---|
+| Agence | Vais-je recevoir le numéro de mon incident ? | Objectif et impacts → Accueil des agences → retour au projet |
+| Équipe applicative | Quelles applications tester ? | Objectif et impacts → Centre de services IT → Analyse d’impact |
+| Chef de projet | Que faut-il préparer pour le 1er mars 2027 ? | Choix et calendrier → Support → protocole des dix tickets |
+| RSSI | Qui peut envoyer des confirmations en notre nom ? | Choix et calendrier → RSSI → exigence de contrôle des expéditeurs |
+| Exploitation | Comment revenir en arrière en septembre ? | Choix et calendrier → Exploitation → test de repli |
+| Direction | Quelles preuves demander avant le feu vert ? | Choix et calendrier → DSI → conditions de mise en service |
+| Architecte | Que se passe-t-il si la migration prend du retard ? | Choix et calendrier → Projets à coordonner → Migration de la messagerie |
+
+La vue métier restreinte ne donne pas accès aux scénarios. Le profil de questions choisi sur l’accueil ne modifie aucun droit.

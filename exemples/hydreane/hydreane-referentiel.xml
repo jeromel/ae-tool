@@ -5346,8 +5346,11 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     </element>
     <element identifier="id-hyd-prj-itsm" xsi:type="WorkPackage">
       <name xml:lang="fr">2027-Outil de gestion des services IT en SaaS</name>
-      <documentation xml:lang="fr">Le Centre de services IT passe chez un nouvel éditeur (ITSM en SaaS), avec un nouveau contrat. Il reçoit les collaborateurs, les entités RH et les fournisseurs, et doit envoyer des courriels.</documentation>
+      <documentation xml:lang="fr">Le support change d’outil de gestion des incidents. Les agences doivent continuer à recevoir leur numéro de ticket. Avant d’ouvrir le service, vérifier les alertes automatiques, les confirmations par courriel et la reprise en cas de panne.</documentation>
       <properties>
+        <property propertyDefinitionRef="propid-8">
+          <value xml:lang="fr">Responsable du centre de services IT</value>
+        </property>
         <property propertyDefinitionRef="propid-14">
           <value xml:lang="fr">PRJ-ITSM</value>
         </property>
@@ -5376,6 +5379,34 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
           <value xml:lang="fr">PurchasedSoftware</value>
         </property>
       </properties>
+    </element>
+    <element identifier="id-hyd-itsm-objectif" xsi:type="Goal">
+      <name xml:lang="fr">Continuer à traiter les incidents pendant la migration</name>
+      <documentation xml:lang="fr">Le support doit recevoir les alertes et retrouver les demandes en cours dès la reprise.</documentation>
+    </element>
+    <element identifier="id-hyd-itsm-resultat" xsi:type="Outcome">
+      <name xml:lang="fr">10 tickets tests sur 10 reçus et confirmés</name>
+      <documentation xml:lang="fr">Objectif de recette avant ouverture. Le support compare les tickets créés aux confirmations reçues et vérifie les doublons.</documentation>
+    </element>
+    <element identifier="id-hyd-itsm-metier" xsi:type="Stakeholder">
+      <name xml:lang="fr">Accueil des agences</name>
+      <documentation xml:lang="fr">Déclarer un incident test et vérifier la réception du numéro de suivi. Signaler toute absence de confirmation au support.</documentation>
+    </element>
+    <element identifier="id-hyd-itsm-securite" xsi:type="Requirement">
+      <name xml:lang="fr">RSSI · Valider les expéditeurs autorisés</name>
+      <documentation xml:lang="fr">Vérifier que seul le service autorisé peut envoyer au nom d’Hydréane. Conserver la preuve du refus pour un expéditeur non autorisé.</documentation>
+    </element>
+    <element identifier="id-hyd-itsm-recette" xsi:type="Deliverable">
+      <name xml:lang="fr">Support · Tester la création et le suivi de 10 tickets</name>
+      <documentation xml:lang="fr">Inclure une alerte automatique et une demande d’agence. Consigner les heures, les numéros et les courriels reçus avant le feu vert.</documentation>
+    </element>
+    <element identifier="id-hyd-itsm-repli" xsi:type="Deliverable">
+      <name xml:lang="fr">Exploitation · Tester le retour au relais interne</name>
+      <documentation xml:lang="fr">Avant la seconde bascule, vérifier le retour à l’ancien routage avec un ticket test. Le responsable de production confirme la procédure.</documentation>
+    </element>
+    <element identifier="id-hyd-itsm-accord" xsi:type="Deliverable">
+      <name xml:lang="fr">DSI · Décider de la mise en service</name>
+      <documentation xml:lang="fr">Réunir la recette du support, l’avis du RSSI et le plan de repli. Reporter si un ticket est perdu ou si un envoi est non autorisé.</documentation>
     </element>
   </elements>
   <relationships>
@@ -8931,6 +8962,13 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     <relationship identifier="id-4a09c053e581cbe76cb11f1f90b60cf7" source="id-aa0a9de7378c535b90c6edab6cf5300d" target="id-aa98a1f930c0dae8d7a1508c249f566d" xsi:type="Composition" />
     <relationship identifier="id-22547889c184cf7e5f4a22bf39dfc54c" source="id-df00ce8ad4fa500f8909a7570d478385" target="id-b404dbe27da9abebf72049cc2c545167" xsi:type="Serving" />
     <relationship identifier="id-d2935e662a8602c579c8a6e7b3e98ebf" source="id-2e70f4ccb0c8913da73032cef5af5d1c" target="id-c860235129c15f7b302f1f2944577a1d" xsi:type="Serving" />
+    <relationship identifier="id-hyd-r-itsm-objectif" source="id-hyd-prj-itsm" target="id-hyd-itsm-objectif" xsi:type="Association" />
+    <relationship identifier="id-hyd-r-itsm-resultat" source="id-hyd-prj-itsm" target="id-hyd-itsm-resultat" xsi:type="Association" />
+    <relationship identifier="id-hyd-r-itsm-metier" source="id-hyd-prj-itsm" target="id-hyd-itsm-metier" xsi:type="Association" />
+    <relationship identifier="id-hyd-r-itsm-securite" source="id-hyd-prj-itsm" target="id-hyd-itsm-securite" xsi:type="Association" />
+    <relationship identifier="id-hyd-r-itsm-recette" source="id-hyd-prj-itsm" target="id-hyd-itsm-recette" xsi:type="Association" />
+    <relationship identifier="id-hyd-r-itsm-repli" source="id-hyd-prj-itsm" target="id-hyd-itsm-repli" xsi:type="Association" />
+    <relationship identifier="id-hyd-r-itsm-accord" source="id-hyd-prj-itsm" target="id-hyd-itsm-accord" xsi:type="Association" />
   </relationships>
   <organizations>
     <item>
@@ -10459,6 +10497,10 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
         <item>
           <label xml:lang="fr">Projets</label>
           <item>
+            <label xml:lang="fr">2027-Outil de gestion des services IT en SaaS</label>
+            <item identifierRef="id-hyd-v-itsm" />
+          </item>
+          <item>
             <label xml:lang="fr">2026-Télérelève généralisée</label>
             <item>
               <label xml:lang="fr">00 - Existant</label>
@@ -10694,6 +10736,13 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
   </propertyDefinitions>
   <views>
     <diagrams>
+      <view identifier="id-hyd-v-itsm" xsi:type="Diagram">
+        <name xml:lang="fr">ITSM · Applications à tester avant le changement de messagerie</name>
+        <node identifier="id-hyd-n-itsm-0" x="20" y="45" w="190" h="72" elementRef="id-5a222f5bd47555e8948b13301f127df3" xsi:type="Element" />
+        <node identifier="id-hyd-n-itsm-1" x="235" y="45" w="190" h="72" elementRef="id-b20d5caa5f315ca7962cf6ca7722eca0" xsi:type="Element" />
+        <node identifier="id-hyd-n-itsm-2" x="450" y="45" w="190" h="72" elementRef="id-hyd-relais-messagerie" xsi:type="Element" />
+        <node identifier="id-hyd-n-itsm-3" x="665" y="45" w="190" h="72" elementRef="id-eb7e1f6acceb5852959076b1a5dab6f2" xsi:type="Element" />
+      </view>
       <view identifier="id-196ea9866db05e008747d3076a603026" xsi:type="Diagram">
         <name xml:lang="fr">Stratégie - Moteurs, objectifs et principes</name>
         <node identifier="id-a228327e330f56679a1d710f8d56a6ed" x="20" y="20" w="174" h="298" xsi:type="Container">

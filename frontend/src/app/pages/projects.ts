@@ -9,8 +9,7 @@ import { Session } from '../session';
   template: `
     <h1>Projets et adhérences</h1>
     <p class="lead">
-      Un projet est un objet du référentiel. Ses impacts sont d'abord déduits des vues rangées dans son dossier, puis qualifiés par le chef
-      de projet. Deux projets sont adhérents s'ils touchent le même objet ou deux objets directement reliés.
+      Ouvrez un projet pour comprendre ses objectifs et ses impacts. La matrice montre les projets qui dépendent des mêmes objets ou d’objets reliés.
     </p>
     <!-- Lecteur « métier » : le nombre ne change pas, c'est ce qu'il compte qui est nommé (Camille, 27/11, §2 ; décision 012). -->
     @if (session.business()) { <app-scope-note text="Impacts sur l'infrastructure non affichés pour votre accès." /> }
@@ -19,7 +18,7 @@ import { Session } from '../session';
         <tr><th>Projet</th><th>Statut</th><th class="num">Vues</th><th class="num">{{ session.business() ? 'Impacts métier et applicatifs' : 'Objets impactés' }}</th><th class="num">À qualifier</th></tr>
         @for (p of projects(); track p.id) {
           <tr class="click" (click)="open(p.id)">
-            <td><a [routerLink]="['/projets', p.id]">{{ p.name }}</a> · <a [routerLink]="['/projets', p.id, 'pilotage']" (click)="$event.stopPropagation()">Pilotage</a></td><td>{{ p.status }}</td>
+            <td><a [routerLink]="['/projets', p.id, 'pilotage']">{{ p.name }}</a></td><td>{{ p.status }}</td>
             <td class="num">{{ p.diagrams }}</td><td class="num">{{ p.impacts }}</td>
             <td class="num">@if (p.toQualify) { <span class="chip warn">{{ p.toQualify }}</span> } @else { 0 }</td>
           </tr>
@@ -84,6 +83,6 @@ export class ProjectsPage {
   }
 
   open(id: string): void {
-    this.router.navigate(['/projets', id]);
+    this.router.navigate(['/projets', id, 'pilotage']);
   }
 }

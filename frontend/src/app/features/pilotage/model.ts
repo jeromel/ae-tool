@@ -33,9 +33,10 @@ export function sections(links: Link[], delivery: boolean) {
     ['Écarts à combler', 'Gap'], ['Livrables', 'Deliverable'],
     ['États de transition', 'Plateau'], ['Lots et projets liés', 'WorkPackage'],
   ] : [
-    ['Objectifs et moteurs', 'Goal', 'Driver'], ['Bénéfices et résultats attendus', 'Outcome', 'Value'],
-    ['Parties prenantes', 'Stakeholder'], ['Capacités concernées', 'Capability'],
-    ['Exigences et contraintes', 'Requirement', 'Constraint'], ['Constats à examiner', 'Assessment'],
+    ['Qui est concerné ?', 'Stakeholder', 'Capability'],
+    ['Quel est le besoin ?', 'Goal', 'Driver', 'Assessment'],
+    ['Quel résultat attend-on ?', 'Outcome', 'Value'],
+    ['Quelles règles respecter ?', 'Requirement', 'Constraint'],
   ];
   return definitions.map(([title, ...keys]) => ({ title, items: links.filter(l => keys.includes(l.concept)) }));
 }

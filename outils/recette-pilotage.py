@@ -82,9 +82,11 @@ def run(browser):
         page.screenshot(path=Path(folder) / "vision.png", full_page=True)
     page.locator("summary").first.click()
     expect(page.get_by_text("Portail clientèle", exact=True)).to_be_visible()
-    page.get_by_text("Options et trajectoire").click()
+    page.get_by_text("Choix et calendrier").click()
     expect(page.get_by_text("Bascule des contrats", exact=True)).to_be_visible()
     expect(page.get_by_text("Portail des abonnés", exact=False)).to_be_visible()
+    expect(page.get_by_text("Double exploitation", exact=True)).to_be_visible()
+    expect(page.get_by_text("Migration des contrats", exact=True)).to_be_visible()
     if folder:
         page.screenshot(path=Path(folder) / "etude.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
@@ -94,7 +96,7 @@ def run(browser):
     user["readScope"] = "metier"
     page.reload()
     expect(page.get_by_text("67 %", exact=True)).to_be_visible()
-    expect(page.get_by_text("Options et trajectoire")).to_have_count(0)
+    expect(page.get_by_text("Choix et calendrier")).to_have_count(0)
     if "api/projects/P/page" in requests or "api/projects/adherences" in requests or errors:
         raise RuntimeError((requests, errors))
     print("Pilotage vérifié sur deux vues et en accès métier.")

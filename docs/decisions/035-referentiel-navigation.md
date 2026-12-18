@@ -19,3 +19,9 @@ Archi reste une source et un outil de représentation. Respecter les champs qu�
 ## Vérification
 
 Sur Hydréane avec les trajectoires ITSM, lancer `python3 outils/recette-navigation.py` en mode ouvert local. Contrôler aussi les pages longues, le clavier, les profils métier et les publications statiques avant livraison. Les tests de parcours n’établissent pas l’exhaustivité des données.
+
+## Lecture guidée d’un projet
+
+Le lecteur part de la situation vécue, identifie les acteurs, le besoin, le résultat attendu et les contraintes, puis consulte les objets à vérifier. Les liens ouvrent les fiches du référentiel. La succession des questions guide la lecture et ne crée aucune dépendance entre objets.
+
+Le pilotage distingue une solution provisoire d’une cible à confirmer. Les dates, les contrôles et les projets à coordonner sont accessibles avant le détail des scénarios. Un livrable lié n’atteste pas qu’une vérification a été effectuée. Les termes de méthode restent dans les documents spécialisés. Voir le [parcours Hydréane](../../exemples/hydreane/README.md#démonstration-guidée-du-changement-doutil-de-support).

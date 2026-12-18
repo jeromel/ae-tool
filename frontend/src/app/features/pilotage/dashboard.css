@@ -1,9 +1,6 @@
 :host { display:block; max-width:1480px; margin:auto; overflow-wrap:anywhere }
-nav,.summary,.key { display:flex; align-items:center; flex-wrap:wrap; gap:16px }
+.summary,.key { display:flex; align-items:center; flex-wrap:wrap; gap:16px }
 .overline { text-transform:uppercase; font-weight:800; font-size:.75rem; letter-spacing:.12em }
-nav { margin:14px 0; gap:6px }
-nav a { padding:6px 12px; border-radius:8px; font-weight:800; text-decoration:none }
-[aria-current] { background:var(--accent); color:var(--sur-accent) }
 .grid,.split { display:grid; gap:10px; margin:10px 0; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)) }
 .split { grid-template-columns:1.35fr 1fr }
 section,.decision { border:1px solid var(--line-fort); border-radius:var(--radius,12px); padding:14px; min-width:0; background:var(--card) }
@@ -11,7 +8,6 @@ section h2,section h3 { margin:0 0 10px }
 .chosen { border-top:5px solid var(--ok) }
 .chip + h3 { margin-top:10px }
 .decision { background:var(--accent-soft); border:0 }
-.decision h2 { margin:5px 0 }
 .copy { white-space:pre-line }
 .summary { margin:14px 0; gap:20px }
 .ring { width:102px; aspect-ratio:1; display:grid; place-items:center; background:conic-gradient(var(--accent) var(--part),var(--line) 0); border-radius:50% }
@@ -36,15 +32,24 @@ details[open] summary span:first-child::before { content:'▾ ' }
   section { padding:14px }
 }
 @media print {
-  nav { display:none }
   :host { print-color-adjust:exact }
   section,.step { break-inside:avoid }
 }
 summary.peer { padding:6px 0; display:list-item; color:var(--accent-fort); font-weight:700 }
 @media screen and (min-width:1440px) {
-  nav { margin:10px 0 }
   section,.decision { padding-block:10px }
   section p { margin-block:8px }
   .step:last-child { padding-bottom:0 }
   :host > h2 { margin-block:8px }
 }
+.check { display:block; padding:9px 0; border-top:1px solid var(--line); font-weight:600 }
+.check span { display:inline-block; min-width:90px; font-size:.9rem; font-weight:400 }
+.decision h2 { margin:5px 0 }
+.story { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:14px; padding:0; list-style:none }
+.story li { padding:14px; border-radius:12px; background:var(--accent-soft); min-width:0 }
+.story h3 { display:flex; align-items:center; gap:8px; margin:0 0 8px }
+.story h3 span { border-radius:50%; background:var(--accent); color:var(--sur-accent); padding:3px 9px }
+.story a { display:block; padding:4px 0 }
+.impact { display:inline-block; max-width:100%; margin:4px 14px 4px 0 }
+.next { display:flex; justify-content:flex-end; margin-top:12px }
+@media print { .next { display:none } }
