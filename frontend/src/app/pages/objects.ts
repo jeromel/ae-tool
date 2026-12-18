@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { untracked, afterNextRender, Injector, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, Brief, SOURCE_LABELS } from '../api';
 import { Session } from '../session';
@@ -8,21 +8,21 @@ import { Session } from '../session';
   template: `
     <h1>Tous les objets</h1>
     <p class="lead">Les objets d'architecture existent indépendamment des vues : un objet n'est créé qu'une fois, quel que soit le nombre de diagrammes où il apparaît.</p>
-    <div class="card flush">
+    <div class="card flush list-surface">
       <div class="tools">
-        <select (change)="setLayer($any($event.target).value)">
+        <select aria-label="Couche" (change)="setLayer($any($event.target).value)">
           <option value="">Toutes les couches</option>
           @for (l of meta()?.layers ?? []; track l.key) { <option [value]="l.key" [selected]="layer() === l.key">{{ l.label }}</option> }
         </select>
-        <select (change)="type.set($any($event.target).value); load()">
+        <select aria-label="Type" (change)="type.set($any($event.target).value); sync()">
           <option value="">Tous les types</option>
           @for (t of types(); track t.key) { <option [value]="t.key" [selected]="type() === t.key">{{ t.label }}</option> }
         </select>
-        <select aria-label="État de validation" (change)="status.set($any($event.target).value); load()">
+        <select aria-label="État de validation" (change)="status.set($any($event.target).value); sync()">
           <option value="">Tous les états</option>
           @for (s of statuses; track s) { <option [value]="s" [selected]="status() === s">{{ s }}</option> }
         </select>
-        <input type="search" placeholder="Nom ou valeur de propriété" [value]="q()" (input)="q.set($any($event.target).value); load()" />
+        <input type="search" aria-label="Nom ou valeur de propriété" placeholder="Nom ou valeur de propriété" [value]="q()" (input)="q.set($any($event.target).value); sync()" />
         <span class="muted">{{ total() }} objet(s)@if (total() > items().length) {, {{ items().length }} affichés}</span>
         <span class="right tools-right">
           <!-- Droit serveur : AccessRules.cs, écriture sous /api/objects → contributeur. -->
@@ -35,7 +35,7 @@ import { Session } from '../session';
           <tr><th>Nom</th><th>Type</th><th>Couche</th><th>Source</th><th>Statut</th></tr>
           @for (o of items(); track o.id) {
             <tr class="click" (click)="open(o.id)">
-              <td><span class="swatch" [style.background]="fills()[o.typeKey]"></span><a [routerLink]="['/objets', o.id]">{{ o.name || '(sans nom)' }}</a></td>
+              <td><span class="swatch" [style.background]="fills()[o.typeKey]"></span><a [attr.data-object]="o.id" (click)="$event.stopPropagation()" [routerLink]="['/objets', o.id]">{{ o.name || '(sans nom)' }}</a></td>
               <td>{{ o.typeLabel }}</td><td>{{ o.layerLabel }}</td><td>{{ sources[o.source] ?? o.source }}</td><td><span class="chip" [class.ok]="o.status === 'Validé'" [class.warn]="o.status === 'Proposé'">{{ o.status }}</span></td>
             </tr>
           }
@@ -49,6 +49,10 @@ export class ObjectsPage {
   api = inject(Api);
   session = inject(Session);
   private router = inject(Router);
+  private injector = inject(Injector);
+  private generation = 0;
+  private returning = this.router.lastSuccessfulNavigation()?.finalUrl?.root.children['primary']?.segments;
+  typeInitial = input<string>(undefined, {alias:'type'});
   couche = input<string>();
   /** Texte cherché, transmis par la recherche du menu. */
   rechercheInitiale = input<string>(undefined, { alias: 'q' });
@@ -71,10 +75,11 @@ export class ObjectsPage {
   constructor() {
     this.api.get('/metamodel').then((m) => this.meta.set(m));
     effect(() => {
+      this.type.set(this.typeInitial() ?? '');
       this.layer.set(this.couche() ?? '');
       this.q.set(this.rechercheInitiale() ?? '');
       this.status.set(this.etat() ?? '');
-      this.load();
+      untracked(() => this.load());
     });
   }
 
@@ -86,13 +91,30 @@ export class ObjectsPage {
   setLayer(layer: string): void {
     this.layer.set(layer);
     this.type.set('');
-    this.load();
+    this.sync();
+  }
+
+  sync(): void {
+    this.router.navigate([], { queryParams: { couche: this.layer() || null, type: this.type() || null,
+      etat: this.status() || null, q: this.q() || null }, replaceUrl: true });
   }
 
   load(): void {
+    const current = ++this.generation;
     const p = new URLSearchParams({ layer: this.layer(), type: this.type(), q: this.q(), status: this.status() });
     this.api.get(`/objects?${p}`).then((d) => {
+      if (current !== this.generation) return;
       this.items.set(d.items);
+      const from = this.returning;
+      this.returning = undefined;
+      if (from?.[0]?.path === 'objets' && from[1]) {
+        const id = from[1].path;
+        afterNextRender(() => {
+          const link = document.querySelector<HTMLElement>('[data-object="' + CSS.escape(id) + '"]');
+          link?.focus({ preventScroll: true });
+          link?.scrollIntoView({ block: 'center' });
+        }, { injector: this.injector });
+      }
       this.total.set(d.total);
     });
   }

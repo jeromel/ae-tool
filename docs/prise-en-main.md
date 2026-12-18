@@ -1,7 +1,8 @@
 # Prise en main
 
-Le chemin le plus court pour se servir de l'outil : le lancer, y mettre le référentiel, régler son métamodèle,
-puis faire vivre les données. Compter une heure pour tout parcourir.
+Commencez par **Référentiel → Tous les objets**. Recherchez une application ou un projet, ouvrez sa fiche et suivez ses relations. Le lien de retour retrouve la liste filtrée.
+
+Les cartographies présentent les objets du référentiel. Vous pouvez aussi créer une fiche directement si vos droits le permettent. L’import Archi est une source possible.
 
 ## 1. Lancer
 

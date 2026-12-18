@@ -12,7 +12,6 @@ import { clipboardText, tabIndent } from '../paste-reading';
 @Component({
   imports: [RouterLink],
   template: `
-    <a routerLink="/chaines">← Chaînes et processus</a>
     <h1>Nouveau processus</h1>
     <p class="lead">Nommez le processus ; collez ses étapes ici, ou ajoutez-les ensuite une à une dans la vue en couloirs. Ce qui est créé entre « Proposé » et passe en validation.</p>
     <form class="card np" (submit)="$event.preventDefault(); create()">

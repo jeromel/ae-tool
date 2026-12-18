@@ -22,7 +22,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
       @if (treeOpen()) {
         <aside class="pane tree">
           <div class="pane-head">
-            <h2>Vues</h2>
+            <h2>Cartographies</h2>
             <button type="button" class="icon" title="Replier l'arborescence" aria-label="Replier l'arborescence" (click)="setTree(false)">«</button>
           </div>
           <input type="search" placeholder="Chercher une vue" [value]="treeFilter()" (input)="treeFilter.set($any($event.target).value)" />
@@ -58,7 +58,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
               <span class="muted small">{{ d.nodes.length }} éléments, {{ d.connections.length }} connexions</span>
             </div>
           } @else {
-            <div class="title"><h1>Vues</h1></div>
+            <div class="title"><h1>Cartographies</h1></div>
           }
           @if (!treeOpen()) { <button type="button" class="ghost" (click)="setTree(true)">Vues</button> }
           @if (diagram(); as d) {
@@ -230,7 +230,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
     </div>
   `,
   styles: `
-    .workspace { display: flex; height: 100vh; background: var(--bg); }
+    .workspace { display: flex; height: 100%; background: var(--bg); }
     .pane { flex: none; display: flex; flex-direction: column; background: var(--card); min-height: 0; }
     .pane.tree { width: 300px; border-right: 1px solid var(--line); }
     .pane.inspector { width: 360px; border-left: 1px solid var(--line); }

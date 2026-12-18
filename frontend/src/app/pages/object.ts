@@ -1,3 +1,4 @@
+import { ProjectHeader } from './project-header';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ScopeNote } from '../scope-note';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -26,7 +27,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
+  imports: [ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -34,8 +35,11 @@ import { DrawioLinkSearch } from '../drawio-link-search';
       <app-not-found />
     }
     @if (d(); as d) {
-      @if (!session.apercu()) { <a routerLink="/referentiel">← Tous les objets</a> }
-      <h1><span class="swatch" [style.background]="d.effectiveVisual.fill"></span>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
+      @if (isProject(d.brief.typeKey) && session.shows('projets') && !session.statique() && !d.object.archived) {
+        <app-project-header [id]="d.brief.id" [name]="d.brief.name" active="fiche"><app-mark [id]="d.brief.id" /></app-project-header>
+      } @else {
+        <h1><span class="swatch" [style.background]="d.effectiveVisual.fill"></span>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
+      }
       <!-- Fiche (maquette carte objet §6, addendum du 27/11) : titre, type et provenance, puis les actions. -->
       <p class="lead" style="max-width: none">
         <span class="chip info" [title]="d.concept ? 'Concept ArchiMate : ' + d.concept : ''">{{ d.brief.typeLabel }}</span>
@@ -55,9 +59,9 @@ import { DrawioLinkSearch } from '../drawio-link-search';
         <!-- Actions selon le type (inventaire des liens de Camille, F4) : le serveur dit lesquelles ont un sens. -->
         @if (d.lineageLabel) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">{{ d.lineageLabel }}</a> }
         @if (d.impactUseful) { <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: d.brief.id }">Analyser l'impact</a> }
-        @if (isProcess(d.brief.typeKey)) { <a class="btn ghost" [routerLink]="['/processus', d.brief.id]">Voir les étapes</a> }
-        @if (d.chain) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: d.chain }">Voir la chaîne</a> }
-        @if (d.onChains) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ objet: d.brief.id }">Voir sur les chaînes</a> }
+        @if (isProcess(d.brief.typeKey)) { <a class="btn ghost" [routerLink]="['/processus', d.brief.id]">Étapes du processus</a> }
+        @if (d.chain) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: d.chain }">Chaîne de valeur</a> }
+        @if (d.onChains) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ objet: d.brief.id }">Chaînes et processus</a> }
         @if (score(d); as label) { <a class="btn ghost" [routerLink]="['/portefeuille', d.brief.id]">{{ label }}</a> }
         @if (canEdit() && !editing() && !confirmArchive() && d.object.source !== 'archi') {
           <button type="button" class="ghost right" (click)="confirmArchive.set(true)">Archiver</button>
@@ -235,6 +239,9 @@ export class ObjectPage {
   d = signal<any>(null);
   meta = signal<any>(null);
   /** Un processus a son écran d'étapes (EV-06, revue de Camille §4.5). */
+  isProject(typeKey: string): boolean {
+    return !!this.meta()?.objectTypes.some((t: {key:string; roles:string[]}) => t.key === typeKey && t.roles.includes('projet'));
+  }
   isProcess(typeKey: string): boolean {
     return !!(this.meta()?.objectTypes as any[] | undefined)?.find((t) => t.key === typeKey)?.roles.includes('processus');
   }
@@ -283,6 +290,7 @@ export class ObjectPage {
     this.api.get('/metamodel').then((m) => this.meta.set(m));
     effect(() => {
       this.id();
+      this.d.set(null);
       // « Corriger → » depuis Mes saisies ouvre la fiche en modification (`?modifier=1`).
       this.editing.set(this.route.snapshot.queryParamMap.get('modifier') === '1');
       this.confirmArchive.set(false);
@@ -342,13 +350,17 @@ export class ObjectPage {
     }
   }
 
+  private generation = 0;
   load(): void {
+    const current = ++this.generation;
     this.missing.set(false);
     this.api.get(`/objects/${this.id()}`).then((d) => {
+      if (current !== this.generation) return;
       this.d.set(d);
       // X2 (Camille) : « renseignez d'abord ce qui entre… » ouvre la fiche sur ses relations (#relations).
       if (this.route.snapshot.fragment === 'relations') setTimeout(() => document.getElementById('relations')?.scrollIntoView({ block: 'start' }));
     }).catch(() => {
+      if (current !== this.generation) return;
       if (this.session.business()) this.missing.set(true);
       else this.router.navigate(['/referentiel']);
     });

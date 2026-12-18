@@ -1,3 +1,4 @@
+import { ProjectHeader } from '../../pages/project-header';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../api';
@@ -7,7 +8,7 @@ import { byDate, frDay, verdict, type SheetPage } from '../../project-sheet-mode
 import { scope, sections, neighbours, type Matrix, type Project } from './model';
 
 @Component({
-  imports: [RouterLink, RetryNotice],
+  imports: [ProjectHeader, RouterLink, RetryNotice],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -28,7 +29,17 @@ export class ProjectDashboard {
   readonly retry = signal(0);
   readonly impacts = computed(() => scope(this.data()?.impacts ?? []));
   readonly blocks = computed(() => sections(this.data()?.vision ?? [], this.delivery()));
-  readonly milestones = computed(() => byDate(this.sheet()?.milestones ?? []));
+  readonly milestones = computed(() => {
+    const sheet = this.sheet();
+    if (!sheet) return [];
+    const changes = new Map<string, SheetPage['changes']>();
+    for (const change of sheet.changes) {
+      const group = changes.get(change.stepId) ?? [];
+      group.push(change);
+      changes.set(change.stepId, group);
+    }
+    return byDate(sheet.milestones).map(step => ({ ...step, changes: changes.get(step.stepId) ?? [] }));
+  });
   readonly date = frDay;
   readonly verdict = verdict;
 

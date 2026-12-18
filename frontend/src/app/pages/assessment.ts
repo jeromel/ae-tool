@@ -6,7 +6,6 @@ import { Api } from '../api';
 @Component({
   imports: [RouterLink],
   template: `
-    <a routerLink="/portefeuille">← Portefeuille</a>
     <h1>{{ name() }}</h1>
     <p class="lead"><a [routerLink]="['/objets', id()]">Ouvrir la fiche</a></p>
     @if (error()) { <div class="error">{{ error() }}</div> }

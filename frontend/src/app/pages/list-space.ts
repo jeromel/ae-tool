@@ -42,13 +42,13 @@ import { firstTypeWith } from '../metamodel-types';
     }
     @if (session.business() && c.endpoint !== '/spaces/data' && c.endpoint !== '/spaces/capabilities') { <app-scope-note /> }
 
-    <div class="card flush">
+    <div class="card flush list-surface">
       <div class="tools">
-        <input type="search" placeholder="Filtrer" aria-label="Filtrer la liste" [value]="filter()" (input)="filter.set($any($event.target).value)" />
+        <input type="search" placeholder="Filtrer" aria-label="Filtrer la liste" [value]="filter()" (input)="rememberFilter($any($event.target).value)" />
         @if (c.matrix; as mx) {
           <div class="segmented" role="group" aria-label="Mode d'affichage">
-            <button type="button" [attr.aria-pressed]="mode() === 'liste'" (click)="mode.set('liste')">Liste</button>
-            <button type="button" [attr.aria-pressed]="mode() === 'matrice'" (click)="mode.set('matrice')" [title]="mx.label">Matrice</button>
+            <button type="button" [attr.aria-pressed]="mode() === 'liste'" (click)="setMode('liste')">Liste</button>
+            <button type="button" [attr.aria-pressed]="mode() === 'matrice'" (click)="setMode('matrice')" [title]="mx.label">Matrice</button>
           </div>
         }
         <span class="muted right">{{ shown().length }} sur {{ rows().length }} {{ c.noun }}</span>
@@ -89,7 +89,7 @@ import { firstTypeWith } from '../metamodel-types';
                 @if (c.actionsIdKey; as key) {
                   <td class="actions">
                     <!-- Le nom de la ligne mène déjà à la fiche (F4) : pas de « Contexte » en double. -->
-                    <a routerLink="/impact" [queryParams]="{ objet: r[key] }">Impact</a>
+                    <a routerLink="/impact" [queryParams]="{ objet: r[key] }">Analyser l’impact</a>
                     @if (c.lineageLink; as label) { <a [routerLink]="['/parcours', r[key]]">{{ label }}</a> }
                   </td>
                 }
@@ -156,8 +156,15 @@ export class ListSpacePage {
 
   rows = signal<any[]>([]);
   selected = signal('');
-  filter = signal('');
-  mode = signal<'liste' | 'matrice'>('liste');
+  filter = computed(() => this.query()?.get('filtre') ?? '');
+  mode = computed(() => this.scoped().matrix && this.query()?.get('mode') === 'matrice' ? 'matrice' : 'liste');
+
+  rememberFilter(filtre: string) {
+    this.router.navigate([], { queryParams: { filtre: filtre || null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+  setMode(mode: string) {
+    this.router.navigate([], { queryParams: { mode }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
   sortKey = signal('');
   descending = signal(true);
   /** Clé du premier type portant le rôle de l'espace, lue dans le métamodèle ; vide tant qu'elle n'est pas connue. */
@@ -198,8 +205,9 @@ export class ListSpacePage {
       const c = this.scoped();
       const wanted = c.questions.find((q) => q.key === this.question()) ?? c.questions[0];
       this.selected.set(wanted.key);
-      this.sortKey.set(wanted.sort ?? '');
-      this.descending.set(true);
+      const key = this.query()?.get('tri');
+      this.sortKey.set(key && c.columns.some(col => col.key === key) ? key : wanted.sort ?? '');
+      this.descending.set(this.query()?.get('ordre') !== 'asc');
     });
   }
 
@@ -209,7 +217,7 @@ export class ListSpacePage {
       this.router.navigate([to]);
       return;
     }
-    this.router.navigate([], { queryParams: { question: key }, replaceUrl: true }); // l'adresse porte la question : le lien se partage
+    this.router.navigate([], { queryParams: { question: key, filtre: this.filter() || null, mode: this.mode() }, replaceUrl: true }); // l'adresse porte la question : le lien se partage
   }
 
   partitionPick(value: string): void {
@@ -226,11 +234,8 @@ export class ListSpacePage {
   day(iso: string): string { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
 
   sortBy(key: string): void {
-    if (this.sortKey() === key) this.descending.update((d) => !d);
-    else {
-      this.sortKey.set(key);
-      this.descending.set(true);
-    }
+    const ordre = this.sortKey() === key && this.descending() ? 'asc' : 'desc';
+    this.router.navigate([], { queryParams: { tri: key, ordre }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }
 

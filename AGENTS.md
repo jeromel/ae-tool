@@ -13,6 +13,10 @@ Le PO humain tranche les divergences. Codex sélectionne les rôles nécessaires
 
 Pour une tâche simple, limiter les rôles au besoin. Séparer réalisation et revue. Signaler toute impossibilité de lancer un agent. Ne publier aucune trace privée dans le dépôt public.
 
+## Référentiel et navigation
+
+Suivre la décision 035. Partir de la fiche et des relations disponibles, même sans dessin importé. Pour toute nouvelle page, prévoir une entrée, une destination explicite et un retour qui conserve le contexte. Réutiliser les contrôles communs et vérifier à 1 920 × 1 080 les informations nécessaires à la décision.
+
 ## Frontières
 
 - Backend en monolithe modulaire. Le domaine reste indépendant de HTTP et du stockage concret. Placer les nouveaux cas d'usage isolables dans AeTool.Application par fonctionnalité. L'API traduit le transport et conserve les contrôles d'accès. Garder les écritures atomiques dans Workspace pendant la migration.

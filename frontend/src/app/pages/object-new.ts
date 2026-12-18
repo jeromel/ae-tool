@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Api } from '../api';
 import { ObjectForm } from './object-form';
 import { firstTypeWith } from '../metamodel-types';
@@ -10,9 +10,8 @@ import { firstTypeWith } from '../metamodel-types';
  */
 @Component({
   selector: 'app-object-new',
-  imports: [RouterLink, ObjectForm],
+  imports: [ObjectForm],
   template: `
-    <a routerLink="/referentiel">← Tous les objets</a>
     <h1>Nouvel objet</h1>
     <p class="lead">L'objet est créé dans l'outil : il en est le maître et reste entièrement modifiable. Le type détermine les propriétés proposées.</p>
     <div class="card">

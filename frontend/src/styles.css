@@ -205,7 +205,7 @@ details > summary { cursor: pointer; padding: 3px 0; }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
 .form label input { font-weight: 400; }
-.open-banner { margin: -22px -26px 16px; padding: 4px 26px; font-size: 12px; background: var(--warn-soft); color: var(--warn); }
+.open-banner { margin: 0 0 6px; padding: 4px 26px; font-size: 12px; background: var(--warn-soft); color: var(--warn); }
 code { font-family: Consolas, 'Courier New', monospace; background: var(--card); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
 
 /* Lot B1a: écran du métamodèle (onglets types, relations, propriétés, transcodification). */
@@ -397,3 +397,81 @@ a.sl-pill.ln-mode { border: 1px solid var(--accent); text-decoration: none; }
 /* U1 : en mode, « Défaire » et « Terminer » plus serrés : le titre du DICT garde sa ligne à 1920 et la grille ne descend pas. */
 .sl-pills:has(.ln-mode) { gap: 8px; }
 .sl-pill.ln-undo, .sl-pill.ln-mode { padding-inline: 12px; }
+
+/* Socle commun des pages de consultation et d'édition. Les planches imprimées
+   et les coordonnées internes des dessins gardent leurs propres dimensions. */
+.return-path { display:flex; align-items:center; gap:10px; margin:8px 0; color:var(--muted); font-size:.9rem }
+.return-path a { font-weight:700; text-decoration:none }
+.return-path a:hover { text-decoration:underline }
+@media print { .return-path { display:none } }
+@media screen {
+  :root { --radius:12px; --control:8px; --space:12px; --heading:1.6rem; --ombre:0 2px 6px rgba(30,27,75,.045) }
+  body { line-height:1.4 }
+  main { padding:14px 22px 24px }
+  main h1 { font-size:var(--heading); line-height:1.2; margin:8px 0; font-weight:850; overflow-wrap:anywhere }
+  main h2 { font-size:1.12rem; margin-bottom:8px }
+  main h3 { font-size:1rem }
+  p.lead { max-width:110ch; margin-bottom:var(--space); font-size:.94rem }
+  a { text-underline-offset:3px; text-decoration-thickness:1px }
+  td a:not(.btn), .stat a { text-decoration:none; font-weight:700 }
+  td a:not(.btn):hover, .stat a:hover { text-decoration:underline }
+  nav.side { padding:10px 0; border-right:1px solid var(--nav-filet); font-size:.94rem }
+  nav.side .brand { padding:0 18px 8px; margin-bottom:4px; font-size:18px }
+  nav.side .fold { margin-bottom:0; flex-shrink:0 }
+  nav.side .group { padding:12px 18px 3px; font-size:.75rem; letter-spacing:.075em; font-weight:800; text-transform:uppercase }
+  nav.side a { margin:1px 10px; padding:6px 10px; border-radius:var(--control); font-weight:600 }
+  nav.side a.on { font-weight:800 }
+  nav.side .find { padding:6px 10px 0 }
+  nav.side .me { padding-top:8px }
+  button, a.btn, select, input, textarea { font-family:var(--display) }
+  button, a.btn, select, input[type=text], input[type=search], input[type=password], textarea { border-radius:var(--control); font-size:.93rem }
+  button, a.btn { font-weight:700; line-height:1.35 }
+  .tools, .questions { gap:8px; margin-bottom:10px }
+  .tools :is(select,input), .tools a.btn, .actions a.btn, .actions button:not(.link) { min-height:33px }
+  .question { padding:6px 10px; font-size:.92rem }
+  .card, .stats { border:1px solid var(--line); border-radius:var(--radius); margin-bottom:var(--space) }
+  .card { padding:14px 16px }
+  .row { gap:var(--space) }
+  .stat { padding:10px 14px }
+  .stat b { font-size:1.6rem; font-weight:800 }
+  .stat span, th { font-size:.87rem }
+  th, td { padding:6px 10px }
+  th { font-weight:750 }
+  .chip { font-weight:700; font-size:.82rem }
+  .open-banner { font-size:.82rem; padding:3px 12px }
+  main .regarde { padding:4px 0; margin-bottom:6px }
+  main .regarde select { padding:4px 8px; max-width:min(480px,65vw) }
+}
+@media screen and (min-width:1000px) and (min-height:720px) {
+  /* Une seule barre de défilement dans les grandes listes, même après ajout de filtres. */
+  main:has(> * > .card.flush.list-surface > .scroll.tall) { height:100dvh; display:flex; flex-direction:column; padding-bottom:12px }
+  main > *:has(> .card.flush.list-surface > .scroll.tall),
+  main > * > .card.flush.list-surface:has(> .scroll.tall) { min-height:0; flex:1; display:flex; flex-direction:column; margin-bottom:0 }
+  main > * > .card.flush.list-surface:has(> .scroll.tall) { min-height:260px }
+  main > * > .card.flush.list-surface > .scroll.tall { min-height:0; max-height:none; flex:1 }
+  main > *:has(> .card.flush.list-surface > .scroll.tall) > :not(.card.flush) { flex-shrink:0 }
+}
+@media screen and (max-height:960px) {
+  nav.side a { padding-block:4px }
+  nav.side .group { padding-top:7px }
+  nav.side .brand { font-size:16px; padding-bottom:4px }
+}
+@media screen and (max-width:760px) {
+  main { padding:8px 10px 18px }
+  main h1 { font-size:1.35rem }
+  .card { padding:12px }
+  .row > .card { min-width:min(100%,260px) }
+  .tools-right { flex-wrap:wrap }
+  .tools :is(input,select), .tools-right, .tools label { min-width:0; max-width:100% }
+  .tools a.btn, .actions a.btn { white-space:normal }
+  .stat { min-width:min(130px,50%) }
+}
+
+@media screen {
+  main:has(.workspace) { display:flex; flex-direction:column; height:100dvh }
+  main > *:has(> .workspace) { min-height:340px; flex:1 }
+  main:has(.workspace) .regarde { padding-inline:12px }
+  .card.list-surface { min-width:0 }
+  .card.list-surface .tools { row-gap:6px }
+  main:has(app-project-header[active="fiche"]) .return-path + router-outlet + * app-project-header > a { display:none }
+}

@@ -1,7 +1,8 @@
 # Référentiel d'architecture d'entreprise
 
-Un outil pour décrire le système d'information, informatique et industriel, et s'en servir : comprendre une couche,
-préparer un comité, tenir les données à jour. Version 0.15.0, pilote.
+Retrouver une application, comprendre ses dépendances et préparer un arbitrage depuis un même référentiel.
+Les objets et leurs relations peuvent être créés directement ou alimentés par des sources externes.
+Les cartographies donnent un point de vue sur ce patrimoine. Voir la [décision 035](docs/decisions/035-referentiel-navigation.md).
 
 - **Un métamodèle à vous.** Types, relations, propriétés et couches sont des données de l'outil, réglables à l'écran.
   ArchiMate est un format d'échange, relié au métamodèle par une **matrice de transcodification** que vous réglez aussi.

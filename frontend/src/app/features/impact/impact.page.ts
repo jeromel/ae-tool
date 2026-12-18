@@ -26,7 +26,7 @@ type Side = 'aval' | 'amont';
       <div class="tools" style="margin: 0">
         <div style="flex: 1; min-width: 240px; max-width: 420px"><app-object-search placeholder="Objet à analyser" (picked)="choose($event)" /></div>
         <label>Distance
-          <select (change)="depth.set(+$any($event.target).value)">
+          <select (change)="setDepth($any($event.target).value)">
             @for (n of [1, 2, 3, 4, 5]; track n) { <option [selected]="depth() === n" [value]="n">{{ n }} relation{{ n > 1 ? 's' : '' }}</option> }
           </select>
         </label>
@@ -40,7 +40,7 @@ type Side = 'aval' | 'amont';
     } @else if (subject(); as s) {
         <p class="muted">Analyse des liens visibles {{ range() }}. Une dépendance non renseignée peut échapper à l’analyse.</p>
         <div class="stats">
-          <div class="stat" style="flex: 2"><b style="font-size: 20px">{{ s.name }}</b><span>{{ s.typeLabel }}, {{ s.layerLabel }}@if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: s.id }">Voir sur les chaînes</a> }</span></div>
+          <div class="stat" style="flex: 2"><b style="font-size: 20px"><a [routerLink]="['/objets', s.id]">{{ s.name }}</a></b><span>{{ s.typeLabel }}, {{ s.layerLabel }}@if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: s.id }">Chaînes et processus</a> }</span></div>
           @for (c of counters(); track c.label) {
             <div class="stat" [class.alert]="c.alert"><b>{{ c.value }}</b><span>{{ c.label }}</span></div>
           }
@@ -118,7 +118,7 @@ type Side = 'aval' | 'amont';
                     <span class="chip" title="Distance, en nombre de relations">{{ r.depth }}</span>
                     <a [routerLink]="['/objets', r.id]">{{ r.name || '(sans nom)' }}</a>
                     <span class="muted small">{{ types()[r.typeKey]?.label ?? r.typeKey }}, via {{ r.via }}</span>
-                    <a class="small right" routerLink="/impact" [queryParams]="{ objet: r.id }">Impact</a>
+                    <a class="small right" routerLink="/impact" [queryParams]="{ objet: r.id, distance: depth() }">Analyser l’impact</a>
                   </div>
                 }
               }
@@ -148,7 +148,12 @@ export class ImpactPage {
   readonly session = inject(Session);
   /** Objet analysé, porté par l'adresse (?objet=…) : l'analyse se partage par lien. */
   objet = input<string>();
-  depth = signal(3);
+  distance = input<string>();
+  depth = computed(() => /^[1-5]$/.test(this.distance() ?? '') ? Number(this.distance()) : 3);
+
+  setDepth(distance: string): void {
+    this.router.navigate([], { queryParams: { distance }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
   readonly range = computed(() => impactRange(this.depth()));
   readonly subject = this.facade.subject;
   readonly onChains = this.facade.onChains;
@@ -221,7 +226,7 @@ export class ImpactPage {
   }
 
   choose(o: Brief): void {
-    this.router.navigate([], { queryParams: { objet: o.id } });
+    this.router.navigate([], { queryParams: { objet: o.id, distance: this.depth() } });
   }
 
   toggle(id: string): void {

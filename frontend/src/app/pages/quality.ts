@@ -18,9 +18,18 @@ const CODE_LABELS: Record<string, string> = {
 /** Qualité du référentiel : ce qui manque pour que les espaces répondent, avec un lien vers chaque liste à traiter. */
 @Component({
   imports: [RouterLink],
+  styles: `
+    .review-grid > .card { min-width:0; overflow:auto }
+    summary { cursor:pointer; font-weight:700; color:var(--accent) }
+    @media screen and (min-width:1450px) {
+      .review-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; margin-bottom:12px }
+      .review-grid > .card { margin:0; max-height:44vh }
+    }
+  `,
   template: `
     <h1>Qualité du référentiel</h1>
-    <p class="lead">Une vue générée ne vaut que par les relations et les propriétés du référentiel. Cette page liste ce qui manque, par ordre d'effet sur les espaces.</p>
+    <p class="lead">Vérifiez les données manquantes et leurs conséquences sur les analyses.</p>
+    <div class="review-grid">
     <div class="card">
       <h2>À traiter</h2>
       <table>
@@ -70,6 +79,8 @@ const CODE_LABELS: Record<string, string> = {
         <div class="card" id="responsables">
           <h2>Responsable métier sans organisation</h2>
           <p class="muted small">Le responsable de ces applications ou processus est écrit en texte. Ce texte ne désigne aucune organisation du référentiel, ou en désigne plusieurs : une vue « ce dont une organisation est responsable » ne les retient pas. Faites-en un autre nom de la bonne organisation : la vue les retiendra au calcul suivant.</p>
+          <details>
+            <summary>Examiner les responsables ({{ o.groups.length }})</summary>
           @for (g of o.groups; track g.text) {
             <div style="border-top: 1px solid var(--line); padding: 8px 0">
               <p style="margin: 0 0 6px"><b>« {{ g.text }} »</b>
@@ -91,6 +102,7 @@ const CODE_LABELS: Record<string, string> = {
               }
             </div>
           }
+          </details>
           @if (aliasMessage()) { <div class="note small" role="status" style="margin-top: 8px">{{ aliasMessage() }}</div> }
         </div>
       }
@@ -127,6 +139,7 @@ const CODE_LABELS: Record<string, string> = {
         <p class="muted">Chargement…</p>
       }
     </div>
+    </div>
     <div class="card flush">
       <div class="tools"><h2 style="margin: 0">Complétude par type d'objet</h2></div>
       <div class="scroll tall" style="--above: 520px">
@@ -134,7 +147,7 @@ const CODE_LABELS: Record<string, string> = {
           <tr><th>Type</th><th class="num">Objets</th><th class="num">Documentés</th><th class="num">Avec propriétés</th><th class="num">Sans relation</th><th class="num">Dans aucune vue</th></tr>
           @for (q of quality(); track q.typeKey) {
             <tr>
-              <td>{{ q.label }}</td><td class="num">{{ q.count }}</td>
+              <td>@if (!session.apercu() && !session.statique()) { <a routerLink="/referentiel" [queryParams]="{type:q.typeKey}">{{ q.label }}</a> } @else { {{ q.label }} }</td><td class="num">{{ q.count }}</td>
               <td class="num">{{ pct(q.documented, q.count) }}</td><td class="num">{{ pct(q.withProperties, q.count) }}</td>
               <td class="num">{{ q.orphans }}</td><td class="num">{{ q.notInDiagram }}</td>
             </tr>

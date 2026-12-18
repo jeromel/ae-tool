@@ -49,10 +49,16 @@ import { type Dashboard, TABS } from '../dashboard-model';
     }
   `,
   styles: [`
-    .tabs { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid #e3e5ee; }
+    .tabs { display: flex; flex-wrap:wrap; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
     .tabs a { padding: 6px 12px; border-radius: 8px 8px 0 0; text-decoration: none; color: inherit; }
     .tabs a[aria-selected='true'] { background: var(--accent-soft, #efeefe); color: var(--accent, #5b4ff5); font-weight: 600; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid { display: grid; align-items:start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .dash { min-width:0; margin-bottom:0 }
+    .dash header { flex-wrap:wrap }
+    .dash header .segmented { max-width:100%; overflow:auto }
+    @media screen and (min-width:1550px) {
+      .grid:has(> :nth-child(3)):not(:has(> :nth-child(4))) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    }
     @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
     .dash header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
     .dash h2 { font-size: 16px; margin: 0 0 6px; flex: 1 1 auto; min-width: 0; }

@@ -9,12 +9,8 @@ import { ObjectSearch } from './object-search';
 import { NavState } from './nav';
 import { ProjectionState } from './projection';
 
-/**
- * Le menu suit l'intention, pas les objets de l'outil : explorer le système d'information couche par couche,
- * décider en comité, contribuer au référentiel ; l'administration est une seule entrée, à onglets.
- * Quatre rubriques au plus, douze entrées visibles au plus (maquette de navigation de Camille, ratifiée le 24/11).
- * Les cas d'usage vivent dans chaque espace, sous forme de questions.
- */
+import { advance, visit, type Visit } from './navigation-trail';
+
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, ObjectSearch, NgTemplateOutlet, ViewBanner],
@@ -47,21 +43,25 @@ import { ProjectionState } from './projection';
         <!-- Un export statique n'a pas de serveur pour chercher : la recherche n'y est pas proposée. -->
         @if (!session.statique()) { <div class="find"><app-object-search placeholder="Rechercher un objet" (picked)="open($event)" (all)="openAll($event)" /></div> }
 
-        <div class="group">Explorer</div>
+        <div class="group">Référentiel</div>
+        @if (live()) {
+          <a routerLink="/referentiel" [class.on]="objectsActive()">Tous les objets</a>
+        }
         @if (session.shows('capacites')) { <a routerLink="/capacites" routerLinkActive="on">Capacités</a> }
         @if (session.shows('chaines')) { <a routerLink="/chaines" routerLinkActive="on">Chaînes et processus</a> }
         @if (session.shows('applications')) { <a routerLink="/applications" routerLinkActive="on">Applications</a> }
         @if (session.shows('donnees')) { <a routerLink="/donnees" routerLinkActive="on">Données</a> }
         @if (session.shows('flux')) { <a routerLink="/flux" routerLinkActive="on">Flux</a> }
         @if (!session.business() || session.apercu()?.pointDeVue?.pages?.includes('infrastructure')) { @if (session.shows('infrastructure')) { <a routerLink="/infrastructure" routerLinkActive="on">Infrastructure</a> } }
-        @if (session.shows('vues')) { <a routerLink="/vues" routerLinkActive="on">Vues</a> }
+        @if (session.shows('vues')) { <a routerLink="/vues" routerLinkActive="on">Cartographies</a> }
 
-        @if (session.shows('portefeuille') || session.shows('projets') || showsDashboards()) { <div class="group">Décider</div> }
+        @if (session.shows('portefeuille') || session.shows('projets') || showsDashboards()) { <div class="group">Analyser et décider</div>
+        @if (live()) { <a routerLink="/impact" routerLinkActive="on">Analyse d’impact</a> } }
         @if (showsDashboards()) { <a routerLink="/tableaux" routerLinkActive="on">Tableaux de bord</a> }
         @if (session.shows('portefeuille')) { <a routerLink="/portefeuille" routerLinkActive="on">Portefeuille</a> }
         @if (session.shows('projets')) { <a routerLink="/projets" routerLinkActive="on">Projets</a> }
 
-        @if (!session.apercu()) { <div class="group">Contribuer</div> }
+        @if (!session.apercu()) { <div class="group">Tenir à jour</div> }
         <!-- Mes saisies (maquette du 27/11) : compteur des seules saisies refusées, comme « À valider » pour le valideur. -->
         @if (session.can('contributeur')) { <a routerLink="/mes-saisies" routerLinkActive="on">Mes saisies@if (refused() > 0) { <span class="count bad" aria-label="saisies refusées">{{ refused() }}</span> }</a> }
         <!-- Droit serveur : AccessRules.cs, écriture sous /api/validation → valideur. -->
@@ -140,6 +140,12 @@ import { ProjectionState } from './projection';
       </ng-template>
       <!-- En-tête imprimé (charte §8) : référentiel, date et heure, SI regardé quand ce n'est pas l'existant. -->
       <div class="print-head" aria-hidden="true">Référentiel d'architecture · imprimé le {{ printedAt() }}@if (projection.etat; as e) { · SI regardé : {{ e.label }} }</div>
+      @if (returnTo(); as back) {
+        <nav class="return-path" aria-label="Retour au contexte">
+          <a [routerLink]="back.link">← {{ back.label }}</a>
+          <span aria-hidden="true">/</span><span>{{ back.current }}</span>
+        </nav>
+      }
       <router-outlet />
     </main>
   `,
@@ -147,6 +153,26 @@ import { ProjectionState } from './projection';
 export class App {
   private router = inject(Router);
   private api = inject(Api);
+  live = computed(() => !this.session.apercu() && !this.session.statique());
+  objectsActive = signal(false);
+  private trail: Visit[] = [];
+  returnTo = signal<{ link: ReturnType<Router['parseUrl']>; label: string; current: string } | null>(null);
+
+  private remember(url: string): void {
+    const path = url.split(/[?#]/)[0];
+    const current = visit(path, url, this.router.parseUrl(url).queryParams['objet']);
+    const previous = this.trail.at(-1);
+    this.objectsActive.set(path === '/referentiel' || path.startsWith('/objets/'));
+    this.trail = advance(this.trail, current);
+    const origin = this.trail.at(-2);
+    const detail = /^\/(objets|parcours|processus|portefeuille)\//.test(path) || path === '/impact';
+    const fallback = path.startsWith('/objets/') && this.live() ? visit('/referentiel', '/referentiel') :
+      path.startsWith('/processus/') && this.session.shows('chaines') ? visit('/chaines', '/chaines') :
+      path.startsWith('/portefeuille/') && this.session.shows('portefeuille') ? visit('/portefeuille', '/portefeuille') : null;
+    const back = origin ?? fallback;
+    this.returnTo.set(detail && back ? { link: this.router.parseUrl(back.url), label: back.label, current: current.label } : null);
+    if (previous && previous.key !== current.key && !url.includes('#')) window.scrollTo(0, 0);
+  }
   session = inject(Session);
   /** U21 : au « tout », les onglets de tous les points de vue ; dans une vue, si son point de vue a une page ; jamais au « métier » (012). */
   showsDashboards(): boolean {
@@ -209,6 +235,7 @@ export class App {
     });
     this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) {
+        this.remember(e.urlAfterRedirects);
         this.inAdmin.set(isAdminUrl(e.urlAfterRedirects));
         this.nav.navigated();
         this.refreshCount();

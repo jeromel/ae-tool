@@ -78,7 +78,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
     .lin-main { flex: 1; min-width: 0; }
     .lin-aside { width: 340px; flex: none; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
     .canvas { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
-    .canvas svg { display: block; width: 100%; height: auto; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+    .canvas svg { display: block; width: 100%; height: auto; font-family: var(--display); user-select: none; }
     .canvas .box { cursor: pointer; }
     .canvas .box:hover rect { filter: brightness(.97); }
     .canvas .pill { cursor: pointer; }
