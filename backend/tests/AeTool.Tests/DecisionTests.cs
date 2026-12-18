@@ -1,3 +1,4 @@
+using AeTool.Application.Decisions;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -43,6 +44,44 @@ public static class DecisionTests
         Console.WriteLine("Registre des décisions (033, lot 1a)");
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
+
+        Test("034 : deux validations concurrentes de la même version, une seule écriture", () =>
+        {
+            var temp = Directory.CreateTempSubdirectory();
+            try
+            {
+                var store = new JsonFileStore(Path.Combine(temp.FullName, "repo.json"));
+                var repo = Hydreane(dir);
+                var d = DecisionRegister.Create(repo, Transitional(), DecisionStatuses.Reported, false, "paul", Now, null);
+                store.Save(repo);
+                var ws = new AeTool.Api.Workspace(store, TimeProvider.System);
+                var before = ws.ReadCurrent((r, _) => r.Journal.Count);
+                using var start = new Barrier(2);
+                bool Act(string user)
+                {
+                    start.SignalAndWait();
+                    try
+                    {
+                        var result = ActDecision.Execute(ws, d.Id, d.Version, true, false, user, null);
+                        Equal(d.Version + 1, result!.Version, "version actée");
+                        return true;
+                    }
+                    catch (DecisionConflictException e)
+                    {
+                        Equal(d.Version + 1, e.Current, "version du conflit");
+                        return false;
+                    }
+                }
+                var other = Task.Run(() => Act("vera"));
+                var first = Act("anne");
+                True(first != other.GetAwaiter().GetResult(), "un succès et un conflit");
+                Equal(before + 1, ws.ReadCurrent((r, _) => r.Journal.Count), "une entrée de journal");
+                var saved = store.Load().Decisions[d.Id];
+                Equal(DecisionStatuses.Enacted, saved.Status, "statut enregistré");
+                Equal(first ? "anne" : "vera", saved.UpdatedBy, "auteur enregistré");
+            }
+            finally { temp.Delete(true); }
+        });
 
         Test("consigner : quatre gestes obligatoires, le champ fautif nommé ; le statut suit le bouton ; acter demande l'attestation", () =>
         {

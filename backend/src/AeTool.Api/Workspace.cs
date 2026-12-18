@@ -1,3 +1,4 @@
+using AeTool.Application.Decisions;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.Json;
 using AeTool.Api.Storage;
@@ -47,7 +48,7 @@ public static class BackupReasons
 }
 
 /// <summary>État partagé de l'application : un référentiel en mémoire, protégé par un verrou, sauvegardé après chaque écriture.</summary>
-public sealed class Workspace
+public sealed class Workspace : IDecisionWriter
 {
     private readonly IRepositoryStore _store;
     private readonly TimeProvider _clock;

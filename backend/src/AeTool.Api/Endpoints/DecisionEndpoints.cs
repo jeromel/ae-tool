@@ -59,6 +59,12 @@ public static class DecisionEndpoints
         api.MapPost("/decisions/{id}/{action}", (Workspace ws, string id, string action, DecisionActionInput input, HttpRequest req) => Guarded(req, () =>
         {
             var user = User(req);
+            if (action == "acter")
+            {
+                ScopeClosedException.ThrowIfBusiness();
+                var result = ActDecision.Execute(ws, id, input.Version, input.Atteste, input.OuvrirSuivi, user, input.Commentaire);
+                return result is null ? Results.NotFound() : Results.Ok(result);
+            }
             var today = DecisionRegister.Today(ws.Clock);
             FollowUpFate? Fate() => input.Suivi switch
             {
@@ -70,7 +76,6 @@ public static class DecisionEndpoints
             Func<Repository, ArchDecision, ArchDecision> command = action switch
             {
                 "signaler" => (repo, d) => DecisionRegister.Flag(repo, d, user, Now(ws), input.Commentaire),
-                "acter" => (repo, d) => DecisionRegister.Act(repo, d, input.Atteste, input.OuvrirSuivi, user, Now(ws), input.Commentaire),
                 "maintenir" => (repo, d) => DecisionRegister.Maintain(repo, d, input.Motif, input.DateDeRevue, input.QuandYRevenir, today, user, Now(ws)),
                 "clore" => (repo, d) => DecisionRegister.Close(repo, d, input.Justification, user, Now(ws)),
                 "remplacer" => (repo, d) => DecisionRegister.Replace(repo, d, input.Successeur, input.Motif, Fate(), user, Now(ws)),
