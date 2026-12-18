@@ -27,6 +27,7 @@
     <EmbeddedResource Include="../../../exemples/hydreane/hydreane-referentiel-urbanisation.xlsx" LogicalName="exemples/hydreane-referentiel-urbanisation.xlsx" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../AeTool.Application/AeTool.Application.csproj" />
     <ProjectReference Include="../AeTool.Core/AeTool.Core.csproj" />
     <ProjectReference Include="../AeTool.Connectors/AeTool.Connectors.csproj" />
   </ItemGroup>

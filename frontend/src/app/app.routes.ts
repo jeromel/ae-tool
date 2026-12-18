@@ -10,7 +10,7 @@ import { ObjectsPage } from './pages/objects';
 import { ProjectsPage } from './pages/projects';
 import { CapabilitiesPage } from './pages/capabilities';
 import { ListSpacePage } from './pages/list-space';
-import { ImpactPage } from './pages/impact';
+import { ImpactPage } from './features/impact/impact.page';
 import { QualityPage } from './pages/quality';
 import { APPLICATIONS, DATA, FLOWS, INFRASTRUCTURE } from './spaces.config';
 import { ADMIN_TABS, AdminShell } from './pages/admin';

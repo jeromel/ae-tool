@@ -1,3 +1,4 @@
+using AeTool.Application.Decisions;
 using System.Security.Claims;
 using AeTool.Core;
 using static AeTool.Api.Http;
@@ -20,9 +21,6 @@ public sealed record DecisionActionInput(int Version, bool Atteste = false, bool
 /// </summary>
 public static class DecisionEndpoints
 {
-    public sealed record Line(string Id, string Subject, string Choice, string Nature, string Status, string? Target, bool TargetToDefine,
-        string? ReviewDate, string? WhenToReturn, bool FollowUpOpen, bool ToConfirm, bool ToReview, int Version);
-
     public sealed record LinkView(string Id, string Name, string? TypeKey, bool Archived, bool Exists);
 
     public static void Map(RouteGroupBuilder api)
@@ -30,16 +28,10 @@ public static class DecisionEndpoints
         api.MapGet("/decisions", (Workspace ws, string? q, string? question, string? objectId) => ws.ReadCurrent((repo, _) =>
         {
             var today = DecisionRegister.Today(ws.Clock);
-            IEnumerable<ArchDecision> list = repo.Decisions.Values;
-            if (!string.IsNullOrWhiteSpace(objectId)) list = list.Where(d => d.Links.Contains(objectId));
-            if (!string.IsNullOrWhiteSpace(question))
-            {
-                if (!DecisionRegister.Questions.All.Contains(question)) return Results.BadRequest(new { error = $"Question inconnue : {question}." });
-                list = list.Where(DecisionRegister.Question(question, today));
-            }
-            if (!string.IsNullOrWhiteSpace(q)) list = list.Where(d => DecisionRegister.Matches(repo, d, q));
-            var lines = DecisionRegister.Ordered(list, today).Select(d => LineOf(d, today)).ToList();
-            return Results.Ok(new { Today = today.ToString("yyyy-MM-dd"), Decisions = lines, Counts = Counts(repo, today) });
+            var result = ListDecisions.Execute(repo, today, q, question, objectId);
+            return result is null
+                ? Results.BadRequest(new { error = $"Question inconnue : {question}." })
+                : Results.Ok(result);
         }));
 
         api.MapGet("/decisions/{id}", (Workspace ws, string id, HttpRequest req) => ws.ReadCurrent((repo, _) =>
@@ -117,13 +109,6 @@ public static class DecisionEndpoints
         catch (DecisionConflictException e) { return Results.Conflict(new { error = e.Message, version = e.Current }); }
         catch (ReadOnlyRepositoryException e) { return Results.Conflict(new { error = e.Message, readOnly = true }); }
     }
-
-    private static Line LineOf(ArchDecision d, DateOnly today) => new(d.Id, d.Subject, d.Choice, d.Nature, d.Status, d.Target, d.TargetToDefine,
-        d.FollowUp.ReviewDate?.ToString("yyyy-MM-dd"), d.FollowUp.WhenToReturn, d.Followed, DecisionRegister.ToConfirm(d), DecisionRegister.ToReview(d, today), d.Version);
-
-    /// <summary>Les compteurs des questions : un seul calcul avec la liste filtrée et « À traiter » (032 §2 point 6).</summary>
-    public static Dictionary<string, int> Counts(Repository repo, DateOnly today) =>
-        DecisionRegister.Questions.All.ToDictionary(k => k, k => repo.Decisions.Values.Count(DecisionRegister.Question(k, today)));
 
     private static object Sheet(Repository repo, ArchDecision d, DateOnly today, HttpRequest req)
     {

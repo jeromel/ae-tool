@@ -1,0 +1,45 @@
+# 034 — Migration progressive du monolithe
+
+État proposé, premier lot expérimenté sur une branche dédiée.
+
+## Motif
+
+Le registre 033 et l'analyse d'impact ont des besoins différents. Le premier protège des décisions et leur historique. La seconde rapproche des objets visibles pour éclairer une intervention. Un modèle de lecture transversal reste utile sans devoir modifier chaque domaine concerné.
+
+## Dépendances
+
+| Projet | Références directes au sein du produit |
+|---|---|
+| Api | Application, Core, Connectors |
+| Application | Core |
+| Connectors | Core |
+| Core | aucune |
+
+Le domaine historique et le format du fichier restent réunis dans Core. La requête ListDecisions prend encore le Repository existant. L'API conserve la lecture sous contrôle de Workspace et la traduction HTTP. La requête matérialise les lignes pendant la lecture. Les compteurs restent globaux et une question inconnue donne HTTP 400.
+
+Dans Angular, la façade d'impact publie uniquement les résultats de la dernière sélection. Le chargement de la fiche, des relations et du métamodèle doit réussir avant l'affichage des chiffres. Une relance recharge les trois sources. Le composant de relance est générique. Les décisions de lecture restent dans impact-reading.ts.
+
+Les tests dans frontend/tests/architecture.test.ts contrôlent les références directes classiques des projets internes et les imports relatifs du design system. Ils ne couvrent pas les alias, références MSBuild indirectes ou dépendances par réflexion.
+
+## Lots suivants
+
+1. Extraire une commande du registre, par exemple acter. Définir un port d'écriture atomique implémenté par Workspace. Conserver la vérification de version, le journal et les refus d'accès. Tester deux modifications concurrentes.
+2. Isoler les invariants de décision et la traduction du format historique. Tester chargement, sauvegarde et relecture d'un fichier existant avant toute évolution de schéma.
+3. Étendre l'organisation Angular aux fiches projet et au portefeuille si le pilote réduit les modifications croisées. Extraire les éléments visuels réellement partagés.
+4. Isoler les adaptateurs de stockage au rythme des migrations. Conserver un déploiement unique. Réévaluer le découpage physique après plusieurs cas d'usage.
+
+Retour arrière du pilote par restauration du code précédent et reconstruction. Aucune conversion de fichier nécessaire.
+
+## Comparer deux organisations d'agents
+
+Sur deux copies du même commit, donner la même demande aux deux équipes avec les mêmes droits et données. Exemple proposé pour le prochain essai, « Depuis le registre, filtrer les décisions à réexaminer et conserver les compteurs globaux ». Utiliser les consignes habituelles de chaque équipe. Si possible, conserver le même modèle et le même budget. Sinon signaler ce biais.
+
+| Mesure | Consignes par rôle | AGENTS.md commun |
+|---|---|---|
+| Temps jusqu'à la première version testée | à relever | à relever |
+| Corrections après revue indépendante | à relever | à relever |
+| Filtre, compteurs, question inconnue, accès restreint | sur 4 | sur 4 |
+| Fichiers hors périmètre modifiés | à relever | à relever |
+| Coût et interventions humaines | à relever | à relever |
+
+Évaluer à l'aveugle les deux diffs avec la même grille. Une fuite de données élimine la proposition. Les fichiers Claude Code sont extérieurs au dépôt et aucune comparaison expérimentale n'a encore été réalisée.
