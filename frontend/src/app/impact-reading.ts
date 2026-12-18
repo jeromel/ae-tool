@@ -222,3 +222,8 @@ export function servesTable(reached: ReachedItem[], direction: 'aval' | 'amont',
     };
   });
 }
+
+/** Le parcours inclut toutes les distances de 1 à la limite sélectionnée. */
+export function impactRange(depth: number): string {
+  return `jusqu’à ${depth} relation${depth === 1 ? '' : 's'}`;
+}

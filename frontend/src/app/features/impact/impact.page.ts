@@ -5,7 +5,7 @@ import { Session } from '../../session';
 import { Router, RouterLink } from '@angular/router';
 import { Api, Brief } from '../../api';
 import { ObjectSearch } from '../../object-search';
-import { type ReachedItem, type ServesRow, carriers, cellRank, countersOf, natureOf, readingOf, servesTable, subjectOf } from '../../impact-reading';
+import { type ReachedItem, type ServesRow, carriers, impactRange, cellRank, countersOf, natureOf, readingOf, servesTable, subjectOf } from '../../impact-reading';
 
 import { RetryNotice } from '../../design-system/molecules/retry-notice';
 import { ImpactFacade } from './impact.facade';
@@ -38,7 +38,7 @@ type Side = 'aval' | 'amont';
     } @else if (facade.state() === 'error') {
       <app-retry-notice message="Analyse indisponible. Vérifiez la connexion et votre accès à cet objet." (retry)="reload()" />
     } @else if (subject(); as s) {
-        <p class="muted">Relations visibles jusqu’à {{ depth() }} lien(s). Une dépendance non renseignée peut échapper à l’analyse.</p>
+        <p class="muted">Analyse des liens visibles {{ range() }}. Une dépendance non renseignée peut échapper à l’analyse.</p>
         <div class="stats">
           <div class="stat" style="flex: 2"><b style="font-size: 20px">{{ s.name }}</b><span>{{ s.typeLabel }}, {{ s.layerLabel }}@if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: s.id }">Voir sur les chaînes</a> }</span></div>
           @for (c of counters(); track c.label) {
@@ -55,8 +55,8 @@ type Side = 'aval' | 'amont';
               @if (side.table; as t) {
                 @if (t.rows.length === 0) {
                   <p class="muted">
-                    @if (t.cells === 'technique') { Aucune application porteuse trouvée à cette distance pour {{ s.name }} {{ session.where() }}. }
-                    @else { Aucune application liée trouvée à cette distance {{ session.where() }}. }
+                    @if (t.cells === 'technique') { Aucune application porteuse visible pour {{ s.name }} {{ range() }} {{ session.where() }}. }
+                    @else { Aucune application liée visible {{ range() }} {{ session.where() }}. }
                     <a [routerLink]="['/objets', s.id]">Ouvrir la fiche</a>
                   </p>
                 } @else {
@@ -102,7 +102,7 @@ type Side = 'aval' | 'amont';
                 </details>
               } @else {
                 <ng-container *ngTemplateOutlet="groupsTpl; context: { $implicit: side.groups }" />
-                @if (!side.groups.length && !side.table) { <p class="muted">Rien à cette distance.</p> }
+                @if (!side.groups.length && !side.table) { <p class="muted">Aucun objet lié visible dans ce sens {{ range() }}.</p> }
               }
             </div>
           }
@@ -149,6 +149,7 @@ export class ImpactPage {
   /** Objet analysé, porté par l'adresse (?objet=…) : l'analyse se partage par lien. */
   objet = input<string>();
   depth = signal(3);
+  readonly range = computed(() => impactRange(this.depth()));
   readonly subject = this.facade.subject;
   readonly onChains = this.facade.onChains;
   readonly reached = this.facade.reached;
