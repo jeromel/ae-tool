@@ -50,6 +50,7 @@ public static class ProjectEndpoints
             return Results.Ok(new
             {
                 Project = Dto.Brief(repo, p),
+                Vision = AeTool.Application.Projects.ProjectVision.Read(repo, id),
                 p.Documentation,
                 Properties = p.Properties.Select(x => new { Label = repo.Metamodel.Property(x.Key)?.Label ?? x.Key, x.Value }),
                 Natures = ImpactNature.All,

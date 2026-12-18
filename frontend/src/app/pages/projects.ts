@@ -19,7 +19,7 @@ import { Session } from '../session';
         <tr><th>Projet</th><th>Statut</th><th class="num">Vues</th><th class="num">{{ session.business() ? 'Impacts métier et applicatifs' : 'Objets impactés' }}</th><th class="num">À qualifier</th></tr>
         @for (p of projects(); track p.id) {
           <tr class="click" (click)="open(p.id)">
-            <td><a [routerLink]="['/projets', p.id]">{{ p.name }}</a></td><td>{{ p.status }}</td>
+            <td><a [routerLink]="['/projets', p.id]">{{ p.name }}</a> · <a [routerLink]="['/projets', p.id, 'pilotage']" (click)="$event.stopPropagation()">Pilotage</a></td><td>{{ p.status }}</td>
             <td class="num">{{ p.diagrams }}</td><td class="num">{{ p.impacts }}</td>
             <td class="num">@if (p.toQualify) { <span class="chip warn">{{ p.toQualify }}</span> } @else { 0 }</td>
           </tr>

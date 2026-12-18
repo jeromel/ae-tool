@@ -344,3 +344,21 @@ suivants (voir la spécification EV-03).
 | ouvrir l'outil à un collègue | Administration › Utilisateurs |
 
 Pour installer l'outil sur un serveur : [installation.md](installation.md). Pour l'exploiter : [exploitation.md](exploitation.md).
+
+## Préparer une revue de projet
+
+Dans **Projets et adhérences**, ouvrir **Pilotage** sur la ligne voulue. Le bouton **Tableau de bord du projet** est également disponible dans le dossier. Imprimer chaque vue séparément après chargement.
+
+### Vision et impacts — préparation de la phase A
+
+1. Lire avec le commanditaire la finalité du projet. Elle reprend la documentation de sa fiche. Le responsable provient du référentiel.
+2. Examiner les objectifs, résultats attendus, parties prenantes, capacités et contraintes. Les cartes utilisent les relations directes visibles dans les deux sens et la correspondance ArchiMate des types. La présence d'un lien ne vaut pas approbation. Pour enrichir la vue, relier les objets au projet dans la source qui les maîtrise.
+3. Déplier les barres pour retrouver les objets. Un objet figurant dans une vue peut simplement servir de contexte. Dans le dossier, qualifier son impact ou le marquer hors périmètre. Revenir au tableau de bord pour relire les chiffres.
+
+Le pourcentage indique la part des impacts visibles dont la nature est renseignée, hors objets exclus. Il ne mesure ni l'avancement ni la couverture réelle du SI. Sans objet dans le périmètre, le tableau affiche un tiret.
+
+### Options et trajectoire — préparation de la phase E
+
+Comparer les scénarios hors brouillons et les motifs. Une cible déduite reste à confirmer. Suivre les jalons, les changements et les alertes, puis ouvrir les projets à coordonner pour examiner les objets communs et les liens. Une adhérence suggère une discussion, elle ne prouve pas une dépendance de calendrier. La page détaillée du projet permet de comparer les architectures par jalon.
+
+Cette seconde vue se consulte sur l'existant avec accès à l'infrastructure. Certaines publications peuvent ne pas embarquer toutes les données nécessaires. Les lots, livrables, écarts et états sont des objets directement liés. Le chef de projet doit encore faire valider le périmètre, les bénéfices mesurables, les risques, les coûts, les ressources et les responsabilités avant lancement. Ces synthèses s'inspirent de TOGAF et ne constituent pas une validation complète des phases A et E.

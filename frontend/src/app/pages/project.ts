@@ -12,6 +12,7 @@ import { ScopeNote } from '../scope-note';
     @if (d(); as d) {
       <a routerLink="/projets">← Projets</a>
       <h1>{{ d.project.name }}</h1>
+      <a class="btn" [routerLink]="['/projets', d.project.id, 'pilotage']">Tableau de bord du projet</a>
       <p class="lead">
         @for (p of d.properties; track $index) { <span class="chip" style="margin-right: 6px">{{ p.label }} : {{ p.value }}</span> }
         <a [routerLink]="['/objets', d.project.id]">Ouvrir la fiche</a>

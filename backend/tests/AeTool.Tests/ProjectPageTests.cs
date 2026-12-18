@@ -12,6 +12,24 @@ public static class ProjectPageTests
     public static void Run()
     {
         Console.WriteLine("Vue projet (031a)");
+        Test("Vision projet : liens visibles dans les deux sens, sans doublons ni objets archivés", () =>
+        {
+            var repo = new Repository();
+            repo.Objects["P"] = new ArchObject { Id = "P", TypeKey = "projet" };
+            repo.Objects["G"] = new ArchObject { Id = "G", TypeKey = "objectif", Name = "Délai" };
+            repo.Objects["S"] = new ArchObject { Id = "S", TypeKey = "partie-prenante" };
+            repo.Objects["X"] = new ArchObject { Id = "X", TypeKey = "objectif", Archived = true };
+            foreach (var id in new[] { "G", "X", "hors-vue" })
+                repo.Relationships[id] = new Relationship { Id = id, SourceId = "P", TargetId = id };
+            repo.Relationships["retour"] = new Relationship { Id = "retour", SourceId = "G", TargetId = "P" };
+            repo.Relationships["entrant"] = new Relationship { Id = "entrant", SourceId = "S", TargetId = "P" };
+            var links = AeTool.Application.Projects.ProjectVision.Read(repo, "P");
+            Equal(2, links.Count, "visibles");
+            Equal("Goal", links.Single(x => x.Id == "G").Concept, "objectif");
+            repo.Relationships["entrant"].Archived = true;
+            Equal(1, AeTool.Application.Projects.ProjectVision.Read(repo, "P").Count, "lien archivé");
+        });
+
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
 
