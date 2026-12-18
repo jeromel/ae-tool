@@ -55,8 +55,8 @@ type Side = 'aval' | 'amont';
               @if (side.table; as t) {
                 @if (t.rows.length === 0) {
                   <p class="muted">
-                    @if (t.cells === 'technique') { Aucune application porteuse visible pour {{ s.name }} {{ range() }} {{ session.where() }}. }
-                    @else { Aucune application liée visible {{ range() }} {{ session.where() }}. }
+                    Aucune application à afficher dans ce tableau {{ range() }} {{ session.where() }}.
+                    @if (side.groups.length) { Consultez aussi « {{ side.table.others }} » ci-dessous. }
                     <a [routerLink]="['/objets', s.id]">Ouvrir la fiche</a>
                   </p>
                 } @else {

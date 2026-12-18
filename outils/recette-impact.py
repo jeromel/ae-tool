@@ -3,7 +3,7 @@ Nécessite Playwright Python et Chromium (système ou playwright install chromiu
 """
 from pathlib import Path
 from shutil import which
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -27,6 +27,7 @@ def run(browser):
         "api/analysis/impact/A": rows,
         "api/trajectoires/etats": [],
     }
+    depths = []
     fail = False
 
     def respond(route):
@@ -35,6 +36,8 @@ def run(browser):
         if url.hostname != "localhost":
             return route.abort()
         if path.startswith("api/"):
+            if path == "api/analysis/impact/A":
+                depths.append(parse_qs(url.query)["depth"][0])
             if fail and path == "api/analysis/impact/A":
                 return route.fulfill(status=500, json={})
             return route.fulfill(json=responses.get(path, {}))
@@ -51,6 +54,20 @@ def run(browser):
     page.get_by_label("Distance").select_option("1")
     expect(empty).to_have_text("Aucun objet lié visible dans ce sens jusqu’à 1 relation.")
 
+    expect(page.locator(".card").filter(has=page.get_by_role("heading", name="Ce dont il dépend")).get_by_text("Aucun objet lié visible")).to_have_count(1)
+    if depths[-1] != "1":
+        raise RuntimeError(depths)
+
+    types = responses["api/metamodel"]["objectTypes"]
+    types.extend([dict(key="server", layerKey="l", roles=["infrastructure"]),
+                  dict(key="app", layerKey="l", roles=["application"])])
+    responses["api/objects/A"]["brief"]["typeKey"] = "server"
+    rows.append({**rows[0], "id": "C", "name": "Application C", "typeKey": "app", "depth": 2, "from": ["B"]})
+    page.reload()
+    expect(page.get_by_text("Aucune application à afficher dans ce tableau")).to_be_visible()
+    page.locator("details.others summary").click()
+    expect(page.get_by_text("Application C", exact=True)).to_be_visible()
+    responses["api/objects/A"]["brief"]["typeKey"] = "other"
     user["readScope"] = "metier"
     rows.clear()
     page.reload()
