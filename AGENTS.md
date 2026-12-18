@@ -6,18 +6,12 @@ Commencer par une question réelle de comité, d'exploitation ou de métier. Pr�
 
 Lire les décisions pertinentes dans docs/decisions avant de changer une règle. Lire le diff initial et conserver les travaux en cours. Préférer un changement vérifiable sur un seul parcours. Maintenir le français dans l'interface et les termes métier existants.
 
-## Choisir les expertises
+## Coordination SOFIA v0.3.8
 
-L'agent principal reste responsable du résultat et des tests d'intégration. Utiliser les points de vue utiles à la tâche. Lorsque la délégation est autorisée, donner à chaque intervenant un périmètre de fichiers distinct ou une revue en lecture seule. La liste décrit des responsabilités et ne lance aucun agent.
+Lire [le routage](sofia/sofia.md) et [les conventions](sofia/shared/conventions.md).
+Le PO humain tranche les divergences. Codex sélectionne les rôles nécessaires dans le mandat reçu, attribue les fichiers, relaie les avis sans les fusionner et vérifie l’intégration. Pour une mission déléguée, fournir le contrat du rôle, la question et les références autorisées dans un contexte neuf. Les spécialistes ne se délèguent rien entre eux.
 
-| Déclencheur | Rôle | Preuve attendue |
-|---|---|---|
-| Besoin ambigu, nouvelle décision | Produit et architecte d'entreprise | Question, utilisateur et exemple de réponse |
-| Nouvelle dépendance, stockage, métamodèle | Architecture logicielle | Sens des dépendances, compatibilité, retour arrière |
-| Écran ou restitution modifié | UX et frontend | Parcours clavier, chargement, erreur, vide, périmètre réduit |
-| Règle ou transition | Domaine et backend | Invariant et test d'une transition refusée |
-| Droits, export ou source externe | Sécurité | Test de refus et absence de données hors périmètre |
-| Toute livraison | QA et revue | Test de régression, résultat, limites et chemin de reproduction |
+Pour une tâche simple, limiter les rôles au besoin. Séparer réalisation et revue. Signaler toute impossibilité de lancer un agent. Ne publier aucune trace privée dans le dépôt public.
 
 ## Frontières
 
