@@ -87,6 +87,7 @@ public sealed class DrawioAnalysis
     public string File { get; set; } = "";
     public List<DrawioPageSummary> Pages { get; set; } = new();
     public List<DrawioVersion> Versions { get; set; } = new();
+    public List<DrawioWithdrawal> Withdrawals { get; } = new();
     public List<DrawioRemoved> Removed { get; set; } = new();
     public List<DrawioItem> Items { get; set; } = new();
     public List<Anomaly> Anomalies { get; set; } = new();
@@ -228,17 +229,30 @@ public static class DrawioImporter
     /// <summary>R3 : nouveau, modifié ou inchangé par rapport à la vue précédente ; la case « désigne aussi » relue ; les retirées.</summary>
     private static void Compare(DrawioPage page, Diagram previous, Dictionary<string, DrawioItem> items, Repository repo, DrawioAnalysis result)
     {
+        DrawioReconciliation.Compare(repo, previous, items, result);
         var before = Elements(previous);
+        var edges = previous.Connections.DistinctBy(c => c.Id).ToDictionary(c => c.Id);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (cellId, item) in items)
         {
-            if (cellId.Contains('>')) continue; // affectation déduite d'un couloir : pas un élément dessiné
+            if (item.BpmnKind is "Composition" or "Assignment") continue; // affectation déduite d'un couloir : pas un élément dessiné
             var slug = Text.Slug(cellId);
             seen.Add(slug);
             if (!before.TryGetValue(slug, out var b)) { item.Change = "nouveau"; continue; }
             var cell = page.Cells.First(c => c.Id == cellId);
-            item.Change = SameLabel(b, item.Kind == "objet" ? Name(cell) : cell.Label.Trim()) ? "inchangé" : "modifié";
-            if (item.Change == "modifié") item.Previous = b.Label;
+            var changed = b.Link != cell.Edge || !SameLabel(b, cell.Edge ? LinkLabel(cell, page) : Name(cell));
+            if (cell.Edge && edges.TryGetValue(previous.Id + "-" + slug, out var edge))
+            {
+                changed |= edge.SourceNodeId != previous.Id + "-" + Text.Slug(cell.Source ?? "")
+                    || edge.TargetNodeId != previous.Id + "-" + Text.Slug(cell.Target ?? "");
+                if (item.BpmnKind != null && b.ElementId is { } old && old != item.TargetId)
+                    changed = true;
+            }
+            // Un dessin seul ne doit pas devenir une création silencieuse au rejeu.
+            if (!changed && b.ElementId == null && item.Proposal != DrawioItem.Drawing)
+                changed = true;
+            if (item.Change != "modifié") item.Change = changed ? "modifié" : "inchangé";
+            if (item.Change == "modifié") item.Previous ??= b.Label;
             // La note sous la forme est la mémoire de « désigne aussi un autre objet » (Colbert, 03/12).
             if (b.AlsoOther && item.Proposal == DrawioItem.Link) item.AlsoOther = true;
         }
@@ -261,6 +275,7 @@ public static class DrawioImporter
         var byAlias = repo.ActiveObjects.SelectMany(o => CreationPlan.Aliases(o).Select(a => (Key: Text.Key(a), Alias: a, Object: o)))
             .GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.ToList());
 
+        var replaced = new HashSet<string>();
         foreach (var page in pages)
         {
             var cells = page.Cells.ToDictionary(c => c.Id, c => c, StringComparer.Ordinal);
@@ -268,6 +283,7 @@ public static class DrawioImporter
             var links = page.Cells.Where(c => c.Edge).ToList();
             result.Pages.Add(new DrawioPageSummary(page.Id, page.Name, shapes.Count, links.Count));
             var target = Target(page, fileName, repo, sameDrawing);
+            replaced.Add(target.ViewId);
             if (target.Question is not null) result.Versions.Add(target.Question);
             var refKey = target.Ref;
             var items = new Dictionary<string, DrawioItem>();
@@ -425,6 +441,10 @@ public static class DrawioImporter
             foreach (var e in links.Where(e => e.Source is null || e.Target is null))
                 result.Anomalies.Add(new Anomaly("avertissement", "lien-flottant", $"Page « {page.Name} » : un lien n'est pas accroché à deux formes ; il reste du dessin.", page.Id + "/" + e.Id));
         }
+        foreach (var previous in repo.ActiveDiagrams.Where(d => d.Source == SourceTag && !replaced.Contains(d.Id)
+            && DrawioMemory.Get(d, FileProperty) == fileName))
+            Compare(new DrawioPage { Id = DrawioMemory.Get(previous, DrawioMemory.PageIdProperty) ?? previous.Id },
+                previous, new(), repo, result);
         foreach (var item in result.Items.Where(i => i.ConceptHow == DrawioConcepts.Guessed))
             result.Anomalies.Add(new Anomaly("avertissement", "couche-supposee",
                 $"« {item.Label} » : la couleur de la forme ne dit pas sa couche ; {item.Concept} est supposé. Vérifiez le type proposé.", item.Key));
@@ -567,7 +587,7 @@ public static class DrawioImporter
     // ------------------------------------------------------------------ application
 
     public static ImportReport Apply(Stream file, string fileName, Repository repo, string user, IReadOnlyDictionary<string, DrawioDecision>? decisions,
-        IReadOnlyDictionary<string, bool>? sameDrawing = null, bool explicitOnly = false)
+        IReadOnlyDictionary<string, bool>? sameDrawing = null, bool explicitOnly = false, IReadOnlyCollection<string>? withdraw = null, bool validator = false)
     {
         var report = new ImportReport { Source = $"Dessin draw.io « {fileName} »" };
         List<DrawioPage> pages;
@@ -592,6 +612,14 @@ public static class DrawioImporter
                     report.Error("decision-obsolete", $"Décision à revoir pour « {key} ». Relancez l’analyse avant import.", key);
             }
             if (report.Anomalies.Count > 0) return report;
+        }
+        var selected = (withdraw ?? []).ToHashSet(StringComparer.Ordinal);
+        var approved = analysis.Withdrawals.Where(w => w.Blocked == null && selected.Contains(w.Token)).ToList();
+        if (approved.Count != selected.Count || approved.Any(w => analysis.Items.Any(i => i.TargetId == w.RelationId)
+            || decisions?.Values.Any(d => d.Action == DrawioItem.Link && d.TargetId == w.RelationId) == true))
+        {
+            report.Error("retrait-obsolete", "Retrait impossible ou obsolète. Relancez l’analyse du dessin.");
+            return report;
         }
         report.Anomalies.AddRange(analysis.Anomalies);
         var meta = repo.Metamodel;
@@ -730,6 +758,7 @@ public static class DrawioImporter
             if (target.Question is { Same: false } && !repo.Diagrams.ContainsKey(id))
                 for (var (baseName, n) = (name, 2); repo.Diagrams.Values.Any(d => !d.Archived && d.Name == name); n++) name = $"{baseName} ({n})";
             var diagram = BuildDiagram(page, id, name, resolved, repo, halfLinked);
+            DrawioReconciliation.Remember(diagram, page.Id, analysis.Items, resolved);
             diagram.Properties.Add(new PropertyValue { Key = FileProperty, Value = fileName });
             diagram.Properties.Add(new PropertyValue { Key = PageProperty, Value = page.Name });
             DrawioMemory.Set(diagram, DrawioMemory.PageIdProperty, page.Id);
@@ -767,6 +796,11 @@ public static class DrawioImporter
         {
             d.Archived = true; views.Archived++;
             folder.Entries.Remove(d.Id);
+        }
+        foreach (var choice in approved)
+        {
+            if (resolved.ContainsValue(choice.RelationId)) report.Warn("retrait-reutilise", $"Lien conservé car réutilisé : {choice.Label}.", choice.RelationId);
+            else DrawioReconciliation.Archive(repo, choice, user, report, validator);
         }
         var drawn = analysis.Items.Count(i => !resolved.ContainsKey(i.Key));
         if (drawn > 0) report.Notes.Add($"{drawn} forme(s) ou lien(s) gardés comme dessin, sans objet du référentiel.");

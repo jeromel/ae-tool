@@ -1,3 +1,5 @@
+import { DrawingChanges } from '../features/qualification/drawing-changes';
+import { needsReview, tokens, type Removed, type Withdrawal } from '../features/qualification/drawing-reconciliation';
 import { BpmnPreview } from '../features/qualification/bpmn-preview';
 import { DrawingSessions } from '../features/qualification/drawing-sessions';
 import { reconcile } from '../features/qualification/drawing-resume';
@@ -28,7 +30,7 @@ interface Item {
   /** R3 : « désigne aussi un autre objet » cochée à l'import précédent. */
   alsoOther?: boolean;
 }
-interface Analysis { file: string; pages: { id: string; name: string; shapes: number; links: number }[]; items: Item[]; anomalies: any[]; versions?: DrawioVersion[]; }
+interface Analysis { removed?: Removed[]; withdrawals?: Withdrawal[]; file: string; pages: { id: string; name: string; shapes: number; links: number }[]; items: Item[]; anomalies: any[]; versions?: DrawioVersion[]; }
 type Action = 'lier' | 'créer' | 'dessin';
 type Choice = DrawioChoice;
 type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'autres-noms';
@@ -39,7 +41,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
  */
 @Component({
   providers: [DrawingSessions],
-  imports: [BpmnPreview, Qualification, RouterLink, DrawioLinkSearch],
+  imports: [DrawingChanges, BpmnPreview, Qualification, RouterLink, DrawioLinkSearch],
   template: `
     <h1>Importer un dessin draw.io</h1>
     <p class="lead">Chaque page du dessin devient une vue. Les formes reconnues sont reliées aux objets du référentiel ; les autres restent du dessin.
@@ -82,7 +84,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
         @if (prepared()) { <p role="status">{{prepared()}}</p> }
         <!-- R3 (Camille §2) : avant le tableau, puisque la réponse change ce qu'il propose ; pas de fenêtre modale. -->
         @for (g of groups(); track g.file) {
-          <fieldset class="di-version">
+          <fieldset class="di-version" [disabled]="busy()">
             <legend>Cette page est-elle une nouvelle version d'un dessin déjà importé ?</legend>
             @if (g.pages.length === 1) {
               @let v = g.pages[0];
@@ -113,6 +115,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
             </div>
           </fieldset>
         }
+        <app-drawing-changes [data]="a" [(checked)]="checked" [busy]="busy() || refreshingLinks()" />
         <div class="tools" style="flex-wrap: wrap; gap: 8px">
           @for (f of filters; track f.key) {
             @if ((f.key !== 'créer' || count('créer') > 0) && (f.key !== 'changes' || reimport())) {
@@ -214,6 +217,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
 
       <div class="card di-foot" role="region" aria-label="3. Importer">
         <p class="small di-bilan"><b>3. Importer</b> · {{ bilan().head }}
+          @if (a.withdrawals?.length) { · <b>{{ withdraw().length }} lien(s) à archiver</b> }
           @if (bilan().aliases) { · {{ bilan().aliases }} · <button type="button" class="di-see" (click)="seeAliases()">voir</button> }
           @if (bilan().open) { · {{ bilan().open }} }</p>
         <p class="di-live" role="status" aria-live="polite">{{ announce() }}</p>
@@ -221,7 +225,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
           <button type="button" class="ghost" (click)="review(true)">Valider les {{unreviewed().length}} propositions (toutes pages)</button>
           <button type="button" class="ghost" (click)="review(false)">Les garder en dessin</button>
         }
-        <button type="button" class="btn" [disabled]="busy() || !!unreviewed().length || !!pendingReview().length" (click)="apply()">Importer</button>
+        <button type="button" class="btn" [disabled]="busy() || refreshingLinks() || !!unreviewed().length || !!pendingReview().length" (click)="apply()">Importer</button>
       </div>
     }
 
@@ -313,6 +317,7 @@ export class DrawioImportPage {
         new Set(this.objectTypes().map(t => t.key)),new Set(this.relationTypes().map(t => t.key)));
       const fresh = review.size ? await read(choices) : replayed;
       clearTimeout(this.timer);
+      this.refreshingLinks.set(false);
       ++this.replayed;
       this.fileName = data.fileName;
       this.content = data.content;
@@ -321,6 +326,7 @@ export class DrawioImportPage {
       this.sameDrawing.set(data.sameDrawing);
       const visible = new Set(fresh.items.map(i => i.key));
       this.reviewReasons.set(new Map([...review].filter(([key]) => visible.has(key))));
+      this.checked.set(new Set());
       this.analysis.set(fresh);
       this.lastSig = JSON.stringify(this.shapeDecisions());
       this.open.set(null);
@@ -329,7 +335,7 @@ export class DrawioImportPage {
       this.flash.set(new Set());
       this.prepared.set('');
       this.announce.set('');
-      this.filter.set('tout');
+      this.filter.set(this.count('changes') && !this.pendingReview().length ? 'changes' : 'tout');
       this.report.set(null);
       this.sessions.name.set(info.name);
       this.sessions.current.set(info);
@@ -342,12 +348,15 @@ export class DrawioImportPage {
   /** La ligne dont la recherche est ouverte en sous-ligne. */
   open = signal<string | null>(null);
   analysis = signal<Analysis | null>(null);
+  readonly refreshingLinks = signal(false);
+  readonly checked = signal(new Set<string>());
+  readonly withdraw = computed(() => tokens(this.analysis()?.withdrawals, this.checked()));
   report = signal<any | null>(null);
   choices = signal<Record<string, Choice>>({});
   objects = computed(() => this.analysis()?.items.filter(i => i.kind === 'objet') ?? []);
   prepared = signal('');
   unreviewed = computed(() => this.analysis()?.items.filter(i =>
-    !(i.key in this.choices()) && i.proposal !== 'dessin' && !this.incomplete(i)) ?? []);
+    !(i.key in this.choices()) && needsReview(i) && !this.incomplete(i)) ?? []);
 
   review(accept:boolean) {
     const next = {...this.choices()};
@@ -406,6 +415,8 @@ export class DrawioImportPage {
       const sig = JSON.stringify(this.shapeDecisions());
       if (!this.analysis() || sig === this.lastSig) return;
       this.lastSig = sig;
+      ++this.replayed;
+      this.refreshingLinks.set(!!this.analysis()?.withdrawals?.length);
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.replay(), 250);
     });
@@ -428,18 +439,25 @@ export class DrawioImportPage {
    * avec les choix en cours, qui sont gardés.
    */
   async answer(pages: DrawioVersion[], same: boolean): Promise<void> {
-    this.sameDrawing.update((all) => ({ ...all, ...Object.fromEntries(pages.map((p) => [p.pageId, same])) }));
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.checked.set(new Set());
+    clearTimeout(this.timer);
+    this.refreshingLinks.set(false);
+    const sameDrawing = { ...this.sameDrawing(), ...Object.fromEntries(pages.map(p => [p.pageId, same])) };
     const mine = ++this.replayed;
     try {
       const fresh = await this.api.post<Analysis>('/import/drawio/analyse/choix',
-        { name: this.fileName, content: this.content, decisions: this.shapeDecisions(), sameDrawing: this.sameDrawing() });
+        { name: this.fileName, content: this.content, decisions: this.shapeDecisions(), sameDrawing });
       if (mine !== this.replayed) return;
+      this.sameDrawing.set(sameDrawing);
       this.analysis.set(fresh);
+      this.filter.set(this.count('changes') ? 'changes' : 'tout');
       this.recomputedKeys.set(new Set());
       this.announce.set(same ? 'Nouvelle version : les choix de l\'import précédent sont repris.' : 'Autre dessin : une nouvelle vue sera créée, sans reprendre les choix de l\'autre fichier.');
     } catch (e) {
       this.error.set((e as Error).message);
-    }
+    } finally { this.busy.set(false); }
   }
 
   /** Flèches recalculées depuis l'ouverture du fichier ; « Pourquoi » dit ce qu'elles sont devenues. */
@@ -468,17 +486,25 @@ export class DrawioImportPage {
     try {
       const fresh = await this.api.post<Analysis>('/import/drawio/analyse/choix', { name: this.fileName, content: this.content, decisions, sameDrawing: this.sameDrawing() });
       const a = this.analysis();
-      if (mine !== this.replayed || !a) return; // un choix plus récent est en route
+      if (mine !== this.replayed || !a || JSON.stringify(decisions) !== JSON.stringify(this.shapeDecisions())) return; // un choix plus récent est en route
       const { items, changed } = mergeRelations(a.items, fresh.items);
+      if (JSON.stringify(a.withdrawals) !== JSON.stringify(fresh.withdrawals)) this.checked.set(new Set());
+      this.analysis.set({ ...a, items, withdrawals: fresh.withdrawals, removed: fresh.removed });
       if (!changed.length) return;
-      this.analysis.set({ ...a, items });
       this.recomputedKeys.update((s) => new Set([...s, ...changed]));
       this.flash.set(new Set(changed));
       this.announce.set(`${changed.length} flèche${changed.length > 1 ? 's' : ''} recalculée${changed.length > 1 ? 's' : ''} : `
         + items.filter((i) => changed.includes(i.key)).map((i) => `${i.label || 'sans libellé'}, ${recomputed(i)}`).join(' ; '));
       setTimeout(() => this.flash.set(new Set()), 1700);
     } catch {
-      // Le recalcul est une aide : en cas d'échec, l'import refait la même analyse avec les mêmes choix.
+      // Un retrait exige une proposition encore valable après le recalcul des extrémités.
+      if (mine === this.replayed && this.analysis()?.withdrawals?.length) {
+        this.checked.set(new Set());
+        this.analysis.update(a => a && ({ ...a, withdrawals: [] }));
+        this.error.set('Retraits non vérifiés. Les liens seront conservés. Réanalysez le fichier pour proposer des retraits.');
+      }
+    } finally {
+      if (mine === this.replayed) this.refreshingLinks.set(false);
     }
   }
 
@@ -666,7 +692,9 @@ export class DrawioImportPage {
     this.error.set('');
     this.report.set(null);
     clearTimeout(this.timer);
+    this.refreshingLinks.set(false);
     ++this.replayed;
+    this.checked.set(new Set());
     this.analysis.set(null);
     this.sessions.current.set(null);
     this.sessions.list.set(null);
@@ -698,7 +726,7 @@ export class DrawioImportPage {
 
   async apply(): Promise<void> {
     const a = this.analysis();
-    if (!a || this.unreviewed().length || this.pendingReview().length) return;
+    if (!a || this.busy() || this.refreshingLinks() || this.unreviewed().length || this.pendingReview().length) return;
     this.busy.set(true);
     this.error.set('');
     // Une ligne incomplète reste du dessin : l'import ne devine jamais à la place de l'utilisateur.
@@ -710,12 +738,14 @@ export class DrawioImportPage {
           keepAlias: this.canKeepAlias(i) && !!c.keepAlias };
     }
     try {
-      const report = await this.api.post('/import/drawio', { name: this.fileName, content: this.content, decisions, sameDrawing: this.sameDrawing() });
-      const stale = report.anomalies?.find((a: {code:string}) => a.code === 'decision-obsolete');
+      const report = await this.api.post('/import/drawio', { withdraw: this.withdraw(), name: this.fileName, content: this.content, decisions, sameDrawing: this.sameDrawing() });
+      const stale = report.anomalies?.find((a: {code:string}) => a.code === 'decision-obsolete' || a.code === 'retrait-obsolete');
+      this.checked.set(new Set());
       if (stale) { this.error.set(stale.message); return; }
       this.report.set(report);
       this.analysis.set(null);
     } catch (e) {
+      this.checked.set(new Set());
       this.error.set((e as Error).message);
     } finally {
       this.busy.set(false);

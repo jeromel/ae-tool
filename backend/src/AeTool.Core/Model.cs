@@ -204,6 +204,8 @@ public sealed class Diagram
     public List<PropertyValue> Properties { get; set; } = new();
     public List<DiagramNode> Nodes { get; set; } = new();
     public List<DiagramConnection> Connections { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? DrawioLinks { get; set; }
     public string Source { get; set; } = "saisie";
     public bool Archived { get; set; }
     /// <summary>

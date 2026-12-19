@@ -279,6 +279,7 @@ public sealed class ImportAll
                     // dessin qui en a n'est donc pas importé ; il attend sur son écran, et la suite continue.
                     var analysis = _ws.Read((repo, _) => DrawioImporter.Analyse(new MemoryStream(bytes!), name, repo));
                     var undecided = analysis.Items.Where(Undecided).Select(x => new ToDecide(x.Key, $"{x.Label} (page « {x.Page} »)", x.Reason)).ToList();
+                    undecided.AddRange(analysis.Withdrawals.Select(w => new ToDecide(w.Token, w.Label, w.Blocked ?? "Retrait à examiner dans le dessin")));
                     if (undecided.Count > 0) return new(i, e.Nature, label, e.Path, Pending, null, null, null, undecided.Take(MaxListed).ToList(), undecided.Count);
                     return Done(_ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes!), name, repo, user, null), BackupReasons.DrawioImport), new());
                 }

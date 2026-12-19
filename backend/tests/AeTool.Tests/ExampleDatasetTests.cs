@@ -14,6 +14,56 @@ public static class ExampleDatasetTests
         var repo = new Repository();
         ImportReport archi = new(), urba = new();
 
+        Test("Réconciliation BPMN : une condition remplacée exige un retrait explicite, à jour et autorisé", () =>
+        {
+            const string file = "qualification.drawio";
+            var v1 = File.ReadAllText(Path.Combine(dir, file));
+            var v2 = v1.Replace("value=\"Oui\"", "value=\"Accord client\"");
+            static MemoryStream Read(string xml) => new(System.Text.Encoding.UTF8.GetBytes(xml));
+            foreach (var mode in new[] { "conserver", "archiver", "archi", "obsolète", "partagé" })
+            {
+                var model = new Repository();
+                DrawioImporter.Apply(Read(v1), file, model, "test", null);
+                var count = model.ActiveObjects.Count();
+                var a = DrawioImporter.Analyse(Read(v2), file, model);
+                var choice = a.Withdrawals.Single();
+                Equal("modifié", a.Items.Single(i => i.Label == "Accord client").Change);
+                True(choice.Label.Contains("Oui"), "ancienne condition");
+                var old = model.Relationships[choice.RelationId];
+                if (mode == "archi") old.Source = ArchimateExchange.SourceTag;
+                if (mode == "obsolète") old.Documentation = "Modifié entre-temps";
+                if (mode == "partagé") model.Diagrams["autre"] = new Diagram { Id = "autre", Connections = [new DiagramConnection { RelationshipId = old.Id }] };
+                var latest = DrawioImporter.Analyse(Read(v2), file, model).Withdrawals.Single();
+                if (mode == "archi") Equal("À retirer dans Archi", latest.Blocked);
+                if (mode == "partagé") True(latest.Blocked != null, "autre vue");
+                var report = DrawioImporter.Apply(Read(v2), file, model, "test", null,
+                    withdraw: mode == "conserver" ? [] : [mode == "obsolète" ? choice.Token : latest.Token]);
+                Equal(mode == "archiver", old.Archived, mode);
+                Equal(count, model.ActiveObjects.Count(), "aucun objet retiré");
+                var rejected = mode is "archi" or "obsolète" or "partagé";
+                Equal(rejected, report.Anomalies.Any(x => x.Code == "retrait-obsolete"), mode);
+                Equal(!rejected, model.ActiveRelationships.Any(r => r.Name == "Accord client"), "aucune écriture en cas de refus");
+                if (!rejected) Equal(0, DrawioImporter.Analyse(Read(v2), file, model).Withdrawals.Count, "rejeu");
+            }
+        });
+
+        Test("Réconciliation BPMN : étape supprimée du dessin, seuls les liens sélectionnés sont archivés", () =>
+        {
+            const string file = "qualification.drawio";
+            var model = new Repository();
+            using var stream = File.OpenRead(Path.Combine(dir, file));
+            DrawioImporter.Apply(stream, file, model, "test", null);
+            var xml = System.Xml.Linq.XDocument.Load(Path.Combine(dir, file));
+            foreach (var node in xml.Descendants("mxCell").Where(n => new[] { "id", "source", "target" }.Any(k => (string?)n.Attribute(k) == "fix")).ToList()) node.Remove();
+            MemoryStream Read() => new(System.Text.Encoding.UTF8.GetBytes(xml.ToString()));
+            var a = DrawioImporter.Analyse(Read(), file, model);
+            Equal(4, a.Withdrawals.Count, "deux passages, une composition et une affectation");
+            var link = a.Withdrawals.Single(w => model.Relationships[w.RelationId].ArchimateType == "Composition");
+            var report = DrawioImporter.Apply(Read(), file, model, "test", null, withdraw: [link.Token]);
+            Equal(1, report.For("Relations").Archived);
+            True(model.ActiveObjects.Any(o => o.Name == "Corriger la facture"), "étape conservée");
+        });
+
         Test("Hydréane BPMN : deux issues, retour à la vérification et sortie accessible", () =>
         {
             var model = new Repository();

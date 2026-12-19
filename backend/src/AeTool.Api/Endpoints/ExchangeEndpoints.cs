@@ -8,7 +8,7 @@ namespace AeTool.Api.Endpoints;
 
 /// <summary>Imports (Archi, classeur d'urbanisation) et exports.</summary>
 /// <param name="SameDrawing">EV-05 R3 : réponse à « Même dessin ? », par identifiant de page (absente : la suggestion).</param>
-public sealed record DrawioImportInput(string? Name, string? Content, Dictionary<string, DrawioDecision>? Decisions, Dictionary<string, bool>? SameDrawing = null);
+public sealed record DrawioImportInput(string? Name, string? Content, Dictionary<string, DrawioDecision>? Decisions, Dictionary<string, bool>? SameDrawing = null, string[]? Withdraw = null);
 
 public static class ExchangeEndpoints
 {
@@ -110,7 +110,7 @@ public static class ExchangeEndpoints
             catch (FormatException) { return Results.BadRequest(new { error = "Contenu du fichier illisible." }); }
             if (bytes.Length == 0) return Results.BadRequest(new { error = "Fichier vide." });
             var name = FileName(input.Name);
-            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions, input.SameDrawing, explicitOnly: true), BackupReasons.DrawioImport));
+            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions, input.SameDrawing, explicitOnly: true, withdraw: input.Withdraw, validator: ValidationEndpoints.IsValidator(req)), BackupReasons.DrawioImport));
         });
 
         api.MapGet("/import/reports", (Workspace ws) => ws.Reports);
