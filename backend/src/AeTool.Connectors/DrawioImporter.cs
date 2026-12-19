@@ -18,6 +18,9 @@ public sealed class DrawioItem
     /// <summary>« objet » ou « relation ».</summary>
     public string Kind { get; set; } = "objet";
     public string Label { get; set; } = "";
+    public string? Shape { get; set; }
+    public string? Container { get; set; }
+    public Dictionary<string, string>? Properties { get; set; }
     public string? Concept { get; set; }
     /// <summary>Comment le concept a été reconnu : forme, couleur, donnée de la forme, style du lien.</summary>
     public string? ConceptHow { get; set; }
@@ -270,6 +273,10 @@ public static class DrawioImporter
             foreach (var c in shapes)
             {
                 var item = new DrawioItem { Key = page.Id + "/" + c.Id, Page = page.Name, Kind = "objet", Label = Name(c) };
+                item.Properties = c.Data;
+                if (c.Parent is not null && cells.TryGetValue(c.Parent, out var parent) && parent.Vertex) item.Container = Name(parent);
+                item.Shape = c.StyleValue("shape") ?? (c.Has("swimlane") ? "swimlane" :
+                    c.Has("text") ? "text" : ShapeOf(c) ?? "rectangle");
                 items[c.Id] = item;
                 var (concept, how, explicitType) = ConceptOf(c, meta);
                 item.Concept = concept; item.ConceptHow = how;
@@ -538,7 +545,7 @@ public static class DrawioImporter
     // ------------------------------------------------------------------ application
 
     public static ImportReport Apply(Stream file, string fileName, Repository repo, string user, IReadOnlyDictionary<string, DrawioDecision>? decisions,
-        IReadOnlyDictionary<string, bool>? sameDrawing = null)
+        IReadOnlyDictionary<string, bool>? sameDrawing = null, bool explicitOnly = false)
     {
         var report = new ImportReport { Source = $"Dessin draw.io « {fileName} »" };
         List<DrawioPage> pages;
@@ -564,6 +571,7 @@ public static class DrawioImporter
 
         DrawioDecision Choice(DrawioItem i) =>
             decisions is not null && decisions.TryGetValue(i.Key, out var d) ? d
+                : explicitOnly ? new DrawioDecision()
                 : new DrawioDecision { Action = i.Proposal, TargetId = i.TargetId, TypeKey = i.TypeKey, AlsoOther = i.AlsoOther };
 
         foreach (var item in analysis.Items.Where(i => i.Kind == "objet"))

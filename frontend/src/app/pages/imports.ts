@@ -1,3 +1,4 @@
+import { Archi } from '../features/qualification/archi';
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -5,7 +6,7 @@ import { groupOverwrites, overwritesTitle } from '../import-report';
 import { Api } from '../api';
 
 @Component({
-  imports: [DatePipe, RouterLink],
+  imports: [Archi, DatePipe, RouterLink],
   template: `
     <h1>Imports et exports</h1>
     <p class="lead">Les imports sont rejouables : le même fichier importé deux fois ne crée aucun doublon. Les anomalies sont signalées, jamais corrigées en silence.</p>
@@ -64,6 +65,7 @@ import { Api } from '../api';
         }
       </div>
     }
+    <app-archi />
     <div class="row">
       <div class="card">
         <h2>Modèle Archi</h2>

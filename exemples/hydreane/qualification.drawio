@@ -1,0 +1,80 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="hyd-qualification" name="Facturation">
+    <mxGraphModel pageWidth="1169" pageHeight="827">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell vertex="1" parent="1" style="swimlane;horizontal=0;startSize=36;fillColor=#dae8fc;whiteSpace=wrap;fontSize=14;" id="pool" value="Facturer les consommations">
+          <mxGeometry x="40" y="40" width="1040" height="320" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="pool" style="swimlane;horizontal=0;startSize=36;fillColor=#dae8fc;whiteSpace=wrap;fontSize=14;" id="lane" value="Comptabilité">
+          <mxGeometry x="36" y="0" width="1004" height="320" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="lane" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;fontSize=14;" id="verify" value="Vérifier la facture">
+          <mxGeometry x="165" y="65" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="lane" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;fontSize=14;" id="send" value="Envoyer la facture">
+          <mxGeometry x="575" y="65" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="lane" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;fontSize=14;" id="fix" value="Corriger la facture">
+          <mxGeometry x="575" y="215" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="lane" style="ellipse;whiteSpace=wrap;fontSize=14;" id="start" value="">
+          <mxGeometry x="65" y="80" width="40" height="40" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="lane" style="rhombus;fillColor=#fff2cc;whiteSpace=wrap;fontSize=14;" id="check" value="Conforme ?">
+          <mxGeometry x="390" y="55" width="110" height="90" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="lane" style="ellipse;strokeWidth=4;whiteSpace=wrap;fontSize=14;" id="end" value="">
+          <mxGeometry x="855" y="80" width="40" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="start-verify" source="start" target="verify" value="" edge="1" parent="lane" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="verify-check" source="verify" target="check" value="" edge="1" parent="lane" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="check-send" source="check" target="send" value="Oui" edge="1" parent="lane" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="check-fix" source="check" target="fix" value="Non" edge="1" parent="lane" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fix-verify" source="fix" target="verify" value="" edge="1" parent="lane" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;exitX=0;exitY=0.5;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="245" y="250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="send-end" source="send" target="end" value="" edge="1" parent="lane" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <object id="vm" label="VM-FACT-01" environnement="PRD" categorie="VM">
+          <mxCell vertex="1" parent="1" style="fillColor=#d5e8d4;whiteSpace=wrap;fontSize=14;">
+            <mxGeometry x="80" y="440" width="200" height="75" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="vm-new" label="VM-FACT-ARCHIVE" environnement="PRD" categorie="VM">
+          <mxCell vertex="1" parent="1" style="fillColor=#d5e8d4;whiteSpace=wrap;fontSize=14;">
+            <mxGeometry x="80" y="630" width="200" height="75" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="lib" label="LIB-PDF" nature="bibliothèque">
+          <mxCell vertex="1" parent="1" style="shape=mxgraph.archimate3.application;appType=comp;fillColor=#b5ffff;whiteSpace=wrap;fontSize=14;">
+            <mxGeometry x="380" y="440" width="200" height="75" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell vertex="1" parent="1" style="whiteSpace=wrap;fontSize=14;" id="unknown" value="Édition">
+          <mxGeometry x="680" y="440" width="160" height="75" as="geometry" />
+        </mxCell>
+        <mxCell vertex="1" parent="1" style="text;whiteSpace=wrap;fontSize=14;" id="legend" value="Légende • Vert = production">
+          <mxGeometry x="80" y="560" width="270" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="vm-lib" source="vm" target="lib" value="héberge" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=open;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

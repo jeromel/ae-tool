@@ -158,3 +158,15 @@ Dans **Flux → Entre applications**, filtrer sur « Base FINEO ». Ouvrir le r�
 Pour actualiser un exemple déjà chargé, réimporter le modèle XML dans une copie de travail et examiner les écarts avant validation.
 
 Le flux applicatif et le flux entre machines déclarent chacun leur port de destination sur la relation. Ouvrir le parcours de Base FINEO pour retrouver TCP 1433 sur la flèche. La colonne des écoutes reste indépendante du port du flux.
+
+## Qualifier un dessin de facturation
+
+Ouvrir `qualification.drawio` après chargement du référentiel Hydréane. Dans le couloir **Comptabilité**, suivre **Vérifier la facture** jusqu’à **Conforme ?**. La branche **Oui** mène à l’envoi. La branche **Non** passe par la correction avant une nouvelle vérification.
+
+- Examiner les deux propriétés du rectangle **VM-FACT-01** (`environnement=PRD` et `categorie=VM`). Comparer la proposition de type avec la fiche existante avant de décider du rattachement.
+- Pour **LIB-PDF**, comparer le composant applicatif ArchiMate avec la propriété `nature=bibliothèque`. Un profil adapté peut proposer le type Bibliothèque.
+- Laisser **Édition** en attente faute d’indice et conserver la légende dans le dessin seul.
+
+Dans **Importer un dessin → Qualifier par règles**, charger le profil `qualification.json`. Le profil utilise les types du métamodèle initial. Il propose Serveur pour les deux rectangles de production portant la catégorie VM. **VM-FACT-ARCHIVE** permet de préparer une création. **VM-FACT-01** a déjà une fiche dans le jeu initial. Le profil propose aussi Processus pour la tâche de vérification du couloir Comptabilité. Ne retenir cette dernière proposition que si ce niveau de détail doit figurer au référentiel.
+
+Dans **Administration → Imports → Préqualifier un modèle Archi**, choisir `hydreane-referentiel.xml` puis le même profil. Retenir la proposition Base de données pour **Base FINEO**, télécharger la copie XML, la recharger et masquer les types déjà marqués. L’import complet du modèle reste une opération séparée.

@@ -120,6 +120,14 @@ public static class DrawioTests
             Equal<DrawioConcept?>(null, DrawioConcepts.Relation(Line("html=1;")), "flèche ordinaire");
         });
 
+        Test("atelier interactif : une proposition sans décision ne crée rien", () =>
+        {
+            var repo = Imported(out _);
+            var before = repo.Objects.Count;
+            DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "test", null, explicitOnly: true);
+            Equal(before, repo.Objects.Count);
+        });
+
         Test("analyse : rapproche par nom, propose de créer, garde le reste en dessin, sans rien écrire", () =>
         {
             var repo = Imported(out _);
@@ -156,6 +164,8 @@ public static class DrawioTests
                 <object id="f" label="Serveur batch" archimate.type="Node" vlan.id="12"><mxCell style="rounded=1;" vertex="1" parent="1"><mxGeometry x="200" y="400" width="80" height="40" as="geometry"/></mxCell></object>
                 """;
             var a = DrawioImporter.Analyse(S(File(("p1", "Vue", Page(extra)))), "si.drawio", repo);
+            Equal("arrondi", Item(a, "p1/f").Shape);
+            Equal("12", Item(a, "p1/f").Properties!["vlan.id"]);
             Equal("id-report", Item(a, "p1/d").TargetId);
             Equal(DrawioConcepts.ByData, Item(a, "p1/f").ConceptHow);
             Equal(DrawioItem.Create, Item(a, "p1/f").Proposal);
@@ -414,6 +424,7 @@ public static class DrawioTests
             Equal(DrawioItem.Create, Item(a, "p1/l2").Proposal, "couloir nommé sans rôle : création proposée");
             Equal(DrawioItem.Drawing, Item(a, "p1/l3").Proposal, "couloir au nom par défaut");
             Equal(DrawioItem.Drawing, Item(a, "p1/start").Proposal, "événement sans nom");
+            Equal("Demandeur", Item(a, "p1/t1").Container);
             Equal(DrawioItem.Drawing, Item(a, "p1/t1").Proposal, "tâche sans processus du même nom");
             Equal(DrawioItem.Link, Item(a, "p1/t2").Proposal, "tâche au nom d'un processus"); Equal("id-proc", Item(a, "p1/t2").TargetId);
             var gw = Item(a, "p1/gw");

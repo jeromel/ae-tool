@@ -110,7 +110,7 @@ public static class ExchangeEndpoints
             catch (FormatException) { return Results.BadRequest(new { error = "Contenu du fichier illisible." }); }
             if (bytes.Length == 0) return Results.BadRequest(new { error = "Fichier vide." });
             var name = FileName(input.Name);
-            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions, input.SameDrawing), BackupReasons.DrawioImport));
+            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions, input.SameDrawing, explicitOnly: true), BackupReasons.DrawioImport));
         });
 
         api.MapGet("/import/reports", (Workspace ws) => ws.Reports);

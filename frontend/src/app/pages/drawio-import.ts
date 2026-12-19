@@ -1,3 +1,4 @@
+import { Qualification } from '../features/qualification/qualification';
 import { Component, ElementRef, computed, effect, inject, signal, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, Brief } from '../api';
@@ -6,6 +7,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
 
 interface Candidate { id: string; name: string; typeLabel: string | null; }
 interface Item {
+  container?: string; shape?: string; properties?: Record<string,string>;
   key: string; page: string; kind: 'objet' | 'relation'; label: string;
   concept: string | null; conceptHow: string | null; typeKey: string | null; typeLabel: string | null;
   proposal: Action; targetId: string | null; reason: string; candidates: Candidate[];
@@ -30,7 +32,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
  * Rien n'est écrit avant le bouton « Importer ».
  */
 @Component({
-  imports: [RouterLink, DrawioLinkSearch],
+  imports: [Qualification, RouterLink, DrawioLinkSearch],
   template: `
     <h1>Importer un dessin draw.io</h1>
     <p class="lead">Chaque page du dessin devient une vue. Les formes reconnues sont reliées aux objets du référentiel ; les autres restent du dessin.
@@ -48,6 +50,8 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
     @if (analysis(); as a) {
       <div class="card">
         <h2>2. Vérifier les propositions <span class="muted small">· {{ a.file }}, {{ a.pages.length }} page(s)</span></h2>
+        <app-qualification [drawing]="true" [rows]="objects()" [types]="objectTypes()" (accept)="prepare($event)" />
+        @if (prepared()) { <p role="status">{{prepared()}}</p> }
         <!-- R3 (Camille §2) : avant le tableau, puisque la réponse change ce qu'il propose ; pas de fenêtre modale. -->
         @for (g of groups(); track g.file) {
           <fieldset class="di-version">
@@ -104,7 +108,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
                 <td>@if (i.kind === 'relation') { <span class="muted small">lien · </span> }{{ display(i) }}
                   @if (i.change === 'nouveau' || i.change === 'modifié') { <span class="di-change">{{ i.change }}</span> }
                   @if (i.change === 'modifié' && i.previous) { <div class="muted small">était « {{ i.previous }} »</div> }</td>
-                @if (typed()) { <td class="small">{{ i.concept ?? '—' }}@if (i.conceptHow) { <div class="muted">{{ i.conceptHow }}</div> }</td> }
+                @if (typed()) { <td class="small">{{ i.concept ?? i.shape ?? '—' }}@if (i.container) { <div>Dans {{ i.container }}</div> }@if (i.conceptHow) { <div class="muted">{{ i.conceptHow }}</div> }</td> }
                 <td>
                   <select class="di-act" [class.di-open]="pending(i)" (change)="setAction(i, $any($event.target).value)" [attr.aria-label]="'Que faire de ' + (i.label || display(i))">
                     @if (pending(i)) { <option value="" disabled selected>À décider</option> }
@@ -157,7 +161,11 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
                     }
                   }
                 </td>
-                <td class="small muted">{{ why(i) }}</td>
+                <td class="small muted">{{ why(i) }}
+                  @if (!choices()[i.key] && i.proposal !== 'dessin' && !incomplete(i)) {
+                    <button class="ghost" type="button" (click)="setAction(i, i.proposal)">Valider cette proposition</button>
+                  }
+                </td>
               </tr>
               @if (open() === i.key) {
                 <tr class="sub"><td [attr.colspan]="typed() ? 6 : 5">
@@ -175,7 +183,11 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
           @if (bilan().aliases) { · {{ bilan().aliases }} · <button type="button" class="di-see" (click)="seeAliases()">voir</button> }
           @if (bilan().open) { · {{ bilan().open }} }</p>
         <p class="di-live" role="status" aria-live="polite">{{ announce() }}</p>
-        <button type="button" class="btn" [disabled]="busy()" (click)="apply()">Importer</button>
+        @if (unreviewed().length) {
+          <button type="button" class="ghost" (click)="review(true)">Valider les {{unreviewed().length}} propositions (toutes pages)</button>
+          <button type="button" class="ghost" (click)="review(false)">Les garder en dessin</button>
+        }
+        <button type="button" class="btn" [disabled]="busy() || !!unreviewed().length" (click)="apply()">Importer</button>
       </div>
     }
 
@@ -236,6 +248,30 @@ export class DrawioImportPage {
   analysis = signal<Analysis | null>(null);
   report = signal<any | null>(null);
   choices = signal<Record<string, Choice>>({});
+  objects = computed(() => this.analysis()?.items.filter(i => i.kind === 'objet') ?? []);
+  prepared = signal('');
+  unreviewed = computed(() => this.analysis()?.items.filter(i =>
+    !(i.key in this.choices()) && i.proposal !== 'dessin' && !this.incomplete(i)) ?? []);
+
+  review(accept:boolean) {
+    const next = {...this.choices()};
+    for (const i of this.unreviewed()) {
+      next[i.key] = accept ? this.choice(i) : {action:'dessin', targetId:null, typeKey:null};
+    }
+    this.choices.set(next);
+  }
+
+  prepare(event:{key:string;typeKey:string}) {
+    const item = this.objects().find(i => i.key === event.key);
+    if (!item || item.proposal === 'lier' || this.choice(item).action === 'lier') {
+      this.prepared.set('Lien déjà choisi. Modifiez la décision dans le tableau pour le remplacer.');
+      return;
+    }
+    this.choices.update(all => ({...all,[item.key]: {action:'créer',targetId:null,typeKey:event.typeKey}}));
+    this.filter.set('créer');
+    this.prepared.set('Création préparée pour « ' + item.label + ' ». Vérifiez le tableau avant import.');
+  }
+
   filter = signal<Filter>('tout');
   busy = signal(false);
   error = signal('');
@@ -264,7 +300,7 @@ export class DrawioImportPage {
   constructor() {
     this.api.get('/metamodel').then((m) => {
       const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
-      this.objectTypes.set(m.objectTypes.map((t: any) => ({ key: t.key, label: t.label })).sort(byLabel));
+      this.objectTypes.set(m.objectTypes.filter((t:any) => !t.archived).map((t: any) => ({ key: t.key, label: t.label })).sort(byLabel));
       this.relationTypes.set(m.relationshipTypes.map((t: any) => ({ key: t.key, label: t.label })).sort(byLabel));
     });
     // R2 relations : quand une décision de forme change, l'analyse est rejouée avec les choix en cours ; les flèches
@@ -487,8 +523,8 @@ export class DrawioImportPage {
     return this.isUndecided(i) && this.choice(i).action === 'dessin';
   }
 
-  /** Z6 : la colonne « Reconnu comme » n'apparaît que si une forme a un type ArchiMate. */
-  typed = computed(() => (this.analysis()?.items ?? []).some((i) => !!i.concept));
+
+  typed = computed(() => (this.analysis()?.items ?? []).some((i) => !!i.concept || !!i.shape));
 
   setTarget(i: Item, id: string): void {
     this.choices.update((all) => ({ ...all, [i.key]: { ...this.choice(i), targetId: id || null } }));
@@ -534,6 +570,7 @@ export class DrawioImportPage {
     this.report.set(null);
     this.analysis.set(null);
     this.choices.set({});
+    this.prepared.set('');
     this.recomputedKeys.set(new Set());
     this.flash.set(new Set());
     this.announce.set('');
@@ -557,7 +594,7 @@ export class DrawioImportPage {
 
   async apply(): Promise<void> {
     const a = this.analysis();
-    if (!a) return;
+    if (!a || this.unreviewed().length) return;
     this.busy.set(true);
     this.error.set('');
     // Une ligne incomplète reste du dessin : l'import ne devine jamais à la place de l'utilisateur.
