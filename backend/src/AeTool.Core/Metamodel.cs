@@ -93,7 +93,7 @@ public sealed class PropertyDefinition
     /// catalogue au « métier » (à ratifier par Colbert).
     /// </summary>
     public static readonly IReadOnlySet<string> DefaultInfrastructure =
-        new HashSet<string> { "vlan.id", "asset.subtype", "product.version", "run.perimeter", "adresse-ip" };
+        new HashSet<string> { ShippedProperties.ListeningPorts, "vlan.id", "asset.subtype", "product.version", "run.perimeter", "adresse-ip" };
 
     /// <summary>Marque effective : celle posée à la main, sinon le défaut de la 024. Un référentiel ancien l'a sans migration.</summary>
     public bool? EffectiveInfrastructure => Infrastructure ?? (DefaultInfrastructure.Contains(Key) ? true : null);
@@ -123,6 +123,8 @@ public sealed class MetamodelSettings
     public string ProjectFolderLabel { get; set; } = "Projets";
     /// <summary>Propriétés d'une relation de flux affichées sur sa pastille : protocole et chiffrement.</summary>
     public string FlowProtocolKey { get; set; } = "connect.protocol";
+    /// <summary>Clé de la propriété technique saisie sur le récepteur, distincte du protocole de chaque flux.</summary>
+    public string ListeningPortsKey { get; set; } = ShippedProperties.ListeningPorts;
     public string FlowEncryptionKey { get; set; } = "security.encryption";
     /// <summary>État des objets qui entrent par un import Archi : le modèle Archi est la référence de l'architecte, donc « Validé » par défaut.</summary>
     public string ArchiImportStatus { get; set; } = Validation.Validated;

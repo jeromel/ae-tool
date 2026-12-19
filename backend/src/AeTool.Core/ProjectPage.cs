@@ -394,7 +394,7 @@ public static class ProjectPage
     /// <param name="What">Pour une modification : ce qui change, par les libellés des propriétés, sans leurs valeurs (« éditeur et contrat »).</param>
     /// <param name="Common">Vrai si chaque scénario compté du projet porte ce changement (0.23.1, S2) : P5 écrit « commun ».</param>
     public sealed record ChangeLine(string ChangeId, string Sign, string Action, string Element, string StepId, string StepName, string ScenarioName,
-                                    string? ElementId = null, string? What = null, bool Common = false);
+                                    string? ElementId = null, string? What = null, bool Common = false, string? TypeLabel = null, string? Concept = null);
     /// <param name="Since">Sans marque à ce jalon, le nom du jalon qui a marqué l'élément plus tôt (« (J1) ») ; null sinon.</param>
     /// <param name="Band">La bande de P4 (031 §5) : « metier », « applications » ou « infrastructure » ; null hors des trois couches.</param>
     public sealed record Item(string Id, string Kind, string Name, string TypeKey, string Layer, string? Mark, bool Touched,
@@ -495,13 +495,21 @@ public static class ProjectPage
                 var suffix = flow is not null && c.Op == ChangeOps.Add ? Suffix(flow) : "";
                 if (flow is not null && suffix.Length > 0) used.Add(flow);
                 var isCommon = common.Contains(c) && (flow is null || !folded.TryGetValue(flow, out var ff) || ff.Changes.All(common.Contains));
+                var key = c.ElementId is { } id ? TypeOf(id) : null;
+                var relation = c.Relation?.TypeKey ?? (flow is null ? null :
+                    repo.Relationships.GetValueOrDefault(flow)?.TypeKey ?? plannedAll.GetValueOrDefault(flow)?.Relation?.TypeKey);
+                var meta = repo.Metamodel;
+                var label = key is not null ? meta.Type(key)?.Label ?? key
+                    : relation is not null ? meta.RelType(relation)?.Label ?? relation : "Type inconnu";
+                var concept = key is not null ? meta.ConceptOf(key) : relation is not null && flowKinds.Contains(relation) ? "Flow" : "Relationship";
+                if (relation is not null) label = (concept == "Flow" ? "Flux" : "Relation") + " · " + label;
                 changes.Add(new ChangeLine(c.Id, Sign(c.Op), c.Op, names.OfChange(c) + suffix, m.Step.Id, m.Step.Name, m.Scenario.Name,
-                    c.ElementId is { } e && repo.Objects.ContainsKey(e) ? e : null, c.Op == ChangeOps.Modify ? names.What(c.Set) : null, isCommon));
+                    c.ElementId is { } e && repo.Objects.ContainsKey(e) ? e : null, c.Op == ChangeOps.Modify ? names.What(c.Set) : null, isCommon, label, concept));
             }
             // Un flux existant que le projet fait passer par un chemin (ou associe à une donnée) : sa ligne, « ~ ».
             foreach (var (flow, f) in folded.Where(kv => !used.Contains(kv.Key)))
                 changes.Add(new ChangeLine(f.Changes[0].Id, "~", ChangeOps.Modify, names.Of(flow) + Suffix(flow), m.Step.Id, m.Step.Name, m.Scenario.Name,
-                    null, null, f.Changes.All(common.Contains)));
+                    null, null, f.Changes.All(common.Contains), "Flux", "Flow"));
         }
 
         var dateIssues = scenarios.Where(s => s.Status == ScenarioStatus.Retained).SelectMany(s => Milestones.DateIssues(repo, s)).ToList();

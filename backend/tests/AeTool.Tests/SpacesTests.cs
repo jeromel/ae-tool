@@ -30,6 +30,21 @@ public static class SpacesTests
             Equal(1, itsm.Capabilities, "capacités de l'ITSM");
             Equal(0, rows["id-report"].Capabilities, "capacités du reporting");
         });
+        Test("flux : propriété du site, saisie du destinataire et filtrage métier", () =>
+        {
+            var repo = Imported(out _);
+            const string key = "exploitation.ecoutes";
+            repo.Metamodel.Settings.ListeningPortsKey = key;
+            repo.Metamodel.PropertyDefinitions.Add(new PropertyDefinition { Key = key, Label = "Services", Infrastructure = true });
+            repo.Objects["id-report"].Name = "Collecteur";
+            repo.Objects["id-report"].Properties.Add(new PropertyValue { Key = key, Value = "UDP 5514" });
+            repo.Objects["id-itsm"].Properties.Add(new PropertyValue { Key = key, Value = "TCP 8080" });
+            FlowRow Read(Repository r) => new SpaceReader(r, new Analyzer(r)).Flows(true).Single(f => f.Id == "id-r3");
+            Equal("UDP 5514", Read(repo).ListeningPorts, "seule la propriété du récepteur fait foi");
+            Equal<string?>(null, Read(ReadScope.Project(repo)).ListeningPorts, "aucun port pour le métier");
+            repo.Metamodel.Settings.ListeningPortsKey = "inconnue";
+            Equal<string?>(null, Read(repo).ListeningPorts, "pas de déduction du protocole");
+        });
         Test("espace flux : le flux porte les données qui lui sont rattachées, et un protocole absent reste vide", () =>
         {
             var repo = Imported(out _);

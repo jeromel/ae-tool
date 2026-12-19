@@ -36,6 +36,8 @@ public static class RepositoryUpgrader
         repo.SchemaVersion = Math.Max(version, Repository.CurrentSchemaVersion);
         // Clés réservées (Colbert) : à chaque lecture, une définition ou une valeur du site sous ces clés est refusée.
         ShippedProperties.RefuseReserved(repo);
+        if (version <= Repository.CurrentSchemaVersion && root["Metamodel"]?["Settings"]?["ListeningPortsKey"] is null)
+            ShippedProperties.AddListeningPorts(repo.Metamodel);
         // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :
         // la valeur seule change, et un fichier ancien se relit de toute façon.
         repo.Metamodel.Transcoding.MigrateLegacyMarker();

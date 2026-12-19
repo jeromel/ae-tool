@@ -8,6 +8,18 @@ namespace AeTool.Core;
 public static class ShippedProperties
 {
     public const string Origin = "asset.origin";
+    public const string ListeningPorts = "app.listening-ports";
+
+    public static int AddListeningPorts(Metamodel m)
+    {
+        if (m.Settings.ListeningPortsKey != ListeningPorts || m.Property(ListeningPorts) is not null) return 0;
+        var types = m.TypeKeysWith(Roles.Application).ToList();
+        if (types.Count == 0) return 0;
+        m.PropertyDefinitions.Add(new PropertyDefinition { Key = ListeningPorts, Label = "Ports d’écoute",
+            DataType = PropertyTypes.Text, Infrastructure = true, AppliesTo = types });
+        return 1;
+    }
+
     public const string Directory = "app.annuaire";
 
     /// <summary>Codes d'origine ajoutés (affichés « Développement métier » et « Script », PropertyLabels).</summary>
@@ -79,6 +91,7 @@ public static class ShippedProperties
             });
             changed++;
         }
+        changed += AddListeningPorts(m);
         changed += AccessProperties(m);
         changed += SocleProperties(m);
         changed += Listed(m, Origin, Origins, null);

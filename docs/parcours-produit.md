@@ -31,3 +31,9 @@ Une personne doit pouvoir partir d’une question formulée dans ses mots. Le r�
 **Tableaux de bord composables.** Commencer par permettre de choisir les indicateurs existants par rôle. Chaque indicateur doit conserver sa définition, son périmètre, sa date et un accès aux objets comptés. Vérifier les droits à chaque lecture.
 
 **Analyse de panne.** Distinguer les dépendances identifiées des interruptions confirmées. La redondance, les moyens de repli et les délais de reprise doivent être documentés avant de promettre une simulation de disponibilité.
+
+## Documenter les ports d’écoute
+
+Dans **Métamodèle → Réglages**, choisir la propriété texte marquée infrastructure qui décrit les écoutes. Le métamodèle livré propose « Ports d’écoute » pour les types de rôle application. Un administrateur peut choisir une autre propriété et régler ses types dans le métamodèle. La valeur se saisit sur la fiche du récepteur ou provient d’un import. Modifier la clé de lecture ne déplace pas les valeurs existantes.
+
+L’espace **Flux** reprend les écoutes déclarées du récepteur. Ce champ texte peut contenir plusieurs écoutes. Il ne qualifie pas le port utilisé par une communication particulière. Le protocole est lu sur la relation. Les deux filtres utilisent le rôle de flux et les types du métamodèle. La vue entre serveurs exige deux extrémités correspondant au concept Node, hors partages de fichiers. Aucun flux réseau n’est créé à partir d’une simple relation d’hébergement.

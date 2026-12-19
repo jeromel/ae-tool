@@ -1,3 +1,4 @@
+import { ElementType } from '../design-system/molecules/element-type';
 import { ProjectHeader } from './project-header';
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -15,7 +16,7 @@ import {
  * s'édite pas, et s'imprime en A3 paysage, les jalons de P4 côte à côte.
  */
 @Component({
-  imports: [ProjectHeader, RouterLink, NgTemplateOutlet],
+  imports: [ElementType, ProjectHeader, RouterLink, NgTemplateOutlet],
   styles: [`
     .sheet { max-width: 1400px; font-size: .92rem; }
     .restricted { display: none; font-weight: 800; letter-spacing: .08em; font-size: .8rem; }
@@ -240,16 +241,17 @@ import {
             <h2><span class="code">P5</span>Changements ({{ p.changes.length }})
               <button type="button" class="copy no-print" (click)="copy()">{{ copied() ? 'Copié' : 'Copier' }}</button></h2>
             <table class="changes">
-              <thead><tr><th>Jalon</th><th>Action</th><th>Objet</th><th>Scénario</th></tr></thead>
+              <thead><tr><th>Jalon</th><th>Action</th><th>Type</th><th>Élément</th><th>Scénario</th></tr></thead>
               <tbody>
                 @for (r of rows(); track r.changeId) {
                   <tr>
                     <td>{{ r.milestone }}</td>
                     <td class="act" [class]="'act ' + signClass(r.sign)">{{ r.sign }} {{ r.word }}</td>
+                    <td><app-element-type [label]="r.typeLabel" [concept]="r.concept" /></td>
                     <td>@if (r.elementId && !session.statique()) { <a [routerLink]="['/objets', r.elementId]">{{ r.element }}</a> } @else { {{ r.element }} }</td>
                     <td>{{ r.scenario }}</td>
                   </tr>
-                } @empty { <tr><td colspan="4" class="muted">Aucun changement.</td></tr> }
+                } @empty { <tr><td colspan="5" class="muted">Aucun changement.</td></tr> }
               </tbody>
             </table>
           </section>

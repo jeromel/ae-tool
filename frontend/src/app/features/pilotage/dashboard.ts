@@ -1,3 +1,4 @@
+import { ElementType } from '../../design-system/molecules/element-type';
 import { ProjectHeader } from '../../pages/project-header';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -8,7 +9,7 @@ import { byDate, frDay, shortLabel, verdict, type SheetPage } from '../../projec
 import { scope, sections, neighbours, type Matrix, type Project } from './model';
 
 @Component({
-  imports: [ProjectHeader, RouterLink, RetryNotice],
+  imports: [ElementType, ProjectHeader, RouterLink, RetryNotice],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })

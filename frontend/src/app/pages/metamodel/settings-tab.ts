@@ -19,6 +19,15 @@ import { MetaStore } from './store';
           <label>Propriété du chiffrement d'un flux
             <input type="text" [value]="draft().flowEncryptionKey" (input)="set('flowEncryptionKey', $any($event.target).value)" />
             <span class="muted small">Clé de propriété qui dit si le flux est chiffré (cadenas sur les vues).</span></label>
+          <label>Propriété des ports d’écoute du récepteur
+            <select (change)="set('listeningPortsKey', $any($event.target).value)">
+              @if (!portKeys().someKey) { <option disabled selected>Choisir une propriété technique</option> }
+              @for (p of portKeys().items; track p.key) {
+                <option [value]="p.key" [selected]="draft().listeningPortsKey === p.key">{{ p.label }} · {{ p.key }}</option>
+              }
+            </select>
+            <span class="muted small">Propriété texte marquée infrastructure. Saisissez les écoutes dans la fiche de chaque récepteur. Changer ce réglage ne déplace aucune valeur.</span>
+          </label>
           <label>État des objets importés d'Archi
             <select (change)="set('archiImportStatus', $any($event.target).value)">
               @for (s of statuses; track s) { <option [value]="s" [selected]="draft().archiImportStatus === s">{{ s }}</option> }
@@ -50,6 +59,10 @@ export class SettingsTab {
   protected readonly store = inject(MetaStore);
   private readonly api = inject(Api);
   protected readonly draft = signal<any>({ ...this.store.m().settings });
+  protected readonly portKeys = computed(() => {
+    const items = this.store.m().propertyDefinitions.filter((p: any) => p.dataType === 'texte' && (p.infrastructure ?? p.effectiveInfrastructure));
+    return { items, someKey: items.some((p: any) => p.key === this.draft().listeningPortsKey) };
+  });
   protected readonly dirty = computed(() => JSON.stringify(this.draft()) !== JSON.stringify(this.store.m().settings));
   protected readonly statuses = ['Brouillon', 'Proposé', 'Validé'];
   protected readonly valid = computed(() => Object.values(this.draft()).every((v) => String(v ?? '').trim() !== ''));

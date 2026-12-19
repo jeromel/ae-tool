@@ -96,7 +96,7 @@
               <details>
                 <summary class="peer">{{ j.changes.length }} changement{{ j.changes.length > 1 ? 's' : '' }}</summary>
                 @for (c of j.changes; track $index) {
-                  <div>{{ c.sign }} {{ c.action }} · {{ c.element }} @if (c.what) { ({{ c.what }}) }</div>
+                  <div><app-element-type [label]="c.typeLabel" [concept]="c.concept" /> · {{ c.sign }} {{ c.action }} · {{ c.element }} @if (c.what) { ({{ c.what }}) }</div>
                 }
               </details>
             }

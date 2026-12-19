@@ -22,6 +22,17 @@ public static class InfrastructureMarkTests
 
     public static void Run()
     {
+        Test("Ports d’écoute : texte des applications retiré de la projection métier", () =>
+        {
+            const string key = "app.listening-ports";
+            var (repo, app, _) = Sample();
+            var def = repo.Metamodel.Property(key);
+            True(def is { Infrastructure: true, DataType: PropertyTypes.Text } && def.AppliesTo.Contains("application"), "définition applicative");
+            app.Properties.Add(new PropertyValue { Key = key, Value = "TCP 1433" });
+            Equal<string?>(null, ReadScope.Project(repo).Objects["a"].Get(key), "écoute masquée");
+            Equal("TCP 1433", app.Get(key), "écoute conservée");
+        });
+
         Test("024 : une propriété marquée par défaut est retirée au « métier », copie faite, source intacte", () =>
         {
             var (repo, app, rel) = Sample();

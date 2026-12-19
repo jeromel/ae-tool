@@ -25,10 +25,18 @@ public static class ExampleDatasetTests
             // + HYDROVISION assainissement et son service (règle de Colbert : deux instances qui tombent séparément).
             // 031 : le projet PRJ-ITSM et le relais de messagerie interne (+2), le rattachement du projet et l'envoi du relais (+2).
             // ITSM : sept fiches liées au projet et une vue de quatre applications.
-            Equal(631, repo.ActiveObjects.Count(), "objets");
-            Equal(1527, repo.ActiveRelationships.Count(), "relations");
+            Equal(632, repo.ActiveObjects.Count(), "objets");
+            Equal(1531, repo.ActiveRelationships.Count(), "relations");
             Equal(59, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
+        });
+        Test("jeu Hydréane : les deux flux et le port déclaré du service", () =>
+        {
+            var reader = new SpaceReader(repo, new Analyzer(repo));
+            var rows = reader.Flows(includeServers: true);
+            Equal("TCP 1433", rows.Single(r => r.Id == "id-flux-base-fineo").ListeningPorts, "service SQL");
+            Equal("Serveurs", rows.Single(r => r.Id == "id-flux-serveurs-fin").Kind, "flux de machines explicite");
+            True(reader.Flows().All(r => r.Id != "id-flux-serveurs-fin"), "le flux technique ne double pas le catalogue");
         });
         Test("jeu Hydréane : le projet ITSM donne accès aux contrôles et aux applications à vérifier", () =>
         {

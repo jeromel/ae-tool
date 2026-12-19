@@ -15,7 +15,7 @@ export interface SheetScenario {
   id: string; name: string; status: string; description?: string | null; motif?: string | null; role?: string | null;
   until?: { scenarioName: string; stepName?: string | null; date?: string | null } | null; startLabel?: string | null; touchedNames: string[]; verdict?: string;
 }
-export interface SheetChange { changeId: string; sign: string; action: string; element: string; stepId: string; stepName: string; scenarioName: string; elementId?: string | null; what?: string | null; common?: boolean }
+export interface SheetChange { typeLabel?: string | null; concept?: string | null; changeId: string; sign: string; action: string; element: string; stepId: string; stepName: string; scenarioName: string; elementId?: string | null; what?: string | null; common?: boolean }
 export interface SheetPoint { code: string; stepId: string; message: string; ids: string[]; subject?: string | null; count?: number | null }
 export interface SheetPage {
   project: { id: string; name: string; code?: string | null; status?: string | null; documentation?: string | null; retained: string };
@@ -294,7 +294,7 @@ export function changeRows(changes: SheetChange[], milestones: SheetMilestone[])
 /** « Copier » (maquette §5) : le tableau en texte tabulé, pour un compte rendu. */
 export function changesTsv(rows: ChangeRow[]): string {
   const clean = (s: string) => s.replace(/[\t\r\n]+/g, ' ');
-  return ['Jalon\tAction\tObjet\tScénario', ...rows.map((r) => [r.milestone, `${r.sign} ${r.word}`, r.element, r.scenario].map(clean).join('\t'))].join('\n');
+  return ['Jalon\tAction\tType\tÉlément\tScénario', ...rows.map((r) => [r.milestone, `${r.sign} ${r.word}`, r.typeLabel || "Type inconnu", r.element, r.scenario].map(clean).join('\t'))].join('\n');
 }
 
 // ------------------------------------------------------------------ P6

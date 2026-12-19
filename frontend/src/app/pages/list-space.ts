@@ -24,6 +24,9 @@ import { firstTypeWith } from '../metamodel-types';
     @if (!session.business() && !session.statique() && c.links?.length) {
       <p class="small">@for (l of c.links; track l.path) { <a [routerLink]="l.path">{{ l.label }}</a> }</p>
     }
+    @if (c.endpoint === '/spaces/flows' && !session.business()) {
+      <p class="muted small">Les ports sont déclarés sur la fiche du récepteur. Leur présence ne confirme ni leur utilisation par ce flux ni leur ouverture réseau.</p>
+    }
     <app-questions [questions]="barQuestions()" [selected]="selected()" (pick)="pick($event)" />
     @if (partition(); as parts) {
       <!-- La partition de la question (Camille) : chaque pastille compte et pose son filtre ; l'inconnu en gris, jamais retiré. -->
@@ -76,12 +79,16 @@ import { firstTypeWith } from '../metamodel-types';
                 @for (col of columns(); track col.key) {
                   <td [class.num]="col.kind === 'nombre'">
                     @switch (col.kind) {
-                      @case ('objet') { <a [routerLink]="['/objets', r[col.idKey!]]"><b>{{ r[col.key] || '(sans nom)' }}</b></a><app-mark [id]="r[col.idKey!]" /> }
+                      @case ('objet') { <a [routerLink]="['/objets', r[col.idKey!]]"><b>{{ r[col.key] || '(sans nom)' }}</b></a><app-mark [id]="r[col.idKey!]" />
+                        @if (c.endpoint === '/spaces/flows') {
+                          <div class="muted small">{{ col.idKey === 'sourceId' ? r.sourceType : r.targetType }}</div>
+                        }
+                      }
                       @case ('nombre') { @if (outside(col.role)) { <span class="muted" title="hors de cette vue">—</span> } @else { <span [class.muted]="!r[col.key]">{{ r[col.key] ?? '–' }}</span> } }
                       @case ('liste') { {{ (r[col.key] ?? []).join(', ') }} }
                       @case ('date') { @if (r[col.key]; as d) { {{ day(d) }} } @else { <span class="muted">–</span> } }
                       @case ('chip') { @if (r[col.key]) { <span class="chip">{{ r[col.key] }}</span> } }
-                      @default { {{ r[col.key] }} }
+                      @default { {{ r[col.key] || (col.key === 'listeningPorts' ? '—' : '') }} }
                     }
                     @if (col.key === rowMarkColumn() && r.id && r.id !== r[c.columns[0].idKey ?? '']) { <app-mark [id]="r.id" /> }
                   </td>
