@@ -1,3 +1,4 @@
+import { ProcessPassages } from './process-passages';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -5,10 +6,10 @@ import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
 import { EMPTY_HINT, EMPTY_OTHER, EMPTY_OTHER_LINK } from '../step-form';
-import { automaticText, cellLabel } from '../lanes-reading';
+import { type FlowColumn, nonLinear, automaticText, cellLabel } from '../lanes-reading';
 import { DATA_ROWS, type StepItem, dataRow, firstHosts, hueOf, noPlaceText, phaseApps, phaseHosts, triggerText, viaText } from '../chains-reading';
 
-interface Column { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; automatic?: boolean; automaticLabel?: string | null; }
+interface Column extends FlowColumn { id: string; name: string; kind: string; layers: Record<string, StepItem[]>; steps?: Column[]; automatic?: boolean; automaticLabel?: string | null; }
 interface Place { kind: string; parentId: string; parentName: string; columnId: string; columnName: string; via: string | null; }
 interface Detail {
   id: string; name: string; hasSteps: boolean; ordered: boolean; columns: Column[]; places: Place[];
@@ -25,7 +26,7 @@ interface Detail {
  * Styles : feuille commune `slides.css`.
  */
 @Component({
-  imports: [RouterLink, NgTemplateOutlet, ScopeNote],
+  imports: [ProcessPassages, RouterLink, NgTemplateOutlet, ScopeNote],
   // Impression en paysage (C13, recette de la 0.15.39).
   host: { class: 'print-landscape sl-page', '[class.sl-five]': 'five()' },
   template: `
@@ -63,11 +64,12 @@ interface Detail {
                 <p class="empty-other no-print">{{ emptyOther }}<a [routerLink]="['/objets', d.id]" fragment="relations">{{ emptyOtherLink }}</a></p> }</div>
           }
           @else if (!d.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
+          @if (branched()) { <p class="sl-sub">Suivez les passages indiqués sous chaque nom. Les étapes de même rang appartiennent à des branches distinctes.</p> }
         </div>
         <div class="sl-pills no-print sl-act">
           <!-- M11 : les couloirs toujours, avec ou sans étape ; « Modifier » y passe d'un geste, déjà en mode modification.
                X1 (Camille) : l'en-tête des couloirs, « Modifier » à contour, et dessous les liens. -->
-          @if (editor()) { <a class="sl-pill ln-mode" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }"><b>Modifier</b></a> }
+          @if (editor() && !branched() && !api.etat) { <a class="sl-pill ln-mode" [routerLink]="['/processus', d.id, 'couloirs']" [queryParams]="{ modifier: 1 }"><b>Modifier</b></a> }
           <span class="ln-links"><a [routerLink]="['/processus', d.id, 'couloirs']">Vue en couloirs</a> · <a [routerLink]="['/objets', d.id]">Ouvrir la fiche</a></span>
         </div>
       </header>
@@ -93,7 +95,13 @@ interface Detail {
         @for (s of d.columns; track s.id; let i = $index) {
           <li class="sl-card" [class.sl-phase]="s.kind === 'phase' || five()" [style.grid-row]="'span ' + rowCount()">
             @if (d.hasSteps) {
-              <a class="sl-card-head" [routerLink]="['/processus', s.id]"><span class="sl-num" aria-hidden="true">{{ i + 1 }}</span><span class="sr">{{ s.kind === 'phase' ? 'Phase' : 'Étape' }} {{ i + 1 }} : </span>{{ s.name }}</a>
+              <div class="sl-card-head">
+                <span class="sl-num" aria-hidden="true">{{ s.rank || i + 1 }}</span>
+                <div class="step-title">
+                  <a [routerLink]="[s.objectOnly || s.gateway ? '/objets' : '/processus', s.id]"><span class="sr">Rang {{ s.rank || i + 1 }} · </span>{{ s.name }}</a>
+                  @if (branched() || s.passages?.length || hasPassages(s)) { <app-process-passages [column]="s" /> }
+                </div>
+              </div>
             } @else {
               <div class="sl-card-head">{{ d.name }}</div>
             }
@@ -176,10 +184,10 @@ interface Detail {
     }
     <ng-template #gap let-id><span class="sl-gap">Non renseigné@if (editor()) {<span class="no-print sl-act"> · <a [routerLink]="['/objets', id]">Renseigner</a></span>}</span></ng-template>
   `,
-  styles: `:host { display: block; }`,
+  styles: `:host { display: block; } .step-title { min-width:0; overflow-wrap:anywhere } .step-title a { color:inherit }`,
 })
 export class ProcessPage {
-  private api = inject(Api);
+  readonly api = inject(Api);
   private session = inject(Session);
   id = input<string>();
   detail = signal<Detail | null>(null);
@@ -191,6 +199,7 @@ export class ProcessPage {
   error = signal('');
   noPlace = computed(() => noPlaceText(this.detail()?.offChain?.nature));
   /** « Rattacher » et « Renseigner » : pour qui peut modifier, jamais pour le lecteur ni à l'impression (E7). */
+  branched = computed(() => nonLinear(this.detail()?.columns ?? []));
   editor = computed(() => this.session.can('contributeur'));
   /** Ligne Serveurs (EV-06 point 3) : servie par l'API sauf au lecteur « métier » (décision 012, C17), qui a le bandeau. */
   servers = computed(() => (this.detail()?.columns ?? []).some((c) => 'serveurs' in c.layers));
@@ -219,8 +228,9 @@ export class ProcessPage {
   knownHosts(s: Column): boolean { return (s.layers['serveurs'] ?? []).some((h) => h.viaKind !== 'inconnu'); }
   /** Une rubrique au moins est vide : en plein écran et à l'impression, on le dit (E4). */
   /** Q3 : le déclencheur à la première étape, le produit (service rendu) à la dernière ; rien ailleurs. */
-  startOf(d: Detail, i: number): StepItem[] { return i === 0 ? d.triggers : []; }
-  endOf(d: Detail, i: number): StepItem[] { return i === d.columns.length - 1 ? d.services : []; }
+  hasPassages(s: Column) { return s.steps?.some(step => step.passages?.length); }
+  startOf(d: Detail, i: number): StepItem[] { return !this.branched() && i === 0 ? d.triggers : []; }
+  endOf(d: Detail, i: number): StepItem[] { return !this.branched() && i === d.columns.length - 1 ? d.services : []; }
   hasEmpty(d: Detail): boolean {
     return d.columns.some((s, i) => (!s.layers['qui']?.length && !s.automatic) || (!this.cell(s, 'lit').length && !this.startOf(d, i).length)
       || (!this.cell(s, 'ecrit').length && !this.endOf(d, i).length)
@@ -262,6 +272,6 @@ export class ProcessPage {
     return l in DATA_ROWS ? dataRow(s.layers['donnees'] ?? [], l) as StepItem[] : s.layers[l] ?? [];
   }
   /** L'événement nomme l'étape qu'il déclenche ; avec des phases, la première étape de la première phase (EV-13). */
-  trigger(t: StepItem): string { const c = this.detail()?.columns[0]; return triggerText(t, c?.steps?.[0]?.name ?? c?.name ?? null); }
+  trigger(t: StepItem): string { const c = this.detail()?.columns[0]; return triggerText(t, this.branched() ? null : c?.steps?.[0]?.name ?? c?.name ?? null); }
   via(i: StepItem): string | null { return viaText(i); }
 }

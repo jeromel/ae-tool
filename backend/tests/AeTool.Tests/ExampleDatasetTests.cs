@@ -14,6 +14,27 @@ public static class ExampleDatasetTests
         var repo = new Repository();
         ImportReport archi = new(), urba = new();
 
+        Test("Hydréane BPMN : deux issues, retour à la vérification et sortie accessible", () =>
+        {
+            var model = new Repository();
+            using var stream = File.OpenRead(Path.Combine(dir, "qualification.drawio"));
+            DrawioImporter.Apply(stream, "qualification.drawio", model, "test", null);
+            var id = model.ActiveObjects.Single(o => o.Name == "Facturer les consommations").Id;
+            var process = new StepGrid(model).Process(id)!;
+            True(process.Ordered, "la correction revient à une décision qui mène à une fin");
+            Equal(6, process.Columns.Count, "événements et jonction compris");
+            var gate = process.Columns.Single(c => c.Gateway == "exclusive");
+            Equal("Non,Oui", string.Join(",", gate.Passages.Select(p => p.Condition).Order()), "issues");
+            Equal(2, process.Columns.Count(c => c.Rank == gate.Rank + 1), "même rang après le choix");
+            var back = process.Columns.SelectMany(c => c.Passages).Single(p => p.IsReturn);
+            Equal("Vérifier la facture", back.TargetName);
+            True(process.Columns.All(c => c.Next == null && c.Branched), "aucun faux passage linéaire");
+            model.Relationships[back.RelationId].Archived = true;
+            True(new StepGrid(model).Process(id)!.Ordered, "deux fins possibles");
+            model.Relationships[gate.Passages.First().RelationId].Archived = true;
+            True(!new StepGrid(model).Process(id)!.Ordered, "étape isolée");
+        });
+
         Test("jeu Hydréane : import du modèle Archi sans anomalie ni concept non transcodé", () =>
         {
             using var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"));
@@ -200,10 +221,12 @@ public static class ExampleDatasetTests
             var cd = new StepGrid(copy).Process(dictId)!;
             var collecte = cd.Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Collecte des documents");
             True(!collecte.Automatic && collecte.Layers[StepGrid.Who].Single().Name == "Agent réseau", "marquée et affectée : l'acteur est affiché");
-            Equal(3, cd.Warnings.Count, "trois contrôles : les deux posés, et l'étape 4 sans acteur");
+            Equal(2, cd.Warnings.Count, "les deux contrôles sur les acteurs");
             True(cd.Warnings[0].Contains("Collecte des documents") && cd.Warnings[0].Contains("automatique"), "contrôle : automatique avec un acteur");
             True(cd.Warnings[1].Contains("Pré-analyse automatique") && cd.Warnings[1].Contains("pas d'acteur"), "contrôle : étape sans acteur");
-            True(cd.Warnings[2].Contains("Contrôle → contact") && cd.Warnings[2].Contains("ne se suivent pas"), "contrôle : rupture entre deux étapes non consécutives");
+            True(cd.Columns.SelectMany(c => c.Steps).SelectMany(c => c.Passages)
+                .Any(p => p.Rupture == "Contrôle → contact" && p.TargetId == "id-hyd-dict-contacter"), "rupture visible sur la branche directe");
+
         });
         Test("jeu Hydréane, EV-13 fidélité : les mots de l'image sont les noms des relations ; pictogrammes ; outil mobile ; contrôle", () =>
         {

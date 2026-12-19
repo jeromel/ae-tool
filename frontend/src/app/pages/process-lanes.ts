@@ -1,8 +1,9 @@
+import { ProcessPassages } from './process-passages';
 import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../api';
 import { Session } from '../session';
-import { type LaneColumn, type LaneStep, LANE_BANDS, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, readData, proposedCount, anyProposed, ruptureLabel, tools, whoCell, cutRanks } from '../lanes-reading';
+import { type LaneColumn, type LaneStep, LANE_BANDS, nonLinear, automaticText, cellLabel, laneLayout, lanesSubtitle, phaseHue, producedData, readData, proposedCount, anyProposed, ruptureLabel, tools, whoCell, cutRanks } from '../lanes-reading';
 import { Picto } from '../picto';
 import { StepDrawer } from '../step-drawer';
 import { CellEditor, type CellSaved, type CellTarget } from '../cell-editor';
@@ -21,7 +22,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
  * Rien n'est fermé à la création depuis la vue (EV-14) : chaque cellule mène à l'objet qu'elle montre.
  */
 @Component({
-  imports: [RouterLink, Picto, StepDrawer, CellEditor, StepRemoval, ObjectRename],
+  imports: [ProcessPassages, RouterLink, Picto, StepDrawer, CellEditor, StepRemoval, ObjectRename],
   host: { class: 'print-landscape sl-page', '(document:keydown.escape)': 'escape()', '(document:keydown)': 'ctrlZ($event)', '(document:click)': 'outside($event)' },
   template: `
     @if (detail(); as d) {
@@ -32,6 +33,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           <p class="sl-sub ln-subtitle">{{ subtitle() }}</p>
           @if (!d.hasSteps && !blank()) { <p class="sl-sub">Étapes non renseignées : ce processus est décrit d'un seul bloc.</p> }
           @else if (!d.ordered) { <p class="sl-sub">Ordre incomplet : l'ordre affiché n'est pas un enchaînement.</p> }
+          @if (branched()) { <p class="sl-sub">Suivez les passages indiqués sous chaque nom. Les étapes de même rang appartiennent à des branches distinctes.</p> }
         </div>
         <div class="sl-pills no-print sl-act">
           <label class="sl-pill">Outils <select [value]="toolsBy()" (change)="toolsBy.set($any($event.target).value)" aria-label="Désigner les outils">
@@ -63,11 +65,11 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
       } @else if (layout(); as l) {
         <!-- P8 : la vue se resserre jusqu'au corps minimal lisible ; au-delà, elle défile, les noms des bandes restant fixes. -->
         <div class="ln-scroll" tabindex="0" role="region" [attr.aria-label]="'Couloirs du processus ' + d.name + ', défilement horizontal'">
-        <div class="ln-grid" [class.editing]="editable()" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'" (keydown)="gridKey($event)">
+        <div class="ln-grid" [style.grid-template-columns]="tracks()" [class.editing]="editable()" [style.--n]="l.steps.length" role="table" [attr.aria-label]="'Processus ' + d.name + ' en couloirs'" (keydown)="gridKey($event)">
           @if (l.phases.length) {
             <div class="ln-lab ln-lab-ph" style="grid-row: 1" aria-hidden="true"></div>
             @for (p of l.phases; track p.id) {
-              <a class="ln-phase" [routerLink]="['/processus', p.id]" [style.grid-column]="(p.start + 1) + ' / span ' + p.span" style="grid-row: 1"
+              <a class="ln-phase" [style.clip-path]="branched() || !d.ordered ? 'none' : null" [routerLink]="['/processus', p.id]" [style.grid-column]="(p.start + 1) + ' / span ' + p.span" style="grid-row: 1"
                 [style.--trait]="trait(p.index)" [style.--sur]="sur(p.index)"><span class="ln-pin"><span class="ln-pnum">{{ p.index + 1 }}</span><span class="ln-pname">{{ p.name }}</span></span></a>
             }
           }
@@ -77,7 +79,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
           <div class="ln-lab" style="grid-row: 5">{{ bands.data }}</div>
           @for (s of l.steps; track s.column.id; let i = $index, last = $last) {
             <!-- Lot 3 (forme de Camille, 01/12) : un clic sur une colonne la modifie ; un « + » entre deux colonnes insère. -->
-            <div class="ln-step" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 2" [style.--trait]="trait(s.phase)" [style.--fond]="fond(s.phase)"
+            <div class="ln-step" [style.padding-inline.px]="s.column.gateway ? 6 : null" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 2" [style.--trait]="trait(s.phase)" [style.--fond]="fond(s.phase)"
               [class.editable]="editable()" [class.on]="editing() === s.column.id || removal() === s.column.id" [class.ln-proposed]="s.column.proposed">
               @if (editable()) {
                 <button type="button" class="ln-plus before no-print" (click)="insertCell(i)" [attr.aria-label]="i === 0 ? 'Insérer une étape en tête' : 'Insérer une étape entre ' + (i) + ' et ' + (i + 1)">+</button>
@@ -105,11 +107,12 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
                   </div>
                 }
               }
-              @else { <span class="ln-num">{{ s.number }}</span> }
+              @else { <span class="ln-num">{{ s.column.rank || s.number }}</span> }
               @if (s.column.icon) { <app-picto class="ln-icon" [name]="s.column.icon" /> }
               <!-- E1 : en mode « Modifier », chaque case se sélectionne (clic), s'ouvre (double clic, F2, Entrée, frappe directe). -->
               <a class="ln-name" [routerLink]="editable() ? null : ['/objets', s.column.id]" [attr.data-cell]="i + ':name'" [class.ln-sel]="isSel(i, 'name')"
                 [attr.tabindex]="editable() ? -1 : null" (click)="pick($event, i, 'name')" (dblclick)="openAt(i, 'name')">{{ s.column.name }}</a>
+              @if (branched() || s.column.passages?.length) { <app-process-passages [column]="s.column" /> }
               @if (s.column.tasks?.length) { <ul class="ln-tasks" [attr.data-cell]="i + ':tasks'" [class.ln-sel]="isSel(i, 'tasks')" [attr.tabindex]="editable() ? -1 : null"
                 (click)="pick($event, i, 'tasks')" (dblclick)="openAt(i, 'tasks')">@for (t of s.column.tasks; track $index) { <li>{{ t }}</li> }</ul> }
               @else if (editable()) { <span class="ln-plus-cell" [attr.data-cell]="i + ':tasks'" [class.ln-sel]="isSel(i, 'tasks')" tabindex="-1" (click)="pick($event, i, 'tasks')" (dblclick)="openAt(i, 'tasks')">+ tâche</span> }
@@ -130,7 +133,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
               @for (t of ts; track t.name) { <app-picto class="ln-tool-icon" [name]="t.family === 'mobile' ? 'mobile' : 'ecran'" /><b>{{ t.name }}</b> } @empty { @if (editable()) { <span class="ln-plus-cell">+ outil</span> } @else { <span class="ln-gap">—</span> } }
             </div>
             @let rd = readOf(s, i);
-            <div class="ln-cell ln-flow" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 5" [class.empty]="!produced(s).length && !rd.length" [class.ln-proposed]="anyProposed(produced(s)) || anyProposed(rd)">
+            <div class="ln-cell" [class.ln-flow]="!branched() && d.ordered" role="cell" [style.grid-column]="s.number + 1" style="grid-row: 5" [class.empty]="!produced(s).length && !rd.length" [class.ln-proposed]="anyProposed(produced(s)) || anyProposed(rd)">
               <!-- Lot 3 (Colbert) : une donnée lue qui n'arrive pas par la flèche entrante, « lu : » ; la flèche garde l'écrit. -->
               @if (editable()) {
                 <!-- E1 (Camille §13, 6) : en mode « Modifier », deux lignes, « lu » et « écrit », chacune sa case. -->
@@ -140,7 +143,7 @@ interface Detail { id: string; name: string; hasSteps: boolean; ordered: boolean
                   @for (x of produced(s); track x.id) { <span>{{ label(x) }}</span> } @empty { <span class="ln-plus-cell">+ écrit</span> }</span>
               } @else {
               @for (x of rd; track x.id) { <span class="ln-read">lu : <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a></span> }
-              @for (x of produced(s); track x.id) { <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a> } @empty { @if (!rd.length) { <span class="ln-gap">—</span> } }
+              @for (x of produced(s); track x.id) { @if (branched() || !d.ordered) { <span>écrit</span> } <a [routerLink]="['/objets', x.id]" [title]="x.name">{{ label(x) }}</a> } @empty { @if (!rd.length) { <span class="ln-gap">—</span> } }
               }
             </div>
             @if (s.rupture; as r) {
@@ -296,9 +299,17 @@ export class ProcessLanesPage {
   error = signal('');
   /** Point 5 de la fiche : l'outil par sa fonction (comme l'image, pour un public extérieur) ou par son nom. */
   toolsBy = signal<'fonction' | 'nom'>('fonction');
-  editor = computed(() => this.session.can('contributeur'));
+  branched = computed(() => nonLinear(this.detail()?.columns ?? []));
+  editor = computed(() => this.session.can('contributeur') && !this.branched());
   layout = computed(() => { const d = this.detail(); return d ? laneLayout(d.columns) : null; });
-  /** Étapes réelles : un processus sans étapes se montre comme sa propre colonne, qui n'en est pas une. */
+  tracks = computed(() => {
+    const steps = this.layout()?.steps ?? [];
+    if (!this.branched()) return null;
+    // En impression, --cmin vaut zéro et les colonnes reviennent au format compact.
+    return 'var(--lab) ' + steps.map(s => s.column.gateway
+      ? 'minmax(min(88px, var(--cmin)), calc(var(--cmax) + .8 * var(--cmin)))'
+      : 'minmax(var(--cmin), calc(var(--cmax) + 1.25 * var(--cmin)))').join(' ');
+  });
   realSteps = computed(() => (this.detail()?.hasSteps ? this.layout()?.steps ?? [] : []));
   /** Un processus sans étapes ni rien de relié (« Nouveau processus ») : la vue est vide, pas une colonne vide à son nom. */
   emptyHint = EMPTY_HINT;
@@ -330,6 +341,7 @@ export class ProcessLanesPage {
       // C1 (Camille, rendu 1b) : après un collage, la vue s'ouvre en mode « Modifier » : il reste à remplir les colonnes.
       const modify = q.get('modifier') === '1';
       this.load(id).then(() => {
+        if (id !== this.id() || !this.detail() || this.api.etat || this.branched()) return;
         if (first && this.editor() && !this.detail()?.hasSteps) { this.enter(); this.insertAt(0); }
         // M11 : « Modifier » depuis la vue en cartes d'un processus vide ouvre la saisie de la première étape.
         else if (modify && this.editor() && !this.detail()?.hasSteps) { this.enter(); this.insertAt(0); }
@@ -340,7 +352,11 @@ export class ProcessLanesPage {
   }
 
   private load(id: string): Promise<void> {
-    return this.api.get(`/processus/${encodeURIComponent(id)}`).then((d) => this.detail.set(d)).catch((e) => this.error.set((e as Error).message));
+    return this.api.get(`/processus/${encodeURIComponent(id)}`).then((d) => {
+      if (id !== this.id()) return;
+      this.detail.set(d);
+      if (this.branched()) this.leave();
+    }).catch((e) => this.error.set((e as Error).message));
   }
 
   /** « + » avant l'étape d'indice i (0 : en tête ; n : à la fin) : formulaire vide, phase de l'étape d'avant. */
@@ -606,7 +622,7 @@ export class ProcessLanesPage {
   toolsOf(s: LaneStep) { return tools(s.column.layers['applications'] ?? [], this.toolsBy()); }
   produced(s: LaneStep) { return producedData(s.column.layers['donnees'] ?? []); }
   /** Données lues hors flèche entrante (l'étape d'avant, dans l'ordre affiché, phases comprises). */
-  readOf(s: LaneStep, i: number) { const prev = this.layout()?.steps[i - 1]; return readData(s.column.layers['donnees'] ?? [], prev ? prev.column.layers['donnees'] ?? [] : null); }
+  readOf(s: LaneStep, i: number) { if (this.branched() || !this.detail()?.ordered) return this.readsOf(s); const prev = this.layout()?.steps[i - 1]; return readData(s.column.layers['donnees'] ?? [], prev ? prev.column.layers['donnees'] ?? [] : null); }
   rupture = ruptureLabel;
   label = cellLabel;
   bands = LANE_BANDS;

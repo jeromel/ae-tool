@@ -13,7 +13,22 @@ export interface StepItem {
 }
 
 export interface Passage { relationId: string; to: string; rupture: string | null; reason: string | null; number: number | null; }
-export interface LaneColumn {
+export interface FlowColumn {
+  rank?: number;
+  gateway?: string;
+  objectOnly?: boolean;
+  branched?: boolean;
+  passages?: { relationId: string; targetId: string; targetName: string; condition?: string; isReturn: boolean; rupture?: string }[];
+  steps?: FlowColumn[];
+}
+
+/** Les positions physiques des colonnes restent distinctes des rangs du graphe. */
+export function nonLinear(columns: FlowColumn[]): boolean {
+  return columns.some(c => c.branched || c.gateway || (c.passages?.length ?? 0) > 1 ||
+    c.passages?.some(p => p.isReturn) || (c.steps && nonLinear(c.steps)));
+}
+
+export interface LaneColumn extends FlowColumn {
   id: string; name: string; kind: string; layers: Record<string, StepItem[]>;
   tasks?: string[]; next?: Passage | null; steps?: LaneColumn[]; automatic?: boolean; automaticLabel?: string | null; icon?: string | null;
   /** R4 : l'étape ou la phase est « Proposé ». */

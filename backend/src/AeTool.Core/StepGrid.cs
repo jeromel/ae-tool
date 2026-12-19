@@ -23,7 +23,13 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
     public List<string> Tasks { get; init; } = new();
     /// <summary>R4 : l'étape (ou la phase) est « Proposé », pas encore validée.</summary>
     public bool Proposed { get; init; }
-    /// <summary>Passage vers l'étape suivante (enchaînement), avec sa rupture si l'architecte l'a déclarée ; null en fin ou hors ordre.</summary>
+    /// <summary>Rang de lecture après exclusion des retours.</summary>
+    public int Rank { get; init; }
+    public bool Branched { get; init; }
+    public bool ObjectOnly { get; init; }
+    public string? Gateway { get; init; }
+    public List<StepPassage> Passages { get; init; } = new();
+    // Compatibilité des vues et des éditions linéaires.
     public StepPassage? Next { get; init; }
     /// <summary>Phase (EV-13) : ses étapes, dans l'ordre ; la colonne elle-même agrège ce qu'elles portent. Vide pour une étape.</summary>
     public List<StepColumn> Steps { get; init; } = new();
@@ -53,6 +59,10 @@ public sealed record StepColumn(string Id, string Name, string Kind, List<StepIt
 /// </summary>
 public sealed record StepPassage(string RelationId, string To, string? Rupture, string? Reason, int? Number)
 {
+    public string TargetId => To;
+    public string TargetName { get; init; } = "";
+    public string? Condition { get; init; }
+    public bool IsReturn { get; init; }
     /// <summary>Nature de la rupture (`rupture.nature`, Colbert) : ressaisie, changement d'outil, changement de main, contournement.</summary>
     public string? Nature { get; init; }
 }
@@ -255,26 +265,31 @@ public sealed class StepGrid
         // EV-13 (structure de Colbert) : un enfant qui a lui-même des étapes est une phase. L'ordre est celui des étapes de
         // toutes les phases ; une phase vient à la place de sa première étape (les enchaînements relient les étapes, jamais
         // les phases). L'ordre n'est complet que si les étapes s'enchaînent et que chaque phase en couvre une suite continue.
+        var stepTypes = _m.ObjectTypes.Where(t => _processes.Contains(t.Key) ||
+            _m.ConceptOf(t.Key) is "AndJunction" or "OrJunction" or "BusinessEvent" or "BusinessFunction" or "BusinessInteraction")
+            .Select(t => t.Key).ToHashSet();
+        ProcessRoute Route(IEnumerable<string> ids) => new(ids, id => _from[id].Where(r => _sequence.Contains(r.TypeKey)), id => Obj(id).Name);
         foreach (var p in _repo.ActiveObjects.Where(o => Is(o.Id, _processes)).OrderBy(o => o.Name, Text.Order))
         {
-            var children = Children(p.Id, _processes).ToList();
+            var children = Children(p.Id, stepTypes).ToList();
             if (children.Count == 0) continue;
             var top = !_to[p.Id].Any(r => _decomposition.Contains(r.TypeKey) && Is(r.SourceId, _processes));
-            var stepsOf = children.ToDictionary(c => c, c => Children(c, _processes).ToList());
+            var stepsOf = children.ToDictionary(c => c, c => Children(c, stepTypes).ToList());
             if (stepsOf.Values.All(s => s.Count == 0))
             {
-                var (ordered, isOrdered) = Order(children);
-                ProcessViews.Add(new ProcessView(p.Id, p.Name, isOrdered, Passages(ordered).ToList()) { Top = top });
+                var route = Route(children);
+                ProcessViews.Add(new ProcessView(p.Id, p.Name, route.Ordered, Passages(route).ToList()) { Top = top });
                 continue;
             }
             List<string> LeavesOf(string c) => stepsOf[c].Count > 0 ? stepsOf[c] : new List<string> { c };
-            var (order, leavesOrdered) = Order(children.SelectMany(LeavesOf).Distinct().ToList());
+            var graph = Route(children.SelectMany(LeavesOf));
+            var order = graph.Steps;
             var rank = order.Select((s, i) => (s, i)).ToDictionary(x => x.s, x => x.i);
             var phases = children.OrderBy(c => LeavesOf(c).Min(s => rank[s])).ThenBy(c => Obj(c).Name, Text.Order).ToList();
             var contiguous = phases.SelectMany(c => LeavesOf(c).OrderBy(s => rank[s])).SequenceEqual(order);
-            var steps = Passages(order).ToDictionary(c => c.Id);
+            var steps = Passages(graph).ToDictionary(c => c.Id);
             var columns = phases.Select(c => stepsOf[c].Count == 0 ? steps[c] : PhaseColumn(c, stepsOf[c].OrderBy(s => rank[s]).Select(s => steps[s]).ToList())).ToList();
-            ProcessViews.Add(new ProcessView(p.Id, p.Name, leavesOrdered && contiguous, columns) { Top = top });
+            ProcessViews.Add(new ProcessView(p.Id, p.Name, graph.Ordered && (graph.Branched || contiguous), columns) { Top = top });
         }
 
         // Processus hors de toute chaîne : ni atteint par une chaîne, ni étape d'un autre processus.
@@ -370,21 +385,32 @@ public sealed class StepGrid
     private StepColumn ProcessColumn(string step) =>
         _processColumns.TryGetValue(step, out var c) ? c : _processColumns[step] = BuildProcessColumn(step);
 
-    /// <summary>
-    /// Colonnes d'étapes dans l'ordre donné, chacune avec son passage vers la suivante quand un enchaînement les relie, et
-    /// la rupture qu'il porte (`rupture` renseignée), numérotée dans l'ordre à partir de 1 (EV-13).
-    /// </summary>
-    private IEnumerable<StepColumn> Passages(List<string> ordered)
+    private IEnumerable<StepColumn> Passages(ProcessRoute route)
     {
         var number = 0;
-        for (var i = 0; i < ordered.Count; i++)
+        var complex = route.Branched || route.Steps.Any(id => _m.ConceptOf(Obj(id).TypeKey) is "AndJunction" or "OrJunction" or "BusinessEvent");
+        foreach (var id in route.Steps)
         {
-            var column = ProcessColumn(ordered[i]);
-            var link = i + 1 < ordered.Count ? _from[ordered[i]].FirstOrDefault(r => _sequence.Contains(r.TypeKey) && r.TargetId == ordered[i + 1]) : null;
-            if (link is null) { yield return column; continue; }
-            var rupture = Value(link, RuptureProperty);
-            yield return column with { Next = new StepPassage(link.Id, link.TargetId, rupture, Value(link, RuptureReasonProperty), rupture is null ? null : ++number)
-                { Nature = rupture is null ? null : Value(link, RuptureNatureProperty) } };
+            var obj = Obj(id);
+            var gateway = _m.ConceptOf(obj.TypeKey) switch
+            {
+                "AndJunction" => "parallèle",
+                "OrJunction" => obj.Get(ShippedProperties.GatewayNature) ?? "indéterminée",
+                _ => null,
+            };
+            var passages = new List<StepPassage>();
+            foreach (var link in route.Links[id])
+            {
+                var rupture = Value(link, RuptureProperty);
+                passages.Add(new StepPassage(link.Id, link.TargetId, rupture, Value(link, RuptureReasonProperty), rupture is null ? null : ++number)
+                {
+                    Nature = rupture is null ? null : Value(link, RuptureNatureProperty),
+                    TargetName = Obj(link.TargetId).Name, Condition = Value(link, ShippedProperties.Condition),
+                    IsReturn = route.Returns.Contains(link.Id),
+                });
+            }
+            yield return ProcessColumn(id) with { Rank = route.Rank[id], Gateway = gateway, Branched = complex, ObjectOnly = !Is(id, _processes),
+                Passages = passages, Next = complex ? null : passages.FirstOrDefault() };
         }
     }
 
@@ -548,9 +574,9 @@ public sealed class StepGrid
         foreach (var c in leaves.Where(c => Obj(c.Id).Get(AutomaticLabelProperty)?.Trim() is { Length: > 0 }
                      && !string.Equals(Obj(c.Id).Get(AutomaticProperty)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase)))
             warnings.Add($"« {c.Name} » porte le mot « {Obj(c.Id).Get(AutomaticLabelProperty)!.Trim()} » sans être déclarée automatique : le mot n'est pas affiché.");
-        foreach (var c in leaves.Where(c => c.Layers[Who].Count == 0 && !c.Automatic))
+        foreach (var c in leaves.Where(c => c.Layers[Who].Count == 0 && !c.Automatic && c.Gateway is null && _m.ConceptOf(Obj(c.Id).TypeKey) != "BusinessEvent"))
             warnings.Add($"« {c.Name} » n'a pas d'acteur : la case reste vide. Liez un acteur, ou déclarez l'étape automatique.");
-        var shown = leaves.Where(c => c.Next is not null).Select(c => c.Next!.RelationId).ToHashSet();
+        var shown = leaves.SelectMany(c => c.Passages).Select(r => r.RelationId).ToHashSet();
         var leafIds = leaves.Select(c => c.Id).ToHashSet();
         // Vers une étape hors de la vue (la phase suivante, quand une phase s'ouvre seule) : ce n'est pas un défaut.
         foreach (var r in leaves.SelectMany(c => _from[c.Id]).Where(r => _sequence.Contains(r.TypeKey) && leafIds.Contains(r.TargetId)

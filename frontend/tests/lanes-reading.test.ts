@@ -1,7 +1,7 @@
 // Tests de lanes-reading.ts (vue d'un processus en couloirs, EV-13), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, readData, proposedCount, anyProposed, ruptureLabel, toolNames, cutRanks, type LaneColumn } from '../src/app/lanes-reading.ts';
+import { nonLinear, AUTOMATIC_LABEL, automaticText, LANE_BANDS, cellLabel, lanesSubtitle, tools, actorsText, laneLayout, phaseHue, whoCell, producedData, readData, proposedCount, anyProposed, ruptureLabel, toolNames, cutRanks, type LaneColumn } from '../src/app/lanes-reading.ts';
 
 const item = (name: string, via: string | null = null, viaKind: string | null = null) =>
   ({ id: name, name, typeLabel: '', via, viaKind, viaId: null, capability: null });
@@ -100,4 +100,22 @@ test('T1 : deux ruptures sur des passages voisins, la seconde descend d’une li
   assert.deepEqual(cutRanks([r(true), r(false), r(true), r(false)]), [0, 0, 0, 0]);
   assert.deepEqual(cutRanks([r(false), r(true), r(true), r(false)]), [0, 0, 1, 0]);
   assert.deepEqual(cutRanks([r(true), r(true), r(true), r(false), r(true)]), [0, 1, 0, 0, 0]);
+});
+
+test('Les rangs parallèles ne remplacent pas les positions physiques des couloirs', () => {
+  const phase = { ...step('phase'), steps: [
+    { ...step('test'), gateway: 'exclusive', rank: 1, branched: true },
+    { ...step('a'), rank: 2, branched: true },
+    { ...step('b'), rank: 2, branched: true },
+  ] };
+  assert.ok(nonLinear([phase]));
+  assert.deepEqual(laneLayout([phase]).steps.map(s => [s.number, s.column.rank]), [[1,1],[2,2],[3,2]]);
+  assert.equal(nonLinear([step('ancien')]), false);
+});
+
+test('Les sorties multiples et les retours excluent la saisie linéaire', () => {
+  const p = { relationId: 'r', targetId: 'b', targetName: 'B', isReturn: false };
+  assert.equal(nonLinear([{ ...step('a'), passages: [p] }]), false);
+  assert.ok(nonLinear([{ ...step('a'), passages: [{ ...p, isReturn: true }] }]));
+  assert.ok(nonLinear([{ ...step('a'), passages: [p, { ...p, relationId:'r2', targetId:'c' }] }]));
 });
