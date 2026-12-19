@@ -40,3 +40,4 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [033](033-registre-des-decisions.md) | Registre des décisions d'architecture, lot 1 : enregistrement à part, fermé à toute vue par construction ; statuts piste, rapportée, actée, remplacée, annulée ; suivi et réexamen (maintenir, remplacer, annuler, clôturer) ; droits sur les rôles existants ; version de concurrence ; schéma 13 avec garde contre un schéma plus récent ; scénarios : « cible déduite, à confirmer » dans 031b, intention explicite au lot 2 | Acceptée |
 | [034](034-migration-modulaire.md) | Migration progressive du monolithe | Pilote |
 | [035](035-referentiel-navigation.md) | Référentiel, navigation et lisibilité des pages | Pilote |
+| [036](036-qualification-echanges.md) | Qualification progressive Archi et draw.io, BPMN et échanges CMDB | Orientation validée |
