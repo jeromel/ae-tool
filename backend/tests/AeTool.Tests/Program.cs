@@ -12,6 +12,7 @@ void Domain(string name, Action run)
     if (only is null || only.Contains(name, StringComparer.OrdinalIgnoreCase)) run();
 }
 
+Domain("Qualification", () => QualificationTests.Run());
 Domain("Metamodel", () => MetamodelTests.Run());
 Domain("Transcoding", () => TranscodingTests.Run());
 Domain("CreationPlan", () => CreationPlanTests.Run());

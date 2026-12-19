@@ -43,3 +43,20 @@ Sur deux copies du même commit, donner la même demande aux deux équipes avec 
 | Coût et interventions humaines | à relever | à relever |
 
 Évaluer à l'aveugle les deux diffs avec la même grille. Une fuite de données élimine la proposition. Les fichiers Claude Code sont extérieurs au dépôt et aucune comparaison expérimentale n'a encore été réalisée.
+
+## Pilote de qualification Archi (036)
+
+Le parcours de simulation et d’intégration partielle sépare quatre responsabilités.
+
+| Emplacement | Responsabilité |
+|---|---|
+| Core / Qualification / BatchPolicy | Arbitrer identité, homonymes, fiches archivées et contenu divergent sans écriture |
+| Application / Qualification | Vérifier le brouillon, sa version, le marqueur, le périmètre et les types actifs. Préparer ou intégrer les fiches admissibles |
+| Api / Storage | Implémenter les ports IQualificationStore et IArchiBatchReader. Réutiliser le connecteur ArchiMate sur un modèle de travail isolé |
+| Api / Workspace | Implémenter IQualificationWriter. Sérialiser les modifications, préparer une copie, sauvegarder l’existant puis publier la copie après écriture |
+
+AppHost assemble les adaptateurs. Les routes contrôlent la requête et traduisent les résultats en HTTP. Le projet Application dépend toujours uniquement de Core parmi les projets internes. Le test architecture.test.ts vérifie aussi les dépendances techniques directes des nouveaux répertoires Qualification.
+
+Le stockage des sessions est indépendant du schéma du référentiel. La version détecte les écritures concurrentes et ne constitue pas un historique des versions. Comme le reste du stockage local, cette implémentation suppose un seul processus écrivain. La simulation et l’intégration utilisent la même politique. Une intégration relit l’état courant, les conflits éventuels restent hors du lot créé. Le journal de l’import et le référentiel suivent les garanties habituelles du stockage, dont une écriture du journal avant le fichier principal.
+
+Ce pilote ne migre pas les anciens imports ni les autres services du monolithe. Le port de lecture retourne des données matérialisées et la politique métier reste indépendante du format XML. La lecture en mémoire et la copie du référentiel sous verrou privilégient la cohérence. Mesurer ce coût avant de relever les limites.

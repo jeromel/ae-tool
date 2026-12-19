@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { fields, suggest, valid, type ElementRow, type Rule } from './rules';
 
@@ -87,7 +87,7 @@ export class Qualification {
   types = input.required<{key:string;label:string}[]>();
   drawing = input(false);
   accept = output<{key:string;typeKey:string}>();
-  rules = signal<Rule[]>([]);
+  rules = model<Rule[]>([]);
   accepted = input<ReadonlySet<string>>(new Set());
   error = signal('');
   valid = valid;

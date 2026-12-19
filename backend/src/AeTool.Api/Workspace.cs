@@ -1,3 +1,4 @@
+using AeTool.Application.Qualification;
 using AeTool.Application.Decisions;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.Json;
@@ -48,7 +49,7 @@ public static class BackupReasons
 }
 
 /// <summary>État partagé de l'application : un référentiel en mémoire, protégé par un verrou, sauvegardé après chaque écriture.</summary>
-public sealed class Workspace : IDecisionWriter
+public sealed class Workspace : IDecisionWriter, IQualificationWriter
 {
     private readonly IRepositoryStore _store;
     private readonly TimeProvider _clock;
@@ -217,6 +218,39 @@ public sealed class Workspace : IDecisionWriter
         {
             _repo.Journal.Add(entry);
             _store.SaveJournal(_repo);
+        }
+    }
+
+    void IQualificationWriter.SaveDraft(Action save)
+    {
+        lock (_gate)
+        {
+            RefuseIfReadOnly();
+            save();
+        }
+    }
+
+    BatchResult IQualificationWriter.Commit(Func<Repository, BatchResult> apply)
+    {
+        lock (_gate)
+        {
+            RefuseIfReadOnly();
+            // Travailler sur une copie pour isoler les erreurs de lecture, de contrôle et de sauvegarde.
+            using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions));
+            var candidate = RepositoryUpgrader.Read(stream, out _);
+            candidate.Journal = new(_repo.Journal);
+            var result = apply(candidate);
+            if (result.Added == 0) return result;
+            DailyBackup();
+            _store.Backup(_repo, BackupReasons.ArchiImport, Now());
+            ArchObject.StampEntries(candidate, _clock.GetUtcNow().UtcDateTime);
+            _store.Save(candidate);
+            _repo = candidate;
+            _writes++;
+            _analyzer = null;
+            _projections.Clear();
+            _scoped.Clear();
+            return result;
         }
     }
 

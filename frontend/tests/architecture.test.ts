@@ -20,3 +20,14 @@ test('Les imports relatifs du design system restent internes', () => {
     }
   }
 });
+
+test('La qualification reste indépendante des adaptateurs et du stockage concret', () => {
+  for (const project of ['Core', 'Application']) {
+    const dir = resolve('../backend/src/AeTool.' + project + '/Qualification');
+    for (const name of readdirSync(dir, {recursive:true}).filter(n => n.endsWith('.cs'))) {
+      const code = readFileSync(resolve(dir, name), 'utf8');
+      assert.doesNotMatch(code, /AeTool\.(Api|Connectors)\b|Microsoft\.AspNetCore|\b(File|Directory|HttpClient|XDocument)\b/, name);
+      if (project === 'Core') assert.doesNotMatch(code, /AeTool\.Application|System\.Text\.Json/, name);
+    }
+  }
+});

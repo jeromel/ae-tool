@@ -1,3 +1,4 @@
+using AeTool.Application.Qualification;
 using AeTool.Api.Auth;
 using AeTool.Api.Endpoints;
 using AeTool.Api.Sources;
@@ -30,6 +31,11 @@ public static class AppHost
             builder.Configuration.GetValue("Storage:BackupsToKeep", BackupStore.DefaultToKeep),
             builder.Configuration.GetValue("Storage:DailyBackupsToKeep", BackupStore.DefaultDailyToKeep)));
         builder.Services.AddSingleton<Workspace>();
+        builder.Services.AddSingleton<IQualificationWriter>(sp => sp.GetRequiredService<Workspace>());
+        builder.Services.AddSingleton<IQualificationStore, QualificationStore>();
+        builder.Services.AddSingleton<IArchiBatchReader, ArchiBatchReader>();
+        builder.Services.AddSingleton<IntegrateBatch>();
+        builder.Services.AddSingleton<QualificationSessions>();
         builder.Services.AddKeyStorage(paths);
         builder.AddAeAuthentication(paths);
         builder.Services.AddSources(paths, builder.Configuration);
@@ -85,6 +91,7 @@ public static class AppHost
         AeTool.Api.Endpoints.TrajectoryEndpoints.Map(api);
         PortfolioEndpoints.Map(api);
         ExchangeEndpoints.Map(api);
+        QualificationEndpoints.Map(api);
         SourceEndpoints.Map(api);
         ImportAllEndpoints.Map(api);
         CatalogueEndpoints.Map(api);
