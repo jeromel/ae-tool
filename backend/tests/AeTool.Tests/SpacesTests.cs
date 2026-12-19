@@ -30,6 +30,17 @@ public static class SpacesTests
             Equal(1, itsm.Capabilities, "capacités de l'ITSM");
             Equal(0, rows["id-report"].Capabilities, "capacités du reporting");
         });
+        Test("parcours : symbole du type, puis personnalisation locale indépendante du nom", () =>
+        {
+            var repo = Imported(out _);
+            var app = repo.Objects["id-itsm"];
+            app.Name = "BDD";
+            repo.Metamodel.Type(app.TypeKey)!.Visual.Icon = "service";
+            string? Icon() => new LineageReader(repo).Read(app.Id, false).Symbols![app.Id].Icon;
+            Equal("service", Icon(), "symbole configuré");
+            app.VisualOverride = new Visual { Icon = "reseau" };
+            Equal("reseau", Icon(), "surcharge objet");
+        });
         Test("flux : propriété du site, saisie du destinataire et filtrage métier", () =>
         {
             var repo = Imported(out _);

@@ -24,6 +24,7 @@ def verify(page, base):
     page.get_by_label("Filtrer la liste").fill("Factures émises")
     page.get_by_text("Voir la circulation", exact=True).first.click()
     expect(page.locator("app-exchanges .route")).to_have_count(4)
+    page.locator("details.exchange-list summary").click()
     page.locator("button.exchange").first.press("Enter")
     expect(page.locator(".canvas")).to_be_focused()
     page.locator("app-exchanges .endpoint a").first.click()

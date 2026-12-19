@@ -1,3 +1,4 @@
+import { glyphPath } from '../glyphs';
 import { Component, ElementRef, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Exchanges } from '../features/circulation/exchanges';
@@ -21,10 +22,10 @@ interface Technical { id: string; name: string; code: string | null; step: strin
   zone: string | null; account: string | null; monitoring: string | null; status: string | null; appId: string | null; appName: string | null; hostIds: string[]; }
 interface Host { id: string; name: string; typeLabel: string; kind: 'serveur' | 'partage'; details: string[]; location: string | null; usage: string; appIds: string[]; files: string[]; }
 interface Profile { id: string; name: string; code: string | null; appIds: string[]; workstations: number | null; bySite: Record<string, number> | null; }
-interface Lineage { focus: { id: string; name: string; kind: string; typeLabel: string; supported: boolean; message: string | null };
+interface Lineage { symbols?: Record<string, { typeLabel: string; icon: string | null }>; focus: { id: string; name: string; kind: string; typeLabel: string; supported: boolean; message: string | null };
   data: DataItem[]; applications: AppItem[]; flows: FlowItem[]; technical: Technical[]; hosts: Host[]; profiles: Profile[]; gaps: string[]; censusAt: string | null; }
 
-interface Box { id: string; kind: Kind; x: number; y: number; w: number; h: number; title: string; sub: string; full: string; fill: string; stroke: string;
+interface Box { icon?: string | null; id: string; kind: Kind; x: number; y: number; w: number; h: number; title: string; sub: string; full: string; fill: string; stroke: string;
   dashed: boolean; strong: boolean; dim: boolean; }
 interface Edge { id: string; d: string; dashed: boolean; selected: boolean; dim: boolean; lx: number; ly: number; label: string; full: string; aria: string; }
 interface Leader { x1: number; y1: number; x2: number; y2: number; dim: boolean; }
@@ -193,7 +194,9 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
 
         @if (view(); as v) {
           @if (v.focus.kind === 'donnee' || v.focus.kind === 'application') {
-            <app-exchanges [applications]="v.applications" [flows]="v.flows" (follow)="follow($event)" />
+            <details class="exchange-list"><summary>Liste des échanges ({{ v.flows.length }})</summary>
+              <app-exchanges [applications]="v.applications" [flows]="v.flows" (follow)="follow($event)" />
+            </details>
           }
         }
         <div class="lin-split">
@@ -246,8 +249,10 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
                       <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="6" [attr.fill]="b.fill"
                         [attr.stroke]="isSelected(b) ? col.signal : b.stroke" [attr.stroke-width]="isSelected(b) ? 2.6 : b.strong ? 2 : 1"
                         [attr.stroke-dasharray]="b.dashed ? '5 4' : null" />
-                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 19" font-size="12.5" font-weight="700" [attr.fill]="col.ink" pointer-events="none">{{ b.title }}</text>
-                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 36" font-size="11" [attr.fill]="col.muted" pointer-events="none">{{ b.sub }}</text>
+                      <path [attr.d]="glyphPath(b.icon)" [attr.transform]="'translate(' + (b.x + 9) + ' ' + (b.y + (b.h - 22)/2) + ') scale(1.375)'"
+                        [attr.stroke]="col.ink" stroke-width="1.2" fill="none" stroke-linejoin="round" />
+                      <text [attr.x]="b.x + 39"  [attr.y]="b.y + 19" font-size="12.5" font-weight="700" [attr.fill]="col.ink" pointer-events="none">{{ b.title }}</text>
+                      <text [attr.x]="b.x + 39" [attr.y]="b.y + 36" font-size="11" [attr.fill]="col.muted" pointer-events="none">{{ b.sub }}</text>
                     </g>
                   }
                 </svg>
@@ -329,6 +334,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
   `,
 })
 export class LineagePage {
+  readonly glyphPath = glyphPath;
   /** Couleurs du thème, littérales pour le dessin (EV-09). */
   readonly col = themePalette();
   readonly api = inject(Api);
@@ -610,7 +616,7 @@ export class LineagePage {
     const tech = new Map(l.technical.map((t) => [t.id, t]));
     const box = (b: Omit<Box, 'fill' | 'stroke' | 'dim'>): Box => {
       const [fill, stroke] = kindColors(this.col)[b.kind];
-      const full = { ...b, fill, stroke, dim: dim(b.kind, b.id) };
+      const full = { ...b, icon: l.symbols?.[b.id]?.icon, title: fit(b.title, b.w - 49), sub: fit(b.sub, b.w - 49, 11), fill, stroke, dim: dim(b.kind, b.id) };
       boxes.push(full);
       return full;
     };
@@ -674,7 +680,7 @@ export class LineagePage {
       for (const [c, apps] of perCol) {
         apps.forEach((a, i) => {
           const yy = top + i * (appH + 22);
-          const sub = a.external ? 'destinataire externe' : [a.code, a.roles.join(', ') || null, a.zone && a.zone !== 'IT' ? a.zone : null].filter(Boolean).join(' · ');
+          const sub = a.external ? 'destinataire externe' : [l.symbols?.[a.id]?.typeLabel, a.code, a.roles.join(', ') || null, a.zone && a.zone !== 'IT' ? a.zone : null].filter(Boolean).join(' · ');
           appBox.set(a.id, box({ id: a.id, kind: 'application', x: colX(c), y: yy, w: appW, h: appH, title: fit(a.name, appW - 18), sub: fit(sub || 'application', appW - 18, 11),
             full: a.name, dashed: !verified(a.status) || a.external, strong: a.id === l.focus.id }));
           bottom = Math.max(bottom, yy + appH);

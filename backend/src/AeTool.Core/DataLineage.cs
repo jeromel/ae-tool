@@ -16,8 +16,9 @@ public sealed record LineageTechnical(string Id, string Name, string? Code, stri
 public sealed record LineageHost(string Id, string Name, string TypeLabel, string Kind, List<string> Details, string? Location, string Usage,
     List<string> AppIds, List<string> Files);
 public sealed record LineageProfile(string Id, string Name, string? Code, List<string> AppIds, int? Workstations, Dictionary<string, int>? BySite);
+public sealed record LineageSymbol(string TypeLabel, string? Icon);
 public sealed record Lineage(LineageFocus Focus, List<LineageData> Data, List<LineageApp> Applications, List<LineageFlow> Flows,
-    List<LineageTechnical> Technical, List<LineageHost> Hosts, List<LineageProfile> Profiles, List<string> Gaps, DateTime? CensusAt);
+    List<LineageTechnical> Technical, List<LineageHost> Hosts, List<LineageProfile> Profiles, List<string> Gaps, DateTime? CensusAt, Dictionary<string, LineageSymbol>? Symbols = null);
 
 public sealed class LineageReader
 {
@@ -290,6 +291,11 @@ public sealed class LineageReader
                 return new LineageProfile(p, o.Name, code, Neighbours(p).Where(appSet.Contains).ToList(), census is null ? null : count?.Total ?? 0, count?.BySite);
             }).OrderBy(p => p.Name).ToList(),
             new List<string>(), census?.At);
+        var visible = result.Data.Select(x => x.Id).Concat(result.Applications.Select(x => x.Id))
+            .Concat(result.Technical.Select(x => x.Id)).Concat(result.Hosts.Select(x => x.Id))
+            .Concat(result.Profiles.Select(x => x.Id));
+        result = result with { Symbols = visible.Distinct().Select(Obj).OfType<ArchObject>()
+            .ToDictionary(o => o.Id, o => new LineageSymbol(Label(o), _meta.EffectiveVisual(o).Icon)) };
         Gaps(result, storing, focus);
         return result;
     }

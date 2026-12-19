@@ -7,7 +7,7 @@ public static class MetamodelTests
 {
     private static readonly Dictionary<string, string[]> ExpectedObjectRoles = new()
     {
-        [Roles.Application] = new[] { "application" },
+        [Roles.Application] = new[] { "application", "base-donnees" },
         [Roles.Capability] = new[] { "capacite" },
         [Roles.Project] = new[] { "projet" },
         [Roles.Data] = new[] { "objet-metier", "objet-donnees" },
@@ -85,6 +85,7 @@ public static class MetamodelTests
             Equal("application", m.FirstTypeWith(Roles.Application)!.Key, "premier type d'application");
             True(m.RelIsA("flux", Roles.Flow) && !m.RelIsA("service", Roles.Flow), "rôle de relation");
             m.Type("application")!.Archived = true;
+            m.Type("base-donnees")!.Archived = true;
             m.ObjectTypes.Add(new ObjectType { Key = "appli-2", Label = "Appli 2", Roles = { Roles.Application } });
             Equal("appli-2", m.FirstTypeWith(Roles.Application)!.Key, "un type actif est préféré");
         });

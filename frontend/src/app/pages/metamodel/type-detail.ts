@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Api } from '../../api';
-import { GLYPH_KEYS } from '../../glyphs';
+import { GlyphPicker } from '../../glyph-picker';
 import { TypePreview } from './glyph-preview';
 import { MetaStore } from './store';
 
@@ -13,7 +13,7 @@ const TEMPLATES: Record<string, string> = {
 /** Détail d'un type d'objet : rôles, rendu, description. Les modifications sont en brouillon jusqu'à « Enregistrer ». */
 @Component({
   selector: 'app-type-detail',
-  imports: [TypePreview],
+  imports: [GlyphPicker, TypePreview],
   template: `
     @let t = type();
     <div class="head">
@@ -47,9 +47,7 @@ const TEMPLATES: Record<string, string> = {
         <label>Gabarit<select [value]="draft().visual.template ?? ''" (change)="visual('template', $any($event.target).value || null)">
           <option value="">par défaut (carte)</option>
           @for (s of store.catalog().templates; track s) { <option [value]="s">{{ templates[s] ?? s }}</option> }</select></label>
-        <label>Pictogramme<select [value]="draft().visual.icon ?? ''" (change)="visual('icon', $any($event.target).value || null)">
-          <option value="">par défaut</option>
-          @for (g of glyphs; track g) { <option [value]="g">{{ g }}</option> }</select></label>
+        <span>Pictogramme</span><app-glyph-picker [icon]="draft().visual.icon" (pick)="visual('icon', $event)" />
         <label>Couleur de fond<input type="color" [value]="draft().visual.fill ?? '#f0f0f0'" (input)="visual('fill', $any($event.target).value)" /></label>
         <label>Couleur de bordure<input type="color" [value]="draft().visual.stroke ?? '#5c5c5c'" (input)="visual('stroke', $any($event.target).value)" /></label>
       </div>
@@ -76,7 +74,6 @@ export class TypeDetail {
   close = output<void>();
   remove = output<void>();
   protected readonly templates = TEMPLATES;
-  protected readonly glyphs = GLYPH_KEYS;
   protected readonly busy = signal(false);
   protected readonly draft = signal<{ roles: string[]; visual: any; description: string; archived: boolean }>({ roles: [], visual: {}, description: '', archived: false });
   protected readonly dirty = computed(() => JSON.stringify(this.draft()) !== JSON.stringify(this.fromType()));

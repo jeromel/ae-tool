@@ -129,6 +129,7 @@ export class Api {
 }
 
 export interface Brief {
+  icon?: string | null;
   id: string;
   name: string;
   typeKey: string;

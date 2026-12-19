@@ -13,7 +13,7 @@ public sealed record RelationshipTypeInput(string? Label, string? ReverseLabel, 
     string? SoftLine, string? Head, List<string>? AllowedPairs);
 public sealed record DisplayableInput(string Key, bool Displayable);
 public sealed record ImpactInput(string Nature, string? Comment);
-public sealed record BriefDto(string Id, string Name, string TypeKey, string TypeLabel, string Layer, string LayerLabel, string Source, string Status, string? Owner, string? Mark = null);
+public sealed record BriefDto(string Id, string Name, string TypeKey, string TypeLabel, string Layer, string LayerLabel, string Source, string Status, string? Owner, string? Mark = null, string? Icon = null);
 
 public static class Dto
 {
@@ -23,7 +23,7 @@ public static class Dto
         var layer = type?.LayerKey ?? "autre";
         return new BriefDto(o.Id, o.Name, o.TypeKey, type?.Label ?? o.TypeKey, layer,
             repo.Metamodel.Layers.FirstOrDefault(l => l.Key == layer)?.Label ?? layer, o.Source, o.ValidationStatus, o.Owner,
-            repo.Projection?.GetValueOrDefault(o.Id));
+            repo.Projection?.GetValueOrDefault(o.Id), repo.Metamodel.EffectiveVisual(o).Icon);
     }
 
     public static void Apply(ArchObject o, ObjectInput input)

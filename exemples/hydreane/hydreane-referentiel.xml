@@ -5411,6 +5411,9 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     <element identifier="id-base-fineo" xsi:type="ApplicationComponent">
       <name xml:lang="fr">Base FINEO</name>
       <properties>
+        <property propertyDefinitionRef="propid-22">
+          <value xml:lang="fr">Base de données</value>
+        </property>
         <property propertyDefinitionRef="propid-48">
           <value xml:lang="fr">TCP 1433</value>
         </property>

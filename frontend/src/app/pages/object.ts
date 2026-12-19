@@ -1,3 +1,5 @@
+import { GlyphPicker } from '../glyph-picker';
+import { glyphPath } from '../glyphs';
 import { ProjectHeader } from './project-header';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ScopeNote } from '../scope-note';
@@ -27,7 +29,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
+  imports: [GlyphPicker, ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -38,7 +40,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
       @if (isProject(d.brief.typeKey) && session.shows('projets') && !session.statique() && !d.object.archived) {
         <app-project-header [id]="d.brief.id" [name]="d.brief.name" active="fiche"><app-mark [id]="d.brief.id" /></app-project-header>
       } @else {
-        <h1><span class="swatch" [style.background]="d.effectiveVisual.fill"></span>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
+        <h1><svg width="22" height="22" viewBox="0 0 16 16" style="vertical-align:middle" aria-hidden="true"><path [attr.d]="glyphPath(d.effectiveVisual.icon)" stroke="currentColor" fill="none" stroke-width="1.25"/></svg>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
       }
       <!-- Fiche (maquette carte objet §6, addendum du 27/11) : titre, type et provenance, puis les actions. -->
       <p class="lead" style="max-width: none">
@@ -175,6 +177,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
           <h2>Visuel de cet élément</h2>
           <p class="muted small">Par défaut, l'élément prend le visuel de son type. Un réglage ici ne vaut que pour lui, dans toutes les vues affichées avec les couleurs du métamodèle.</p>
           <dl class="kv" style="grid-template-columns: 110px 1fr">
+            <dt>Pictogramme</dt><dd><app-glyph-picker [icon]="d.object.visualOverride?.icon" (pick)="setVisual({ icon: $event })" /></dd>
             <dt>Couleur de fond</dt>
             <dd><input type="color" [value]="d.effectiveVisual.fill" (change)="setVisual({ fill: $any($event.target).value })" />
               @if (d.object.visualOverride?.fill) { <span class="chip warn">propre à l'élément</span> } @else { <span class="chip">du type</span> }</dd>
@@ -210,6 +213,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
   `,
 })
 export class ObjectPage {
+  readonly glyphPath = glyphPath;
   /** « Mis à jour le … par … » (exigence EF-05) ; rien tant que l'objet ne porte pas de date. */
   updated(o: { updatedAt?: string; updatedBy?: string | null }): string {
     const at = o.updatedAt ? new Date(o.updatedAt) : null;
@@ -368,7 +372,7 @@ export class ObjectPage {
 
   tone = decisionTone;
 
-  async setVisual(change: Record<string, string>): Promise<void> {
+  async setVisual(change: Record<string, string | null>): Promise<void> {
     const current = this.d().object.visualOverride ?? {};
     await this.api.put(`/objects/${this.id()}`, { visualOverride: { ...current, ...change } });
     this.changed();

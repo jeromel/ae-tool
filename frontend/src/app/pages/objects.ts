@@ -1,3 +1,4 @@
+import { glyphPath } from '../glyphs';
 import { untracked, afterNextRender, Injector, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, Brief, SOURCE_LABELS } from '../api';
@@ -36,7 +37,7 @@ import { Session } from '../session';
           @for (o of items(); track o.id) {
             <tr class="click" (click)="open(o.id)">
               <td><span class="swatch" [style.background]="fills()[o.typeKey]"></span><a [attr.data-object]="o.id" (click)="$event.stopPropagation()" [routerLink]="['/objets', o.id]">{{ o.name || '(sans nom)' }}</a></td>
-              <td>{{ o.typeLabel }}</td><td>{{ o.layerLabel }}</td><td>{{ sources[o.source] ?? o.source }}</td><td><span class="chip" [class.ok]="o.status === 'Validé'" [class.warn]="o.status === 'Proposé'">{{ o.status }}</span></td>
+              <td><svg width="22" height="22" viewBox="0 0 16 16" style="vertical-align:middle" aria-hidden="true"><path [attr.d]="glyphPath(o.icon)" stroke="currentColor" fill="none" stroke-width="1.25"/></svg> {{ o.typeLabel }}</td><td>{{ o.layerLabel }}</td><td>{{ sources[o.source] ?? o.source }}</td><td><span class="chip" [class.ok]="o.status === 'Validé'" [class.warn]="o.status === 'Proposé'">{{ o.status }}</span></td>
             </tr>
           }
         </table>
@@ -46,6 +47,7 @@ import { Session } from '../session';
   styles: `.tools-right { display: flex; gap: 8px; }`,
 })
 export class ObjectsPage {
+  readonly glyphPath = glyphPath;
   api = inject(Api);
   session = inject(Session);
   private router = inject(Router);

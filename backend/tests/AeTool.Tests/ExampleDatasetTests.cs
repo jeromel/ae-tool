@@ -34,6 +34,9 @@ public static class ExampleDatasetTests
         {
             var reader = new SpaceReader(repo, new Analyzer(repo));
             var rows = reader.Flows(includeServers: true);
+            var symbols = new LineageReader(repo).Read("id-base-fineo", false).Symbols!;
+            Equal("bdd", symbols["id-base-fineo"].Icon, "base identifiée par le sous-type");
+            Equal("application", symbols["id-bb67328581d75a34b04840953308a3d1"].Icon, "application émettrice");
             Equal("TCP 1433", rows.Single(r => r.Id == "id-flux-base-fineo").ListeningPorts, "service SQL");
             Equal("Serveurs", rows.Single(r => r.Id == "id-flux-serveurs-fin").Kind, "flux de machines explicite");
             True(reader.Flows().All(r => r.Id != "id-flux-serveurs-fin"), "le flux technique ne double pas le catalogue");

@@ -43,3 +43,9 @@ L’espace **Flux** reprend les écoutes déclarées du récepteur. Ce champ tex
 Dans **Métamodèle → Réglages**, la propriété du port de destination désigne un champ texte technique de la relation. Sur la fiche de l’émetteur ou du récepteur, créer ou modifier une relation de rôle flux. Saisir le numéro de destination (1 à 65535) avec éventuellement TCP ou UDP devant. Pour une relation gérée par Archi, renseigner la propriété dans la source et réimporter.
 
 Le port figure sur la pastille du flux en cartographie lisible et dans le parcours, ainsi que dans la liste des flux. Si le port manque, aucune valeur n’est déduite des écoutes du récepteur ou du protocole. Les accès métier ne reçoivent pas cette propriété technique.
+
+### Reconnaître les objets dans un parcours
+
+Dans **Administration → Métamodèle → Types d’objets**, ouvrir **Détail** puis choisir un pictogramme dans **Rendu dans les vues**. La fiche d’un objet permet aussi de définir une exception dans **Visuel de cet élément**. Le parcours reprend le pictogramme effectif. La liste dépliable donne accès aux échanges sous forme de texte. Le port de destination reste sur la flèche.
+
+Le modèle initial distingue l’objet métier (fiche à bandeau), la donnée (document), l’application (composant), la base (cylindre) et le serveur (baie). Pour reprendre la distinction des bases dans un modèle existant, créer un type « Base de données » de couche applicative, lui donner le rôle Application et le cylindre. Pour les imports ArchiMate, ajouter une règle conditionnelle sur ApplicationComponent avec la propriété asset.subtype égale à « Base de données ». Le nom seul ne détermine jamais le type.

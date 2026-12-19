@@ -93,6 +93,10 @@ public static class MetamodelDefault
             });
             m.Transcoding.Relations.Add(new RelationRule { TypeKey = r[0], ArchimateType = r[3], Principal = true });
         }
+        // Une base applicative est identifiée par une règle explicite du métamodèle.
+        Add("applicative", "#b5ffff", "rectangle", "base-donnees|Base de données||application");
+        m.Transcoding.Elements.Add(new ElementRule { TypeKey = "base-donnees", ArchimateType = "ApplicationComponent",
+            WhenProperty = CatalogueModel.Subtype, WhenValue = "Base de données", Principal = true });
         CatalogueModel.Ensure(m);
         Roles.EnsureProcessRoles(m);
         ShippedProperties.Apply(m);
@@ -115,6 +119,7 @@ public static class MetamodelDefault
         "role" => "role",
         "objet-metier" or "contrat" or "representation" or "produit" => "objet",
         "objet-donnees" => "donnee",
+        "base-donnees" => "bdd",
         "artefact" or "livrable" => "artefact",
         "noeud" or "installation" => "noeud",
         "equipement" or "equipement-industriel" => "equipement",

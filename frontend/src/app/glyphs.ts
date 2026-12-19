@@ -3,14 +3,16 @@
  * La clé vient du métamodèle (visuel du type ou de l'élément) ; une clé inconnue prend le pictogramme par défaut.
  */
 export const GLYPHS: Record<string, string> = {
-  application: 'M3.5 3h9A1.5 1.5 0 0 1 14 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3zM2 6.5h12',
+  application: 'M4 4V1.5H14.5V14.5H4V12 M4 7V9 M1.5 4H7V7H1.5Z M1.5 9H7V12H1.5Z',
+  fenetre: 'M3.5 3h9A1.5 1.5 0 0 1 14 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3zM2 6.5h12',
   service: 'M5 4.5h6a3.5 3.5 0 0 1 0 7H5a3.5 3.5 0 0 1 0-7z',
   fonction: 'M3 13V7l5-4 5 4v6l-5-3.5z',
   processus: 'M2 6h7V3.5L14 8l-5 4.5V10H2z',
   acteur: 'M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4',
   role: 'M6 7.5a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6zM1.5 13c0-2.3 2-3.6 4.5-3.6s4.5 1.3 4.5 3.6M10.5 3.2a2.2 2.2 0 0 1 0 4.2M12 9.7c1.6.4 2.5 1.6 2.5 3.3',
   objet: 'M3.5 2.5h9v11h-9zM3.5 5.5h9',
-  donnee: 'M3 4.5c0-1.1 2.2-2 5-2s5 .9 5 2v7c0 1.1-2.2 2-5 2s-5-.9-5-2zM3 4.5c0 1.1 2.2 2 5 2s5-.9 5-2M3 8c0 1.1 2.2 2 5 2s5-.9 5-2',
+  donnee: 'M3 1.5H9L13 5.5V14.5H3Z M9 1.5V5.5H13 M5.5 8H10.5 M5.5 11H10.5',
+  bdd: 'M3 4.5c0-1.1 2.2-2 5-2s5 .9 5 2v7c0 1.1-2.2 2-5 2s-5-.9-5-2zM3 4.5c0 1.1 2.2 2 5 2s5-.9 5-2M3 8c0 1.1 2.2 2 5 2s5-.9 5-2',
   artefact: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3',
   noeud: 'M3 3h10v4H3zM3 9h10v4H3zM5.2 5h.6M5.2 11h.6',
   equipement: 'M2.5 3h11v7.5h-11zM6 13.5h4M8 10.5v3',
