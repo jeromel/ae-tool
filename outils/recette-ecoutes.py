@@ -15,6 +15,12 @@ def verify(page, base):
             page.evaluate("document.fonts.ready")
             page.screenshot(path=Path(folder) / (name + ".png"))
 
+    page.goto(base + "/parcours/id-base-fineo")
+    pill = page.locator("g.pill").filter(has_text="TCP 1433")
+    expect(pill).to_be_visible()
+    pill.click()
+    expect(page.locator(".lin-aside")).to_contain_text("Port de destination")
+    capture("port-schema")
     page.goto(base + "/flux?question=applications&filtre=Base%20FINEO")
     expect(page.locator("main table")).to_contain_text("TCP 1433")
     capture("ae-flux")

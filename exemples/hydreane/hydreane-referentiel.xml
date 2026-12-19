@@ -8984,6 +8984,9 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     <relationship identifier="id-flux-base-fineo" source="id-bb67328581d75a34b04840953308a3d1" target="id-base-fineo" xsi:type="Flow">
       <name xml:lang="fr">Écritures comptables</name>
       <properties>
+        <property propertyDefinitionRef="propid-49">
+          <value xml:lang="fr">TCP 1433</value>
+        </property>
         <property propertyDefinitionRef="propid-4">
           <value xml:lang="fr">SQL direct</value>
         </property>
@@ -8992,6 +8995,9 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     <relationship identifier="id-flux-serveurs-fin" source="id-55bb877fe53d5b3d95a60eb93a64c50b" target="id-8f055c3a99a7543ca8008cdbe937a767" xsi:type="Flow">
       <name xml:lang="fr">Transmission des écritures à SQL Server</name>
       <properties>
+        <property propertyDefinitionRef="propid-49">
+          <value xml:lang="fr">TCP 1433</value>
+        </property>
         <property propertyDefinitionRef="propid-4">
           <value xml:lang="fr">SQL direct</value>
         </property>
@@ -10763,6 +10769,9 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     </propertyDefinition>
     <propertyDefinition identifier="propid-48" type="string">
       <name xml:lang="fr">app.listening-ports</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-49" type="string">
+      <name xml:lang="fr">flow.destination-port</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

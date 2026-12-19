@@ -100,7 +100,7 @@ export const FLOWS: SpaceConfig = {
   leadBusiness: 'Échanges applicatifs visibles dans votre périmètre.',
   endpoint: '/spaces/flows',
   noun: 'flux',
-  searchKeys: ['name', 'sourceName', 'targetName', 'protocol', 'listeningPorts'],
+  searchKeys: ['name', 'sourceName', 'targetName', 'protocol', 'destinationPort', 'listeningPorts'],
   matrix: { rows: 'role:application', cols: 'role:application', relation: 'role:flux', label: 'Émetteurs × récepteurs' },
   columns: [
     { key: 'kind', label: 'Nature', kind: 'chip' },
@@ -108,6 +108,7 @@ export const FLOWS: SpaceConfig = {
     { key: 'targetName', label: 'Récepteur', kind: 'objet', idKey: 'targetId' },
     { key: 'name', label: 'Flux' },
     { key: 'protocol', label: 'Protocole', kind: 'chip' },
+    { key: 'destinationPort', label: 'Port de destination', infra: true, kind: 'chip' },
     { key: 'listeningPorts', label: 'Ports d’écoute du récepteur', infra: true },
     { key: 'encryption', label: 'Chiffrement' },
     { key: 'carried', label: 'Données transportées', kind: 'liste' },

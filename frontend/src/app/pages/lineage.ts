@@ -15,7 +15,7 @@ interface DataItem { id: string; name: string; typeLabel: string; code: string |
   owner: string | null; steward: string | null; pivot: string | null; status: string | null; documentation: string | null; derived: boolean; roles: Role[]; attributes: Attribute[]; }
 interface AppItem { id: string; name: string; code: string | null; zone: string | null; status: string | null; roles: string[]; hostIds: string[]; profileIds: string[]; external: boolean; }
 interface Step { technicalId: string; order: number | null; status: string | null; }
-interface FlowItem { id: string; code: string | null; name: string; sourceId: string; targetId: string; dataIds: string[]; kind: string | null; frequency: string | null;
+interface FlowItem { destinationPort?: string | null; id: string; code: string | null; name: string; sourceId: string; targetId: string; dataIds: string[]; kind: string | null; frequency: string | null;
   mode: string | null; lifecycle: string | null; status: string | null; steps: Step[]; }
 interface Technical { id: string; name: string; code: string | null; step: string | null; protocol: string | null; format: string | null; orchestration: string | null;
   zone: string | null; account: string | null; monitoring: string | null; status: string | null; appId: string | null; appName: string | null; hostIds: string[]; }
@@ -424,6 +424,7 @@ export class LineagePage {
         const shownData = f.dataIds.filter((d) => l.data.some((x) => x.id === d));
         return { id: f.id, title: (f.code ? f.code + ' ' : '') + f.name, kind: 'Flux applicatif', object: false,
           props: [['De', name(f.sourceId)], ['Vers', name(f.targetId)],
+            ...(f.destinationPort ? [['Port de destination', f.destinationPort]] : []),
             ...(f.dataIds.length === 0 ? [['Données transportées', 'non renseignées au catalogue']] : []),
             ...(f.dataIds.length > shownData.length ? [['Non affichées', `${f.dataIds.length - shownData.length} donnée(s) dérivée(s)`]] : []),
             ['Type', v(f.kind)], ['Périodicité', v(f.frequency)], ['Mode', v(f.mode)], ['Cycle de vie', v(f.lifecycle)], ['Statut', v(f.status)]],
@@ -699,7 +700,7 @@ export class LineagePage {
           // Pastille côté récepteur, décalée pour chaque flux qui arrive au même récepteur : elles ne se chevauchent pas.
           const k = incoming.get(f.targetId) ?? 0;
           incoming.set(f.targetId, k + 1);
-          const t = Math.max(0.3, 0.8 - 0.15 * k), u = 1 - t;
+          const t = f.destinationPort ? 0.5 : Math.max(0.3, 0.8 - 0.15 * k), u = 1 - t;
           lx = u * u * u * x1 + 3 * u * u * t * (x1 + dx) + 3 * u * t * t * (x2 - dx) + t * t * t * x2;
           ly = u * u * u * y1 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y2;
         } else {
@@ -709,10 +710,10 @@ export class LineagePage {
           lx = (x1 + x2) / 2 + 18; ly = (y1 + y2) / 2 + 4;
         }
         // Pastille : code ou numéro court, jamais un nom tronqué (P3), et le nombre de données transportées.
-        const label = flowPill(l, f.id);
+        const label = f.destinationPort ? [f.dataIds.length ? flowPill(l, f.id) : flowTag(l, f.id), f.destinationPort].join(' · ') : flowPill(l, f.id);
         const carried = f.dataIds.length ? `transporte ${f.dataIds.length} donnée${f.dataIds.length > 1 ? 's' : ''}` : 'données transportées non renseignées';
         edges.push({ id: f.id, d, dashed: !verified(f.status), selected: picked?.kind === 'flux' && picked.id === f.id, dim: dim('flux', f.id), lx, ly, label,
-          full: `${f.code ?? ''} ${f.name}`.trim(), aria: `Flux ${flowTag(l, f.id)}, ${f.name}, de ${s.full} vers ${t.full}, ${carried}` });
+          full: [f.code, f.name, f.destinationPort].filter(Boolean).join(' · '), aria: `Flux ${flowTag(l, f.id)}${f.destinationPort ? ', port ' + f.destinationPort : ''}, ${f.name}, de ${s.full} vers ${t.full}, ${carried}` });
       }
       bands.push({ key: 'applications', label: g.titles.applications, y, h: bottom - y + 22 });
       y = bottom + 22 + BAND_GAP;

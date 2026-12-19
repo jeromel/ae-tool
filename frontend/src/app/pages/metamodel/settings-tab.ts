@@ -19,6 +19,14 @@ import { MetaStore } from './store';
           <label>Propriété du chiffrement d'un flux
             <input type="text" [value]="draft().flowEncryptionKey" (input)="set('flowEncryptionKey', $any($event.target).value)" />
             <span class="muted small">Clé de propriété qui dit si le flux est chiffré (cadenas sur les vues).</span></label>
+          <label>Propriété du port de destination du flux
+            <select (change)="set('flowPortKey', $any($event.target).value)">
+              @for (p of portKeys().items; track p.key) {
+                <option [value]="p.key" [selected]="draft().flowPortKey === p.key">{{ p.label }} · {{ p.key }}</option>
+              }
+            </select>
+            <span class="muted small">Champ technique de la relation affiché sur les flèches. Laisser le flux sans valeur si le port est inconnu.</span>
+          </label>
           <label>Propriété des ports d’écoute du récepteur
             <select (change)="set('listeningPortsKey', $any($event.target).value)">
               @if (!portKeys().someKey) { <option disabled selected>Choisir une propriété technique</option> }

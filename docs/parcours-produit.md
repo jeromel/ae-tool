@@ -37,3 +37,9 @@ Une personne doit pouvoir partir d’une question formulée dans ses mots. Le r�
 Dans **Métamodèle → Réglages**, choisir la propriété texte marquée infrastructure qui décrit les écoutes. Le métamodèle livré propose « Ports d’écoute » pour les types de rôle application. Un administrateur peut choisir une autre propriété et régler ses types dans le métamodèle. La valeur se saisit sur la fiche du récepteur ou provient d’un import. Modifier la clé de lecture ne déplace pas les valeurs existantes.
 
 L’espace **Flux** reprend les écoutes déclarées du récepteur. Ce champ texte peut contenir plusieurs écoutes. Il ne qualifie pas le port utilisé par une communication particulière. Le protocole est lu sur la relation. Les deux filtres utilisent le rôle de flux et les types du métamodèle. La vue entre serveurs exige deux extrémités correspondant au concept Node, hors partages de fichiers. Aucun flux réseau n’est créé à partir d’une simple relation d’hébergement.
+
+### Identifier le port sur une flèche
+
+Dans **Métamodèle → Réglages**, la propriété du port de destination désigne un champ texte technique de la relation. Sur la fiche de l’émetteur ou du récepteur, créer ou modifier une relation de rôle flux. Saisir le numéro de destination (1 à 65535) avec éventuellement TCP ou UDP devant. Pour une relation gérée par Archi, renseigner la propriété dans la source et réimporter.
+
+Le port figure sur la pastille du flux en cartographie lisible et dans le parcours, ainsi que dans la liste des flux. Si le port manque, aucune valeur n’est déduite des écoutes du récepteur ou du protocole. Les accès métier ne reçoivent pas cette propriété technique.

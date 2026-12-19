@@ -6,8 +6,8 @@ namespace AeTool.Api;
 
 public sealed record ObjectInput(string? Name, string? TypeKey, string? Documentation, string? Owner,
     List<PropertyValue>? Properties, Visual? VisualOverride, bool? ClearVisualOverride);
-public sealed record RelationshipInput(string TypeKey, string SourceId, string TargetId, string? Name);
-public sealed record RelationshipUpdate(string? Name, string? TypeKey, List<PropertyValue>? Properties);
+public sealed record RelationshipInput(string TypeKey, string SourceId, string TargetId, string? Name, string? DestinationPort = null);
+public sealed record RelationshipUpdate(string? Name, string? TypeKey, List<PropertyValue>? Properties, string? DestinationPort = null);
 public sealed record ObjectTypeInput(string? Label, string? LayerKey, string? Description, List<string>? Roles, Visual? Visual);
 public sealed record RelationshipTypeInput(string? Label, string? ReverseLabel, string? Description, List<string>? Roles, string? LineStyle,
     string? SoftLine, string? Head, List<string>? AllowedPairs);
@@ -138,6 +138,7 @@ public static class Dto
                     Flow = r is not null && meta.RelIsA(r.TypeKey, Roles.Flow),
                     // Code du flux (catalogue) : il sert de pastille en rendu lisible (charte §3.3).
                     Code = r?.Properties.FirstOrDefault(p => p.Key == CatalogueModel.Code)?.Value,
+                    DestinationPort = r is null ? null : meta.DestinationPort(r),
                     Protocol = r?.Properties.FirstOrDefault(p => p.Key == meta.Settings.FlowProtocolKey)?.Value,
                     Encryption = r?.Properties.FirstOrDefault(p => p.Key == meta.Settings.FlowEncryptionKey)?.Value,
                     Carried = r is not null && carried.TryGetValue(r.Id, out var list) ? list : null,

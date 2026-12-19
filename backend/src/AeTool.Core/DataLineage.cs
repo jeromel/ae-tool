@@ -10,7 +10,7 @@ public sealed record LineageData(string Id, string Name, string TypeLabel, strin
 public sealed record LineageApp(string Id, string Name, string? Code, string? Zone, string? Status, List<string> Roles, List<string> HostIds, List<string> ProfileIds, bool External);
 public sealed record LineageStep(string TechnicalId, int? Order, string? Status);
 public sealed record LineageFlow(string Id, string? Code, string Name, string SourceId, string TargetId, List<string> DataIds, string? Kind,
-    string? Frequency, string? Mode, string? Lifecycle, string? Status, List<LineageStep> Steps);
+    string? Frequency, string? Mode, string? Lifecycle, string? Status, List<LineageStep> Steps, string? DestinationPort = null);
 public sealed record LineageTechnical(string Id, string Name, string? Code, string? Step, string? Protocol, string? Format, string? Orchestration,
     string? Zone, string? Account, string? Monitoring, string? Status, string? AppId, string? AppName, List<string> HostIds);
 public sealed record LineageHost(string Id, string Name, string TypeLabel, string Kind, List<string> Details, string? Location, string Usage,
@@ -264,7 +264,7 @@ public sealed class LineageReader
             }).OrderBy(a => a.Name).ToList(),
             flows.Select(f => new LineageFlow(f.Id, P(f, CatalogueModel.Code), f.Name ?? $"{Obj(f.SourceId)!.Name} → {Obj(f.TargetId)!.Name}", f.SourceId, f.TargetId,
                 Carried(f), P(f, CatalogueModel.FlowKind), P(f, CatalogueModel.FlowFrequency), P(f, CatalogueModel.FlowMode), PropertyLabels.ValueLabel(CatalogueModel.Lifecycle, P(f, CatalogueModel.Lifecycle)),
-                P(f, CatalogueModel.InfoStatus), Steps(f))).OrderBy(f => f.Code ?? "~").ThenBy(f => f.Name).ToList(),
+                P(f, CatalogueModel.InfoStatus), Steps(f), _meta.DestinationPort(f))).OrderBy(f => f.Code ?? "~").ThenBy(f => f.Name).ToList(),
             technical.Select(t =>
             {
                 var o = Obj(t)!;

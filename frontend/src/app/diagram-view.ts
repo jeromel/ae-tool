@@ -18,13 +18,13 @@ interface Connection {
   id: string; sourceNodeId: string; targetNodeId: string; bendpoints: Point[];
   lineStyle: string; softLine: string; head: string; flow: boolean; color: string; orthogonal?: boolean; mark?: string | null;
   name: string | null; typeKey: string | null; typeLabel: string | null;
-  protocol: string | null; encryption: string | null; carried: string[] | null; code?: string | null;
+  destinationPort?: string | null; protocol: string | null; encryption: string | null; carried: string[] | null; code?: string | null;
 }
 export interface DiagramLayer { key: string; label: string; kind: string; }
 /** Flux choisi d'un clic sur sa pastille : ce que le panneau en affiche. */
 export interface FlowPick {
   id: string; tag: string; name: string | null; source: string; target: string;
-  protocol: string | null; encryption: string | null; carried: string[];
+  destinationPort?: string | null; protocol: string | null; encryption: string | null; carried: string[];
 }
 
 /** Nœud prêt à dessiner : aspect, police et placement du texte calculés une fois par vue. */
@@ -47,7 +47,7 @@ interface NodeView extends DiagramNode {
 interface Wire {
   id: string; path: string; color: string; dash: string | null; head: string | null; tail: string | null;
   flow: boolean; mid: Point; tag: string | null; lock: boolean; label: string[]; title: string;
-  name: string | null; protocol: string | null; encryption: string | null; carried: string[];
+  name: string | null; destinationPort?: string | null; protocol: string | null; encryption: string | null; carried: string[];
   sourceId: string; targetId: string;
   mark: string | null;  // état projeté : ajouté, modifié, retiré
   crowded: boolean;   // libellé ou pastille qui tomberait sur une carte : montré seulement quand le lien est en vue
@@ -571,12 +571,13 @@ export class DiagramView implements OnDestroy {
         head: head === 'aucune' || head.startsWith('losange') ? null : head === 'point' ? 'fleche' : head,
         tail: exact ? null : head.startsWith('losange') || head === 'point' ? head : null,
         // Sans code, « F » et un numéro : la pastille reste un rectangle et ne se confond pas avec le rond d'un calque (L2).
-        tag: c.flow ? (c.code?.trim() || 'F' + ++number) : null,
-        name: c.name, protocol: c.protocol, encryption: c.encryption, carried: c.carried ?? [],
+        tag: c.flow ? [c.code?.trim() || 'F' + ++number, c.destinationPort].filter(Boolean).join(' · ') : null,
+        name: c.name, destinationPort: c.destinationPort, protocol: c.protocol, encryption: c.encryption, carried: c.carried ?? [],
         lock: !!c.encryption && !/^(non|aucun|none|no)$/i.test(c.encryption.trim()),
         label: wrap(c.name, 30, 2),
         title: [
           [c.typeLabel ?? c.typeKey, c.name].filter(Boolean).join(' : '),
+          c.destinationPort ? 'Port de destination : ' + c.destinationPort : '',
           c.protocol ? 'Protocole : ' + c.protocol : '',
           c.encryption ? 'Chiffrement : ' + c.encryption : '',
           c.carried?.length ? 'Transporte : ' + c.carried.join(', ') : '',
@@ -781,7 +782,7 @@ export class DiagramView implements OnDestroy {
   }
 
   tagWidth(c: Wire): number {
-    return (c.tag?.length ?? 0) * 5.4 + 12 + (c.lock ? 10 : 0);
+    return (c.tag?.length ?? 0) * 6.4 + 12 + (c.lock ? 10 : 0);
   }
 
   glyph(n: NodeView): string {
@@ -963,7 +964,7 @@ export class DiagramView implements OnDestroy {
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     this.selectFlow.emit({
       id: c.id, tag: c.tag ?? '', name: c.name, source: byId.get(c.sourceId)?.name ?? '', target: byId.get(c.targetId)?.name ?? '',
-      protocol: c.protocol, encryption: c.encryption, carried: c.carried,
+      destinationPort: c.destinationPort, protocol: c.protocol, encryption: c.encryption, carried: c.carried,
     });
   }
 

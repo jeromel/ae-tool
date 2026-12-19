@@ -93,7 +93,7 @@ public sealed class PropertyDefinition
     /// catalogue au « métier » (à ratifier par Colbert).
     /// </summary>
     public static readonly IReadOnlySet<string> DefaultInfrastructure =
-        new HashSet<string> { ShippedProperties.ListeningPorts, "vlan.id", "asset.subtype", "product.version", "run.perimeter", "adresse-ip" };
+        new HashSet<string> { ShippedProperties.FlowPort, ShippedProperties.ListeningPorts, "vlan.id", "asset.subtype", "product.version", "run.perimeter", "adresse-ip" };
 
     /// <summary>Marque effective : celle posée à la main, sinon le défaut de la 024. Un référentiel ancien l'a sans migration.</summary>
     public bool? EffectiveInfrastructure => Infrastructure ?? (DefaultInfrastructure.Contains(Key) ? true : null);
@@ -122,6 +122,7 @@ public sealed class MetamodelSettings
     /// <summary>Nom du dossier dont les sous-dossiers portent le nom des projets.</summary>
     public string ProjectFolderLabel { get; set; } = "Projets";
     /// <summary>Propriétés d'une relation de flux affichées sur sa pastille : protocole et chiffrement.</summary>
+    public string FlowPortKey { get; set; } = ShippedProperties.FlowPort;
     public string FlowProtocolKey { get; set; } = "connect.protocol";
     /// <summary>Clé de la propriété technique saisie sur le récepteur, distincte du protocole de chaque flux.</summary>
     public string ListeningPortsKey { get; set; } = ShippedProperties.ListeningPorts;
@@ -172,6 +173,11 @@ public sealed class Metamodel
     public HashSet<string> TypeKeysWith(string role) => TypesWith(role).Select(t => t.Key).ToHashSet();
     /// <summary>Premier type actif portant le rôle (à défaut, un type archivé).</summary>
     public ObjectType? FirstTypeWith(string role) => TypesWith(role).FirstOrDefault(t => !t.Archived) ?? TypesWith(role).FirstOrDefault();
+    public bool CanSetFlowPort(string type) => RelIsA(type, Roles.Flow)
+        && Property(Settings.FlowPortKey) is { EffectiveInfrastructure: true, DataType: PropertyTypes.Text };
+    public string? DestinationPort(Relationship r) => CanSetFlowPort(r.TypeKey)
+        ? r.Properties.FirstOrDefault(p => p.Key == Settings.FlowPortKey)?.Value?.Trim() : null;
+
     public bool RelIsA(string relTypeKey, string role) => RelType(relTypeKey)?.Roles.Contains(role) == true;
     public HashSet<string> RelTypeKeysWith(string role) => RelationshipTypes.Where(t => t.Roles.Contains(role)).Select(t => t.Key).ToHashSet();
 

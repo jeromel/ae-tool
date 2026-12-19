@@ -35,6 +35,7 @@ public static class ObjectEndpoints
             object Rel(Relationship r, string otherId, bool outgoing) => new
             {
                 r.Id, r.TypeKey, TypeLabel = repo.Metamodel.RelType(r.TypeKey)?.Label ?? r.TypeKey, r.Name,
+                DestinationPort = repo.Metamodel.DestinationPort(r),
                 Verb = RelationVerbs.Verb(repo.Metamodel.RelType(r.TypeKey), r.TypeKey, r.AccessType, outgoing),
                 Concept = repo.Metamodel.RelConceptOf(r.TypeKey),
                 Other = repo.Objects.TryGetValue(otherId, out var other) ? Dto.Brief(repo, other) : null,
@@ -238,12 +239,31 @@ public static class ObjectEndpoints
             return Results.NoContent();
         }));
 
+        static string? CheckPort(Metamodel meta, string type, string? port)
+        {
+            if (port is null) return null;
+            if (!meta.CanSetFlowPort(type)) return "Le port doit être une propriété technique d’un flux.";
+            if (port.Trim().Length == 0) return null;
+            return System.Text.RegularExpressions.Regex.IsMatch(port.Trim(), @"^(?:(?:TCP|UDP) )?[0-9]{1,5}$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                && int.Parse(port.Trim().Split(' ')[^1]) is >= 1 and <= 65535
+                ? null : "Saisissez un port de 1 à 65535, éventuellement précédé de TCP ou UDP.";
+        }
+        static void SetPort(Metamodel meta, Relationship r, string? port)
+        {
+            if (port is null) return;
+            r.Properties.RemoveAll(p => p.Key == meta.Settings.FlowPortKey);
+            if (port.Trim().Length > 0) r.Properties.Add(new PropertyValue { Key = meta.Settings.FlowPortKey, Value = port.Trim().ToUpperInvariant() });
+        }
+
         api.MapPost("/relationships", (Workspace ws, RelationshipInput input, HttpRequest req) => ws.Write(repo =>
         {
             if (!repo.Objects.TryGetValue(input.SourceId, out var s) || !repo.Objects.TryGetValue(input.TargetId, out var t))
                 return Results.BadRequest(new { error = "Source ou cible inconnue." });
             if (repo.Metamodel.CheckRelationship(input.TypeKey, s.TypeKey, t.TypeKey) is string problem) return Results.BadRequest(new { error = problem });
             var r = new Relationship { Id = StableIds.Relation(repo, input.TypeKey, s.Id, t.Id, input.Name), TypeKey = input.TypeKey, SourceId = s.Id, TargetId = t.Id, Name = input.Name };
+            if (CheckPort(repo.Metamodel, r.TypeKey, input.DestinationPort) is string issue) return Results.BadRequest(new { error = issue });
+            SetPort(repo.Metamodel, r, input.DestinationPort);
             repo.Relationships[r.Id] = r;
             repo.Log(User(req), "Relation créée", JournalKinds.Relationship, r.Id, ChangeSet.Between(repo.Metamodel, null, ChangeSet.Capture(repo, r)), $"{s.Name} -[{r.TypeKey}]-> {t.Name}");
             OnRelationChange(repo, r, Validation.RelationAdded, null, RelationPhrase(repo, r), req);
@@ -262,11 +282,14 @@ public static class ObjectEndpoints
                 else if (repo.Metamodel.RelType(input.TypeKey) is null) return Results.BadRequest(new { error = $"Type de relation inconnu : {input.TypeKey}" });
             }
             if (PropertyProblems(repo.Metamodel, input.Properties, null) is { Count: > 0 } problems) return InvalidValues(problems);
+            var portValue = input.DestinationPort ?? input.Properties?.FirstOrDefault(p => p.Key == repo.Metamodel.Settings.FlowPortKey)?.Value;
+            if (CheckPort(repo.Metamodel, input.TypeKey ?? r.TypeKey, portValue) is string issue) return Results.BadRequest(new { error = issue });
             var before = ChangeSet.Capture(repo, r);
             var phraseBefore = RelationPhrase(repo, r);
             if (input.Name is not null) r.Name = string.IsNullOrWhiteSpace(input.Name) ? null : input.Name.Trim();
             if (input.TypeKey is not null && input.TypeKey != r.TypeKey) { r.TypeKey = input.TypeKey; r.TypeOrigin = TypeOrigins.Manual; }
             if (input.Properties is not null) r.Properties = input.Properties;
+            SetPort(repo.Metamodel, r, portValue);
             var changes = ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(repo, r));
             if (changes.Count > 0)
             {

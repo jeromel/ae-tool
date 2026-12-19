@@ -135,6 +135,24 @@ public static class EditingTests
             Equal(HttpStatusCode.NotFound, missing, "objet inconnu");
         });
 
+        Test("flux : le port saisi suit la relation, peut être modifié et retiré", () =>
+        {
+            using var server = Loaded();
+            var created = Send(server, HttpMethod.Post, "/api/relationships", new { typeKey = "flux", sourceId = "id-itsm", targetId = "id-legacy", name = "Test", destinationPort = "udp 5514" }, out var status);
+            Equal(HttpStatusCode.OK, status, "création");
+            var id = created.GetProperty("id").GetString()!;
+            string? Port() => server.GetJson("/api/spaces/flows").EnumerateArray().Single(x => x.GetProperty("id").GetString() == id)
+                .TryGetProperty("destinationPort", out var value) ? value.GetString() : null;
+            Equal("UDP 5514", Port(), "transport et port");
+            Send(server, HttpMethod.Put, $"/api/relationships/{id}", new { destinationPort = "65536" }, out status);
+            Equal(HttpStatusCode.BadRequest, status, "port trop grand");
+            Equal("UDP 5514", Port(), "inchangé");
+            Send(server, HttpMethod.Put, $"/api/relationships/{id}", new { destinationPort = "TCP 443" }, out _);
+            Equal("TCP 443", Port(), "modifié");
+            Send(server, HttpMethod.Put, $"/api/relationships/{id}", new { destinationPort = "" }, out _);
+            Equal<string?>(null, Port(), "retiré");
+        });
+
         Test("origine des relations d'un objet : importée d'Archi ou saisie dans l'outil, archivées exclues", () =>
         {
             using var server = Loaded();

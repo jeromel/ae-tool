@@ -154,6 +154,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
             <!-- Un champ attendu par la méthode et vide se montre vide : il ne disparaît pas (recette C2/C3, revue Camille L6). -->
             <h3>Échange</h3>
             <dl class="props">
+              @if (f.destinationPort) { <dt>Port de destination</dt><dd>{{ f.destinationPort }}</dd> }
               <dt>Protocole</dt><dd [class.muted]="!f.protocol">{{ f.protocol || 'non renseigné' }}</dd>
               <dt>Chiffrement</dt><dd [class.muted]="!f.encryption">{{ f.encryption || 'non renseigné' }}</dd>
             </dl>

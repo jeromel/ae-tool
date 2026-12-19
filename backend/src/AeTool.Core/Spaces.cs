@@ -9,7 +9,7 @@ public sealed record ApplicationRow(string Id, string Name, string Source, int R
     int Capabilities, int Projects, int? Cm, string? Decision, bool ScopeTrimmed = false, string? Deadline = null, string? DeadlineDate = null,
     string? Time = null, string? Exposure = null, List<string>? Directory = null, string? ReferentLeaving = null);
 public sealed record FlowRow(string Id, string? Name, string SourceId, string SourceName, string TargetId, string TargetName,
-    string? Protocol, string? Encryption, List<string> Carried, bool ProtocolExpected, string Kind, string SourceType, string TargetType, string? ListeningPorts);
+    string? Protocol, string? Encryption, List<string> Carried, bool ProtocolExpected, string Kind, string SourceType, string TargetType, string? ListeningPorts, string? DestinationPort);
 /// <remarks>ScopeTrimmed : au périmètre « métier », l'objet a perdu au moins une relation (décision 012) ; un zéro n'y prouve rien.</remarks>
 public sealed record DataRow(string Id, string Name, string TypeLabel, int Applications, int Artifacts, bool ScopeTrimmed = false);
 /// <remarks>EndOfSupport : la fin de support propre d'un serveur (nœud, équipement), null pour un autre objet (EV-22, I1).</remarks>
@@ -166,7 +166,7 @@ public sealed class SpaceReader
         string? Property(Relationship r, string key) => r.Properties.FirstOrDefault(p => p.Key == key)?.Value is { Length: > 0 } v ? v : null;
         return flows.Select(f => new FlowRow(f.Id, f.Name, f.SourceId, _repo.Objects[f.SourceId].Name, f.TargetId, _repo.Objects[f.TargetId].Name,
                 Property(f, settings.FlowProtocolKey), Property(f, settings.FlowEncryptionKey), carried.GetValueOrDefault(f.Id, new List<string>()), rule.ExpectsProtocol(f) || Kind(f) == "Serveurs",
-                Kind(f), Label(f.SourceId), Label(f.TargetId), Ports(f.TargetId)))
+                Kind(f), Label(f.SourceId), Label(f.TargetId), Ports(f.TargetId), meta.DestinationPort(f)))
             .OrderBy(f => f.SourceName).ThenBy(f => f.TargetName).ToList();
     }
 

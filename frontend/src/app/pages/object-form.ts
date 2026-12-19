@@ -219,7 +219,7 @@ export class ObjectForm implements OnInit {
     const values = this.values();
     // Les liens se saisissent dans la section « Documents » de la fiche ; le formulaire les renvoie tels quels.
     const links = new Set(defs.filter((d) => d.dataType === 'lien').map((d) => d.key as string));
-    const planned = defs.filter((d) => (!d.appliesTo?.length || d.appliesTo.includes(type)) && !links.has(d.key));
+    const planned = defs.filter((d) => d.key !== this.meta().settings?.flowPortKey && (!d.appliesTo?.length || d.appliesTo.includes(type)) && !links.has(d.key));
     const ordered = [...planned.filter((d) => d.required), ...planned.filter((d) => !d.required)].map((d) => d.key as string);
     const keys = [...new Set([...ordered, ...this.carried, ...this.added()])].filter((k) => !links.has(k));
     return keys.map((k) => this.row(k, values[k] ?? '')).filter((r) => !(r.lockedBy && !r.value));
@@ -229,7 +229,7 @@ export class ObjectForm implements OnInit {
   addable = computed(() => {
     const shown = new Set(this.rows().map((r) => r.key));
     return (this.meta().propertyDefinitions as any[])
-      .filter((d) => !shown.has(d.key) && d.dataType !== 'lien' && EDITABLE_SOURCES.includes(d.source ?? 'saisie'))
+      .filter((d) => !shown.has(d.key) && d.key !== this.meta().settings?.flowPortKey && d.dataType !== 'lien' && EDITABLE_SOURCES.includes(d.source ?? 'saisie'))
       .sort((a, b) => (a.label || a.key).localeCompare(b.label || b.key, 'fr'));
   });
 

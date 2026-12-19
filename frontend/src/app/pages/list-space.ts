@@ -25,7 +25,7 @@ import { firstTypeWith } from '../metamodel-types';
       <p class="small">@for (l of c.links; track l.path) { <a [routerLink]="l.path">{{ l.label }}</a> }</p>
     }
     @if (c.endpoint === '/spaces/flows' && !session.business()) {
-      <p class="muted small">Les ports sont déclarés sur la fiche du récepteur. Leur présence ne confirme ni leur utilisation par ce flux ni leur ouverture réseau.</p>
+      <p class="muted small">Le port de destination est déclaré sur le flux. Les ports d’écoute décrivent le récepteur. Une déclaration ne confirme pas l’ouverture réseau.</p>
     }
     <app-questions [questions]="barQuestions()" [selected]="selected()" (pick)="pick($event)" />
     @if (partition(); as parts) {

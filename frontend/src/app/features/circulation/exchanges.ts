@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 interface Endpoint { id: string; name: string; external: boolean }
 interface Exchange {
+  destinationPort?: string | null;
   id: string; name: string; sourceId: string; targetId: string;
   frequency: string | null; status: string | null;
 }
@@ -21,6 +22,7 @@ interface Exchange {
               @if (!first) {
                 <button class="exchange" type="button" (click)="follow.emit(row.flow.id)">
                   <b>{{ row.flow.name || 'Flux sans nom' }}</b>
+                  @if (row.flow.destinationPort) { <b>→ {{ row.flow.destinationPort }}</b> }
                   <small>{{ row.flow.frequency || 'Fréquence inconnue' }} · {{ row.flow.status || 'Statut non renseigné' }}</small>
                 </button>
               }

@@ -8,6 +8,15 @@ namespace AeTool.Core;
 public static class ShippedProperties
 {
     public const string Origin = "asset.origin";
+    public const string FlowPort = "flow.destination-port";
+    public static int AddFlowPort(Metamodel m)
+    {
+        if (m.Settings.FlowPortKey != FlowPort || m.Property(FlowPort) is not null) return 0;
+        m.PropertyDefinitions.Add(new PropertyDefinition { Key = FlowPort, Label = "Port de destination",
+            DataType = PropertyTypes.Text, Infrastructure = true });
+        return 1;
+    }
+
     public const string ListeningPorts = "app.listening-ports";
 
     public static int AddListeningPorts(Metamodel m)
@@ -92,6 +101,7 @@ public static class ShippedProperties
             changed++;
         }
         changed += AddListeningPorts(m);
+        changed += AddFlowPort(m);
         changed += AccessProperties(m);
         changed += SocleProperties(m);
         changed += Listed(m, Origin, Origins, null);

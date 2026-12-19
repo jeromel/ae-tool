@@ -156,3 +156,5 @@ La vue métier restreinte ne donne pas accès aux scénarios. Le profil de quest
 Dans **Flux → Entre applications**, filtrer sur « Base FINEO ». Ouvrir le récepteur pour retrouver l’écoute TCP 1433 sur sa fiche. Dans **Flux → Entre serveurs**, retrouver la relation déclarée de VM-FACT-01 vers VM-FIN-01. Les deux relations sont documentées séparément. La présence d’une écoute sur Base FINEO ne prouve pas qu’un accès est autorisé.
 
 Pour actualiser un exemple déjà chargé, réimporter le modèle XML dans une copie de travail et examiner les écarts avant validation.
+
+Le flux applicatif et le flux entre machines déclarent chacun leur port de destination sur la relation. Ouvrir le parcours de Base FINEO pour retrouver TCP 1433 sur la flèche. La colonne des écoutes reste indépendante du port du flux.

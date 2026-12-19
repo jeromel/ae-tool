@@ -40,6 +40,10 @@ public static class SpacesTests
             repo.Objects["id-report"].Properties.Add(new PropertyValue { Key = key, Value = "UDP 5514" });
             repo.Objects["id-itsm"].Properties.Add(new PropertyValue { Key = key, Value = "TCP 8080" });
             FlowRow Read(Repository r) => new SpaceReader(r, new Analyzer(r)).Flows(true).Single(f => f.Id == "id-r3");
+            Equal<string?>(null, Read(repo).DestinationPort, "ne pas déduire le port du flux");
+            repo.Relationships["id-r3"].Properties.Add(new PropertyValue { Key = ShippedProperties.FlowPort, Value = "UDP 5514" });
+            Equal("UDP 5514", Read(repo).DestinationPort, "port déclaré");
+            Equal<string?>(null, Read(ReadScope.Project(repo)).DestinationPort, "port masqué");
             Equal("UDP 5514", Read(repo).ListeningPorts, "seule la propriété du récepteur fait foi");
             Equal<string?>(null, Read(ReadScope.Project(repo)).ListeningPorts, "aucun port pour le métier");
             repo.Metamodel.Settings.ListeningPortsKey = "inconnue";
