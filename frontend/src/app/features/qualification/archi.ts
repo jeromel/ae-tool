@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Session } from '../../session';
 import { valid, type Rule } from './rules';
-import { integrationEntries, selection, type Workshop, type Summary, type Integration } from './archi-session';
+import { ArchiPicker } from './archi-picker';
+import { batchReady, checkedIds, integrationEntries, selection, type Workshop, type Summary, type Integration } from './archi-session';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Qualification } from './qualification';
 import { enrich, readArchi } from './archi-xml';
@@ -17,7 +18,7 @@ interface Meta {
 
 @Component({
   selector: 'app-archi',
-  imports: [Qualification, DatePipe],
+  imports: [Qualification, DatePipe, ArchiPicker],
   template: `
     <details class="card">
       <summary>Préqualifier un modèle Archi avant import (facultatif)</summary>
@@ -67,9 +68,9 @@ interface Meta {
           <label>Propriété texte <input [value]="property()" (input)="property.set($any($event.target).value)" /></label>
           <p>Le marqueur configuré « {{ marker() }} » attend la clé du type. Pour une autre propriété, vérifiez les conditions dans Métamodèle › Transcodification ArchiMate. Un marqueur existant peut primer sur ces conditions.</p>
           @if (admin()) {
-            <button type="button" class="ghost" (click)="selectAll(true)">Tout cocher</button>
-            <button type="button" class="ghost" (click)="selectAll(false)">Tout décocher</button>
-            {{ batchChoices().length }} élément(s) dans le lot. La copie XML inclut tous les choix.
+            <button type="button" class="ghost" (click)="selectAll(true)">Cocher tous les objets</button>
+            <button type="button" class="ghost" (click)="selectAll(false)">Décocher tous les objets</button>
+            {{ batchChoices().length }} objet(s) dans le lot. La copie XML inclut tous les choix.
           }
           <div class="scroll"><table>
             <tr>@if (admin()) { <th>Lot</th> }<th>Élément</th><th>Type validé</th><th>Avant</th><th>Valeur à écrire</th><th>Correspondance</th><th></th></tr>
@@ -88,23 +89,31 @@ interface Meta {
           </table></div>
           <p>La copie conserve tout le modèle et remplace les valeurs indiquées uniquement pour les éléments validés. L’import reste séparé et peut conserver le type d’une fiche existante.</p>
           <button type="button" (click)="download()" [disabled]="invalid()">Télécharger la copie XML</button>
-          @if (admin()) {
+        }
+        @if (admin()) {
             <h3>Intégration au référentiel</h3>
-            <p>Seules les fiches absentes seront créées. Les fiches existantes resteront inchangées. Les relations et les vues ne seront pas importées.</p>
-            @if (!batchChoices().length || batchChoices().length > 1000) {
-              <p>Choisissez entre 1 et 1 000 objets pour le lot.</p>
-            } @else if (!entries().length) {
+            <p>Ajoutez des relations ou des vues, même sans nouvel objet. Les éléments existants resteront inchangés. La simulation signale les dépendances en attente.</p>
+            @if (model(); as data) {
+              <app-archi-picker title="Relations" [items]="data.relations" [statuses]="resultLabels()"
+                [ids]="relationIds()" (idsChange)="relationIds.set($event); report.set(null)" />
+              <app-archi-picker title="Vues" [items]="data.views" [statuses]="resultLabels()"
+                [ids]="viewIds()" (idsChange)="viewIds.set($event); report.set(null)" />
+            }
+            <p>Lot · {{ batchChoices().length }} objet(s), {{ relationIds().length }} relation(s), {{ viewIds().length }} vue(s) · {{ total() }} / 1 000</p>
+            @if (!total() || total() > 1000) {
+              <p>Choisissez entre 1 et 1 000 éléments au total.</p>
+            } @else if (entries().length !== batchChoices().length) {
               <p>Chaque choix doit utiliser la propriété « {{ marker() }} » et la clé exacte d’un type actif.</p>
             } @else if (dirty()) { <p>Enregistrez la session avant d’intégrer le lot.</p> }
             <button type="button" class="ghost" (click)="integrate(true)" [disabled]="blocked()">Simuler le lot</button>
             <button type="button" (click)="integrate(false)" [disabled]="blocked()">Intégrer le lot validé</button>
             @if (report(); as r) {
               <div role="status">
-                <p>{{ preview() ? "Simulation" : "Dernière intégration" }} · {{ r.added }} ajout(s), {{ r.unchanged }} fiche(s) inchangée(s), {{ r.conflicts.length }} conflit(s).</p>
+                <p>{{ preview() ? "Simulation" : "Dernière intégration" }} · {{ r.added }} ajout(s), {{ r.unchanged }} élément(s) inchangé(s), {{ r.conflicts.length }} conflit(s), {{ r.pending.length }} en attente.</p>
+                @if (r.pending.length) { <p>Dépendances en attente</p><ul>@for (reason of r.pending; track $index) { <li>{{ reason }}</li> }</ul> }
                 @if (r.conflicts.length) { <p>Conflits à examiner</p><ul>@for (conflict of r.conflicts; track $index) { <li>{{ conflict }}</li> }</ul> }
               </div>
             }
-          }
         }
       }
       </fieldset>
@@ -164,6 +173,7 @@ export class Archi {
   readonly report = signal<Integration | null>(null);
   private readonly changes = computed(() => ({
     property: this.property(), rules: this.rules(),
+    relationIds: this.relationIds(), viewIds: this.viewIds(),
     excluded: [...this.excluded()].filter(k => this.selected().has(k)),
     choices: Array.from(this.selected(), ([key, c]) => ({key, ...c})),
   }));
@@ -173,7 +183,11 @@ export class Archi {
   readonly excluded = signal(new Set<string>());
   readonly preview = signal(false);
   readonly batchChoices = computed(() => this.changes().choices.filter(c => !this.excluded().has(c.key)));
-  readonly blocked = computed(() => this.dirty() || !this.entries().length || this.entries().length > 1000);
+  readonly relationIds = signal<string[]>([]);
+  readonly viewIds = signal<string[]>([]);
+  readonly total = computed(() => this.batchChoices().length + this.relationIds().length + this.viewIds().length);
+  readonly blocked = computed(() => this.dirty() || !batchReady(
+    this.batchChoices().length, this.entries().length, this.relationIds().length, this.viewIds().length));
   readonly resultLabels = computed(() => {
     const labels = new Map<string,string>();
     for (const key of this.report()?.addedKeys ?? []) labels.set(key, this.preview() ? 'À créer' : 'Créé');
@@ -222,6 +236,10 @@ export class Archi {
     const selected = selection(state.choices, new Set(model.rows.map(r => r.key)));
     const excluded = state.excluded ?? [];
     if (!Array.isArray(excluded) || excluded.some(key => !selected.has(key))) throw Error('Sélection du lot invalide.');
+    const relations = checkedIds(state.relationIds, model.relations);
+    const views = checkedIds(state.viewIds, model.views);
+    this.relationIds.set(relations);
+    this.viewIds.set(views);
     this.xml = state.xml;
     this.meta.set(meta);
     this.model.set(model);
@@ -284,7 +302,7 @@ export class Archi {
       this.report.set(null);
       this.preview.set(preview);
       this.report.set(await this.api.post<Integration>(this.endpoint + '/' + encodeURIComponent(current.id) + (preview ? '/simuler' : '/integrer'),
-        { version: current.version, entries: this.entries() }));
+        { version: current.version, entries: this.entries(), relationIds: this.relationIds(), viewIds: this.viewIds() }));
     });
   }
 

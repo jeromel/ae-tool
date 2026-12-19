@@ -7,7 +7,7 @@ namespace AeTool.Application.Qualification;
 public sealed record SessionInfo(Guid Id, string Name, int Version, DateTimeOffset UpdatedAt);
 public sealed record QualificationSession(SessionInfo Info, string State);
 public sealed record SaveSession(Guid? Id, string Name, int Version, string State);
-public sealed record ApplySession(int Version, BatchEntry[] Entries);
+public sealed record ApplySession(int Version, BatchEntry[] Entries, string[]? RelationIds = null, string[]? ViewIds = null);
 public sealed class SessionConflict() : Exception("Cette session a changé. Rechargez-la avant de poursuivre.");
 
 public interface IQualificationStore
@@ -28,7 +28,7 @@ public sealed class QualificationSessions(IQualificationStore store, IQualificat
     IntegrateBatch batch, TimeProvider clock)
 {
     private sealed record Choice(string Key, string TypeKey, string Value);
-    private sealed record Draft(string Xml, string Property, Choice[] Choices, string[]? Excluded = null);
+    private sealed record Draft(string Xml, string Property, Choice[] Choices, string[]? Excluded = null, string[]? RelationIds = null, string[]? ViewIds = null);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public IReadOnlyList<SessionInfo> List(string owner) => store.List(owner);
@@ -79,11 +79,14 @@ public sealed class QualificationSessions(IQualificationStore store, IQualificat
         var draft = Parse(session.State);
         var excluded = (draft.Excluded ?? []).ToHashSet();
         var validated = draft.Choices.Where(c => c.Value == c.TypeKey && !excluded.Contains(c.Key)).Select(c => new BatchEntry(c.Key, c.TypeKey)).ToHashSet();
-        if (draft.Property != new Transcoder(repo.Metamodel).Marker || string.IsNullOrWhiteSpace(draft.Property) ||
-            input.Entries is not { Length: > 0 and <= 1000 } || input.Entries.Any(e => !validated.Contains(e)) ||
-            input.Entries.Distinct().Count() != input.Entries.Length)
-            throw new ArgumentException("Sélectionnez de 1 à 1 000 objets validés avec le marqueur du métamodèle.");
-        var result = batch.Execute(repo, draft.Xml, input.Entries, owner, preview);
+        var links = input.RelationIds ?? [];
+        var views = input.ViewIds ?? [];
+        if (input.Entries is null || input.Entries.Length + links.Length + views.Length is < 1 or > 1000 ||
+            (input.Entries.Length > 0 && (draft.Property != new Transcoder(repo.Metamodel).Marker || string.IsNullOrWhiteSpace(draft.Property))) ||
+            input.Entries.Any(e => !validated.Contains(e)) || links.Except(draft.RelationIds ?? []).Any() ||
+            views.Except(draft.ViewIds ?? []).Any())
+            throw new ArgumentException("Sélectionnez de 1 à 1 000 éléments du lot enregistré avec des types validés.");
+        var result = batch.Execute(repo, draft.Xml, input.Entries, owner, preview, links, views);
         if (!preview && result.Added > 0)
             repo.Log(owner, "Intégration d’un lot Archi", JournalKinds.Import, id.ToString(), null,
                 detail: $"Version {session.Info.Version} · {result.Added} ajout(s) · {result.Conflicts.Count} conflit(s)");

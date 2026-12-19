@@ -27,8 +27,26 @@ export function readArchi(source: string) {
     }
     return { key, label: nameOf(e) || key, concept: e.getAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'type'), properties };
   });
-  if (!rows.length) throw Error('Aucun élément ArchiMate à qualifier.');
-  return { root, rows };
+  const labels = new Map(rows.map(r => [r.key, r.label]));
+  function identifier(e: Element) {
+    const key = e.getAttribute('identifier');
+    if (!key || seen.has(key)) throw Error('Identifiant de relation ou de vue absent ou répété.');
+    seen.add(key);
+    return key;
+  }
+  const relations = children(child(root, 'relationships'), 'relationship').map(e => {
+    const source = e.getAttribute('source') ?? '';
+    const target = e.getAttribute('target') ?? '';
+    const type = e.getAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'type') ?? '';
+    const ends = (labels.get(source) || source || 'Source inconnue') + ' → ' + (labels.get(target) || target || 'Cible inconnue');
+    return { key: identifier(e), label: [nameOf(e), ends, type].filter(Boolean).join(' · '), refs: source + ' ' + target };
+  });
+  const diagrams = children(child(root, 'views'), 'diagrams');
+  const views = diagrams.flatMap(d => children(d, 'view')).map((e, i) => ({
+    key: identifier(e), label: nameOf(e) || 'Vue sans nom ' + (i + 1),
+  }));
+  if (!rows.length && !relations.length && !views.length) throw Error('Aucun élément ArchiMate à qualifier.');
+  return { root, rows, relations, views };
 }
 
 export function enrich(model: ReturnType<typeof readArchi>, name: string, values: Map<string, string>) {

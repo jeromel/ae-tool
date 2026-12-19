@@ -41,6 +41,7 @@ def verify(page, base):
     xml = ElementTree.parse(copy)
     values = xml.findall(".//*[@identifier='id-base-fineo']/{*}properties/{*}property/{*}value")
     assert {'base-donnees', 'TCP 1433'} <= {v.text for v in values}
+    page.once('dialog', lambda dialog: dialog.accept())
     model.set_input_files(copy)
     hidden = page.get_by_label('Masquer les types déjà marqués')
     hidden.check()

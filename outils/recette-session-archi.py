@@ -15,6 +15,11 @@ def verify(page, base):
     panel.locator('input[type=file]').set_input_files(root / 'qualification.json')
     panel.locator('tr').filter(has_text='Base FINEO').locator('button').click()
     page.get_by_label('Inclure Base FINEO').uncheck()
+    for title, key in [('Relations', 'id-flux-base-fineo'), ('Vues', 'id-hyd-v-itsm')]:
+        picker = page.locator(f'app-archi-picker[title="{title}"]')
+        picker.locator('summary').click()
+        picker.get_by_role('searchbox').fill(key)
+        picker.locator('label.item input').first.check()
     page.get_by_label('Nom de la session').fill('Facturation')
     page.get_by_text('Enregistrer la session', exact=True).click()
     expect(page.get_by_text('Version enregistrée · 1')).to_be_visible()
@@ -24,6 +29,8 @@ def verify(page, base):
     page.get_by_text('Reprendre Facturation', exact=True).click()
     expect(panel.locator('tr').filter(has_text='Base FINEO')).to_have_count(1)
     expect(page.get_by_label('Inclure Base FINEO')).not_to_be_checked()
+    expect(page.get_by_text('Relations · 1 sur', exact=False)).to_be_visible()
+    expect(page.get_by_text('Vues · 1 sur', exact=False)).to_be_visible()
     page.get_by_label('Inclure Base FINEO').check()
     page.get_by_text('Enregistrer la session', exact=True).click()
     expect(page.get_by_text('Version enregistrée · 2')).to_be_visible()
@@ -33,7 +40,7 @@ def verify(page, base):
     apply.click()
     expect(page.get_by_text('Dernière intégration · 1 ajout(s)')).to_be_visible()
     apply.click()
-    expect(page.get_by_text('Dernière intégration · 0 ajout(s), 1 fiche(s) inchangée(s)')).to_be_visible()
+    expect(page.get_by_text('Dernière intégration · 0 ajout(s), 1 élément(s) inchangé(s), 0 conflit(s), 2 en attente')).to_be_visible()
 
 
 if __name__ == '__main__':

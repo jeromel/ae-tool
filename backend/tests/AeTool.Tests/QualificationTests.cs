@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using AeTool.Api;
+using AeTool.Application.Qualification;
+using AeTool.Core;
 using AeTool.Api.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using static AeTool.Tests.Harness;
@@ -11,6 +13,36 @@ public static class QualificationTests
 {
     public static void Run()
     {
+        Test("Qualification : dépendances différées, lien vers lien, vue complète et rejeu", () =>
+        {
+            var batch = new IntegrateBatch(new ArchiBatchReader(), TimeProvider.System);
+            var repo = new Repository();
+            var xml = Fixtures.Model();
+            string[] links = ["id-r5", "id-r3"];
+            string[] views = ["id-v-cible", "id-v-pos"];
+            BatchEntry[] entries = [new("id-itsm", "application"), new("id-report", "application"),
+                new("id-ticket", "objet-donnees"), new("id-cap", "capacite")];
+            var pending = batch.Execute(repo, xml, [], "test", false, links, views);
+            Equal(4, pending.Pending.Count);
+            Equal(0, repo.Diagrams.Count + repo.Relationships.Count);
+            var preview = batch.Execute(repo, xml, entries, "test", true, links, views);
+            Equal(8, preview.Added, string.Join(" / ", preview.Pending.Concat(preview.Conflicts)));
+            Equal(0, repo.Objects.Count + repo.Diagrams.Count + repo.Relationships.Count);
+            Equal(4, batch.Execute(repo, xml, entries, "test", false, [], []).Added);
+            Equal(4, batch.Execute(repo, xml, [], "test", false, links, views).Added);
+            Equal("id-r3", repo.Relationships["id-r5"].TargetId);
+            Equal("id-r3", repo.Diagrams["id-v-cible"].Connections.Single().RelationshipId);
+            Equal(3, repo.Diagrams["id-v-pos"].AllNodes().Count());
+            Equal(4, batch.Execute(repo, xml, [], "test", false, links, views).Unchanged);
+            repo.Diagrams["id-v-pos"].Name = "Fiche locale";
+            repo.Relationships["id-r3"].Name = "Flux local";
+            var retry = batch.Execute(repo, xml, [], "test", false, links, views);
+            Equal(2, retry.Conflicts.Count);
+            Equal(2, retry.Pending.Count);
+            Equal("Fiche locale", repo.Diagrams["id-v-pos"].Name);
+            Equal("Flux local", repo.Relationships["id-r3"].Name);
+        });
+
         Test("Qualification : session privée, version, sélection, intégration partielle, reprise et conflit", () =>
         {
             using var rig = new WorkflowApiTests.Rig();
@@ -39,6 +71,7 @@ public static class QualificationTests
                 new { xml, choices, property = "ae.type", excluded = new[] { "id-itsm" } }) });
             var otherId = WorkflowApiTests.Client.Json(other).GetProperty("id").GetGuid();
             Equal(HttpStatusCode.BadRequest, admin.Post(path + "/" + otherId + "/integrer", lot).StatusCode);
+            Equal(HttpStatusCode.BadRequest, admin.Post(apply, new { version = 1, entries = choices, relationIds = new[] { "id-r3" } }).StatusCode);
             var preview = WorkflowApiTests.Client.Json(admin.Post(url + "/simuler", lot));
             Equal("id-itsm", preview.GetProperty("addedKeys")[0].GetString());
             Equal(0, ws.ReadCurrent((r, _) => r.Objects.Count));
