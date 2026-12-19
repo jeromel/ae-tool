@@ -15,7 +15,7 @@ Pour une tâche simple, limiter les rôles au besoin. Séparer réalisation et r
 
 ## Référentiel et navigation
 
-Suivre la décision 035. Partir de la fiche et des relations disponibles, même sans dessin importé. Pour toute nouvelle page, prévoir une entrée, une destination explicite et un retour qui conserve le contexte. Réutiliser les contrôles communs et vérifier à 1 920 × 1 080 les informations nécessaires à la décision.
+Suivre la décision 035 et les [parcours produit](docs/parcours-produit.md). Partir de la fiche et des relations disponibles, même sans dessin importé. Pour toute nouvelle page, prévoir une entrée, une destination explicite et un retour qui conserve le contexte. Réutiliser les contrôles communs et vérifier à 1 920 × 1 080 les informations nécessaires à la décision.
 
 ## Frontières
 

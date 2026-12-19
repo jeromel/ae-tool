@@ -51,7 +51,7 @@ export const APPLICATIONS: SpaceConfig = {
   noun: 'application(s)',
   searchKeys: ['name', 'decision'],
   actionsIdKey: 'id',
-  lineageLink: 'Ses données',
+  lineageLink: 'Données et flux',
   createRole: 'application',
   createLabel: 'Nouvelle application',
   matrix: { rows: 'role:application', cols: 'role:capacite', label: 'Applications × capacités' },
@@ -128,7 +128,7 @@ export const DATA: SpaceConfig = {
   noun: 'objet(s) de données',
   searchKeys: ['name', 'typeLabel'],
   actionsIdKey: 'id',
-  lineageLink: 'Parcours',
+  lineageLink: 'Voir la circulation',
   createRole: 'donnee',
   createLabel: 'Nouvelle donnée',
   columns: [
@@ -139,7 +139,7 @@ export const DATA: SpaceConfig = {
   ],
   questions: [
     { key: 'toutes', label: 'Toutes les données' },
-    { key: 'partagees', label: 'Lesquelles sont les plus partagées ?', sort: 'applications', filter: (r) => r.applications > 0 },
+    { key: 'partagees', label: 'Lesquelles sont liées au plus grand nombre d’applications ?', sort: 'applications', filter: (r) => r.applications > 0 },
     { key: 'orphelines', label: 'Lesquelles ne sont utilisées par aucune application ?', filter: isOrphan },
     { key: 'personnelles', label: 'Lesquelles sont des données personnelles ?', to: '/donnees-personnelles' },
     {

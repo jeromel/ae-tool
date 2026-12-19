@@ -25,12 +25,15 @@ const DUPLICATE_FROM = 3;
   template: `
     <h1>Capacités</h1>
     <p class="lead">Ce que l'entreprise sait faire, et les applications qui le rendent possible. La carte se lit de la capacité vers ses sous-capacités.</p>
-    <app-questions [questions]="questions" [selected]="selected()" (pick)="pick($event)" />
+    @if (mode() === 'carte') {
+      <app-questions [questions]="questions" [selected]="selected()" (pick)="pick($event)" />
+    }
 
     <div class="tools">
       <div class="segmented" role="group" aria-label="Mode d'affichage">
-        <button type="button" [attr.aria-pressed]="mode() === 'carte'" (click)="mode.set('carte')">Carte</button>
-        <button type="button" [attr.aria-pressed]="mode() === 'matrice'" (click)="mode.set('matrice')">Matrice</button>
+        <button type="button" [attr.aria-pressed]="mode() === 'domaines'" (click)="show('domaines')">Domaines métier</button>
+        <button type="button" [attr.aria-pressed]="mode() === 'carte'" (click)="show('carte')">Carte</button>
+        <button type="button" [attr.aria-pressed]="mode() === 'matrice'" (click)="show('matrice')">Matrice</button>
       </div>
       @if (mode() === 'carte') {
         <span class="legend">
@@ -44,9 +47,25 @@ const DUPLICATE_FROM = 3;
       <div class="card flush"><app-matrix-view rows="role:capacite" cols="role:application" above="330px" /></div>
     } @else {
       <div class="layout">
+        @if (mode() === 'domaines') {
+          <div class="map domains">
+            <p class="muted small">Chaque domaine regroupe les sous-capacités d’une capacité racine. La barre indique la part des sous-capacités directes avec au moins une application connue.</p>
+            @for (d of overview(); track d.root.id) {
+              <button type="button" class="domain" [attr.aria-pressed]="picked()?.id === d.root.id" (click)="choose(d.root)">
+                <strong>{{ d.root.name }}</strong>
+                <span>{{ d.root.covering.length }} applications distinctes · {{ d.covered }} / {{ d.root.children.length }} sous-capacités couvertes</span>
+                <span class="meter" aria-hidden="true"><i [style.width.%]="d.percent"></i></span>
+                <small>{{ d.root.children.length - d.covered }} sans application connue · {{ deduced(d.root) }} rattachements déduits</small>
+              </button>
+            } @empty { <p>Aucun regroupement par domaine visible. Consultez la carte des capacités.</p> }
+            @if (loose().length) {
+              <button type="button" class="btn ghost" (click)="show('carte')">Carte complète · {{ loose().length }} capacités hors domaine</button>
+            }
+          </div>
+        } @else {
         <div class="map">
           <ng-template #card let-c>
-            <button type="button" class="cap" [class]="'cap tone ' + tone(c)" [class.on]="c.id === picked()?.id" (click)="picked.set(c)"
+            <button type="button" class="cap" [class]="'cap tone ' + tone(c)" [class.on]="c.id === picked()?.id" (click)="choose(c)"
               [title]="c.name + ' : ' + c.covering.length + ' application(s)'">
               <span>{{ c.name }}</span><b>{{ c.covering.length }}</b>
             </button>
@@ -54,7 +73,7 @@ const DUPLICATE_FROM = 3;
           @for (root of domains(); track root.id) {
             <section class="zone">
               <header>
-                <button type="button" class="title" [class.on]="root.id === picked()?.id" (click)="picked.set(root)">{{ root.name }}</button>
+                <button type="button" class="title" [class.on]="root.id === picked()?.id" (click)="choose(root)">{{ root.name }}</button>
                 <b [title]="root.covering.length + ' application(s) dans ce domaine'">{{ root.covering.length }}</b>
               </header>
               @for (c of root.children; track c.id) {
@@ -79,18 +98,19 @@ const DUPLICATE_FROM = 3;
           }
         </div>
 
+        }
         @if (picked(); as p) {
           <aside class="drawer" aria-label="Détail de la capacité">
             <div class="head">
               <h2>{{ p.name }}</h2>
-              <button type="button" class="icon" aria-label="Fermer" title="Fermer" (click)="picked.set(null)">×</button>
+              <button type="button" class="icon" aria-label="Fermer" title="Fermer" (click)="choose(null)">×</button>
             </div>
             @if (path(p); as trail) { @if (trail.length) { <p class="muted small">{{ trail.join(' › ') }}</p> } }
 
             @if (p.children.length) {
               <h3>Sous-capacités ({{ p.children.length }})</h3>
               @for (c of p.children; track c.id) {
-                <div class="line"><a href="" (click)="picked.set(c); $event.preventDefault()">{{ c.name }}</a> <span class="muted small">{{ c.covering.length }} appl.</span></div>
+                <div class="line"><a href="" (click)="choose(c); $event.preventDefault()">{{ c.name }}</a> <span class="muted small">{{ c.covering.length }} appl.</span></div>
               }
             }
 
@@ -118,6 +138,14 @@ const DUPLICATE_FROM = 3;
     }
   `,
   styles: `
+    .domains { grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)) }
+    .domains p { grid-column:1/-1; margin:4px 0 }
+    .domain { display:grid; gap:9px; color:var(--ink); background:var(--card); padding:16px; border:1px solid var(--line); text-align:left; white-space:normal; overflow-wrap:anywhere; font-weight:400 }
+    .domain strong { font-size:1.12rem }
+    .domain small { color:var(--muted) }
+    .domain:hover,.domain[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft) }
+    .meter { background:var(--line); height:7px; border-radius:7px; overflow:hidden }
+    .meter i { display:block; height:100%; background:var(--accent) }
     .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0002; }
@@ -172,8 +200,32 @@ export class CapabilitiesPage {
 
   roots = signal<Capability[]>([]);
   selected = signal('couverture');
-  mode = signal<'carte' | 'matrice'>('carte');
-  picked = signal<Capability | null>(null);
+  vue = input<string>();
+  capacite = input<string>();
+  mode = computed(() => ['domaines', 'matrice'].includes(this.vue() ?? '') ? this.vue() : 'carte');
+  overview = computed(() => this.domains().map(root => {
+    const covered = root.children.filter(c => c.covering.length > 0).length;
+    return { root, covered, percent: 100 * covered / root.children.length };
+  }));
+  picked = computed(() => {
+    const id = this.capacite();
+    const find = (list: Capability[]): Capability | null => {
+      for (const c of list) {
+        const match = c.id === id ? c : find(c.children);
+        if (match) return match;
+      }
+      return null;
+    };
+    return id ? find(this.roots()) : null;
+  });
+
+  show(vue: string) {
+    this.router.navigate([], { queryParams: { vue, capacite: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  choose(c: Capability | null) {
+    this.router.navigate([], { queryParams: { capacite: c?.id ?? null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
   /** Chaîne servie par la capacité ouverte, lue sur sa fiche (F4) : « Voir sur la chaîne » seulement s'il y en a une. */
   chainOf = signal<string | null>(null);
 

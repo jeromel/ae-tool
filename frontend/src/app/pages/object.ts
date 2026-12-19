@@ -57,7 +57,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
       <div class="actions">
         @if (canEdit() && !editing() && !confirmArchive()) { <button type="button" (click)="editing.set(true)">Modifier</button> }
         <!-- Actions selon le type (inventaire des liens de Camille, F4) : le serveur dit lesquelles ont un sens. -->
-        @if (d.lineageLabel) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">{{ d.lineageLabel }}</a> }
+        @if (d.lineageLabel) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">{{ d.lineageLabel === 'Voir le parcours' ? 'Voir la circulation' : d.lineageLabel }}</a> }
         @if (d.impactUseful) { <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: d.brief.id }">Analyser l'impact</a> }
         @if (isProcess(d.brief.typeKey)) { <a class="btn ghost" [routerLink]="['/processus', d.brief.id]">Étapes du processus</a> }
         @if (d.chain) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: d.chain }">Chaîne de valeur</a> }

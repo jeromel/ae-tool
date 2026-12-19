@@ -1,5 +1,7 @@
 # Référentiel d'architecture d'entreprise
 
+**[Parcours par acteur et principes des écrans](docs/parcours-produit.md)**
+
 Retrouver une application, comprendre ses dépendances et préparer un arbitrage depuis un même référentiel.
 Les objets et leurs relations peuvent être créés directement ou alimentés par des sources externes.
 Les cartographies donnent un point de vue sur ce patrimoine. Voir la [décision 035](docs/decisions/035-referentiel-navigation.md).

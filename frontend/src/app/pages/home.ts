@@ -15,7 +15,8 @@ const PROFILES: { key: string; label: string; role?: string }[] = [
   { key: 'direction', label: 'Direction et DSI' },
   { key: 'projet', label: 'Chef de projet' },
   { key: 'architecte', label: 'Architecte' },
-  { key: 'exploitation', label: 'Exploitation et cybersécurité' },
+  { key: 'exploitation', label: 'Exploitation' },
+  { key: 'securite', label: 'RSSI et sécurité' },
   { key: 'metier', label: 'Métier' },
   // Maquette « Mes saisies » §4 : visible seulement pour qui a le rôle de contributeur.
   { key: 'contributeur', label: 'Contributeur', role: 'contributeur' },
@@ -26,16 +27,20 @@ const ENTRIES: Entry[] = [
   { label: 'Déclarer une nouvelle application', where: 'Nouvel objet', to: '/objets/nouveau', profiles: ['contributeur'], role: 'contributeur', params: { role: 'application' } },
   { label: 'Où en sont mes saisies ?', where: 'Mes saisies', to: '/mes-saisies', profiles: ['contributeur'], role: 'contributeur', mine: true },
   { label: 'Corriger une fiche', where: 'Tous les objets', to: '/referentiel', profiles: ['contributeur'], role: 'contributeur' },
+  { label: 'Quelles applications soutiennent chaque domaine métier ?', where: 'Capacités → Domaines métier', to: '/capacites', params: { vue: 'domaines' }, profiles: ['direction', 'metier', 'architecte', 'projet'] },
   { label: 'Que maintenir, moderniser, tolérer ou éliminer ?', where: 'Portefeuille', to: '/portefeuille', profiles: ['direction', 'architecte'] },
   { label: 'Quelles applications ne sont pas encore notées ?', where: 'Portefeuille', to: '/portefeuille', question: 'non-notees', profiles: ['architecte'] },
   { label: 'Quelles capacités n\'ont aucune application ?', where: 'Capacités', to: '/capacites', question: 'non-couvertes', profiles: ['direction', 'metier', 'architecte'] },
   { label: 'Où y a-t-il des doublons applicatifs possibles ?', where: 'Capacités', to: '/capacites', question: 'doublons', profiles: ['direction', 'architecte'] },
   { label: 'Que change ce projet et qui est concerné ?', where: 'Projets', to: '/projets', profiles: ['projet', 'architecte', 'direction', 'metier', 'exploitation'] },
-  { label: 'Si cet élément tombe ou change, qu\'est-ce qui est touché ?', where: 'Analyse d\'impact', to: '/impact', profiles: ['exploitation', 'projet', 'architecte'] },
+  { label: 'Si cet élément tombe ou change, qu\'est-ce qui est touché ?', where: 'Analyse d\'impact', to: '/impact', profiles: ['exploitation', 'projet', 'architecte', 'securite'] },
   { label: 'Quelles applications échangent le plus ?', where: 'Applications', to: '/applications', question: 'echanges', profiles: ['projet', 'architecte'] },
   { label: 'Qu\'est-ce qui porte le plus d\'applications ?', where: 'Infrastructure', to: '/infrastructure', question: 'portant', profiles: ['exploitation'] },
-  { label: 'Quels flux n\'ont pas de protocole renseigné ?', where: 'Flux', to: '/flux', question: 'sans-protocole', profiles: ['exploitation', 'architecte'] },
-  { label: 'Quelles données sont les plus partagées ?', where: 'Données', to: '/donnees', question: 'partagees', profiles: ['metier', 'architecte'] },
+  { label: 'Quels flux n\'ont pas de protocole renseigné ?', where: 'Flux', to: '/flux', question: 'sans-protocole', profiles: ['exploitation', 'architecte', 'securite'] },
+  { label: 'Où circule une donnée et qui l’utilise ?', where: 'Données → Voir la circulation', to: '/donnees', profiles: ['metier', 'architecte', 'securite', 'exploitation'] },
+  { label: 'Quelles données sont personnelles ou sensibles ?', where: 'Registre des données', to: '/donnees-personnelles', profiles: ['securite', 'metier'] },
+  { label: 'Quels risques de sécurité examiner ?', where: 'Tableau de bord sécurité', to: '/tableaux/securite', profiles: ['securite', 'direction'] },
+  { label: 'Quelles données sont liées au plus grand nombre d’applications ?', where: 'Données', to: '/donnees', question: 'partagees', profiles: ['metier', 'architecte'] },
   { label: 'Que manque-t-il dans le référentiel ?', where: 'Qualité du référentiel', to: '/qualite', profiles: ['architecte'] },
 ];
 
@@ -70,15 +75,8 @@ const ENTRIES: Entry[] = [
             @else { Demandez à un contributeur de créer les premières fiches. } }
         </div>
       } @else {
-      <div class="stats">
-        <a class="stat" routerLink="/referentiel"><b>{{ d.objects }}</b><span>objets du référentiel</span></a>
-        <div class="stat"><b>{{ d.relationships }}</b><span>relations</span></div>
-        <a class="stat" routerLink="/vues"><b>{{ d.diagrams }}</b><span>cartographies</span></a>
-        <a class="stat" routerLink="/projets"><b>{{ d.projects }}</b><span>projets</span></a>
-        <a class="stat" routerLink="/portefeuille"><b>{{ d.applications }}</b><span>applications notées</span></a>
-      </div>
       <div class="tools">
-        <h2 style="margin:0">Questions par profil</h2>
+        <h2 style="margin:0">Que souhaitez-vous comprendre ou décider ?</h2>
         <label>Je suis
           <select (change)="setProfile($any($event.target).value)">
             @for (p of profilesFor(); track p.key) { <option [value]="p.key" [selected]="profile() === p.key">{{ p.label }}</option> }
@@ -102,6 +100,13 @@ const ENTRIES: Entry[] = [
         </details>
       }
 
+      <div class="stats">
+        <a class="stat" routerLink="/referentiel"><b>{{ d.objects }}</b><span>objets du référentiel</span></a>
+        <div class="stat"><b>{{ d.relationships }}</b><span>relations</span></div>
+        <a class="stat" routerLink="/vues"><b>{{ d.diagrams }}</b><span>cartographies</span></a>
+        <a class="stat" routerLink="/projets"><b>{{ d.projects }}</b><span>projets</span></a>
+        <a class="stat" routerLink="/portefeuille"><b>{{ d.applications }}</b><span>applications notées</span></a>
+      </div>
       <div class="row">
         <div class="card">
           <h2>Objets par couche</h2>
@@ -137,9 +142,11 @@ const ENTRIES: Entry[] = [
     .other { margin: 10px 0 14px }
     .other summary { cursor:pointer; font-weight:700; color:var(--accent); margin-bottom:8px }
     .entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr)); gap: 10px; }
+    @media(min-width:1800px) { .entries { grid-template-columns:repeat(6,minmax(0,1fr)) } }
     .entry { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line);
       border-radius: 12px; text-decoration: none; color: var(--ink); }
-    .entry.main { border-left-color: var(--accent); }
+    .entry.main { border-left-color: var(--accent); justify-content:space-between; min-height:86px; padding:12px }
+    .entry.main span:first-of-type { color:var(--accent-fort); font-weight:650 }
     .entry:hover { background: var(--accent-soft); }
     .entry b { font-family: var(--display); font-size: 1rem; font-weight: 800; line-height: 1.25; }
     .entry span { font-size: 12.5px; color: var(--muted); }
@@ -150,7 +157,12 @@ export class HomePage {
   private api = inject(Api);
   session = inject(Session);
   /** Sans l'infrastructure, une question qui y mène ouvrirait un espace vide : elle disparaît (maquette périmètre, §2). */
-  private entries = computed(() => ENTRIES.filter((e) => !(this.session.business() && e.to === '/infrastructure') && (!e.role || this.session.can(e.role))));
+  private entries = computed(() => ENTRIES.filter(e => {
+    if (e.role && !this.session.can(e.role)) return false;
+    if (this.session.business() && ['/infrastructure', '/tableaux/securite'].includes(e.to)) return false;
+    if (this.session.apercu() || this.session.statique()) return this.session.shows(e.to.slice(1)) && !e.role;
+    return true;
+  }));
   /** Le profil Contributeur n'est proposé qu'à qui a ce rôle. */
   profilesFor = computed(() => PROFILES.filter((p) => !p.role || this.session.can(p.role as Role)));
   /** Saisies refusées : la question « Où en sont mes saisies ? » porte le compteur, quel que soit le profil (§4). */

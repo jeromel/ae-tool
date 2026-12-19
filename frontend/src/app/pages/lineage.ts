@@ -1,5 +1,6 @@
 import { Component, ElementRef, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Exchanges } from '../features/circulation/exchanges';
 import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
@@ -72,9 +73,10 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
  * chaîne technique du flux choisi, hébergement), plus les profils de poste qui y accèdent. Un clic choisit, un double clic recentre.
  */
 @Component({
-  imports: [RouterLink, ScopeNote],
+  imports: [RouterLink, ScopeNote, Exchanges],
   styles: `
     .lin-split { display: flex; gap: 16px; align-items: flex-start; }
+    .roles a.chip { text-decoration:underline; text-underline-offset:3px }
     .lin-main { flex: 1; min-width: 0; }
     .lin-aside { width: 340px; flex: none; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
     .canvas { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
@@ -130,17 +132,17 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
                 <h2>Fiche de la donnée @if (d.code) { <span class="chip">{{ d.code }}</span> }</h2>
                 @if (d.documentation) { <p style="margin-top: 0">{{ d.documentation }}</p> }
                 <div class="roles">
-                  @for (r of d.roles; track r.appId) {
-                    <span class="chip" [class.info]="r.role === 'Maître'" [class.warn]="!r.catalogue" [title]="r.catalogue ? 'Rôle déclaré au catalogue' : 'Accès connu d\\'Archi, absent du catalogue'">{{ r.role }} : {{ r.appName }}</span>
-                  } @empty { <span class="muted small">Aucune application reliée à cette donnée.</span> }
+                  @for (r of visibleRoles(); track r.appId) {
+                    <a [routerLink]="['/objets', r.appId]" class="chip" [class.info]="r.role === 'Maître'" [class.warn]="!r.catalogue" [title]="r.catalogue ? 'Rôle déclaré au catalogue' : 'Accès connu d\\'Archi, absent du catalogue'">{{ r.role }} : {{ r.appName }}</a>
+                  } @empty { <span class="muted small">Aucune application visible pour cette donnée.</span> }
                 </div>
               </div>
               <dl class="props">
                 <dt>Catégorie</dt><dd>{{ d.category ?? '–' }}</dd>
                 <dt>Sensibilité</dt><dd>{{ d.sensitivity ?? '–' }}</dd>
                 <dt>Données personnelles</dt><dd>@if (d.personal === 'Oui') { <span class="chip bad">Oui</span> } @else { {{ d.personal ?? '–' }} }</dd>
-                <dt>Data owner</dt><dd>{{ d.owner ?? '–' }}</dd>
-                <dt>Data steward</dt><dd>{{ d.steward ?? '–' }}</dd>
+                <dt>Responsable de la donnée</dt><dd>{{ d.owner ?? '–' }}</dd>
+                <dt>Gestionnaire de la donnée</dt><dd>{{ d.steward ?? '–' }}</dd>
                 <dt>Identifiant pivot</dt><dd>{{ d.pivot ?? '–' }}</dd>
                 <dt>Statut de l'information</dt><dd>{{ d.status ?? '–' }}</dd>
               </dl>
@@ -172,7 +174,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
             <label class="small"><input type="checkbox" [checked]="shown()[b.key]" (change)="toggleBand(b.key)" /> {{ b.label }}</label>
           }
           <span class="muted small">|</span>
-          <label class="small"><input type="checkbox" [checked]="verifiedOnly()" (change)="verifiedOnly.set(!verifiedOnly())" /> Constaté seulement</label>
+          <label class="small"><input type="checkbox" [checked]="verifiedOnly()" (change)="verifiedOnly.set(!verifiedOnly())" /> Constaté ou sans statut</label>
           @if (l.focus.kind === 'donnee') {
             <label class="small"><input type="checkbox" [checked]="derived()" (change)="toggleDerived()" /> Suivre les données dérivées</label>
           }
@@ -189,10 +191,15 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
             elle s'exporte vers Archi depuis la page Vues.</div>
         }
 
+        @if (view(); as v) {
+          @if (v.focus.kind === 'donnee' || v.focus.kind === 'application') {
+            <app-exchanges [applications]="v.applications" [flows]="v.flows" (follow)="follow($event)" />
+          }
+        }
         <div class="lin-split">
           <div class="lin-main">
             @if (notice()) { <div class="note small">{{ notice() }}</div> }
-            <div class="canvas" #canvas (keydown.escape)="clear()">
+            <div class="canvas" tabindex="-1" #canvas (keydown.escape)="clear()">
               @if (layout(); as g) {
                 <svg [attr.viewBox]="'0 0 ' + g.width + ' ' + g.height" role="group" [attr.aria-label]="'Parcours de ' + l.focus.name" xmlns="http://www.w3.org/2000/svg">
                   <defs>
@@ -247,7 +254,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
               }
             </div>
             <div class="legend">
-              <span><i></i>constaté</span><span><i class="d"></i>proposé, à confirmer ou à définir</span>
+              <span><i></i>constaté ou statut non renseigné</span><span><i class="d"></i>proposé, à confirmer ou à définir</span>
               @if (!session.business()) { <span>Hébergement : trait plein, la donnée y est stockée ; pointillé, elle y transite</span> }
               <span>Clic ou Entrée : choisir · double clic ou Maj+Entrée : recentrer · Échap ou clic sur le fond : tout montrer</span>
               @if (l.censusAt && !session.business()) { <span>Postes comptés le {{ date(l.censusAt) }}</span> }
@@ -357,7 +364,7 @@ export class LineagePage {
   });
 
   /** Le parcours après filtre « constaté seulement » : flux, étapes et applications non vérifiés disparaissent (sauf l'objet regardé). */
-  private view = computed(() => {
+  readonly view = computed(() => {
     const l = this.lineage();
     if (!l) return null;
     if (!this.verifiedOnly()) return l;
@@ -366,6 +373,11 @@ export class LineagePage {
     const apps = l.applications.filter((a) => a.id === l.focus.id || verified(a.status));
     const ids = new Set(apps.map((a) => a.id));
     return { ...l, applications: apps, flows: flows.filter((f) => ids.has(f.sourceId) && ids.has(f.targetId)) };
+  });
+
+  readonly visibleRoles = computed(() => {
+    const ids = new Set(this.view()?.applications.filter(a => !a.external).map(a => a.id));
+    return this.focusData()?.roles.filter(r => ids.has(r.appId)) ?? [];
   });
 
   /** Ce que la sélection allume dans chaque bande, la chaîne montrée et les titres de bande. */
@@ -391,7 +403,7 @@ export class LineagePage {
       case 'donnee': {
         const d = l.data.find((x) => x.id === s.id); if (!d) return null;
         return { id: d.id, title: d.name, kind: d.derived ? `${d.typeLabel}, donnée dérivée` : d.typeLabel, object: true,
-          props: [['Code', v(d.code)], ['Sensibilité', v(d.sensitivity)], ['Données personnelles', v(d.personal)], ['Data owner', v(d.owner)], ['Statut', v(d.status)]],
+          props: [['Code', v(d.code)], ['Sensibilité', v(d.sensitivity)], ['Données personnelles', v(d.personal)], ['Responsable de la donnée', v(d.owner)], ['Statut', v(d.status)]],
           linksTitle: 'Applications', links: d.roles.map((r): PanelLink => ({ label: `${r.role} : ${r.appName}`, kind: 'application', id: r.appId })), list: [] as string[],
           // Là où renvoie l'invitation « choisissez un flux » : les flux qui la transportent, en liens (revue Camille L5).
           flows: l.flows.filter((f) => f.dataIds.includes(d.id))
@@ -482,19 +494,23 @@ export class LineagePage {
     return all.find((x) => x.id === s.id)?.name ?? 'L\'élément choisi';
   }
 
+  private request = 0;
   private async load(id: string) {
+    const request = ++this.request;
+    this.lineage.set(null);
     this.error.set('');
     this.selected.set(null);
     this.notice.set('');
     this.savedView.set(null);
     try {
       const l = await this.api.get<Lineage>(`/parcours/${encodeURIComponent(id)}${this.derivedQuery()}`);
+      if (request !== this.request) return;
       this.lineage.set(l);
       const trail = this.trail().filter((t) => t.id !== id);
       const at = this.trail().findIndex((t) => t.id === id);
       this.trail.set(at >= 0 ? this.trail().slice(0, at + 1) : [...trail, { id, name: l.focus.name }].slice(-8));
     } catch (e: any) {
-      this.error.set(e.message ?? 'Parcours illisible.');
+      if (request === this.request) this.error.set(e.message ?? 'Parcours illisible.');
     }
   }
 
@@ -522,6 +538,13 @@ export class LineagePage {
 
   toggleBand(key: string) {
     this.shown.set({ ...this.shown(), [key]: !this.shown()[key] });
+  }
+
+  follow(id: string) {
+    this.select('flux', id);
+    const canvas = this.canvas()?.nativeElement;
+    canvas?.focus({ preventScroll: true });
+    canvas?.scrollIntoView({ block: 'start' });
   }
 
   select(kind: Kind, id: string) {

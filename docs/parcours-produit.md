@@ -1,0 +1,33 @@
+# À quoi sert AE-Tool ?
+
+**Permettre à chaque équipe de comprendre ce qui dépend du SI, de mesurer les conséquences possibles d’un changement et de savoir avec qui décider.**
+
+Une personne doit pouvoir partir d’une question formulée dans ses mots. Le référentiel apporte les faits visibles, la provenance et les inconnues. L’équipe garde la décision. Les parcours restent utilisables avec des données partielles et sans connaissance de TOGAF ou d’ArchiMate.
+
+## Une question, plusieurs lectures du même référentiel
+
+| Point de départ | Ce que l’écran doit rendre visible | Prochaine action |
+|---|---|---|
+| Direction numérique | Activités soutenues, solutions en concurrence, échéances et dépendances | Ouvrir les projets à coordonner et préparer un arbitrage |
+| Responsable métier | Applications qui soutiennent une activité et couverture connue | Ouvrir une application ou signaler un lien manquant |
+| Responsable de données | Applications sources, destinataires, fréquences et responsables connus | Suivre un flux et retrouver la fiche de la donnée |
+| RSSI | Exposition, données sensibles, informations manquantes | Examiner les actifs concernés et les contrôles à documenter |
+| Exploitation et équipes applicatives | Échanges et dépendances possibles d’un service | Vérifier les conséquences d’une indisponibilité avec les équipes |
+| Chef de projet | Besoin, résultat attendu, applications touchées, choix et calendrier | Examiner une exigence et revenir au projet |
+| Architecte | Relations déduites, incohérences, périmètres incomplets | Vérifier la source et faire qualifier le lien |
+
+## Règles d’écran
+
+- Montrer le périmètre et une réponse courte en premier. Permettre d’ouvrir les objets qui expliquent chaque nombre et de retrouver la sélection au retour.
+- Décrire les relations avec des verbes précis. Une application liée à une donnée n’est pas nécessairement émettrice d’un flux. Une dépendance possible ne prouve pas une panne.
+- En vue domaines, la couverture désigne la part des sous-capacités directes soutenues par au moins une application dans leur branche. Une même application ne compte qu’une fois par domaine. Les rattachements déduits d’une carte restent à confirmer.
+- Le profil d’accueil choisit des questions. Les droits déterminent les données accessibles. La vue ne doit jamais étendre ces droits.
+- Pour toute nouvelle vue, prévoir les cas vide, incomplet et restreint, le clavier et une vérification en 1 920 × 1 080. Le jeu de démonstration est interchangeable.
+
+## Pistes à valider avant réalisation
+
+**Sécurité DICP.** Distinguer disponibilité, intégrité, confidentialité et preuve. Définir avec le RSSI l’échelle de chaque critère, la source, le responsable et la date d’évaluation. Afficher la part non évaluée et ouvrir la liste derrière chaque niveau. Une donnée personnelle n’indique pas à elle seule un niveau de confidentialité.
+
+**Tableaux de bord composables.** Commencer par permettre de choisir les indicateurs existants par rôle. Chaque indicateur doit conserver sa définition, son périmètre, sa date et un accès aux objets comptés. Vérifier les droits à chaque lecture.
+
+**Analyse de panne.** Distinguer les dépendances identifiées des interruptions confirmées. La redondance, les moyens de repli et les délais de reprise doivent être documentés avant de promettre une simulation de disponibilité.
