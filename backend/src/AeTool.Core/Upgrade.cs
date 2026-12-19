@@ -40,6 +40,7 @@ public static class RepositoryUpgrader
             ShippedProperties.AddListeningPorts(repo.Metamodel);
         if (version <= Repository.CurrentSchemaVersion && root["Metamodel"]?["Settings"]?["FlowPortKey"] is null)
             ShippedProperties.AddFlowPort(repo.Metamodel);
+        if (version >= 12 && version <= Repository.CurrentSchemaVersion) ShippedProperties.AddBpmn(repo.Metamodel);
         // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :
         // la valeur seule change, et un fichier ancien se relit de toute façon.
         repo.Metamodel.Transcoding.MigrateLegacyMarker();
@@ -173,6 +174,9 @@ public static class RepositoryUpgrader
         MigrateObjectTypes(old, map, m);
         MigrateRelationshipTypes(old, map, m);
         MigrateRolesFromSettings(old.Settings, map, m);
+        // Les définitions locales du format 1 priment sur les nouveaux défauts BPMN (030).
+        m.PropertyDefinitions.RemoveAll(d => (d.Key is ShippedProperties.Condition or ShippedProperties.GatewayNature)
+            && old.PropertyDefinitions.Any(p => p.Key == d.Key));
         foreach (var p in old.PropertyDefinitions)
             m.PropertyDefinitions.Add(new PropertyDefinition
             {

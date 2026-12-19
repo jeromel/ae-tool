@@ -20,6 +20,11 @@ def profile(page):
 def verify(page, base):
     page.goto(base + '/import-drawio')
     page.locator('main input[type=file]').first.set_input_files(root / 'qualification.drawio')
+    preview = page.locator("app-bpmn-preview")
+    for label in ("Conforme ?", "Oui", "Non", "Facture envoyée"):
+        expect(preview).to_contain_text(label)
+    if folder := getenv("CAPTURES"):
+        page.screenshot(path=Path(folder) / "bpmn.png")
     page.locator('app-qualification summary').click()
     rows = profile(page).locator('tr')
     expect(rows.filter(has_text='Vérifier la facture')).to_contain_text('Comptabilité')

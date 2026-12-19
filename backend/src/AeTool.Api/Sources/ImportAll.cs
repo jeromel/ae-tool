@@ -306,7 +306,7 @@ public sealed class ImportAll
 
     /// <summary>Même règle que l'écran draw.io (EV-05 §0.4) : une forme nommée laissée en dessin, nouvelle ou modifiée, ou une ligne incomplète.</summary>
     public static bool Undecided(DrawioItem i) =>
-        (i.Proposal == DrawioItem.Link && i.TargetId is null) || (i.Proposal == DrawioItem.Create && i.TypeKey is null)
+        i.BpmnKind != null && i.Proposal == DrawioItem.Create || (i.Proposal == DrawioItem.Link && i.TargetId is null) || (i.Proposal == DrawioItem.Create && i.TypeKey is null)
         || (i.Proposal == DrawioItem.Drawing && i.Candidates.Count > 1) || (i.Change != "inchangé" && i.Kind == "objet" && i.Label.Trim().Length > 0 && i.Proposal == DrawioItem.Drawing);
 
     public const string IgnoredByUser = "ignoré à votre demande", LeftByImportAll = "laissé « à décider » par Tout importer";

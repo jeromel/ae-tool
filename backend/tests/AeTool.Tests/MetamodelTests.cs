@@ -21,12 +21,54 @@ public static class MetamodelTests
         [Roles.FileShare] = new[] { "partage-fichiers" },
         [Roles.Workstation] = new[] { "profil-poste" },
         [Roles.TechnicalFlow] = new[] { "flux-technique" },
-        [Roles.Backdrop] = new[] { "capacite", "zone", "lieu", "jonction-et", "jonction-ou" },
+        [Roles.Backdrop] = new[] { "capacite", "zone", "lieu" },
     };
 
     public static void Run()
     {
         Console.WriteLine("Métamodèle propre et rôles");
+
+        Test("030 : une passerelle participe aux déclenchements dans les deux sens", () =>
+        {
+            var m = Metamodel.Default();
+            Equal(PropertyTypes.Text, m.Property("condition")?.DataType, "condition libre");
+            True(m.RelType("declenchement")!.Roles.Contains(Roles.Sequence), "enchaînement");
+            foreach (var key in new[] { "jonction-et", "jonction-ou" })
+            {
+                True(m.Property("passerelle.nature")!.AppliesTo.Contains(key), "nature de la jonction");
+                Equal(null, m.CheckRelationship("declenchement", "processus", key), "entrée");
+                Equal(null, m.CheckRelationship("declenchement", key, "processus"), "sortie");
+            }
+        });
+
+        Test("030 : mise à niveau additive, rôles, propriétés et couples locaux conservés", () =>
+        {
+            var repo = new Repository();
+            var m = repo.Metamodel;
+            m.PropertyDefinitions.RemoveAll(p => p.Key == "passerelle.nature");
+            m.EnsureProperty("condition").Label = "Critère local";
+            m.Type("jonction-et")!.Roles.Add(Roles.Backdrop);
+            m.RelType("declenchement")!.AllowedPairs.Add("processus>processus");
+            for (var i = 0; i < 2; i++)
+            {
+                using var json = new MemoryStream(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(repo));
+                repo = RepositoryUpgrader.Read(json, out _);
+                m = repo.Metamodel;
+                Equal(1, m.PropertyDefinitions.Count(p => p.Key == "passerelle.nature"), "une définition");
+                Equal("Critère local", m.Property("condition")?.Label, "libellé local");
+                True(m.Type("jonction-et")!.Roles.Contains(Roles.Backdrop), "rôle local");
+                True(m.CheckRelationship("declenchement", "jonction-et", "processus") != null, "restriction locale");
+            }
+        });
+
+        Test("030 : une définition de condition du format 1 prime sur le défaut livré", () =>
+        {
+            var old = System.Text.Json.Nodes.JsonNode.Parse("""
+                {"PropertyDefinitions":[{"Key":"condition","Label":"Critère local"}]}
+                """)!;
+            var m = RepositoryUpgrader.MigrateMetamodel(old);
+            Equal("Critère local", m.PropertyDefinitions.Single(d => d.Key == "condition").Label, "condition unique");
+        });
 
         // Réponses de Colbert (0.15.15-0.15.20) §4 : une seule lecture du concept d'un type.
         Test("concept d'un type : règle principale sans condition, sinon la première ; rôle application sans règle = composant", () =>

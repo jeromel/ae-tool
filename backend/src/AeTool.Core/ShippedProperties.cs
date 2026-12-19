@@ -7,6 +7,26 @@ namespace AeTool.Core;
 /// </summary>
 public static class ShippedProperties
 {
+    public const string Condition = "condition";
+    public const string GatewayNature = "passerelle.nature";
+
+    /// <summary>ADR 030 §2-3 : compléter les définitions sans changer les rôles ni les couples du site.</summary>
+    public static int AddBpmn(Metamodel m)
+    {
+        var before = m.PropertyDefinitions.Count;
+        // AppliesTo ne référence que des types d'objets. La condition est portée par le lien d'enchaînement.
+        if (m.Property(Condition) is null && m.RelationshipTypes.Any(t => t.Roles.Contains(Roles.Sequence)))
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = Condition, Label = "Condition",
+                DataType = PropertyTypes.Text, Infrastructure = false });
+
+        var gateways = m.ObjectTypes.Where(t => m.ConceptOf(t.Key) is "AndJunction" or "OrJunction")
+            .Select(t => t.Key).ToList();
+        if (gateways.Count > 0 && m.Property(GatewayNature) is null)
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = GatewayNature, Label = "Nature de la passerelle",
+                DataType = PropertyTypes.Text, Infrastructure = false, AppliesTo = gateways });
+        return m.PropertyDefinitions.Count - before;
+    }
+
     public const string Origin = "asset.origin";
     public const string FlowPort = "flow.destination-port";
     public static int AddFlowPort(Metamodel m)
@@ -102,6 +122,7 @@ public static class ShippedProperties
         }
         changed += AddListeningPorts(m);
         changed += AddFlowPort(m);
+        changed += AddBpmn(m);
         changed += AccessProperties(m);
         changed += SocleProperties(m);
         changed += Listed(m, Origin, Origins, null);

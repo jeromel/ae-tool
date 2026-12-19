@@ -1,3 +1,4 @@
+import { BpmnPreview } from '../features/qualification/bpmn-preview';
 import { DrawingSessions } from '../features/qualification/drawing-sessions';
 import { reconcile } from '../features/qualification/drawing-resume';
 import type { Rule } from '../features/qualification/rules';
@@ -11,6 +12,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
 
 interface Candidate { id: string; name: string; typeLabel: string | null; }
 interface Item {
+  bpmnKind?: string; condition?: string; gateway?: string;
   container?: string; shape?: string; properties?: Record<string,string>;
   key: string; page: string; kind: 'objet' | 'relation'; label: string;
   concept: string | null; conceptHow: string | null; typeKey: string | null; typeLabel: string | null;
@@ -37,7 +39,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
  */
 @Component({
   providers: [DrawingSessions],
-  imports: [Qualification, RouterLink, DrawioLinkSearch],
+  imports: [BpmnPreview, Qualification, RouterLink, DrawioLinkSearch],
   template: `
     <h1>Importer un dessin draw.io</h1>
     <p class="lead">Chaque page du dessin devient une vue. Les formes reconnues sont reliées aux objets du référentiel ; les autres restent du dessin.
@@ -75,6 +77,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
         @if (pendingReview().length) {
           <p class="note">{{pendingReview().length}} décision(s) à revoir après réanalyse. Choisissez une action sur chaque ligne signalée avant de sauvegarder ou d’importer.</p>
         }
+        <app-bpmn-preview [items]="a.items" />
         <app-qualification [(rules)]="rules" [drawing]="true" [rows]="objects()" [types]="objectTypes()" (accept)="prepare($event)" />
         @if (prepared()) { <p role="status">{{prepared()}}</p> }
         <!-- R3 (Camille §2) : avant le tableau, puisque la réponse change ce qu'il propose ; pas de fenêtre modale. -->

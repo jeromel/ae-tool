@@ -20,6 +20,9 @@ public sealed class DrawioItem
     public string Label { get; set; } = "";
     public string? Shape { get; set; }
     public string? Container { get; set; }
+    public string? BpmnKind { get; set; }
+    public string? Condition { get; set; }
+    public string? Gateway { get; set; }
     public Dictionary<string, string>? Properties { get; set; }
     public string? Concept { get; set; }
     /// <summary>Comment le concept a été reconnu : forme, couleur, donnée de la forme, style du lien.</summary>
@@ -287,6 +290,8 @@ public static class DrawioImporter
                 if (bpmn != BpmnKind.None)
                 {
                     bpmnKinds[c.Id] = bpmn;
+                    item.BpmnKind = bpmn.ToString();
+                    if (bpmn == BpmnKind.Gateway) item.Gateway = DrawioBpmn.Gateway(c);
                     if (ProposeBpmn(item, c, bpmn, refKey, repo, transcoder, byName)) continue;
                     // Une forme BPMN portant un identifiant explicite suit la règle générale ci-dessous.
                 }
@@ -341,14 +346,19 @@ public static class DrawioImporter
             {
                 if (e.Source is null || e.Target is null || !items.TryGetValue(e.Source, out var from) || !items.TryGetValue(e.Target, out var to)) continue;
                 var concept = DrawioConcepts.Relation(e);
-                // Entre formes BPMN, une flèche est un flux de séquence (déclenchement), des pointillés partant d'un rond un flux de message.
-                if (bpmnKinds.ContainsKey(e.Source) || bpmnKinds.ContainsKey(e.Target)) concept = DrawioBpmn.Relation(e);
+                string? flow = null;
+                var bpmnLink = bpmnKinds.ContainsKey(e.Source) || bpmnKinds.ContainsKey(e.Target);
+                if (bpmnLink)
+                    (concept, flow) = DrawioBpmn.Relation(e, bpmnKinds.GetValueOrDefault(e.Source), bpmnKinds.GetValueOrDefault(e.Target), cells);
                 var item = new DrawioItem
                 {
                     Key = page.Id + "/" + e.Id, Page = page.Name, Kind = "relation", Label = LinkLabel(e, page),
                     Concept = concept?.Concept, ConceptHow = concept?.How, SourceKey = from.Key, TargetKey = to.Key,
                 };
                 items[e.Id] = item;
+                item.BpmnKind = flow;
+                if (bpmnLink && flow is null) { item.Reason = "lien BPMN à qualifier"; continue; }
+                if (flow == "Sequence" && item.Label.Length > 0) item.Condition = item.Label;
                 var fromId = from.Proposal == DrawioItem.Link ? from.TargetId : null;
                 var toId = to.Proposal == DrawioItem.Link ? to.TargetId : null;
                 if (concept is not null)
@@ -362,7 +372,7 @@ public static class DrawioImporter
                 {
                     var existing = repo.ActiveRelationships.Where(r => r.SourceId == fromId && r.TargetId == toId
                         || (concept is null || concept.Concept == "Association") && r.SourceId == toId && r.TargetId == fromId).ToList();
-                    var typed = item.TypeKey is null ? existing : existing.Where(r => r.TypeKey == item.TypeKey).ToList();
+                    var typed = item.TypeKey is null ? existing : existing.Where(r => r.TypeKey == item.TypeKey && SameFlow(item, r)).ToList();
                     // Les candidats d'abord : la relation proposée doit figurer dans la liste « Avec » (défaut 5 du 30/11).
                     item.Candidates = typed.Select(r => new DrawioCandidate(r.Id, r.Name ?? meta.RelType(r.TypeKey)?.Label ?? r.TypeKey, meta.RelType(r.TypeKey)?.Label)).ToList();
                     if (typed.Count == 1)
@@ -381,27 +391,34 @@ public static class DrawioImporter
                 }
                 else item.Reason = !endsKnown ? "une extrémité reste du dessin" : concept is null ? "lien sans concept ArchiMate (flèche ordinaire)" : "lien ordinaire entre deux formes sans concept";
             }
-            // Une tâche posée dans un couloir : le rôle du couloir est affecté au processus de la tâche.
-            foreach (var (taskId, kind) in bpmnKinds.Where(k => k.Value == BpmnKind.Task))
+            string? ResolvedType(DrawioItem i) => i.TargetId is { } linked ? repo.Objects[linked].TypeKey : i.TypeKey;
+            foreach (var (id, kind) in bpmnKinds.Where(k => k.Value is BpmnKind.Task or BpmnKind.Gateway or BpmnKind.Event))
             {
-                var lane = DrawioBpmn.Lane(cells[taskId], cells);
-                if (lane is null || !bpmnKinds.TryGetValue(lane.Id, out var laneKind) || laneKind != BpmnKind.Lane) continue;
-                var (role, task) = (items[lane.Id], items[taskId]);
-                if (role.Proposal == DrawioItem.Drawing || task.Proposal == DrawioItem.Drawing) continue;
-                var item = new DrawioItem
+                var step = items[id];
+                if (step.Proposal == DrawioItem.Drawing) continue;
+                if (kind == BpmnKind.Task && DrawioBpmn.Lane(cells[id], cells) is { } lane && items.GetValueOrDefault(lane.Id) is { BpmnKind: "Lane" } role)
+                    Suggest(lane.Id, role, "Assignment", "tâche posée dans le couloir");
+                if (DrawioBpmn.Pool(cells[id], cells) is { } pool && items.GetValueOrDefault(pool.Id) is { BpmnKind: "Pool" } process
+                    && ResolvedType(process) is { } type && meta.ConceptOf(type) == "BusinessProcess")
+                    Suggest(pool.Id, process, "Composition", "étape du processus de la pool");
+
+                void Suggest(string parentId, DrawioItem parent, string concept, string reason)
                 {
-                    Key = page.Id + "/" + lane.Id + ">" + taskId, Page = page.Name, Kind = "relation", Label = $"{role.Label} → {task.Label}",
-                    Concept = "Assignment", ConceptHow = "tâche posée dans le couloir", SourceKey = role.Key, TargetKey = task.Key,
-                };
-                var choice = transcoder.RelationType("Assignment", Array.Empty<ArchiProperty>(),
-                    role.TargetId is { } r ? repo.Objects[r].TypeKey : role.TypeKey, task.TargetId is { } t ? repo.Objects[t].TypeKey : task.TypeKey);
-                item.TypeKey = choice.TypeKey; item.TypeLabel = meta.RelType(choice.TypeKey)?.Label ?? choice.TypeKey;
-                var existing = role.Proposal == DrawioItem.Link && task.Proposal == DrawioItem.Link
-                    ? repo.ActiveRelationships.FirstOrDefault(x => x.SourceId == role.TargetId && x.TargetId == task.TargetId && x.TypeKey == item.TypeKey) : null;
-                if (existing is not null) { item.Proposal = DrawioItem.Link; item.TargetId = existing.Id; item.Reason = "affectation déjà au référentiel";
-                    item.Candidates = new() { new DrawioCandidate(existing.Id, item.Label, item.TypeLabel) }; }
-                else { item.Proposal = DrawioItem.Create; item.Reason = "affectation déduite : la tâche est dans le couloir de ce rôle"; }
-                items[lane.Id + ">" + taskId] = item;
+                    if (parent.Proposal == DrawioItem.Drawing || parent.TargetId != null && parent.TargetId == step.TargetId) return;
+                    var key = parentId + ">" + id;
+                    var choice = transcoder.RelationType(concept, Array.Empty<ArchiProperty>(), ResolvedType(parent), ResolvedType(step));
+                    var existing = parent.TargetId != null && step.TargetId != null
+                        ? repo.ActiveRelationships.FirstOrDefault(x => x.SourceId == parent.TargetId && x.TargetId == step.TargetId && x.TypeKey == choice.TypeKey) : null;
+                    var item = new DrawioItem
+                    {
+                        Key = page.Id + "/" + key, Page = page.Name, Kind = "relation", Label = $"{parent.Label} → {step.Label}",
+                        Concept = concept, BpmnKind = concept, ConceptHow = reason, SourceKey = parent.Key, TargetKey = step.Key,
+                        TypeKey = choice.TypeKey, TypeLabel = meta.RelType(choice.TypeKey)?.Label ?? choice.TypeKey,
+                        Proposal = existing == null ? DrawioItem.Create : DrawioItem.Link, TargetId = existing?.Id, Reason = reason,
+                    };
+                    if (existing != null) item.Candidates.Add(new DrawioCandidate(existing.Id, item.Label, item.TypeLabel));
+                    items.TryAdd(key, item);
+                }
             }
             if (target.Previous is not null) Compare(page, target.Previous, items, repo, result);
             result.Items.AddRange(items.Values);
@@ -416,20 +433,25 @@ public static class DrawioImporter
 
     /// <summary>
     /// Proposition pour une forme BPMN. Rend faux quand la forme porte un identifiant explicite : la règle générale s'applique.
-    /// Par défaut on ne lie que ce qui existe déjà au référentiel ; seul un couloir nommé propose de créer son rôle.
     /// </summary>
     private static bool ProposeBpmn(DrawioItem item, DrawioCell c, BpmnKind kind, string refKey, Repository repo, Transcoder transcoder,
                                     Dictionary<string, List<ArchObject>> byName)
     {
         if (IdKeys.Any(k => c.Data.ContainsKey(k))) return false;
         var meta = repo.Metamodel;
-        var concept = DrawioBpmn.Concept(kind);
-        item.Concept = concept; item.ConceptHow = DrawioBpmn.Label(kind);
-        item.TypeKey = concept is null || kind == BpmnKind.Gateway ? null : transcoder.ElementType(concept, Raw(c)).TypeKey;
-        item.TypeLabel = item.TypeKey is null ? null : meta.Type(item.TypeKey)?.Label ?? item.TypeKey;
-        if (kind == BpmnKind.Gateway)
+        var concept = item.Gateway switch
         {
-            item.Reason = "passerelle BPMN (jonction ArchiMate) : elle oriente le déroulement, ce n'est pas un objet du référentiel";
+            "exclusive" or "inclusive" => "OrJunction",
+            "parallèle" => "AndJunction",
+            "indéterminée" => null,
+            _ => DrawioBpmn.Concept(kind),
+        };
+        item.Concept = concept; item.ConceptHow = DrawioBpmn.Label(kind);
+        item.TypeKey = concept is null ? null : transcoder.ElementType(concept, Raw(c)).TypeKey;
+        item.TypeLabel = item.TypeKey is null ? null : meta.Type(item.TypeKey)?.Label ?? item.TypeKey;
+        if (item.Gateway == "indéterminée")
+        {
+            item.Reason = "passerelle BPMN : nature de la jonction à préciser";
             return true;
         }
         var remembered = repo.ActiveObjects.FirstOrDefault(o => o.ExternalRefs.TryGetValue(refKey, out var cell) && cell == c.Id);
@@ -444,20 +466,20 @@ public static class DrawioImporter
         if (matches.Count == 1) { Propose(item, DrawioItem.Link, matches[0], $"{DrawioBpmn.Label(kind)} : même nom qu'un objet du référentiel", meta); return true; }
         item.Candidates = matches.Select(o => new DrawioCandidate(o.Id, o.Name, meta.Type(o.TypeKey)?.Label)).ToList();
         if (matches.Count > 1) { item.Reason = $"{matches.Count} objets portent ce nom : à choisir"; return true; }
-        if (kind == BpmnKind.Lane && item.TypeKey is not null)
+        if (item.TypeKey is not null && meta.Type(item.TypeKey) is not null)
         {
             item.Proposal = DrawioItem.Create;
-            item.Reason = "couloir BPMN : aucun rôle ni acteur de ce nom, création du rôle proposée";
-            return true;
+            item.Reason = $"{DrawioBpmn.Label(kind)} : création proposée";
         }
-        item.Reason = kind switch
-        {
-            BpmnKind.Task => "tâche BPMN sans processus du même nom : le détail reste dans le dessin",
-            BpmnKind.Pool => "pool BPMN sans processus ni acteur du même nom",
-            _ => $"{DrawioBpmn.Label(kind)} sans objet du même nom au référentiel",
-        };
         return true;
     }
+
+    private static bool SameFlow(DrawioItem item, Relationship relation) => item.BpmnKind switch
+    {
+        "Sequence" => (relation.Properties.FirstOrDefault(p => p.Key == ShippedProperties.Condition)?.Value ?? relation.Name ?? "") == (item.Condition ?? ""),
+        "Read" or "Write" => string.Equals(relation.AccessType, item.BpmnKind, StringComparison.OrdinalIgnoreCase),
+        _ => true,
+    };
 
     /// <summary>Une forme prend le choix de l'utilisateur ; un objet introuvable ou archivé laisse la proposition de l'analyse.</summary>
     private static void Decide(DrawioItem item, DrawioDecision d, Repository repo, Metamodel meta)
@@ -630,7 +652,7 @@ public static class DrawioImporter
                     continue;
                 }
                 if (item.Label.Length == 0) { report.Error("nom-absent", "Une forme sans libellé ne peut pas devenir un objet.", item.Key); continue; }
-                if (created.TryGetValue((Text.Key(item.Label), typeKey), out var twin))
+                if (item.Gateway is null && created.TryGetValue((Text.Key(item.Label), typeKey), out var twin))
                 {
                     twin.ExternalRefs.TryAdd(refKey, cellId);
                     resolved[item.Key] = twin.Id;
@@ -643,9 +665,14 @@ public static class DrawioImporter
                     ArchimateType = item.Concept, Properties = transcoder.Values(Raw(cell)),
                     ValidationStatus = "Proposé", ProposedBy = user, ProposedAt = now, UpdatedAt = now, UpdatedBy = user,
                 };
+                if (item.Gateway is "exclusive" or "inclusive" or "parallèle" && meta.ConceptOf(typeKey) is "OrJunction" or "AndJunction")
+                {
+                    o.Properties.RemoveAll(p => p.Key == ShippedProperties.GatewayNature);
+                    o.Properties.Add(new PropertyValue { Key = ShippedProperties.GatewayNature, Value = item.Gateway });
+                }
                 o.ExternalRefs[refKey] = cellId;
                 repo.Objects[o.Id] = o;
-                created[(Text.Key(item.Label), typeKey)] = o;
+                if (item.Gateway is null) created[(Text.Key(item.Label), typeKey)] = o;
                 resolved[item.Key] = o.Id;
                 objects.Added++;
                 repo.Log(user, "Objet créé depuis draw.io", "objet", o.Id, null, $"« {o.Name} » ({meta.Type(typeKey)?.Label ?? typeKey}), fichier « {fileName} », proposé à la validation");
@@ -673,7 +700,7 @@ public static class DrawioImporter
                 report.Error("type-absent", $"Lien « {item.Label} » : aucun type de relation valable ; le lien reste du dessin.", item.Key);
                 continue;
             }
-            var same = repo.ActiveRelationships.FirstOrDefault(r => r.SourceId == from && r.TargetId == to && r.TypeKey == typeKey);
+            var same = repo.ActiveRelationships.FirstOrDefault(r => r.SourceId == from && r.TargetId == to && r.TypeKey == typeKey && SameFlow(item, r));
             if (same is not null) { resolved[item.Key] = same.Id; relations.Unchanged++; continue; }
             var relation = new Relationship
             {
@@ -681,6 +708,10 @@ public static class DrawioImporter
                 Name = item.Label.Length > 0 ? item.Label : null, Source = SourceTag,
                 ArchimateType = item.Concept,
             };
+            if (item.Condition != null && meta.RelConceptOf(typeKey) == "Triggering")
+                relation.Properties.Add(new PropertyValue { Key = ShippedProperties.Condition, Value = item.Condition });
+            if (item.BpmnKind is "Read" or "Write" && meta.RelConceptOf(typeKey) == "Access")
+                relation.AccessType = item.BpmnKind.ToLowerInvariant();
             repo.Relationships[relation.Id] = relation;
             resolved[item.Key] = relation.Id;
             relations.Added++;

@@ -424,7 +424,7 @@ public static class DrawioTests
             Equal(0, r.Anomalies.Count(x => x.Severity == "erreur"), "la vue exportée se réimporte");
         });
 
-        Test("BPMN en formes ordinaires : passerelle et événements en dessin, couloir en rôle, tâche liée seulement si le processus existe", () =>
+        Test("BPMN en formes ordinaires : passerelle et événements en dessin, couloir en rôle, tâche nommée proposée ou liée", () =>
         {
             var repo = Imported(out _);
             var tr = new Transcoder(repo.Metamodel);
@@ -439,7 +439,7 @@ public static class DrawioTests
             Equal(DrawioItem.Drawing, Item(a, "p1/l3").Proposal, "couloir au nom par défaut");
             Equal(DrawioItem.Drawing, Item(a, "p1/start").Proposal, "événement sans nom");
             Equal("Demandeur", Item(a, "p1/t1").Container);
-            Equal(DrawioItem.Drawing, Item(a, "p1/t1").Proposal, "tâche sans processus du même nom");
+            Equal(DrawioItem.Create, Item(a, "p1/t1").Proposal, "tâche sans processus du même nom");
             Equal(DrawioItem.Link, Item(a, "p1/t2").Proposal, "tâche au nom d'un processus"); Equal("id-proc", Item(a, "p1/t2").TargetId);
             var gw = Item(a, "p1/gw");
             Equal(DrawioItem.Drawing, gw.Proposal, "passerelle"); True(gw.Reason.Contains("jonction"), gw.Reason);
@@ -448,9 +448,47 @@ public static class DrawioTests
             Equal(DrawioItem.Drawing, Item(a, "p1/s1").Proposal, "flux vers une tâche gardée en dessin");
             var report = DrawioImporter.Apply(S(File(("p1", "Achat", Bpmn))), "achat.drawio", repo, "claire", null);
             Equal(0, report.Anomalies.Count(x => x.Severity == "erreur"), "erreurs");
-            Equal(1, report.For("Objets").Added, "seul le rôle Valideur est créé");
+            Equal(2, report.For("Objets").Added, "rôle et tâche créés");
             True(repo.ActiveRelationships.Any(r => r.SourceId == "id-role" && r.TargetId == "id-proc"), "affectation créée");
             True(!repo.Objects.Values.Any(o => o.Name == "Valide ?"), "aucune passerelle au référentiel");
+        });
+
+        Test("BPMN : les branches, accès et messages restent distincts au réimport", () =>
+        {
+            foreach (var (symbol, nature) in new[] { ("exclusiveGw", "exclusive"), ("parallelGw", "parallèle"), ("inclusiveGw", "inclusive") })
+            {
+                var repo = Imported(out _);
+                var model = Bpmn.Replace("value=\"Pool\"", "value=\"Commande locale\"")
+                    .Replace("rhombus;", $"rhombus;symbol={symbol};")
+                    .Replace("id=\"s2\"", "id=\"s2\" value=\"Oui\"")
+                    .Replace("</root>", """
+                      <mxCell id="second" value="Valide ?" vertex="1" parent="l1" style="rhombus;symbol=inclusiveGw;"/>
+                      <mxCell id="no" value="Non" source="gw" target="t2" edge="1" parent="pool"/>
+                      <mxCell id="data" value="Dossier achat" vertex="1" parent="l1" style="shape=mxgraph.bpmn.dataObject;"/>
+                      <mxCell id="read" source="data" target="t1" edge="1" parent="pool" style="dashed=1;"/>
+                      <mxCell id="write" source="t1" target="data" edge="1" parent="pool"/>
+                      <mxCell id="other" value="Fournisseur externe" vertex="1" parent="1" style="swimlane;childLayout=stackLayout;"/>
+                      <mxCell id="msg" source="t1" target="other" edge="1" parent="1" style="dashed=1;startArrow=oval;"/>
+                      <mxCell id="bad" source="t1" target="other" edge="1" parent="1"/>
+                      </root>
+                      """);
+                var xml = File(("p1", "Commande", model));
+                var a = DrawioImporter.Analyse(S(xml), "test.drawio", repo);
+                Equal(nature, Item(a, "p1/gw").Gateway);
+                Equal("Message", Item(a, "p1/msg").BpmnKind);
+                Equal(DrawioItem.Drawing, Item(a, "p1/bad").Proposal);
+                Equal("Composition", Item(a, "p1/pool>t1").Concept);
+                DrawioImporter.Apply(S(xml), "test.drawio", repo, "claire", null);
+                True(repo.ActiveObjects.Any(o => o.Properties.Any(p => p.Key == ShippedProperties.GatewayNature && p.Value == nature)), "nature conservée");
+                foreach (var label in new[] { "Oui", "Non" })
+                    True(repo.ActiveRelationships.Any(r => r.Properties.Any(p => p.Key == ShippedProperties.Condition && p.Value == label)), label);
+                foreach (var mode in new[] { "read", "write" })
+                    True(repo.ActiveRelationships.Any(r => r.AccessType == mode), mode);
+                var again = DrawioImporter.Analyse(S(xml), "test.drawio", repo);
+                True(Item(again, "p1/gw").TargetId != Item(again, "p1/second").TargetId, "deux passerelles homonymes");
+                foreach (var id in new[] { "s2", "no", "msg", "read", "write", "pool>t1" })
+                    Equal(DrawioItem.Link, Item(again, "p1/" + id).Proposal, id);
+            }
         });
 
         Test("un simple conteneur draw.io n'est pas un couloir BPMN : son contenu garde le rapprochement ordinaire", () =>

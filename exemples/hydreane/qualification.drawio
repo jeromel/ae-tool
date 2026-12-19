@@ -19,13 +19,13 @@
         <mxCell vertex="1" parent="lane" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;fontSize=14;" id="fix" value="Corriger la facture">
           <mxGeometry x="575" y="215" width="160" height="70" as="geometry" />
         </mxCell>
-        <mxCell vertex="1" parent="lane" style="ellipse;whiteSpace=wrap;fontSize=14;" id="start" value="">
+        <mxCell vertex="1" parent="lane" style="ellipse;whiteSpace=wrap;fontSize=14;" id="start" value="Facture reçue">
           <mxGeometry x="65" y="80" width="40" height="40" as="geometry" />
         </mxCell>
-        <mxCell vertex="1" parent="lane" style="rhombus;fillColor=#fff2cc;whiteSpace=wrap;fontSize=14;" id="check" value="Conforme ?">
+        <mxCell vertex="1" parent="lane" style="rhombus;symbol=exclusiveGw;fillColor=#fff2cc;whiteSpace=wrap;fontSize=14;" id="check" value="Conforme ?">
           <mxGeometry x="390" y="55" width="110" height="90" as="geometry" />
         </mxCell>
-        <mxCell vertex="1" parent="lane" style="ellipse;strokeWidth=4;whiteSpace=wrap;fontSize=14;" id="end" value="">
+        <mxCell vertex="1" parent="lane" style="ellipse;strokeWidth=4;whiteSpace=wrap;fontSize=14;" id="end" value="Facture envoyée">
           <mxGeometry x="855" y="80" width="40" height="40" as="geometry" />
         </mxCell>
         <mxCell id="start-verify" source="start" target="verify" value="" edge="1" parent="lane" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;">
