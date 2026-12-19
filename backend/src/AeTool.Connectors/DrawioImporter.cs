@@ -554,6 +554,23 @@ public static class DrawioImporter
         // Où va chaque page : calculé avant toute écriture, comme l'analyse que l'utilisateur a vue.
         var targets = pages.ToDictionary(p => p.Id, p => Target(p, fileName, repo, sameDrawing));
         var analysis = Analyse(pages, fileName, repo, decisions, sameDrawing);
+        // Une décision ancienne doit rester valable lorsque le dessin est effectivement importé.
+        if (explicitOnly && decisions is not null)
+        {
+            var current = analysis.Items.ToDictionary(i => i.Key);
+            foreach (var (key, decision) in decisions)
+            {
+                if (decision?.Action == DrawioItem.Drawing) continue;
+                if (decision is null || !current.TryGetValue(key, out var item) ||
+                    decision.Action == DrawioItem.Link && (decision.TargetId is null ||
+                        !item.Candidates.Any(c => c.Id == decision.TargetId)) ||
+                    decision.Action == DrawioItem.Create && (item.Kind == "objet"
+                        ? repo.Metamodel.Type(decision.TypeKey ?? "") is not { Archived: false }
+                        : repo.Metamodel.RelType(decision.TypeKey ?? "") is not { Archived: false }))
+                    report.Error("decision-obsolete", $"Décision à revoir pour « {key} ». Relancez l’analyse avant import.", key);
+            }
+            if (report.Anomalies.Count > 0) return report;
+        }
         report.Anomalies.AddRange(analysis.Anomalies);
         var meta = repo.Metamodel;
         var transcoder = new Transcoder(meta);

@@ -13,6 +13,31 @@ public static class QualificationTests
 {
     public static void Run()
     {
+        Test("Sessions draw.io : isolation des ateliers, des comptes et des versions", () =>
+        {
+            using var rig = new WorkflowApiTests.Rig();
+            const string path = "/api/import/drawio/sessions";
+            var state = JsonSerializer.Serialize(new { fileName = "atelier.drawio",
+                content = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(DrawioTests.Page())),
+                choices = new { }, sameDrawing = new { }, rules = Array.Empty<string>() });
+            var member = rig.Contributor;
+            var input = new { name = "Processus", version = 0, state };
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Get(path).StatusCode);
+            Equal(HttpStatusCode.BadRequest, member.Post(path, new { name = "vide", version = 0, state = "{}" }).StatusCode);
+            var id = WorkflowApiTests.Client.Json(member.Post(path, input)).GetProperty("id").GetGuid();
+            var url = path + "/" + id;
+            Equal(1, member.GetJson(path).GetArrayLength());
+            Equal(state, member.GetJson(url).GetProperty("state").GetString());
+            Equal(HttpStatusCode.NotFound, rig.Admin.Get(url).StatusCode);
+            Equal(HttpStatusCode.Forbidden, member.Get("/api/import/qualification/" + id).StatusCode);
+            var update = new { id, version = 1, name = "V2", state };
+            Equal(HttpStatusCode.OK, member.Post(path, update).StatusCode);
+            Equal(HttpStatusCode.Conflict, member.Post(path, update).StatusCode);
+            var adminId = WorkflowApiTests.Client.Json(rig.Admin.Post(path, input)).GetProperty("id").GetGuid();
+            Equal(HttpStatusCode.NotFound, rig.Admin.Get("/api/import/qualification/" + adminId).StatusCode);
+            Equal(0, rig.Admin.GetJson("/api/import/qualification").GetArrayLength());
+        });
+
         Test("Qualification : dépendances différées, lien vers lien, vue complète et rejeu", () =>
         {
             var batch = new IntegrateBatch(new ArchiBatchReader(), TimeProvider.System);

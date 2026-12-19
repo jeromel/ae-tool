@@ -1,3 +1,7 @@
+import { DrawingSessions } from '../features/qualification/drawing-sessions';
+import { reconcile } from '../features/qualification/drawing-resume';
+import type { Rule } from '../features/qualification/rules';
+import { Session } from '../session';
 import { Qualification } from '../features/qualification/qualification';
 import { Component, ElementRef, computed, effect, inject, signal, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -32,6 +36,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
  * Rien n'est écrit avant le bouton « Importer ».
  */
 @Component({
+  providers: [DrawingSessions],
   imports: [Qualification, RouterLink, DrawioLinkSearch],
   template: `
     <h1>Importer un dessin draw.io</h1>
@@ -44,13 +49,33 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
       <p class="muted small">Fichier .drawio ou .xml, ou image .drawio.svg enregistrée comme « SVG modifiable ». Les formes de la bibliothèque ArchiMate de draw.io
         sont reconnues ; une forme peut aussi porter, dans ses données, l'identifiant d'un objet (<code>ae.id</code>) ou son type (<code>archimate.type</code>).</p>
       <label class="btn">Choisir le fichier<input type="file" accept=".drawio,.xml,.svg" hidden (change)="analyse($event)" /></label>
+      @if (canSave()) {
+        <button type="button" class="ghost" [disabled]="busy()" (click)="listSessions()">Mes sessions de dessin</button>
+        @if (sessions.list(); as list) {
+          @for (s of list; track s.id) {
+            <button type="button" class="ghost" [disabled]="busy()" (click)="resume(s.id)">Reprendre {{s.name}} · v{{s.version}}</button>
+          } @empty { <p>Aucune session enregistrée.</p> }
+        }
+        @if (analysis()) {
+          <div class="tools">
+            <label>Nom de la session <input maxlength="120" [value]="sessions.name()" (input)="sessions.name.set($any($event.target).value)" /></label>
+            <button type="button" [disabled]="busy() || !dirty() || !sessions.name().trim() || pendingReview().length > 0"
+              (click)="saveSession()">Enregistrer la session</button>
+            <span role="status">{{dirty() ? 'Modifications non enregistrées' : 'Version enregistrée · ' + sessions.current()?.version}}</span>
+          </div>
+          <div class="small muted">Le dessin complet (10 Mo maximum), les règles ajoutées et les décisions sont enregistrés sur le serveur sans importer le dessin.</div>
+        }
+      }
       @if (busy()) { <span class="muted small" style="margin-left: 10px">Lecture en cours…</span> }
     </div>
 
     @if (analysis(); as a) {
       <div class="card">
         <h2>2. Vérifier les propositions <span class="muted small">· {{ a.file }}, {{ a.pages.length }} page(s)</span></h2>
-        <app-qualification [drawing]="true" [rows]="objects()" [types]="objectTypes()" (accept)="prepare($event)" />
+        @if (pendingReview().length) {
+          <p class="note">{{pendingReview().length}} décision(s) à revoir après réanalyse. Choisissez une action sur chaque ligne signalée avant de sauvegarder ou d’importer.</p>
+        }
+        <app-qualification [(rules)]="rules" [drawing]="true" [rows]="objects()" [types]="objectTypes()" (accept)="prepare($event)" />
         @if (prepared()) { <p role="status">{{prepared()}}</p> }
         <!-- R3 (Camille §2) : avant le tableau, puisque la réponse change ce qu'il propose ; pas de fenêtre modale. -->
         @for (g of groups(); track g.file) {
@@ -162,6 +187,12 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
                   }
                 </td>
                 <td class="small muted">{{ why(i) }}
+                  @if (reviewReasons().get(i.key); as reason) {
+                    @if (!choices()[i.key]) {
+                      <div class="error">{{reason}}</div>
+                      <button type="button" class="ghost" (click)="setAction(i, 'dessin')">Laisser en dessin</button>
+                    }
+                  }
                   @if (!choices()[i.key] && i.proposal !== 'dessin' && !incomplete(i)) {
                     <button class="ghost" type="button" (click)="setAction(i, i.proposal)">Valider cette proposition</button>
                   }
@@ -187,7 +218,7 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
           <button type="button" class="ghost" (click)="review(true)">Valider les {{unreviewed().length}} propositions (toutes pages)</button>
           <button type="button" class="ghost" (click)="review(false)">Les garder en dessin</button>
         }
-        <button type="button" class="btn" [disabled]="busy() || !!unreviewed().length" (click)="apply()">Importer</button>
+        <button type="button" class="btn" [disabled]="busy() || !!unreviewed().length || !!pendingReview().length" (click)="apply()">Importer</button>
       </div>
     }
 
@@ -242,6 +273,68 @@ type Filter = 'changes' | 'tout' | 'decider' | 'lier' | 'créer' | 'dessin' | 'a
 })
 export class DrawioImportPage {
   private api = inject(Api);
+  private session = inject(Session);
+  readonly sessions = inject(DrawingSessions);
+  readonly rules = signal<Rule[]>([]);
+  readonly reviewReasons = signal(new Map<string,string>());
+  readonly pendingReview = computed(() => [...this.reviewReasons().keys()].filter(k => !this.choices()[k]));
+  readonly canSave = computed(() => this.session.can('contributeur') && !this.session.business() &&
+    !this.session.apercu() && !this.session.statique() && !this.api.etat);
+  private state() {
+    return {fileName:this.fileName, content:this.content, rules:this.rules(), choices:this.choices(), sameDrawing:this.sameDrawing()};
+  }
+  readonly dirty = computed(() => !this.sessions.current() || this.sessions.saved() !== this.sessions.fingerprint(this.state()));
+
+  private replaceAllowed() {
+    return !this.analysis() || !this.dirty() || window.confirm('Quitter ce dessin et abandonner les changements non enregistrés ?');
+  }
+  private async operate(fn: () => Promise<void>) {
+    if (this.busy() || !this.canSave()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try { await fn(); }
+    catch (e) { this.error.set((e as Error).message); }
+    finally { this.busy.set(false); }
+  }
+  listSessions() { return this.operate(() => this.sessions.refresh()); }
+  saveSession() { return this.operate(() => this.sessions.save(this.state())); }
+  resume(id: string) {
+    if (!this.replaceAllowed()) return;
+    return this.operate(async () => {
+      const {data,info} = await this.sessions.load(id);
+      const query = {name:data.fileName,content:data.content,sameDrawing:data.sameDrawing};
+      const read = (decisions: Record<string,Choice>) =>
+        this.api.post<Analysis>('/import/drawio/analyse/choix',{...query,decisions});
+      const [base,replayed] = await Promise.all([read({}), read(data.choices), this.typesReady]);
+      const {choices,review} = reconcile(base.items,replayed.items,data.choices,
+        new Set(this.objectTypes().map(t => t.key)),new Set(this.relationTypes().map(t => t.key)));
+      const fresh = review.size ? await read(choices) : replayed;
+      clearTimeout(this.timer);
+      ++this.replayed;
+      this.fileName = data.fileName;
+      this.content = data.content;
+      this.rules.set(data.rules);
+      this.choices.set(choices);
+      this.sameDrawing.set(data.sameDrawing);
+      const visible = new Set(fresh.items.map(i => i.key));
+      this.reviewReasons.set(new Map([...review].filter(([key]) => visible.has(key))));
+      this.analysis.set(fresh);
+      this.lastSig = JSON.stringify(this.shapeDecisions());
+      this.open.set(null);
+      this.byPage.set(new Set());
+      this.recomputedKeys.set(new Set());
+      this.flash.set(new Set());
+      this.prepared.set('');
+      this.announce.set('');
+      this.filter.set('tout');
+      this.report.set(null);
+      this.sessions.name.set(info.name);
+      this.sessions.current.set(info);
+      this.sessions.saved.set(this.sessions.fingerprint(data));
+      this.sessions.list.set(null);
+    });
+  }
+  private readonly typesReady: Promise<void>;
   private host = inject(ElementRef);
   /** La ligne dont la recherche est ouverte en sous-ligne. */
   open = signal<string | null>(null);
@@ -256,6 +349,7 @@ export class DrawioImportPage {
   review(accept:boolean) {
     const next = {...this.choices()};
     for (const i of this.unreviewed()) {
+      if (accept && this.reviewReasons().has(i.key)) continue;
       next[i.key] = accept ? this.choice(i) : {action:'dessin', targetId:null, typeKey:null};
     }
     this.choices.set(next);
@@ -298,7 +392,7 @@ export class DrawioImportPage {
   missing = computed(() => (this.analysis()?.items ?? []).filter((i) => this.incomplete(i)).length);
 
   constructor() {
-    this.api.get('/metamodel').then((m) => {
+    this.typesReady = this.api.get('/metamodel').then((m) => {
       const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
       this.objectTypes.set(m.objectTypes.filter((t:any) => !t.archived).map((t: any) => ({ key: t.key, label: t.label })).sort(byLabel));
       this.relationTypes.set(m.relationshipTypes.map((t: any) => ({ key: t.key, label: t.label })).sort(byLabel));
@@ -556,7 +650,7 @@ export class DrawioImportPage {
   async analyse(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file) return;
+    if (!file || this.busy() || !this.replaceAllowed()) { input.value = ''; return; }
     try {
       await this.analyseFile(file);
     } finally {
@@ -568,7 +662,14 @@ export class DrawioImportPage {
     this.busy.set(true);
     this.error.set('');
     this.report.set(null);
+    clearTimeout(this.timer);
+    ++this.replayed;
     this.analysis.set(null);
+    this.sessions.current.set(null);
+    this.sessions.list.set(null);
+    this.sessions.name.set(file.name.slice(0,120));
+    this.rules.set([]);
+    this.reviewReasons.set(new Map());
     this.choices.set({});
     this.prepared.set('');
     this.recomputedKeys.set(new Set());
@@ -594,7 +695,7 @@ export class DrawioImportPage {
 
   async apply(): Promise<void> {
     const a = this.analysis();
-    if (!a || this.unreviewed().length) return;
+    if (!a || this.unreviewed().length || this.pendingReview().length) return;
     this.busy.set(true);
     this.error.set('');
     // Une ligne incomplète reste du dessin : l'import ne devine jamais à la place de l'utilisateur.
@@ -606,7 +707,10 @@ export class DrawioImportPage {
           keepAlias: this.canKeepAlias(i) && !!c.keepAlias };
     }
     try {
-      this.report.set(await this.api.post('/import/drawio', { name: this.fileName, content: this.content, decisions, sameDrawing: this.sameDrawing() }));
+      const report = await this.api.post('/import/drawio', { name: this.fileName, content: this.content, decisions, sameDrawing: this.sameDrawing() });
+      const stale = report.anomalies?.find((a: {code:string}) => a.code === 'decision-obsolete');
+      if (stale) { this.error.set(stale.message); return; }
+      this.report.set(report);
       this.analysis.set(null);
     } catch (e) {
       this.error.set((e as Error).message);

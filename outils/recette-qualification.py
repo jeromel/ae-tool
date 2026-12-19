@@ -1,5 +1,6 @@
 """Recette sur une démo Hydréane vierge et jetable. Crée une fiche et une vue."""
 from pathlib import Path
+from os import getenv
 from shutil import which
 from sys import argv
 from xml.etree import ElementTree
@@ -25,11 +26,29 @@ def verify(page, base):
     expect(rows.filter(has_text='VM-FACT-01').locator('button')).to_be_disabled()
     rows.filter(has_text='VM-FACT-ARCHIVE').locator('button').click()
     expect(page.locator('main')).to_contain_text('Création préparée')
+    page.get_by_label('Nom de la session').fill('Reprise facturation')
+    page.get_by_text('Enregistrer la session', exact=True).click()
+    expect(page.get_by_text('Version enregistrée · 1')).to_be_visible()
+
+    def resume():
+        page.reload()
+        page.get_by_text('Mes sessions de dessin', exact=True).click()
+        page.get_by_text('Reprendre Reprise facturation · v1').click()
+        expect(page.locator('app-qualification summary')).to_contain_text('3 correspondances')
+
+    resume()
+    expect(page.locator('tr[data-key="hyd-qualification/vm-new"] .di-act')).to_have_value('créer')
+    page.locator('app-qualification summary').click()
+    if folder := getenv('CAPTURES'):
+        page.screenshot(path=Path(folder) / 'session-dessin.png')
     page.get_by_text('Les garder en dessin', exact=True).click()
     with page.expect_response('**/api/import/drawio') as response:
         page.get_by_role('button', name='Importer', exact=True).click()
     assert response.value.json()['counts']['Objets']['added'] == 1
 
+    resume()
+    expect(page.get_by_text('décision(s) à revoir après réanalyse', exact=False)).to_be_visible()
+    expect(page.get_by_role('button', name='Importer', exact=True)).to_be_disabled()
     page.goto(base + '/imports')
     page.locator('app-archi summary').click()
     model = page.get_by_label('Modèle à préqualifier')

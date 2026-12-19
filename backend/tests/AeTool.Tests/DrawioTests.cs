@@ -120,6 +120,20 @@ public static class DrawioTests
             Equal<DrawioConcept?>(null, DrawioConcepts.Relation(Line("html=1;")), "flèche ordinaire");
         });
 
+        Test("atelier interactif : une cible disparue invalide le lot avant création", () =>
+        {
+            var repo = Imported(out _);
+            var before = Canonical(repo);
+            var decisions = new Dictionary<string, DrawioDecision>
+            {
+                ["p1/a"] = new() { Action = DrawioItem.Link, TargetId = "disparu" },
+                ["p1/b"] = new() { Action = DrawioItem.Create, TypeKey = "application" }
+            };
+            var result = DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "test", decisions, explicitOnly: true);
+            True(result.Anomalies.Any(a => a.Code == "decision-obsolete"), "cible à revoir");
+            Equal(before, Canonical(repo));
+        });
+
         Test("atelier interactif : une proposition sans décision ne crée rien", () =>
         {
             var repo = Imported(out _);

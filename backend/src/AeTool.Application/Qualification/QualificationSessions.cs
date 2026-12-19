@@ -10,11 +10,13 @@ public sealed record SaveSession(Guid? Id, string Name, int Version, string Stat
 public sealed record ApplySession(int Version, BatchEntry[] Entries, string[]? RelationIds = null, string[]? ViewIds = null);
 public sealed class SessionConflict() : Exception("Cette session a changé. Rechargez-la avant de poursuivre.");
 
+public enum WorkshopKind { Archi, Drawing }
+
 public interface IQualificationStore
 {
-    IReadOnlyList<SessionInfo> List(string owner);
-    QualificationSession? Read(string owner, Guid id);
-    void Save(string owner, QualificationSession session);
+    IReadOnlyList<SessionInfo> List(string owner, WorkshopKind kind);
+    QualificationSession? Read(string owner, Guid id, WorkshopKind kind);
+    void Save(string owner, QualificationSession session, WorkshopKind kind);
 }
 
 public interface IQualificationWriter
@@ -31,9 +33,9 @@ public sealed class QualificationSessions(IQualificationStore store, IQualificat
     private sealed record Draft(string Xml, string Property, Choice[] Choices, string[]? Excluded = null, string[]? RelationIds = null, string[]? ViewIds = null);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public IReadOnlyList<SessionInfo> List(string owner) => store.List(owner);
-    public QualificationSession Get(string owner, Guid id) =>
-        store.Read(owner, id) ?? throw new KeyNotFoundException("Session de qualification introuvable.");
+    public IReadOnlyList<SessionInfo> List(string owner, WorkshopKind kind = WorkshopKind.Archi) => store.List(owner, kind);
+    public QualificationSession Get(string owner, Guid id, WorkshopKind kind = WorkshopKind.Archi) =>
+        store.Read(owner, id, kind) ?? throw new KeyNotFoundException("Session de qualification introuvable.");
 
     private static Draft Parse(string state)
     {
@@ -50,18 +52,40 @@ public sealed class QualificationSessions(IQualificationStore store, IQualificat
         return draft;
     }
 
-    public SessionInfo Save(string owner, SaveSession input)
+    private static void CheckDrawing(string state)
+    {
+        if (string.IsNullOrEmpty(state) || Encoding.UTF8.GetByteCount(state) > 16 * 1024 * 1024)
+            throw new ArgumentException("Session vide ou supérieure à 16 Mio.");
+        try
+        {
+            using var doc = JsonDocument.Parse(state);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("fileName", out var name) && name.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(name.GetString()) &&
+                root.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("sameDrawing", out var pages) && pages.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("rules", out var rules) && rules.ValueKind == JsonValueKind.Array &&
+                root.TryGetProperty("content", out var data) && data.ValueKind == JsonValueKind.String &&
+                data.TryGetBytesFromBase64(out var bytes) && bytes.Length is > 0 and <= 10_000_000) return;
+        }
+        catch (JsonException ex) { throw new ArgumentException("Session illisible.", ex); }
+        throw new ArgumentException("Vérifiez les données de session et la taille du dessin (10 Mo maximum).");
+    }
+
+    public SessionInfo Save(string owner, SaveSession input, WorkshopKind kind = WorkshopKind.Archi)
     {
         if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 120)
             throw new ArgumentException("Nom de session requis, limité à 120 caractères.");
-        Parse(input.State);
+        if (kind == WorkshopKind.Drawing) CheckDrawing(input.State);
+        else Parse(input.State);
         SessionInfo? info = null;
         writer.SaveDraft(() =>
         {
-            var version = input.Id is Guid id ? Get(owner, id).Info.Version : 0;
+            var version = input.Id is Guid id ? Get(owner, id, kind).Info.Version : 0;
             if (version != input.Version) throw new SessionConflict();
             info = new SessionInfo(input.Id ?? Guid.NewGuid(), input.Name.Trim(), version + 1, clock.GetUtcNow());
-            store.Save(owner, new QualificationSession(info, input.State));
+            store.Save(owner, new QualificationSession(info, input.State), kind);
         });
         return info!;
     }
