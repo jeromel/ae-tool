@@ -70,6 +70,17 @@ le même fichier met à jour ses vues sans doublon, même si un objet a été re
 fichier archive sa vue. L'export Archi complet n'emporte pas ces vues (Archi reste maître des siennes) ; le bouton
 « Exporter vers Archi » d'une vue draw.io l'y fait passer.
 
+### Reprendre les modifications d’un dessin Archi sans réimporter tout le modèle
+
+Dans **Administration › Imports › Retour contrôlé d’un modèle Archi**, télécharger le XML initial et en garder une copie intacte. AE Tool ne conserve pas cette copie à votre place. Importer le fichier dans Archi, modifier le modèle puis exporter un second XML Open Exchange en UTF-8. Conserver les identifiants du modèle et des éléments.
+
+1. Charger les deux fichiers dans leur ordre d’origine et choisir **Comparer sans modifier**.
+2. Comparer les trois valeurs de chaque ligne. Si seul le référentiel a changé, sa valeur est conservée. Si les deux outils ont abouti à la même valeur, il n’y a rien à traiter.
+3. Sélectionner les modifications souhaitées. Les conflits et les suppressions se cochent individuellement. Les champs protégés, notamment ceux dont une source fait foi ou dont les sources se contredisent, restent inchangés.
+4. Cliquer sur **Appliquer la sélection**. Si les écarts ont changé entre-temps, relancer la comparaison. Les modifications sont journalisées par objet.
+
+Ce parcours couvre les noms et propriétés des objets actifs communs de type stable. Les descriptions, vues, relations, créations et retraits d’objets en sont exclus. Un objet absent du XML reste dans le référentiel. Pour qualifier de nouveaux éléments, utiliser l’assistant de qualification. L’import classique du modèle reste indépendant et peut écraser des valeurs ou archiver des éléments absents.
+
 ### Rapporter dans le modèle Archi ce qui a été créé ici
 
 Archi ne permet pas de copier-coller un objet d'un modèle à l'autre. Pour faire entrer dans le modèle maître les objets

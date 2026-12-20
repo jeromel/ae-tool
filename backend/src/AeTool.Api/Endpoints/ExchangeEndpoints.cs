@@ -49,6 +49,7 @@ public static class ExchangeEndpoints
 
     public static void Map(RouteGroupBuilder api)
     {
+        ArchiReturnEndpoints.Map(api);
         api.MapPost("/import/archimate", async (Workspace ws, HttpRequest req) =>
         {
             var body = await Body(req);

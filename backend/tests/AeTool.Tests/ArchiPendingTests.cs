@@ -1,3 +1,6 @@
+using AeTool.Application.Qualification;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Xml.Linq;
 using AeTool.Api;
 using AeTool.Api.Auth;
@@ -68,6 +71,45 @@ public static class ArchiPendingTests
     public static void Run()
     {
         Console.WriteLine("Export B, pas encore dans Archi");
+
+        Test("Retour Archi : conflit, valeur locale seule, autorité et absence sans archivage", () =>
+        {
+            var repo = Imported(out _);
+            var first = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            var last = ArchimateExchange.ReadReturn(Fixtures.Model("Version dessin", false)
+                .Replace(">2</value>", ">3</value>"), repo.Metamodel);
+            repo.Objects["id-itsm"].Name = "Version locale";
+            repo.Objects["id-srv"].Name = "Serveur renommé";
+            var diff = ArchiReturn.Compare(repo, first, last);
+            True(diff.Rows.Single(r => r.Id == "id-itsm").Conflict, "deux modifications");
+            True(!diff.Rows.Any(r => r.Id == "id-srv") && diff.Skipped > 0, "pas de restauration implicite");
+            var property = diff.Rows.Single(r => r.Id == "id-cap");
+            Equal("3", property.Incoming, "valeur du retour");
+            repo.FieldOrigins["id-itsm"] = new() { [FieldOrigin.Name] = new() { Authority = "parc" } };
+            var locked = ArchiReturn.Compare(repo, first, last);
+            True(locked.Rows.Single(r => r.Id == "id-itsm").Locked && locked.Token != diff.Token, "autorité prioritaire");
+            try { locked.Apply(repo, Enumerable.Range(0, locked.Rows.Count).ToArray(), "test"); True(false, "refus attendu"); }
+            catch (ArgumentException) { }
+            Equal("2", repo.Objects["id-cap"].Get(property.Key), "aucune écriture partielle");
+        });
+
+        Test("Retour Archi API : export réel, validation sélective et refus du rejeu", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            client.PostAsync("/api/import/archimate", new StringContent(Fixtures.Model())).Result.EnsureSuccessStatusCode();
+            var original = client.GetStringAsync("/api/export/archimate").Result;
+            var returned = original.Replace("SRV-APP-01", "Serveur B");
+            const string path = "/api/import/archimate/";
+            var response = client.PostAsJsonAsync(path + "compare", new { original, returned }).Result;
+            var review = response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result;
+            Equal(1, review.GetProperty("rows").GetArrayLength(), "un changement");
+            var payload = new { original, returned, token = review.GetProperty("token").GetString(), indexes = new[] { 0 } };
+            client.PostAsJsonAsync(path + "apply", payload).Result.EnsureSuccessStatusCode();
+            True(client.GetStringAsync("/api/export/archimate").Result.Contains("Serveur B"), "modification enregistrée");
+            Equal(System.Net.HttpStatusCode.Conflict, client.PostAsJsonAsync(path + "apply", payload).Result.StatusCode, "aperçu obsolète");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(path + "compare", new { original, returned = "<xml" }).Result.StatusCode, "fichier incorrect");
+        });
 
         Test("pas encore dans Archi : juste après l'import du modèle, rien à reporter, date du dernier import connue", () =>
         {

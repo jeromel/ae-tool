@@ -16,6 +16,28 @@ public static class ArchimateExchange
 
     // ------------------------------------------------------------------ Import
 
+    // Lire uniquement les objets sur une copie isolée, sans enrichissement de catalogue ni archivage.
+    public static Repository ReadReturn(string xml, Metamodel metamodel)
+    {
+        if (string.IsNullOrWhiteSpace(xml)) throw new ArgumentException("Deux fichiers XML sont nécessaires.");
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+        var model = SafeXml.Load(stream).Root;
+        if (model == null || model.Name != A + "model" || string.IsNullOrWhiteSpace((string?)model.Attribute("identifier")))
+            throw new ArgumentException("Modèle Open Exchange ArchiMate 3 avec identifiant attendu.");
+        var repo = new Repository
+        {
+            ModelId = (string)model.Attribute("identifier")!,
+            Metamodel = JsonSerializer.Deserialize<Metamodel>(JsonSerializer.Serialize(metamodel))!
+        };
+        var report = new ImportReport();
+        var transcoder = new Transcoder(repo.Metamodel);
+        var names = ImportPropertyDefinitions(model, report, transcoder);
+        ImportElements(model, repo, report, names, transcoder, "lecture");
+        if (report.Anomalies.FirstOrDefault(a => a.Severity == "erreur") is { } error)
+            throw new ArgumentException(error.Message);
+        return repo;
+    }
+
     public static ImportReport Import(Stream xml, Repository repo, string user = "import")
     {
         var report = new ImportReport { Source = "Archi (format d'échange ArchiMate)" };

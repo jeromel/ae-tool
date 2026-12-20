@@ -1,0 +1,47 @@
+<details class="card">
+  <summary>Retour contrôlé d’un modèle Archi</summary>
+  <p>Avant de modifier le dessin, <a [href]="api.url('/export/archimate')">téléchargez le XML initial</a> et conservez-le. Après modification dans Archi, exportez une seconde copie au format Open Exchange.</p>
+  <p class="small muted">Seuls les noms et propriétés des objets communs sont comparés. Les objets nouveaux ou absents, les vues et les relations sont ignorés.</p>
+  <div class="line files">
+    <label>XML initial · UTF-8<input type="file" accept=".xml" [disabled]="busy() || importing()" (change)="pick($event,'original')" /></label>
+    <label>XML de retour · UTF-8<input type="file" accept=".xml" [disabled]="busy() || importing()" (change)="pick($event,'returned')" /></label>
+    <button type="button" class="ghost" [disabled]="!original() || !returned() || busy() || importing()" (click)="compare()">Comparer sans modifier</button>
+  </div>
+  @if (busy()) { <p role="status">Traitement en cours…</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (updated() !== null) { <p role="status">Retour appliqué · {{ updated() }} mise(s) à jour.</p> }
+  @if (comparison(); as c) {
+    <p role="status"><b>{{ c.rows.length }} écarts</b> · {{ conflicts() }} conflits · {{ locked() }} champs protégés · {{ c.skipped }} objets ignorés</p>
+    @if (c.rows.length) {
+      <p>Cocher une ligne remplace la valeur actuelle par celle du retour. Une valeur vide efface la propriété. Les conflits et suppressions exigent un choix individuel.</p>
+      @if (locked()) { <p class="small muted">Les champs protégés restent inchangés, notamment lorsqu’une autre source fait foi.</p> }
+      <div class="line">
+        <button type="button" class="ghost" [disabled]="busy() || !safe().size" (click)="selected.set(safe())">Sélectionner hors conflits et suppressions</button>
+        <button type="button" class="ghost" [disabled]="busy() || !choices().length" (click)="uncheck()">Tout décocher</button>
+      </div>
+      <div class="scroll"><table>
+        <tr><th>Appliquer</th><th>Objet</th><th>Champ</th><th>XML initial</th><th>Référentiel actuel</th><th>XML de retour</th></tr>
+        @for (row of c.rows; track $index; let i = $index) {
+          <tr [class.conflict]="row.conflict">
+            <td>
+              <input type="checkbox" [disabled]="busy() || row.locked" [checked]="selected().has(i)"
+                [attr.aria-label]="'Appliquer le retour pour ' + row.name + ' · ' + fieldName(row.key,labels())" (change)="toggle(i)" />
+              @if (row.conflict) { <b>Conflit</b> }
+              @if (!row.incoming?.trim()) { <small>Suppression</small> }
+              @if (row.locked) { <small>Champ protégé</small> }
+            </td>
+            <td>{{ row.name }}<small>{{ row.id }}</small></td>
+            <td>{{ fieldName(row.key,labels()) }}</td>
+            @for (value of [row.before,row.current,row.incoming]; track $index) {
+              <td class="value">@if (value?.trim()) { {{ value }} } @else { <i>(vide)</i> }</td>
+            }
+          </tr>
+        }
+      </table></div>
+      <div class="line">
+        <button type="button" [disabled]="busy() || importing() || !c.token || !choices().length" (click)="apply()">Appliquer la sélection ({{ choices().length }})</button>
+        <span class="muted small">Les valeurs non cochées sont conservées.</span>
+      </div>
+    } @else { <p>Aucune différence à appliquer dans ce périmètre.</p> }
+  }
+</details>

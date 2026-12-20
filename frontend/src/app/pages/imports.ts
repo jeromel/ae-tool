@@ -1,3 +1,5 @@
+import { Session } from '../session';
+import { ArchiReturn } from '../features/qualification/archi-return';
 import { Archi } from '../features/qualification/archi';
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -6,7 +8,7 @@ import { groupOverwrites, overwritesTitle } from '../import-report';
 import { Api } from '../api';
 
 @Component({
-  imports: [Archi, DatePipe, RouterLink],
+  imports: [ArchiReturn, Archi, DatePipe, RouterLink],
   template: `
     <h1>Imports et exports</h1>
     <p class="lead">Les imports sont rejouables : le même fichier importé deux fois ne crée aucun doublon. Les anomalies sont signalées, jamais corrigées en silence.</p>
@@ -18,7 +20,7 @@ import { Api } from '../api';
           <p class="muted small" style="margin: 4px 0 0">Lit les fichiers réglés sur l'écran <a routerLink="/sources" fragment="tout-importer">Sources</a>, dans l'ordre,
             puis ouvre ce qui reste à décider. S'arrête à la première erreur bloquante et garde ce qui a été importé avant.</p>
         </div>
-        <button type="button" (click)="runAll()" [disabled]="busy()">Tout importer</button>
+        <button type="button" (click)="runAll()" [disabled]="busy() || returnBusy()">Tout importer</button>
       </div>
     </div>
     @if (all(); as run) {
@@ -65,17 +67,21 @@ import { Api } from '../api';
         }
       </div>
     }
+    @if (!api.etat && !session.statique() && !session.apercu() && !session.business()) {
+      <app-archi-return [importing]="busy()" (working)="returnBusy.set($event)" (applied)="refresh()" />
+    }
     <app-archi />
     <div class="row">
       <div class="card">
         <h2>Modèle Archi</h2>
+        <p class="note small">L’import classique peut écraser les valeurs du référentiel, même celles écartées dans le retour contrôlé. Pour choisir les champs à appliquer, utilisez uniquement le panneau de retour ci-dessus.</p>
         <p class="muted small">Dans Archi : Fichier › Exporter › Modèle au format d'échange Open Group (.xml).</p>
-        <label class="btn">Choisir le fichier XML<input type="file" accept=".xml" hidden (change)="run('/import/archimate', $event)" /></label>
+        <label class="btn">Choisir le fichier XML<input type="file" [disabled]="busy() || returnBusy()" accept=".xml" hidden (change)="run('/import/archimate', $event)" /></label>
       </div>
       <div class="card">
         <h2>Classeur d'urbanisation</h2>
         <p class="muted small">Classeur Excel : référentiel consolidé, grille des preuves, preuves de notation. À importer après le modèle Archi pour le rapprochement par nom.</p>
-        <label class="btn">Choisir le fichier XLSX<input type="file" accept=".xlsx" hidden (change)="run('/import/urba', $event)" /></label>
+        <label class="btn">Choisir le fichier XLSX<input type="file" [disabled]="busy() || returnBusy()" accept=".xlsx" hidden (change)="run('/import/urba', $event)" /></label>
       </div>
       <div class="card">
         <h2>Catalogue des données et des flux</h2>
@@ -166,11 +172,13 @@ import { Api } from '../api';
 })
 export class ImportsPage {
   api = inject(Api);
+  readonly session = inject(Session);
   reports = signal<any[]>([]);
   readonly overwritesTitle = overwritesTitle;
   readonly groupOverwrites = groupOverwrites;
   journal = signal<any[]>([]);
   busy = signal(false);
+  readonly returnBusy = signal(false);
   error = signal('');
 
   all = signal<any | null>(null);
