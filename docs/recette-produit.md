@@ -12,7 +12,8 @@ Avant correction, le chargement du serveur CMDB MAT-01 puis de l’objet Archi i
 - [x] Permettre deux homonymes distincts et bloquer une collision d’identifiants ou un rattachement devenu incompatible.
 - [x] Qualité du référentiel — détecter les noms ou alias communs de même type, comparer les références et les liens. Recherche par code matériel et ouverture de fiche vérifiées dans Chromium à 1 920 × 1 080 sur une copie Hydréane avec un homonyme ajouté.
 - [x] Fusion Archi et source tabulaire unique après aperçu administrateur. Test automatisé des relations, vues, propriétés, conflits, aperçu périmé et réimport. Confirmation, rechargement et annulation via API vérifiés sur une copie Hydréane dans Chromium.
-- [ ] Traiter les noms divergents sans alias, les références de scénarios et les fiches liées à plusieurs sources.
+- [x] Rediriger les impacts et changements prévus dans un scénario indépendant en brouillon. Projection du nouveau nom et du flux vérifiée par test. Sur copie Hydréane avec scénario de test, vérifier dans Chromium la liste des usages de SRV-DC-01 et la confirmation, puis contrôler les identifiants dans l’export JSON et annuler via API.
+- [ ] Traiter les noms divergents sans alias, les arbitrages entre deux impacts et les fiches liées à plusieurs sources.
 - [ ] Vérifier séparément le rapprochement avec draw.io et les parcours d’import en masse.
 
 Preuves reproductibles dans les tests [du connecteur](../backend/tests/AeTool.Tests/ArchiPendingTests.cs), [de l’API](../backend/tests/AeTool.Tests/SourcesApiTests.cs) et [des décisions côté interface](../frontend/tests/archi-identity.test.ts). Parcours également joué dans Chromium sur une base isolée. Aucun test sur une CMDB de production.

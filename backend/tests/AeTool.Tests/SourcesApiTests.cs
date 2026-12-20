@@ -58,6 +58,53 @@ public static class SourcesApiTests
     public static void Run()
     {
         Console.WriteLine("API des sources externes");
+        Test("Fusion projet : aperçu sans mutation, arbitrages, redirection et projection", () =>
+        {
+            var repo = Imported(out _);
+            var a = repo.Objects["id-srv"];
+            var b = new ArchObject { Id = "id-cmdb-mat", Name = a.Name, TypeKey = a.TypeKey, Source = "cmdb" };
+            b.ExternalRefs["cmdb"] = "MAT";
+            repo.Objects.Add(b.Id, b);
+            var impact = new ProjectImpact { ProjectId = "projet", ObjectId = b.Id, Comment = "à migrer" };
+            repo.Impacts.Add(impact);
+            var edit = new TrajectoryChange { Id = "edit", Op = ChangeOps.Modify, ElementId = b.Id,
+                BeforeName = b.Name, NewName = "Serveur cible" };
+            var planned = new PlannedRelation { SourceId = b.Id, TargetId = "id-report", TypeKey = new Transcoder(repo.Metamodel).RelationType("Flow", Array.Empty<ArchiProperty>(), "application", "application").TypeKey };
+            var link = new TrajectoryChange { Id = "link", Target = "relation", Relation = planned };
+            var step = new TrajectoryStep { Id = "step", Name = "Migration", Changes = [edit, link] };
+            var scenario = new Scenario { Id = "scn", Name = "Option A", ProjectId = "projet", Steps = [step] };
+            repo.Scenarios.Add(scenario.Id, scenario);
+            MergeReview Run(string? token = null) => IdentityMerge.Review(repo, a.Id, b.Id, token, "test");
+            var snapshot = JsonSerializer.Serialize(repo);
+            var preview = Run();
+            Equal(3, preview.Projects!.Length, "trois usages");
+            Equal(snapshot, JsonSerializer.Serialize(repo), "aperçu sans écriture");
+            scenario.Status = ScenarioStatus.Done;
+            True(Run(preview.Token).Error != null, "historique protégé");
+            scenario.Status = ScenarioStatus.Draft;
+            step.Status = "Réalisée";
+            True(Run().Error != null, "étape protégée");
+            step.Status = "Prévue";
+            planned.TargetId = a.Id;
+            True(Run().Error != null, "boucle refusée");
+            planned.TargetId = "id-report";
+            repo.Impacts.Add(new ProjectImpact { ProjectId = "projet", ObjectId = a.Id });
+            True(Run().Error != null, "deux impacts à arbitrer");
+            repo.Impacts.RemoveAt(repo.Impacts.Count - 1);
+            edit.NewName = "Serveur migré";
+            True(Run(preview.Token).Error != null && !b.Archived, "aperçu périmé");
+            True(Run(Run().Token).Applied, "fusion");
+            var changes = repo.Scenarios["scn"].Steps.Single().Changes;
+            Equal(a.Id, changes[0].ElementId, "modification redirigée");
+            Equal(b.Name, changes[0].BeforeName, "état initial conservé");
+            Equal(a.Id, changes[1].Relation!.SourceId, "flux redirigé");
+            Equal(a.Id, impact.ObjectId, "impact transféré");
+            Equal("à migrer", impact.Comment, "commentaire conservé");
+            var projection = Projection.Build(repo, "scn", "step");
+            Equal("Serveur migré", projection.Repo.Objects[a.Id].Name, "projection de la cible");
+            True(projection.Repo.ActiveRelationships.Any(r => r.SourceId == a.Id && r.TargetId == "id-report"), "flux en cible");
+        });
+
         Test("Fusion contrôlée : propriétés, liens, dessin, conflit et rejeu", () =>
         {
             var repo = Imported(out _);

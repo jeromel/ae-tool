@@ -10,6 +10,7 @@ interface MergePreview {
   relations: number;
   occurrences: number;
   fields: string[];
+  projects: string[];
   applied: boolean;
 }
 
@@ -85,6 +86,10 @@ const CODE_LABELS: Record<string, string> = {
                       @else {
                         <p>Conserver <b>{{ p.keep }}</b> et archiver <b>{{ p.retire }}</b>. La fiche conservée repassera en validation. Transférer la référence externe, les autres noms, la provenance et les champs complémentaires.</p>
                         <p>{{ p.review.relations }} relation(s) et {{ p.review.occurrences }} occurrence(s) dans les vues à rediriger.</p>
+                        @if (p.review.projects.length) {
+                          <b>Références projet à rediriger</b>
+                          <ul>@for (usage of p.review.projects; track $index) { <li>{{ usage }}</li> }</ul>
+                        }
                         @for (field of p.review.fields; track $index) { <div>{{ field }}</div> }
                         <button class="btn" [disabled]="merging()" (click)="confirmMerge()">Confirmer la fusion</button>
                       }

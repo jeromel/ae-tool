@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace AeTool.Core;
 
 public sealed record MergeReview(string? Error, string? Token = null, int Relations = 0, int Occurrences = 0,
-    string[]? Fields = null, bool Applied = false);
+    string[]? Fields = null, bool Applied = false, string[]? Projects = null);
 
 /// <summary>Conserve l'identifiant natif du dessin et déplace la liaison de la source tabulaire.</summary>
 public static class IdentityMerge
@@ -24,7 +24,9 @@ public static class IdentityMerge
             b.ArchimateType != null || b.Owner != null && a.Owner != null && b.Owner != a.Owner ||
             b.Documentation != null && a.Documentation != null && b.Documentation != a.Documentation)
             return new("Vérifiez la représentation, le responsable et la documentation des deux fiches.");
-        var other = JsonSerializer.Serialize(new { repo.Scenarios, repo.Impacts, repo.Assessments, repo.DataAttributes,
+        var projects = new MergeProjects();
+        if (projects.Prepare(repo, keep, retire) is { } conflict) return new(conflict);
+        var other = JsonSerializer.Serialize(new { repo.Assessments, repo.DataAttributes,
             repo.Decisions, repo.DynamicGroups, repo.Workstations, repo.CatalogueLists,
             Fields = repo.Objects.Values.Select(o => o.Properties), Links = repo.Relationships.Values.Select(r => r.Properties) });
         if (other.Contains(JsonSerializer.Serialize(retire)[1..^1], StringComparison.Ordinal))
@@ -42,9 +44,9 @@ public static class IdentityMerge
             return new("Une relation directe entre les fiches deviendrait une boucle.");
         var nodes = repo.Diagrams.Values.SelectMany(d => d.AllNodes()).Where(n => n.ElementId == retire).ToArray();
         var origins = repo.FieldOrigins.GetValueOrDefault(retire);
-        var token = StableIds.Of("merge", JsonSerializer.Serialize(new { a, b, relations, nodes, origins, repo.Folders }));
+        var token = StableIds.Of("merge", JsonSerializer.Serialize(new { a, b, relations, nodes, origins, repo.Folders, projects }));
         var result = new MergeReview(null, token, relations.Length, nodes.Length,
-            additions.Select(p => $"{p.Key} · {p.Value}").ToArray());
+            additions.Select(p => $"{p.Key} · {p.Value}").ToArray(), Projects: projects.Preview.ToArray());
         if (confirmation == null) return result;
         if (confirmation != token) return new("Les données ont changé. Recommencez la vérification.");
 
@@ -70,6 +72,7 @@ public static class IdentityMerge
             foreach (var child in folder.Children) Redirect(child);
         }
         foreach (var folder in repo.Folders) Redirect(folder);
+        projects.Apply(repo, keep, retire, user);
         b.Archived = true;
         a.ValidationStatus = Validation.Proposed;
         (a.ValidatedBy, a.ValidatedAt, a.ReviewedAt) = (null, null, null);
