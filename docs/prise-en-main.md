@@ -72,12 +72,14 @@ fichier archive sa vue. L'export Archi complet n'emporte pas ces vues (Archi res
 
 ### Reprendre les modifications d’un dessin Archi sans réimporter tout le modèle
 
-Dans **Administration › Imports › Retour contrôlé d’un modèle Archi**, télécharger le XML initial et en garder une copie intacte. AE Tool ne conserve pas cette copie à votre place. Importer le fichier dans Archi, modifier le modèle puis exporter un second XML Open Exchange en UTF-8. Conserver les identifiants du modèle et des éléments.
+Dans **Administration › Imports › Retour contrôlé d’un modèle Archi**, cliquer sur **Exporter pour Archi**. Le serveur conserve une copie compressée du XML téléchargé. Le début du nom de fichier et la date permettent de retrouver cette version. Le lien d’export classique reste un téléchargement simple. Importer le fichier dans Archi, modifier le modèle puis exporter un second XML Open Exchange en UTF-8. Conserver les identifiants du modèle et des éléments.
 
-1. Charger les deux fichiers dans leur ordre d’origine et choisir **Comparer sans modifier**.
+1. Sélectionner la version initiale enregistrée et charger uniquement le XML de retour. Pour un ancien export, choisir **Charger un XML initial…** et fournir les deux fichiers. Cliquer sur **Comparer sans modifier**.
 2. Comparer les trois valeurs de chaque ligne. Si seul le référentiel a changé, sa valeur est conservée. Si les deux outils ont abouti à la même valeur, il n’y a rien à traiter.
 3. Sélectionner les modifications souhaitées. Les conflits et les suppressions se cochent individuellement. Les champs protégés, notamment ceux dont une source fait foi ou dont les sources se contredisent, restent inchangés.
 4. Cliquer sur **Appliquer la sélection**. Si les écarts ont changé entre-temps, relancer la comparaison. Les modifications sont journalisées par objet.
+
+Les copies sont réservées aux administrateurs et classées par compte et modèle. En mode ouvert, tous les utilisateurs partagent le compte anonyme. Elles restent dans le sous-dossier `archi-exports` des données, hors des sauvegardes internes du référentiel. Protéger ce dossier comme le référentiel. Utiliser **Supprimer la copie** lorsque le retour est terminé. Cette action laisse le référentiel et les fichiers téléchargés intacts.
 
 Ce parcours couvre les noms et propriétés des objets actifs communs de type stable. Les descriptions, vues, relations, créations et retraits d’objets en sont exclus. Un objet absent du XML reste dans le référentiel. Pour qualifier de nouveaux éléments, utiliser l’assistant de qualification. L’import classique du modèle reste indépendant et peut écraser des valeurs ou archiver des éléments absents.
 

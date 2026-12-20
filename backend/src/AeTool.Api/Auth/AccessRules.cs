@@ -24,6 +24,7 @@ public static class AccessRules
         if (IsUnder(p, "/api/import/tout")) return Roles.Administrator;
         if (IsUnder(p, "/api/import/drawio/sessions")) return Roles.Contributor;
         if (IsUnder(p, "/api/import/qualification")) return Roles.Administrator;
+        if (IsUnder(p, "/api/import/archimate")) return Roles.Administrator;
         // Aperçu d'une vue (029, sortie A) : réservé à l'administrateur, lecture du formulaire comprise.
         if (IsUnder(p, "/api/apercu")) return Roles.Administrator;
         // L'export JSON contient tout l'état du référentiel, journal compris.

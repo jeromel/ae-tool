@@ -1,11 +1,27 @@
-<details class="card">
+<details class="card" (toggle)="$any($event.target).open && loadVersions()">
   <summary>Retour contrôlé d’un modèle Archi</summary>
-  <p>Avant de modifier le dessin, <a [href]="api.url('/export/archimate')">téléchargez le XML initial</a> et conservez-le. Après modification dans Archi, exportez une seconde copie au format Open Exchange.</p>
+  <div class="line">
+    <button type="button" [disabled]="busy() || importing()" (click)="createExport(retour)">Exporter pour Archi</button>
+    <span>AE Tool conserve ici une copie initiale de chaque export créé avec ce bouton.</span>
+  </div>
+  <p>Après modification dans Archi, choisissez la référence du fichier initial puis chargez le retour au format Open Exchange.</p>
   <p class="small muted">Seuls les noms et propriétés des objets communs sont comparés. Les objets nouveaux ou absents, les vues et les relations sont ignorés.</p>
   <div class="line files">
-    <label>XML initial · UTF-8<input type="file" accept=".xml" [disabled]="busy() || importing()" (change)="pick($event,'original')" /></label>
-    <label>XML de retour · UTF-8<input type="file" accept=".xml" [disabled]="busy() || importing()" (change)="pick($event,'returned')" /></label>
-    <button type="button" class="ghost" [disabled]="!original() || !returned() || busy() || importing()" (click)="compare()">Comparer sans modifier</button>
+    <label>Version initiale
+      <select [disabled]="busy() || importing()" (change)="choose($any($event.target).value)">
+        <option value="" [selected]="!exportId()">Charger un XML initial…</option>
+        @for (v of versions(); track v.id) {
+          <option [value]="v.id" [selected]="exportId() === v.id">{{ versionLabel(v) }}</option>
+        }
+      </select>
+    </label>
+    @if (exportId()) {
+      <button type="button" class="ghost" [disabled]="busy() || importing()" (click)="removeExport()">Supprimer la copie</button>
+    } @else {
+      <label>XML initial · UTF-8<input type="file" accept=".xml" [disabled]="busy() || importing()" (change)="pick($event,'original')" /></label>
+    }
+    <label>XML de retour · UTF-8<input #retour type="file" accept=".xml" [disabled]="busy() || importing()" (change)="pick($event,'returned')" /></label>
+    <button type="button" class="ghost" [disabled]="(!original() && !exportId()) || !returned() || busy() || importing()" (click)="compare()">Comparer sans modifier</button>
   </div>
   @if (busy()) { <p role="status">Traitement en cours…</p> }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }

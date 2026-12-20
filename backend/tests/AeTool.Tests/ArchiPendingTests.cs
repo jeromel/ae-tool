@@ -93,6 +93,32 @@ public static class ArchiPendingTests
             Equal("2", repo.Objects["id-cap"].Get(property.Key), "aucune écriture partielle");
         });
 
+        Test("Retour Archi : version conservée, sélection entre deux exports et suppression isolée", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            const string path = "/api/import/archimate";
+            client.PostAsync(path, new StringContent(Fixtures.Model())).Result.EnsureSuccessStatusCode();
+            var xml = client.PostAsJsonAsync(path + "/exports", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result;
+            Equal(client.GetStringAsync("/api/export/archimate").Result, xml, "même export");
+            var id = server.GetJson(path + "/exports")[0].GetProperty("id").GetGuid();
+            client.PostAsync(path, new StringContent(Fixtures.Model("Version locale"))).Result.EnsureSuccessStatusCode();
+            client.PostAsJsonAsync(path + "/exports", new { }).Result.EnsureSuccessStatusCode();
+            Equal(2, server.GetJson(path + "/exports").GetArrayLength(), "deux versions");
+            var returned = xml.Replace("ITSM-SUITE", "Version dessin");
+            var data = new { exportId = id, returned };
+            var review = client.PostAsJsonAsync(path + "/compare", data).Result.EnsureSuccessStatusCode()
+                .Content.ReadFromJsonAsync<JsonElement>().Result;
+            True(review.GetProperty("rows")[0].GetProperty("conflict").GetBoolean(), "conflit depuis la version sélectionnée");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(path + "/compare", new { exportId = id, original = xml, returned }).Result.StatusCode, "sources ambiguës");
+            client.PostAsJsonAsync(path + "/apply", new { exportId = id, returned, token = review.GetProperty("token").GetString(), indexes = new[] { 0 } })
+                .Result.EnsureSuccessStatusCode();
+            True(client.GetStringAsync("/api/export/archimate").Result.Contains("Version dessin"), "validation");
+            client.DeleteAsync(path + "/exports/" + id).Result.EnsureSuccessStatusCode();
+            Equal(1, server.GetJson(path + "/exports").GetArrayLength(), "autre version conservée");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(path + "/compare", data).Result.StatusCode, "version supprimée");
+        });
+
         Test("Retour Archi API : export réel, validation sélective et refus du rejeu", () =>
         {
             using var server = new ApiTests.Server();

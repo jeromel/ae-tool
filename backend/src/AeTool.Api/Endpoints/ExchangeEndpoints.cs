@@ -47,6 +47,15 @@ public static class ExchangeEndpoints
         };
     }
 
+    internal static byte[] ExportXml(Repository repo, string? diagram = null)
+    {
+        var doc = ArchimateExchange.Export(repo, diagram is null ? null : new[] { diagram });
+        using var ms = new MemoryStream();
+        using (var writer = System.Xml.XmlWriter.Create(ms, new System.Xml.XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) }))
+            doc.Save(writer);
+        return ms.ToArray();
+    }
+
     public static void Map(RouteGroupBuilder api)
     {
         ArchiReturnEndpoints.Map(api);
@@ -118,11 +127,7 @@ public static class ExchangeEndpoints
 
         api.MapGet("/export/archimate", (Workspace ws, string? diagram) => ws.Read((repo, _) =>
         {
-            var doc = ArchimateExchange.Export(repo, diagram is null ? null : new[] { diagram });
-            using var ms = new MemoryStream();
-            using (var writer = System.Xml.XmlWriter.Create(ms, new System.Xml.XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) }))
-                doc.Save(writer);
-            return Results.File(ms.ToArray(), "application/xml", diagram is null ? "referentiel-archimate.xml" : "vue-archimate.xml");
+            return Results.File(ExportXml(repo, diagram), "application/xml", diagram is null ? "referentiel-archimate.xml" : "vue-archimate.xml");
         }));
 
         // Export B, « Pas encore dans Archi » (maquette de Camille, décisions 014 et 015) : l'état, puis le fichier. Sous

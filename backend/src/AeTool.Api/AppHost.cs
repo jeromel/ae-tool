@@ -27,6 +27,7 @@ public static class AppHost
         // Avant toute lecture du dossier de données : un remplacement interrompu (FAT32, exFAT) s'achève, ou se signale.
         var recovery = AeTool.Api.Storage.AtomicFile.RecoverInterrupted(paths.Directory);
         builder.Services.AddSingleton(paths);
+        builder.Services.AddSingleton<ArchiExportStore>();
         builder.Services.AddSingleton<IRepositoryStore>(new JsonFileStore(paths.RepositoryFile,
             builder.Configuration.GetValue("Storage:BackupsToKeep", BackupStore.DefaultToKeep),
             builder.Configuration.GetValue("Storage:DailyBackupsToKeep", BackupStore.DefaultDailyToKeep)));

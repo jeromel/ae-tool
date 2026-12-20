@@ -2,7 +2,9 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { Api, ApiError } from '../../api';
 import { fieldName, indexes, nonConflicting, utf8, type Comparison } from './archi-differences';
 
-interface Documents { original: string; returned: string }
+interface Documents { original?: string; exportId?: string; returned: string }
+interface SavedExport { id: string; filename: string; createdAt: string }
+const exportsPath = '/import/archimate/exports';
 
 @Component({
   selector: 'app-archi-return',
@@ -27,6 +29,10 @@ export class ArchiReturn {
   readonly importing = input(false);
   readonly working = output<boolean>();
   readonly applied = output<void>();
+  readonly versions = signal<SavedExport[]>([]);
+  readonly exportId = signal('');
+  readonly versionLabel = (v: SavedExport) =>
+    new Date(v.createdAt).toLocaleString('fr-FR') + ' · ' + v.filename.slice(0,14);
   readonly original = signal<File | null>(null);
   readonly returned = signal<File | null>(null);
   readonly comparison = signal<Comparison | null>(null);
@@ -57,7 +63,59 @@ export class ArchiReturn {
     this.updated.set(null);
   }
 
-  pick(event: Event, which: keyof Documents) {
+  choose(id: string) {
+    this.clear();
+    this.exportId.set(id);
+    this.original.set(null);
+  }
+
+  async loadVersions() {
+    if (this.busy()) return;
+    this.progress(true);
+    try {
+      const versions = await this.api.get<SavedExport[]>(exportsPath);
+      this.versions.set(versions);
+      if (this.exportId() && !versions.some(v => v.id === this.exportId())) this.choose('');
+    } catch (e) { this.error.set((e as Error).message); }
+    finally { this.progress(false); }
+  }
+
+  async createExport(input: HTMLInputElement) {
+    if (this.busy() || this.importing()) return;
+    this.clear();
+    this.progress(true);
+    try {
+      const file = await this.api.postForFile(exportsPath, {});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      const versions = await this.api.get<SavedExport[]>(exportsPath);
+      this.versions.set(versions);
+      const saved = versions.find(v => v.filename === file.name);
+      if (!saved) throw Error('Export téléchargé. Actualisez la liste pour retrouver sa référence.');
+      this.choose(saved.id);
+      this.returned.set(null);
+      input.value = "";
+    } catch (e) { this.error.set((e as Error).message); }
+    finally { this.progress(false); }
+  }
+
+  async removeExport() {
+    const id = this.exportId();
+    if (!id || this.busy() || this.importing() ||
+        !confirm('Supprimer la copie initiale du serveur ? Un prochain retour nécessitera votre fichier XML initial.')) return;
+    this.progress(true);
+    try {
+      await this.api.delete(exportsPath + '/' + id);
+      this.versions.update(list => list.filter(v => v.id !== id));
+      this.choose('');
+    } catch (e) { this.error.set((e as Error).message); }
+    finally { this.progress(false); }
+  }
+
+  pick(event: Event, which: 'original' | 'returned') {
     this.clear();
     this[which].set((event.target as HTMLInputElement).files?.[0] ?? null);
   }
@@ -73,15 +131,16 @@ export class ArchiReturn {
   }
 
   async compare() {
-    const initial = this.original(), changed = this.returned();
-    if (!initial || !changed || this.busy() || this.importing()) return;
+    const initial = this.original(), changed = this.returned(), exportId = this.exportId();
+    if ((!initial && !exportId) || !changed || this.busy() || this.importing()) return;
     this.clear();
     const current = this.generation;
     this.progress(true);
     try {
-      const [original, returned] = await Promise.all([this.read(initial), this.read(changed)]);
+      const returned = await this.read(changed);
+      const documents: Documents = exportId ? {exportId, returned} : {original: await this.read(initial!), returned};
       if (current !== this.generation) return;
-      const documents = {original,returned};
+
       const [comparison, meta] = await Promise.all([
         this.api.post<Comparison>('/import/archimate/compare', documents),
         this.api.get<{propertyDefinitions:{key:string;label:string}[]}>('/metamodel').catch(() => null),
