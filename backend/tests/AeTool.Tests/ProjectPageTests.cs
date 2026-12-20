@@ -1,3 +1,4 @@
+using AeTool.Application.Sources;
 using AeTool.Connectors;
 using AeTool.Core;
 using static AeTool.Tests.Harness;
@@ -32,6 +33,19 @@ public static class ProjectPageTests
 
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
+
+        Test("Export CMDB Hydréane : écarts cumulés à J2, hors relations, sans modifier l’existant", () =>
+        {
+            var repo = Itsm(dir);
+            var profile = SourceProfile.FileTemplate();
+            var delta = CmdbExport.Prepare(repo, profile, new ExportRequest([], Project, "delta", ["@change", "@name"], S3, J2));
+            Equal(2, delta.Rows.Count, "deux objets");
+            True(delta.Rows.Any(r => r[0] == ProjectionMarks.Added && r[1] == "VPN site à site"), "ajout de J1");
+            True(delta.Rows.Any(r => r[0] == ProjectionMarks.Modified), "modification");
+            var current = CmdbExport.Prepare(repo, profile, new ExportRequest([], Project, "current", ["@name"]));
+            var target = CmdbExport.Prepare(repo, profile, new ExportRequest([], Project, "target", ["@name"], S3, J2));
+            True(current.Rows.All(r => r[0] != "VPN site à site") && target.Rows.Any(r => r[0] == "VPN site à site"), "VPN uniquement en cible");
+        });
 
         Test("rôles déduits : S2 retenu provisoire jusqu'à J2 (la première étape de S3), S3 retenu cible, S1 écarté sans rôle", () =>
         {

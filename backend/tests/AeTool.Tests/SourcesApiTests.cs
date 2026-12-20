@@ -57,6 +57,25 @@ public static class SourcesApiTests
     public static void Run()
     {
         Console.WriteLine("API des sources externes");
+        Test("Export CMDB : colonnes choisies, dédoublonnage, aperçu lié au périmètre", () =>
+        {
+            using var server = ServerWithModel();
+            const string path = "/api/sources/cmdb-test";
+            Ok(server, HttpMethod.Put, path, FileProfile(TypeOf(server, "id-srv"), TypeOf(server, "id-itsm")));
+            string Body(string id, string? token = null) => JsonSerializer.Serialize(new
+            {
+                mode = "selection", objectIds = new[] { id, id }, columns = new[] { "@name" }, token
+            });
+            var preview = Ok(server, HttpMethod.Post, path + "/export-preview", Body("id-srv"));
+            Equal(1, preview.GetProperty("total").GetInt32(), "un seul objet");
+            var token = preview.GetProperty("token").GetString();
+            var file = Send(server, HttpMethod.Post, path + "/export.csv", Body("id-srv", token));
+            Equal(HttpStatusCode.OK, file.Status, "téléchargement");
+            Equal(AeTool.Core.CsvCell.Line(new[] { "nom" }) + Environment.NewLine +
+                AeTool.Core.CsvCell.Line(new[] { "SRV-APP-01" }), file.Body.TrimStart((char)0xfeff).TrimEnd(), "seul le nom");
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Post, path + "/export.csv", Body("id-itsm", token)).Status, "aperçu périmé");
+            Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, path + "/export-preview", Body("absent")).Status, "introuvable");
+        });
 
         Test("CMDB : simulation sans écriture, catégories hiérarchiques et valeurs d’origine", () =>
         {

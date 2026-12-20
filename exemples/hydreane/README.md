@@ -207,3 +207,13 @@ Dans **Administration → Sources**, ouvrir un profil fichier puis son onglet **
 6. Sur un autre profil, choisir **Lister les autres profils** puis **Copier dans le brouillon**. Seules les correspondances sont reprises. Les réglages de connexion, les secrets et la maîtrise du nom restent propres au profil cible.
 
 Une conversion s’applique à la comparaison, à la création et à la synchronisation. **Origine des valeurs** permet de comparer la valeur brute et le résultat. Un changement de mappage impose un nouveau rapprochement avant application.
+
+### Préparer un changement en CMDB
+
+Après import des trajectoires de PRJ-ITSM, ouvrir la fiche du projet en tant qu’administrateur, sur l’existant et sans restriction de périmètre. Sélectionner **Exporter un CSV pour la CMDB** puis un profil défini dans **Sources externes**. Pour un essai, un profil fichier avec les colonnes Code et Nom suffit.
+
+1. Comparer **Projet · existant** et **Projet · cible** au jalon J2 de S3. Le VPN apparaît dans la cible.
+2. Choisir **Projet · écarts** au même jalon et conserver le nom. L’aperçu indique le VPN site à site ajouté et le Centre de services IT modifié depuis l’existant. Les changements de relations sont exclus.
+3. Vérifier les champs vides avant de télécharger. Un code absent signifie que le profil ne fournit aucun identifiant lié à cet objet. Les propriétés utilisent les valeurs consolidées sans inversion des transformations d’import.
+
+Pour préparer un lot indépendant d’un projet, ouvrir le même assistant dans **Sources externes** et choisir **Sélection d’objets**. Le téléchargement est journalisé. L’import du fichier dans la CMDB reste une opération séparée.

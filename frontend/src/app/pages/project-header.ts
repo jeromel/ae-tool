@@ -1,3 +1,4 @@
+import { CmdbExport } from '../features/cmdb-export/assistant';
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
@@ -11,7 +12,7 @@ const labels = new Map([
 
 @Component({
   selector: 'app-project-header',
-  imports: [RouterLink],
+  imports: [CmdbExport, RouterLink],
   template: `
     @if (!session.statique() && session.shows('projets')) { <a class="no-print" routerLink="/projets">← Projets</a> }
     <div class="title">
@@ -31,6 +32,7 @@ const labels = new Map([
         <a [routerLink]="['/objets', id()]" [attr.aria-current]="active() === 'fiche' ? 'page' : null">Fiche</a>
       </nav>
     }
+    <app-cmdb-export [project]="id()" />
     @if (properties().length || owner() !== undefined) {
       <div class="properties">
         @if (owner() !== undefined) { <span>Pilote du projet · {{ owner() || 'À désigner' }}</span> }

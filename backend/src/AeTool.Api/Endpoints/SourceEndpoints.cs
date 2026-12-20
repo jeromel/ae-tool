@@ -18,6 +18,7 @@ public static class SourceEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/sources");
+        CmdbExportEndpoints.Map(g);
 
         g.MapGet("", (SourceStore store, SourceRuns runs) =>
             store.List().Select(p => SourceView.Of(p, store.HasSecret(p.Key), runs.Get(p.Key) is not null, withIgnored: false)));

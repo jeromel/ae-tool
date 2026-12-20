@@ -1,3 +1,4 @@
+import { CmdbExport } from '../features/cmdb-export/assistant';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -13,7 +14,7 @@ const NATURE: Record<string, string> = { fichier: 'Fichier CSV ou Excel', api: '
 
 /** Sources externes : la liste des profils quand aucune clé n'est dans l'adresse, la page d'une source sinon. */
 @Component({
-  imports: [RouterLink, DatePipe, SourcePage, ImportAllSources],
+  imports: [CmdbExport, RouterLink, DatePipe, SourcePage, ImportAllSources],
   template: `
     @if (key(); as k) {
       <app-source [key]="k" [onglet]="onglet()" />
@@ -29,6 +30,7 @@ const NATURE: Record<string, string> = { fichier: 'Fichier CSV ou Excel', api: '
         <button type="button" (click)="creating.set(!creating())" [attr.aria-expanded]="creating()">Nouvelle source</button>
       </div>
 
+      <app-cmdb-export />
       @if (creating()) {
         <form class="card form create" (submit)="create(); $event.preventDefault()">
           <h2>Nouvelle source</h2>

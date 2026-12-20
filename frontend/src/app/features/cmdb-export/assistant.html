@@ -1,0 +1,94 @@
+@if (allowed()) {
+  @if (!open()) {
+    <button class="ghost" type="button" (click)="start()">Exporter un CSV pour la CMDB</button>
+  } @else {
+    <section class="card" aria-label="Export CSV pour la CMDB">
+      <div class="line"><h2>Export CSV pour la CMDB</h2>
+        <button type="button" class="ghost end" [disabled]="busy()" (click)="open.set(false)">Fermer</button>
+      </div>
+      <p class="muted small">Le CSV contient les valeurs consolidées, sans inversion automatique des transformations du profil. Le téléchargement est journalisé. Aucune écriture dans la CMDB.</p>
+      <fieldset [disabled]="busy()">
+        <div class="line">
+          <label>Profil cible
+            <select [ngModel]="key()" (ngModelChange)="choose($event)">
+              <option value="">Choisir un profil…</option>
+              @for (p of profiles(); track p.key) { <option [value]="p.key">{{ p.label }} · {{ p.key }}</option> }
+            </select>
+          </label>
+          @if (!busy() && !profiles().length && !error()) { <span>Aucun profil disponible. Créez un profil dans Sources externes.</span> }
+          @if (options(); as config) {
+            <label>Périmètre
+              <select [ngModel]="mode()" (ngModelChange)="mode.set($event); step.set(null); invalidate()">
+                <option value="selection">Sélection d’objets</option>
+                <option value="current">Projet · existant</option>
+                <option value="target">Projet · cible</option>
+                <option value="delta">Projet · écarts</option>
+              </select>
+            </label>
+            @if (mode() !== 'selection') {
+              <label>Projet
+                <select [ngModel]="projectId()" (ngModelChange)="projectId.set($event); step.set(null); invalidate()">
+                  <option [ngValue]="null">Choisir un projet…</option>
+                  @for (p of config.projects; track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
+                </select>
+              </label>
+              @if (mode() !== 'current' && projectId()) {
+                <label>Jalon
+                  <select [ngModel]="step()" (ngModelChange)="step.set($event); invalidate()">
+                    <option [ngValue]="null">Choisir un jalon…</option>
+                    @for (s of steps(); track $index) { <option [ngValue]="s">{{ s.label }}</option> }
+                  </select>
+                </label>
+                @if (!steps().length) { <span>Aucun jalon disponible pour ce projet.</span> }
+              }
+            }
+          }
+        </div>
+        @if (options()) {
+          @if (mode() === 'selection') {
+            <div class="line">
+              <app-object-search placeholder="Ajouter un objet par son nom" [showAll]="false" (picked)="pick($event)" />
+              @for (o of objects(); track o.id) {
+                <button class="ghost" type="button" (click)="remove(o.id)" [attr.aria-label]="'Retirer ' + o.name">{{ o.name }} · {{ o.typeLabel }} ×</button>
+              }
+            </div>
+          } @else {
+            <p class="small">Seuls les objets du périmètre direct du projet sont exportés. Les écarts portent sur les objets et excluent les relations.</p>
+          }
+          <div class="line">
+            <b>Colonnes</b>
+            <button type="button" class="ghost" (click)="selectAll()">Tout cocher</button>
+            <button type="button" class="ghost" (click)="selected.set([]); invalidate()">Décocher les colonnes facultatives</button>
+            @if (mode() === 'delta') { <span class="chip">Changement obligatoire</span> }
+          </div>
+          <div class="columns">
+            @for (c of columns(); track c.key) {
+              <label><input type="checkbox" [checked]="selected().includes(c.key) || c.key === '@change'"
+                [disabled]="c.key === '@change'" (change)="toggleColumn(c.key)"> {{ c.label || c.key }}</label>
+            }
+          </div>
+          <div class="line">
+            <button type="button" [disabled]="!body()" (click)="simulate()">Prévisualiser</button>
+            @if (!body()) { <span class="small muted">Complétez le périmètre et choisissez au moins une colonne.</span> }
+          </div>
+          @if (preview(); as pv) {
+            @for (warning of pv.warnings; track $index) { <p class="note">{{ warning }}</p> }
+            <div class="line">
+              <strong>{{ pv.rows.length }} lignes affichées sur {{ pv.total }}</strong>
+              <button type="button" [disabled]="!pv.token || !pv.total" (click)="download()">Télécharger le CSV · {{ pv.total }} lignes</button>
+            </div>
+            <div class="scroll"><table>
+              <tr>@for (header of pv.headers; track $index) { <th>{{ header }}</th> }</tr>
+              @for (row of pv.rows; track $index) { <tr>@for (value of row; track $index) { <td>{{ value }}</td> }</tr> }
+            </table></div>
+          }
+        }
+      </fieldset>
+      @if (busy()) { <p role="status">Préparation en cours…</p> }
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+        @if (!options()) { <button type="button" class="ghost" (click)="key() ? choose(key()) : start()">Réessayer</button> }
+      }
+    </section>
+  }
+}
