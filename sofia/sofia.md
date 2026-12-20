@@ -66,3 +66,5 @@ Le code produit est une ressource commune consultable. Seul le périmètre attri
 ## Contrôle local
 
 Depuis la racine Git, lancer `python3 outils/verifier-sofia.py` avec Python 3.11 ou supérieur. Ce contrôle vérifie les contrats, les liens et les exclusions Git. Il ne garantit ni le respect du rôle ni une isolation technique.
+
+Pour les missions déléguées, suivre la [clôture](shared/conventions.md#conservation-et-clôture-des-missions-déléguées) et lancer `python3 outils/verifier-sofia.py --mission SUJET`. Le contrôle vérifie les pièces déclarées. Il ne prouve ni leur exhaustivité, ni la chronologie réelle des interventions, ni la sécurité du produit.

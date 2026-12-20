@@ -41,3 +41,5 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [034](034-migration-modulaire.md) | Migration progressive du monolithe | Pilote |
 | [035](035-referentiel-navigation.md) | Référentiel, navigation et lisibilité des pages | Pilote |
 | [036](036-qualification-echanges.md) | Qualification progressive Archi et draw.io, BPMN et échanges CMDB | Orientation validée |
+| [037](037-coordination-sofia.md) | SOFIA, cadrage préalable, nombre d’agents et conservation minimale | Acceptée |
+| [038](038-confidentialite-poste.md) | Confidentialité élevée sur poste bureautique et interopérabilité | Exigence adoptée, solution à éprouver |

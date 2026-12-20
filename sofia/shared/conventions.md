@@ -24,16 +24,18 @@ Nature parmi signal, question, request, response. Pour une réponse ajouter ref 
 
 Pour chaque point indiquer l’initiateur [PO] ou [persona], la proposition, une preuve vérifiable et une qualification parmi [sound] étayé, [contestable] autre lecture défendable, [simplification] réduction excessive, [blind_spot] donnée manquante, [refuted] contradiction démontrée. Préciser [H] ou [A] pour une contribution humaine ou assistée. Après arbitrage consigner ratified, contested, revised ou rejected. Une révision ultérieure cite la trace antérieure par ref sans réécrire la session.
 
-Clore chaque session dans son propre espace, en UTC, 30 lignes maximum. En cas de collision ajouter un suffixe à l’identifiant et au fichier. Utiliser des listes courtes, indiquer « Aucun » si nécessaire.
+## Conservation et clôture des missions déléguées
+
+Conserver uniquement les échanges nécessaires et les décisions structurantes. Aucun nouveau journal de session individuel, verbatim de conversation, export du SI ou secret. Les anciens journaux restent exclus de Git. Les échanges locaux ne sont pas publiés. Seules les décisions structurantes expurgées rejoignent docs/decisions/ et son index.
+
+1. Avant délégation, créer features/feature-{sujet}.md avec nature request, from PO ou coordination, to premier destinataire, agents (rôles séparés par des virgules), date UTC, objectif et ligne Recette. Utiliser un sujet en minuscules ASCII et tirets. Pour une décision structurante ajouter adr avec les noms des fichiers Markdown séparés par des virgules.
+2. Si urbaniste intervient, le solliciter seul en premier. Attendre ses orientations puis les relayer par une note à chaque autre rôle avant conception. Pour cette note employer notes/note-{rôle}-{sujet}-coordination.md et ref review-{sujet}-urbaniste.md. Les avis suivants restent indépendants entre eux. Recueillir l’avis securite pour chaque décision d’architecture.
+3. Chaque rôle répond une fois dans review/review-{sujet}-{rôle}.md avec nature response, to PO, ref feature-{sujet}.md et son bilan de 30 lignes maximum. Utiliser les quatre rubriques ci-dessous, avec « Aucun » si nécessaire. Pour une nouvelle itération, choisir un autre sujet et référencer la précédente.
+4. Le coordinateur vérifie les pièces, consigne dans l’ADR les décisions structurantes et arbitrages encore ouverts, marque les échanges traités done et les archive. Le statut done indique le traitement de l’échange, sans valoir approbation des propositions. Avant clôture lancer `python3 outils/verifier-sofia.py --mission {sujet}` et corriger tout échec. Sans délégation, ne pas fabriquer de pièces.
 
 ```markdown
----
-persona: ux
-date: YYYY-MM-DD
-session: YYYY-MM-DD-HHmm-ux
----
 ## Produced
-- Chemins et résultats
+- Résultat et preuve
 ## Decisions
 - Arbitrages explicites et références
 ## Shared notes

@@ -20,3 +20,5 @@ livraison/
 /sofia/shared/notes/
 /sofia/shared/review/
 /sofia/shared/features/
+
+/outils/__pycache__/

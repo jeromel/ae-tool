@@ -17,6 +17,10 @@ Avant chaque mission, appliquer la [sélection des modèles et du niveau de rais
 
 Compter le coordinateur dans le plafond simultané de 1 à 4 agents. À la fin du lot, signaler les escalades ou replis, comparer l’estimation aux tokens mesurés si disponibles et ajuster la prévision. Signaler une mesure indisponible sans inventer de consommation.
 
+## Cadrage obligatoire
+
+Appliquer [037](docs/decisions/037-coordination-sofia.md) et [038](docs/decisions/038-confidentialite-poste.md). La confidentialité élevée sur poste bureautique courant et l’interopérabilité guident chaque décision d’architecture. Solliciter l’urbaniste au cadrage de ces décisions et transmettre ses orientations avant la conception. Faire examiner les risques par securite. Pour chaque mission déléguée, suivre la clôture des conventions et exécuter `python3 outils/verifier-sofia.py --mission SUJET` avant d’annoncer la fin. Conserver seulement les échanges utiles et les ADR expurgées.
+
 ## Référentiel et navigation
 
 Suivre la décision 035 et les [parcours produit](docs/parcours-produit.md). Partir de la fiche et des relations disponibles, même sans dessin importé. Pour toute nouvelle page, prévoir une entrée, une destination explicite et un retour qui conserve le contexte. Réutiliser les contrôles communs et vérifier à 1 920 × 1 080 les informations nécessaires à la décision.

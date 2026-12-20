@@ -1,6 +1,8 @@
 """Contrôle structurel des contrats Codex du projet (Python 3.11+)."""
 from pathlib import Path
+import argparse
 import subprocess
+from controle_mission import verify
 import tomllib
 
 root = Path(__file__).resolve().parents[1]
@@ -35,6 +37,15 @@ for path in private:
         errors.append(f"Exclusion Git manquante pour {path}")
     if subprocess.check_output(["git", "ls-files", "--", path], cwd=root):
         errors.append(f"Trace déjà indexée dans {path}")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--mission", help="Sujet de la mission déléguée à clôturer")
+args = parser.parse_args()
+if args.mission is not None:
+    try:
+        count = verify(root / "sofia/shared", args.mission, roles)
+        print(f"Clôture vérifiée pour {count} rôle(s) déclaré(s).")
+    except (ValueError, OSError) as exc:
+        errors.append(str(exc))
 if errors:
     raise SystemExit("\n".join(errors))
 print(f"{len(roles)} profils et coordination vérifiés, échanges et sessions exclus de Git.")

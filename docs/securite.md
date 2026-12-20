@@ -1,5 +1,7 @@
 # Sécurité : auto-évaluation
 
+[Exigence de confidentialité élevée et essais à réaliser](decisions/038-confidentialite-poste.md) — le référentiel, le journal et les sauvegardes restent lisibles hors du volume protégé.
+
 Ce document dit ce que l'outil protège, comment, et ce qui reste à la charge de l'exploitant. C'est une auto-évaluation
 faite pendant le développement : **elle ne remplace ni une homologation par la DSI et le RSSI, ni un test d'intrusion.**
 Chaque mesure citée renvoie au code qui la porte et, quand il existe, au test qui la vérifie.
