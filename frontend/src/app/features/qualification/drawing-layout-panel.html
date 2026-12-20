@@ -1,42 +1,51 @@
 <details>
-  <summary>Retour de mise en page draw.io
-    @if (updated() !== null) { <span role="status"> · Dernier retour appliqué à {{ updated() }} forme(s)</span> }
+  <summary>Retour draw.io · contenu et mise en page
+    @if (updated() !== null) { <span role="status"> · Dernier retour · {{ updated() }} modification(s) appliquée(s)</span> }
   </summary>
   <div class="content">
-    <p><b>Gardez votre BPMN original.</b> Le fichier reconstruit utilise des styles simplifiés. Travaillez sur cette copie sans remplacer votre dessin d’origine.</p>
-    <p>Déplacez ou redimensionnez les formes dans draw.io, puis enregistrez en XML UTF-8. Conservez l’identifiant de la page, qui porte la version. Les libellés, liens et ajouts ne sont pas appliqués ici.</p>
+    <p><b>Gardez votre BPMN original.</b> Travaillez sur la copie reconstruite aux styles simplifiés. Conservez l’identifiant de la page, qui porte la version, puis enregistrez en XML UTF-8.</p>
+    <p>Vous pouvez reprendre les positions et tailles, les noms des fiches liées, les nouvelles formes et relations reconnues et les conditions BPMN. Seules les séquences BPMN reconnues et non partagées peuvent être redirigées. Aucun archivage.</p>
+    <p class="small muted">Les propriétés ne sont pas exportées par défaut. Pour proposer une valeur, ajoutez une donnée draw.io nommée <code>ae.prop.&lt;clé&gt;</code> avec la clé d’une propriété connue.</p>
     <div class="line">
       <button type="button" class="ghost" [disabled]="busy()" (click)="download(source)">Exporter la copie .drawio</button>
       <label>Copie modifiée <input #source type="file" accept=".drawio,.xml" [disabled]="busy()" (change)="pick(source)" /></label>
       <button type="button" [disabled]="busy() || !file()" (click)="compare()">Comparer sans modifier</button>
       @if (busy()) { <span role="status">Traitement en cours…</span> }
     </div>
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (comparison(); as c) {
       @for (warning of c.warnings; track $index) { <p class="note">{{ warning }}</p> }
       @if (c.rows.length) {
         <div class="line">
-          <b>{{ c.rows.length }} écarts · {{ c.rows.length - safe().size }} conflits</b>
-          <button type="button" class="ghost" [disabled]="busy() || !safe().size" (click)="selected.set(safe())">Sélectionner uniquement les positions sans conflit</button>
+          <b>{{ c.rows.length }} écarts · {{ contentCount() }} de contenu · {{ conflicts() }} conflits · {{ locked() }} protégés</b>
+          <button type="button" class="ghost" [disabled]="busy() || !safe().size" (click)="addPositions()">Ajouter les positions et tailles sans conflit</button>
           <button type="button" class="ghost" [disabled]="busy() || !selected().size" (click)="uncheck()">Tout décocher</button>
         </div>
+        <p>Choisissez individuellement chaque modification de contenu et chaque conflit. Pour un nouveau lien, cochez aussi les objets à créer à ses extrémités.</p>
         <div class="scroll"><table>
-          <tr><th>Appliquer</th><th>Forme</th><th>À l’export</th><th>Vue actuelle</th><th>Copie modifiée</th></tr>
+          <tr><th>Appliquer</th><th>Élément</th><th>Action et motif</th><th>À l’export</th><th>Référentiel actuel</th><th>Copie de retour</th></tr>
           @for (row of c.rows; track $index; let i = $index) {
+            @let kind = row.kind ?? 'layout';
+            @let action = row.action || (kind === 'layout' ? 'Position et taille' : kinds[kind]);
             <tr [class.conflict]="row.conflict">
-              <td><input type="checkbox" [disabled]="busy()" [checked]="selected().has(i)" [attr.aria-label]="'Appliquer la position et la taille de ' + (row.name || row.id)" (change)="toggle(i)" />
+              <td><input type="checkbox" [disabled]="busy() || row.locked" [checked]="selected().has(i)"
+                [attr.aria-label]="action + ' · ' + (row.name || row.id)" (change)="toggle(i)" />
                 @if (row.conflict) { <strong>Conflit</strong> }
+                @if (row.locked) { <b>Protégé</b> }
               </td>
-              <td>{{ row.name || row.id }}<br><small class="muted">{{ row.id }}</small></td>
-              <td class="position">{{ row.before }}</td><td class="position">{{ row.current }}</td><td class="position">{{ row.incoming }}</td>
+              <td><b>{{ kinds[kind] }}</b> · {{ row.name || row.id }}<br><small class="muted">{{ row.id }}</small></td>
+              <td>{{ action }} @if (row.reason) { <p class="small">{{ row.reason }}</p> }</td>
+              @for (value of [row.before,row.current,row.incoming]; track $index) {
+                <td class="value">{{ value || '—' }}</td>
+              }
             </tr>
           }
         </table></div>
         <div class="line">
-          <button type="button" [disabled]="busy() || !selected().size || !c.token" (click)="apply()">Appliquer les positions et tailles ({{ selected().size }})</button>
-          <span>En cas de conflit, cocher la ligne remplace la disposition actuelle par celle de la copie.</span>
+          <button type="button" [disabled]="busy() || !selected().size || !c.token" (click)="apply()">Appliquer la sélection ({{ selected().size }})</button>
+          <span>En cas de conflit, la valeur cochée dans la copie remplace la valeur actuelle.</span>
         </div>
-      } @else { <p role="status">Aucune modification de position ou de taille à appliquer.</p> }
+      } @else { <p role="status">Aucune modification à appliquer.</p> }
     }
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   </div>
 </details>

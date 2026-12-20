@@ -264,7 +264,7 @@ public static class DrawioImporter
         result.Removed.Add(new DrawioRemoved(page.Id, previous.Name, gone.Where(g => !g.Value.Link).Select(g => Shown(g.Value)).ToList(), gone.Count(g => g.Value.Link)));
     }
 
-    private static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null,
+    public static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null,
         IReadOnlyDictionary<string, bool>? sameDrawing = null)
     {
         var meta = repo.Metamodel;

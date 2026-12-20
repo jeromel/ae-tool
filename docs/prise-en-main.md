@@ -70,20 +70,25 @@ le même fichier met à jour ses vues sans doublon, même si un objet a été re
 fichier archive sa vue. L'export Archi complet n'emporte pas ces vues (Archi reste maître des siennes) ; le bouton
 « Exporter vers Archi » d'une vue draw.io l'y fait passer.
 
-### Repositionner des formes dans draw.io
+### Comparer le contenu et la disposition au retour de draw.io
 
-Dans **Vues**, ouvrir une vue issue de draw.io en tant qu’administrateur du référentiel complet, sur l’existant. Déplier **Retour de mise en page draw.io**.
+Dans **Vues**, ouvrir une vue issue de draw.io en tant qu’administrateur du référentiel complet, sur l’existant. Déplier **Retour draw.io · contenu et mise en page**.
 
 1. Cliquer sur **Exporter la copie .drawio**. Cette copie reconstruit une page avec ses formes, ses groupes et ses liens. Les styles sont simplifiés. Conserver le BPMN original pour continuer la modélisation.
 2. Ouvrir la copie dans draw.io et déplacer ou redimensionner les formes. Enregistrer en XML UTF-8, compressé ou non, sans changer l’identifiant de la page ou des formes.
-3. Revenir sur la même vue avec le même compte, choisir le fichier et cliquer sur **Comparer sans modifier**. Les trois colonnes donnent les coordonnées de la page (X, Y) puis la largeur et la hauteur en pixels.
+3. Revenir sur la même vue avec le même compte, choisir le fichier et cliquer sur **Comparer sans modifier**. Comparer la version exportée, le référentiel actuel et les valeurs de retour. Pour les positions, chaque colonne donne les coordonnées de la page (X, Y) puis la largeur et la hauteur en pixels.
 4. Cocher les positions à reprendre. Une position modifiée différemment des deux côtés exige un choix individuel. Lorsqu’un groupe et ses enfants sont déplacés ensemble, les sélectionner ensemble. La validation met à jour la disposition de cette vue et laisse les autres positions intactes.
 
-Les ajouts, retraits, libellés, relations et règles BPMN ne sont pas intégrés par ce panneau. Pour les évolutions du processus, utiliser le parcours d’import et de qualification du dessin original. Une forme dont le rattachement a changé peut être ignorée au retour.
+5. Examiner les lignes de contenu individuellement. Les noms et les propriétés des fiches liées sont communs à toutes leurs vues. La sélection groupée ne coche que des positions et tailles sans conflit. Une autorité définie sur un champ ou des sources en désaccord le protègent.
+6. Cocher les créations nécessaires aux liens. Les nouvelles formes reconnues peuvent être liées à une fiche existante ou créer un objet proposé à la validation. Une relation ne peut être retenue sans ses deux extrémités. En cas de sélection incomplète, corriger les choix avant de réessayer.
+
+**Propriétés**. Dans les données d’une forme liée, ajouter une entrée nommée `ae.prop.<clé>` avec la clé exacte du métamodèle. Par exemple, pour une propriété texte déclarée sous la clé `suivi`, utiliser `ae.prop.suivi`. Les valeurs initiales restent côté serveur. Les propriétés inconnues, réservées au catalogue, les liens documentaires et les valeurs incompatibles ne sont pas repris. L’absence de valeur dans le dessin ne supprime aucune propriété.
+
+**Séquences BPMN**. Pour une séquence identifiée comme telle dans la vue, modifier le libellé de la flèche pour proposer une condition ou la rattacher à une autre étape. Une relation partagée ou modifiée localement peut bloquer cette opération. Un retrait dans la copie ne provoque aucun archivage. Pour revoir les suppressions, les affectations déduites des couloirs et les cas ambigus, passer par l’import et la qualification du BPMN original.
 
 Les versions initiales sont compressées dans le sous-dossier `drawio-exports` des données, par compte, modèle et vue. Deux exports identiques réutilisent la même copie. Protéger ce dossier comme le référentiel. En mode ouvert, tous les utilisateurs partagent le compte anonyme.
 
-Pour essayer avec Hydréane, importer `facturation-cible.drawio` puis déplacer la note sur la reprise de l’historique dans la copie exportée. Vérifier qu’une seule ligne est proposée.
+Pour essayer avec Hydréane, importer `facturation-cible.drawio` puis déplacer la note sur la reprise de l’historique dans la copie exportée. Vérifier qu’une seule ligne est proposée. Pour essayer les créations, ajouter deux tâches BPMN nommées « Contrôler la facture » et « Valider le montant » avec une flèche de séquence « Conforme ». Vérifier les trois propositions de contenu avant de les valider.
 
 ### Reprendre les modifications d’un dessin Archi sans réimporter tout le modèle
 

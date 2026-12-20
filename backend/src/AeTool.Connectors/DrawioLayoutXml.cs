@@ -7,7 +7,7 @@ namespace AeTool.Connectors;
 /// <summary>Une page de mise en page. Les identifiants désignent les occurrences, y compris si un objet apparaît deux fois.</summary>
 public static class DrawioLayoutXml
 {
-    public static (Guid Version, byte[] Xml) Export(Repository repo, Diagram view)
+    public static (Guid Version, byte[] Xml) Export(Repository repo, Diagram view, string baseline = "")
     {
         var root = new XElement("root", new XElement("mxCell", new XAttribute("id", "0")),
             new XElement("mxCell", new XAttribute("id", "1"), new XAttribute("parent", "0")));
@@ -47,11 +47,12 @@ public static class DrawioLayoutXml
                     new XElement("mxPoint", new XAttribute("x", p.X), new XAttribute("y", p.Y)))));
             var style = (edge.Orthogonal ? "edgeStyle=orthogonalEdgeStyle;" : "") + (edge.Dashed ? "dashed=1;" : "")
                 + (edge.Head == "aucune" ? "endArrow=none;" : "endArrow=classic;");
-            Add(edge.Id, link?.Name ?? edge.Label ?? "", edge.RelationshipId, new XElement("mxCell",
+            var condition = link?.Properties.FirstOrDefault(p => p.Key == ShippedProperties.Condition)?.Value;
+            Add(edge.Id, condition ?? link?.Name ?? edge.Label ?? "", edge.RelationshipId, new XElement("mxCell",
                 new XAttribute("edge", "1"), new XAttribute("parent", "1"), new XAttribute("style", style),
                 new XAttribute("source", edge.SourceNodeId), new XAttribute("target", edge.TargetNodeId), geometry));
         }
-        var version = Guid.ParseExact(StableIds.Of("v", view.Id, view.Name, root.ToString(SaveOptions.DisableFormatting))[2..], "N");
+        var version = Guid.ParseExact(StableIds.Of("v", view.Id, view.Name, baseline, root.ToString(SaveOptions.DisableFormatting))[2..], "N");
         var doc = new XElement("mxfile", new XElement("diagram", new XAttribute("id", version.ToString("N")),
             new XAttribute("name", view.Name), new XElement("mxGraphModel", root)));
         return (version, Encoding.UTF8.GetBytes(doc.ToString(SaveOptions.DisableFormatting)));

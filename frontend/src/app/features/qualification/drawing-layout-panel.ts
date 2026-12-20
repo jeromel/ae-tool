@@ -16,7 +16,7 @@ import { applyLayout, layoutPath, safePositions, type LayoutPreview } from './dr
     .scroll { max-height:23vh; overflow:auto }
     th { position:sticky; top:0; background:var(--surface) }
     td { vertical-align:top; overflow-wrap:anywhere; min-width:100px }
-    td.position { font-variant-numeric:tabular-nums; white-space:pre-wrap }
+    td.value { max-width:320px; font-variant-numeric:tabular-nums; white-space:pre-wrap }
     tr.conflict { background:var(--warn-soft) }
     @media print { :host { display:none } }
   `],
@@ -32,6 +32,10 @@ export class DrawingLayoutPanel {
   readonly error = signal('');
   readonly comparison = signal<LayoutPreview | null>(null);
   readonly selected = signal(new Set<number>());
+  readonly kinds = { layout:'Disposition', field:'Champ', object:'Objet', relation:'Relation' };
+  readonly conflicts = computed(() => this.comparison()?.rows.filter(row => row.conflict).length ?? 0);
+  readonly locked = computed(() => this.comparison()?.rows.filter(row => row.locked).length ?? 0);
+  readonly contentCount = computed(() => this.comparison()?.rows.filter(row => row.kind && row.kind !== 'layout').length ?? 0);
   readonly safe = computed(() => safePositions(this.comparison()?.rows ?? []));
   private content = '';
 
@@ -47,10 +51,15 @@ export class DrawingLayoutPanel {
     this.file.set(input.files?.[0] ?? null);
   }
 
+  addPositions() {
+    this.selected.update(current => new Set([...current, ...this.safe()]));
+  }
+
   uncheck() { this.selected.set(new Set()); }
 
   toggle(i: number) {
-    if (this.busy() || !this.comparison()?.rows[i]) return;
+    const row = this.comparison()?.rows[i];
+    if (this.busy() || !row || row.locked) return;
     const next = new Set(this.selected());
     if (next.has(i)) next.delete(i);
     else next.add(i);
@@ -66,7 +75,7 @@ export class DrawingLayoutPanel {
     catch (e) {
       if (e instanceof ApiError && e.status === 409) this.clear();
       this.error.set(e instanceof ApiError && e.status === 409
-        ? 'La vue ou sa version a changé. Relancez la comparaison avant de choisir les positions.'
+        ? 'La vue ou sa version a changé. Relancez la comparaison avant de choisir les modifications.'
         : (e as Error).message);
     } finally { this.busy.set(false); }
   }
@@ -79,7 +88,7 @@ export class DrawingLayoutPanel {
       input.value = '';
       const link = document.createElement('a');
       link.href = URL.createObjectURL(file);
-      link.download = file.name.toLowerCase().endsWith('.drawio') ? file.name : 'mise-en-page.drawio';
+      link.download = file.name.toLowerCase().endsWith('.drawio') ? file.name : 'copie-drawio.drawio';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     });

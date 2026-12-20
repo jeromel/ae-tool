@@ -4,9 +4,10 @@ using AeTool.Core;
 namespace AeTool.Application.Qualification;
 
 public sealed record DrawingShape(string Id, string? Reference, string Label, Box Box, string? Parent);
-public sealed record DrawingLine(string Id, string? From, string? To, string Label);
+public sealed record DrawingLine(string Id, string? From, string? To, string Label, string? Reference = null);
 public sealed record DrawingPage(string Version, DrawingShape[] Shapes, DrawingLine[] Lines);
-public sealed record LayoutChange(string Id, string Name, string Before, string Current, string Incoming, bool Conflict);
+public sealed record LayoutChange(string Id, string Name, string Before, string Current, string Incoming, bool Conflict,
+    string Kind = "layout", string? Action = null, bool Locked = false, string? Reason = null);
 
 public sealed class DrawingLayout
 {
@@ -27,12 +28,12 @@ public sealed class DrawingLayout
             .ToDictionary(p => p.Id, p => p.Parent);
         var ignored = 0;
         var renamed = 0;
-        var added = incoming.Keys.Except(original.Keys).Count();
+
         var missing = original.Keys.Except(incoming.Keys).Count();
         foreach (var (id, first) in original.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             if (!incoming.TryGetValue(id, out var next)) continue;
-            if (next.Label != first.Label) renamed++;
+            if (next.Label != first.Label && first.Reference == null) renamed++;
             if (!current.TryGetValue(id, out var node) || node.ElementId != first.Reference ||
                 first.Reference != next.Reference || first.Parent != next.Parent || first.Parent != parents.GetValueOrDefault(id, "1"))
             {
@@ -63,11 +64,12 @@ public sealed class DrawingLayout
             _groups.Add(child, parent);
         }
         if (_groups.Count > 0) Warnings.Add("Pour déplacer un groupe, cochez ensemble le conteneur et ses formes déplacées.");
-        if (added + missing > 0) Warnings.Add($"{added} ajout(s) et {missing} retrait(s) de formes ignorés.");
+        if (missing > 0) Warnings.Add($"{missing} retrait(s) de formes ignorés.");
         if (ignored > 0) Warnings.Add($"{ignored} forme(s) sans correspondance stable ou déplacée(s) vers un autre groupe ignorée(s).");
         if (renamed > 0) Warnings.Add($"{renamed} changement(s) de libellé ignoré(s).");
-        if (!start.Lines.OrderBy(l => l.Id).SequenceEqual(end.Lines.OrderBy(l => l.Id)))
-            Warnings.Add("Les modifications des liens sont ignorées. Utilisez l’assistant de qualification pour les revoir.");
+        var lines = end.Lines.ToDictionary(l => l.Id);
+        if (start.Lines.Any(l => !lines.TryGetValue(l.Id, out var r) || r.From != l.From || r.To != l.To))
+            Warnings.Add("Vérifiez les liens retirés ou déplacés. Seules les séquences BPMN explicitement proposées peuvent être redirigées.");
         Token = StableIds.Of("layout", view.Id, start.Version, JsonSerializer.Serialize(Rows), JsonSerializer.Serialize(Warnings), JsonSerializer.Serialize(_groups));
     }
 

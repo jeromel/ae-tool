@@ -68,6 +68,76 @@ public static class DrawioTests
 
     public static void Run()
     {
+        Test("Retour draw.io : propriété métier concurrente et autorité CMDB", () =>
+        {
+            var repo = new Repository();
+            repo.Metamodel.PropertyDefinitions.Add(new PropertyDefinition { Key = "suivi", Label = "Suivi" });
+            var obj = new ArchObject { Id = "fiche", Name = "Facturation", TypeKey = "application" };
+            obj.Set("suivi", "Local");
+            repo.Objects[obj.Id] = obj;
+            var view = new Diagram { Id = "vue", Nodes = [new DiagramNode { Id = "app", ElementId = obj.Id, W = 100, H = 50 }] };
+            var page = new DrawingPage("v", [new("app", obj.Id, obj.Name, new Box(0,0,100,50), "1")], []);
+            var baseline = new DrawingBaseline("", new() { [obj.Id] = [new() { Key = "suivi", Value = "Initial" }] });
+            DrawingReturn Compare() => new(repo, view, page, page, baseline, new()
+            {
+                ["app"] = new("app", obj.Name, obj.TypeKey, obj.Id, null, null, null, null, null, null, "",
+                    new() { ["suivi"] = "Dessin", ["inconnue"] = "ignorée" })
+            });
+            var diff = Compare();
+            True(diff.Rows.Single().Conflict, "conflit de propriété");
+            Equal("Initial", diff.Rows.Single().Before, "valeur à l’export");
+            repo.FieldOrigins[obj.Id] = new() { ["suivi"] = new() { Authority = "cmdb" } };
+            var locked = Compare();
+            True(locked.Token != diff.Token && locked.Rows.Single().Locked, "autorité prioritaire");
+            try { locked.Apply(repo, view, [0], "test"); throw new Exception("écriture acceptée"); }
+            catch (ArgumentException) { }
+            Equal("Local", obj.Get("suivi"), "valeur intacte");
+            repo.FieldOrigins.Clear();
+            Compare().Apply(repo, view, [0], "test");
+            Equal("Dessin", obj.Get("suivi"), "arbitrage");
+            True(obj.Get("inconnue") == null, "pas de création hors métamodèle");
+        });
+
+        Test("Retour draw.io : séquence BPMN, validation atomique, condition et renommage liés", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            var content = Convert.ToBase64String(Encoding.UTF8.GetBytes(File(("p1", "Atelier", Page()))));
+            var import = client.PostAsJsonAsync("/api/import/drawio", new { name = "atelier.drawio", content }).Result;
+            var id = import.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result.GetProperty("views")[0].GetString();
+            var path = "/api/import/qualification/drawing/" + id;
+            XElement Export() => XElement.Parse(client.PostAsJsonAsync(path + "/export", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result);
+            JsonElement Compare(XElement xml) => client.PostAsJsonAsync(path + "/compare", new { content = xml.ToString() })
+                .Result.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result;
+            System.Net.HttpStatusCode Apply(XElement xml, JsonElement review, params int[] indexes) =>
+                client.PostAsJsonAsync(path + "/apply", new { content = xml.ToString(), token = review.GetProperty("token").GetString(), indexes }).Result.StatusCode;
+            var xml = Export();
+            var root = xml.Descendants("root").Single();
+            foreach (var name in new[] { "Contrôler la facture", "Valider le montant", "Demander un avis" })
+                root.Add(new XElement("mxCell", new XAttribute("id", "n" + name[0]), new XAttribute("value", name),
+                    new XAttribute("style", "shape=mxgraph.bpmn.task;"), new XAttribute("vertex", "1"), new XAttribute("parent", "1"),
+                    new XElement("mxGeometry", new XAttribute("width", "150"), new XAttribute("height", "50"), new XAttribute("as", "geometry"))));
+            root.Add(XElement.Parse("""<mxCell id="sequence" value="Conforme" source="nC" target="nV" edge="1" parent="1" style="endArrow=classic;"/>"""));
+            var review = Compare(xml);
+            Equal(4, review.GetProperty("rows").GetArrayLength(), review.ToString());
+            Equal(System.Net.HttpStatusCode.BadRequest, Apply(xml, review, 0, 3), "extrémité manquante");
+            Equal(4, Compare(xml).GetProperty("rows").GetArrayLength(), "aucune écriture partielle");
+            Equal(System.Net.HttpStatusCode.OK, Apply(xml, review, 0, 1, 2, 3), "créations");
+            Equal(0, Compare(xml).GetProperty("rows").GetArrayLength(), "rejeu");
+            var next = Export();
+            XElement Find(string key) => next.Descendants("object").Single(n => (string?)n.Attribute("id") == key);
+            Find("nC").SetAttributeValue("label", "Examiner la facture");
+            Find("sequence").SetAttributeValue("label", "Avis requis");
+            Find("sequence").Element("mxCell")!.SetAttributeValue("target", "nD");
+            var second = Compare(next);
+            Equal(2, second.GetProperty("rows").GetArrayLength(), second.ToString());
+            Equal(System.Net.HttpStatusCode.OK, Apply(next, second, 0, 1), "renommage et redirection");
+            next = Export();
+            Equal("Avis requis", (string?)Find("sequence").Attribute("label"), "condition");
+            Equal("nD", (string?)Find("sequence").Element("mxCell")!.Attribute("target"), "destination");
+            Equal("Examiner la facture", (string?)Find("nC").Attribute("label"), "nom");
+        });
+
         Test("Retour draw.io : groupe déplacé en bloc et enfant regroupé localement", () =>
         {
             var repo = new Repository();

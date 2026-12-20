@@ -1,4 +1,8 @@
 export interface Position {
+  kind?: 'layout' | 'field' | 'object' | 'relation';
+  action?: string;
+  locked?: boolean;
+  reason?: string;
   id: string;
   name: string;
   before: string;
@@ -14,11 +18,12 @@ export function layoutPath(id: string) {
 }
 
 export function safePositions(rows: Position[]) {
-  return new Set(rows.flatMap((row, i) => row.conflict ? [] : [i]));
+  return new Set(rows.flatMap((row, i) =>
+    (row.kind ?? 'layout') === 'layout' && !row.conflict && !row.locked ? [i] : []));
 }
 
 export function applyLayout(content: string, preview: LayoutPreview, selected: ReadonlySet<number>) {
   if (!content || !preview.token || !selected.size) return null;
-  const indexes = preview.rows.flatMap((_, i) => selected.has(i) ? [i] : []);
+  const indexes = preview.rows.flatMap((row, i) => !row.locked && selected.has(i) ? [i] : []);
   return indexes.length === selected.size ? {content, token: preview.token, indexes} : null;
 }
