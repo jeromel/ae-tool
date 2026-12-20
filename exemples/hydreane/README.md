@@ -170,3 +170,15 @@ Ouvrir `qualification.drawio` après chargement du référentiel Hydréane. Dans
 Dans **Importer un dessin → Qualifier par règles**, charger le profil `qualification.json`. Le profil utilise les types du métamodèle initial. Il propose Serveur pour les deux rectangles de production portant la catégorie VM. **VM-FACT-ARCHIVE** permet de préparer une création. **VM-FACT-01** a déjà une fiche dans le jeu initial. Le profil propose aussi Processus pour la tâche de vérification du couloir Comptabilité. Ne retenir cette dernière proposition que si ce niveau de détail doit figurer au référentiel.
 
 Dans **Administration → Imports → Préqualifier un modèle Archi**, choisir `hydreane-referentiel.xml` puis le même profil. Retenir la proposition Base de données pour **Base FINEO**, télécharger la copie XML, la recharger et masquer les types déjà marqués. L’import complet du modèle reste une opération séparée.
+
+## Groupe dynamique « PC bureautiques DRH »
+
+Ce parcours utilise les fiches individuelles de `hydreane-groupes.csv`. Les six lignes ne portent aucun code de groupe. Le fichier de comptage agrégé `hydreane-cmdb-postes.csv` reste indépendant.
+
+1. Dans les sources, créer un profil fichier « Parc ». Choisir **Code matériel** comme identifiant stable et **Nom** comme libellé. Associer la catégorie **Poste de travail** au type **Équipement informatique**.
+2. Associer les colonnes Direction, Usage et Statut à trois propriétés du référentiel, par exemple `parc.direction`, `parc.usage` et `parc.statut`. Comparer puis valider la création des six fiches dans un référentiel de démonstration.
+3. Ouvrir la fiche qui représente le groupe, importée depuis Archi ou créée localement. Choisir **Groupe dynamique** puis **Configurer le groupe**. Retenir le type des membres, puis **Tous les critères** avec Direction égale à DRH, Usage égal à Bureautique et Statut égal à En service.
+4. Simuler. Sur ces six fiches, PC-RH-101 et PC-RH-106 correspondent. PC-RH-103 reste à qualifier car son usage manque. PC-RH-105 est réformé. Enregistrer puis ouvrir une fiche membre et revenir au groupe.
+5. Pour vérifier le recalcul, remplacer DRH par DAF pour HYD-101 dans une copie du CSV. Synchroniser les fiches liées avec le même profil, puis rouvrir le groupe. Seul PC-RH-106 correspond encore.
+
+Une exception manuelle s'applique aux objets actifs du type choisi. Un groupe ne contient aucun autre groupe. Une fiche peut appartenir à plusieurs groupes. Les liens dessinés sur le groupe restent portés par ce dernier. L'appartenance ne prouve ni l'autorisation ni l'observation d'un flux réseau.

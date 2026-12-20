@@ -301,10 +301,10 @@ public static class Reconciler
             Targeted = TargetedTypes(profile);
             _linked = repo.Objects.Values.Where(o => o.ExternalRefs.ContainsKey(profile.Key))
                 .GroupBy(o => o.ExternalRefs[profile.Key]).ToDictionary(g => g.Key, g => g.ToList());
-            _byName = repo.ActiveObjects.Where(o => Targeted.Contains(o.TypeKey) && !o.ExternalRefs.ContainsKey(profile.Key))
+            _byName = repo.ActiveObjects.Where(o => !repo.DynamicGroups.ContainsKey(o.Id) && Targeted.Contains(o.TypeKey) && !o.ExternalRefs.ContainsKey(profile.Key))
                 .GroupBy(o => Text.Key(o.Name)).ToDictionary(g => g.Key, g => g.ToList());
             // Hors des types visés : ces objets ne sont jamais proposés d'office, mais un nom identique est signalé avant de créer.
-            _homonyms = repo.ActiveObjects.Where(o => !Targeted.Contains(o.TypeKey) && !o.ExternalRefs.ContainsKey(profile.Key))
+            _homonyms = repo.ActiveObjects.Where(o => !repo.DynamicGroups.ContainsKey(o.Id) && !Targeted.Contains(o.TypeKey) && !o.ExternalRefs.ContainsKey(profile.Key))
                 .GroupBy(o => Text.Key(o.Name)).ToDictionary(g => g.Key, g => g.ToList());
             _ignored = profile.IgnoredIds.ToHashSet();
         }

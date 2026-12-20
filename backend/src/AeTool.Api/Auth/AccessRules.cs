@@ -41,7 +41,7 @@ public static class AccessRules
         }
         if (read) return Roles.Reader;
 
-        if (IsUnder(p, "/api/objects") || IsUnder(p, "/api/relationships") || IsUnder(p, "/api/projects") || IsUnder(p, "/api/portfolio"))
+        if (IsUnder(p, "/api/groups") || IsUnder(p, "/api/objects") || IsUnder(p, "/api/relationships") || IsUnder(p, "/api/projects") || IsUnder(p, "/api/portfolio"))
             return Roles.Contributor;
         if (IsUnder(p, "/api/validation")) return Roles.Validator;
         // Un dessin draw.io s'importe dès le rôle contributeur : les objets qu'il crée partent en validation.

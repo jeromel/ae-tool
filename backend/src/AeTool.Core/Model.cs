@@ -282,7 +282,7 @@ public sealed class JournalEntry
 /// <summary>Tout l'état de l'outil. Sérialisable en un seul fichier JSON (réversibilité, exigence ED-01).</summary>
 public sealed class Repository
 {
-    public const int CurrentSchemaVersion = 13;
+    public const int CurrentSchemaVersion = 14;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -309,6 +309,8 @@ public sealed class Repository
     /// à ce que recopie `ReadScope.Project` sans une décision qui définisse sa valeur réduite (033 §1, règle durable).
     /// </summary>
     public Dictionary<string, ArchDecision> Decisions { get; set; } = new();
+    /// <summary>Règle par objet représentant un groupe. Les membres sont recalculés à la lecture.</summary>
+    public Dictionary<string, GroupRule> DynamicGroups { get; set; } = new();
     /// <summary>
     /// Vrai si le fichier vient d'une version plus récente de l'outil (033 §7) : il s'ouvre en lecture seule, pour qu'un
     /// exe plus ancien n'efface pas ce qu'il ne connaît pas à sa première écriture.

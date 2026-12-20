@@ -1,3 +1,4 @@
+import { GroupPanel } from '../features/groups/group-panel';
 import { GlyphPicker } from '../glyph-picker';
 import { glyphPath } from '../glyphs';
 import { ProjectHeader } from './project-header';
@@ -29,7 +30,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [GlyphPicker, ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
+  imports: [GroupPanel, GlyphPicker, ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -57,6 +58,12 @@ import { DrawioLinkSearch } from '../drawio-link-search';
         }
       </p>
       <div class="actions">
+        @if (groupsAvailable()) {
+          @if (retourGroupe()) { <a class="btn ghost" [routerLink]="['/objets', retourGroupe()]" [queryParams]="{ groupe: 1 }">← Retour au groupe</a> }
+          @if (!d.object.archived && groupe() !== '1') {
+            <a class="btn ghost" [routerLink]="['/objets', d.brief.id]" [queryParams]="{ groupe: 1 }">Groupe dynamique</a>
+          }
+        }
         @if (canEdit() && !editing() && !confirmArchive()) { <button type="button" (click)="editing.set(true)">Modifier</button> }
         <!-- Actions selon le type (inventaire des liens de Camille, F4) : le serveur dit lesquelles ont un sens. -->
         @if (d.lineageLabel) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">{{ d.lineageLabel === 'Voir le parcours' ? 'Voir la circulation' : d.lineageLabel }}</a> }
@@ -69,6 +76,9 @@ import { DrawioLinkSearch } from '../drawio-link-search';
           <button type="button" class="ghost right" (click)="confirmArchive.set(true)">Archiver</button>
         }
       </div>
+      @if (groupsAvailable() && groupe() === '1' && !d.object.archived && meta()) {
+        <app-group-panel [id]="d.brief.id" [meta]="meta()" />
+      }
       <app-object-validation [objectId]="d.brief.id" (changed)="load()" />
       @if (notice()) { <div class="note" role="status">{{ notice() }}
         @if (undoAlias()) { <button type="button" class="ghost" (click)="undo()">Défaire</button> }</div> }
@@ -240,6 +250,9 @@ export class ObjectPage {
   missing = signal(false);
   private changes = inject(HistoryRefresh);
   id = input.required<string>();
+  groupe = input<string>();
+  retourGroupe = input<string>();
+  readonly groupsAvailable = computed(() => !this.session.business() && !this.session.statique() && !this.api.etat && !this.session.apercu());
   d = signal<any>(null);
   meta = signal<any>(null);
   /** Un processus a son écran d'étapes (EV-06, revue de Camille §4.5). */

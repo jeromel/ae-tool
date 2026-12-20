@@ -556,7 +556,8 @@ public static class WorkflowApiTests
             var processId = created.GetProperty("processId").GetString();
             var first = created.GetProperty("stepId").GetString();
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Clore" } }).StatusCode, "deuxième étape");
-            int Count() => rig.Contributor.GetJson($"/api/processus/{processId}").ToString().Split("\"Instruire").Length - 1;
+            int Count() => rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").EnumerateArray()
+                .Count(c => c.GetProperty("name").GetString()!.StartsWith("Instruire", StringComparison.Ordinal));
             var body = new { processId, at = new { afterStepId = first }, text = "Instruire\nInstruire encore" };
             Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/insertion/simulation", body).StatusCode, "lecteur refusé");
             var sim = Client.Json(rig.Contributor.Post("/api/plan/insertion/simulation", body));

@@ -93,6 +93,7 @@ public static class AppHost
         ExchangeEndpoints.Map(api);
         QualificationEndpoints.Map(api);
         SourceEndpoints.Map(api);
+        GroupEndpoints.Map(api);
         ImportAllEndpoints.Map(api);
         CatalogueEndpoints.Map(api);
         AdminEndpoints.Map(api);
