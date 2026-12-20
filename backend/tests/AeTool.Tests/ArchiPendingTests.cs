@@ -82,7 +82,7 @@ public static class ArchiPendingTests
             repo.Objects["id-srv"].Name = "Serveur renommé";
             var diff = ArchiReturn.Compare(repo, first, last);
             True(diff.Rows.Single(r => r.Id == "id-itsm").Conflict, "deux modifications");
-            True(!diff.Rows.Any(r => r.Id == "id-srv") && diff.Skipped > 0, "pas de restauration implicite");
+            True(!diff.Rows.Any(r => r.Id == "id-srv") && diff.Rows.Any(r => r.Id == "id-legacy" && r.Action == "archive"), "pas de restauration implicite");
             var property = diff.Rows.Single(r => r.Id == "id-cap");
             Equal("3", property.Incoming, "valeur du retour");
             repo.FieldOrigins["id-itsm"] = new() { [FieldOrigin.Name] = new() { Authority = "parc" } };
@@ -117,6 +117,51 @@ public static class ArchiPendingTests
             client.DeleteAsync(path + "/exports/" + id).Result.EnsureSuccessStatusCode();
             Equal(1, server.GetJson(path + "/exports").GetArrayLength(), "autre version conservée");
             Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(path + "/compare", data).Result.StatusCode, "version supprimée");
+        });
+
+        Test("Retour Archi : refus atomique des dépendances manquantes puis création et archivage liés", () =>
+        {
+            var repo = Imported(out _);
+            var first = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            var xml = Fixtures.Model().Replace("id-legacy", "id-new").Replace("PORTAIL-LEGACY", "Nouveau portail")
+                .Replace("id-r6", "id-r7").Replace("Tickets clos", "Tickets résolus").Replace("Cible BI", "Pilotage BI");
+            var last = ArchimateExchange.ReadReturn(xml, repo.Metamodel);
+            var review = ArchiReturn.Compare(repo, first, last);
+            int Index(string id) => review.Rows.FindIndex(r => r.Id == id);
+            foreach (var id in new[] { "id-legacy", "id-r7" })
+            {
+                try { review.Apply(repo, [Index("id-r3"), Index(id)], "test"); True(false, "dépendance attendue"); }
+                catch (ArgumentException) { }
+                Equal("Tickets clos", repo.Relationships["id-r3"].Name, "aucune écriture");
+            }
+            Equal(6, review.Apply(repo, Enumerable.Range(0, review.Rows.Count).ToArray(), "test"), "lot complet");
+            True(repo.Objects["id-legacy"].Archived && repo.Relationships["id-r6"].Archived, "archivage");
+            Equal("Nouveau portail", repo.Objects["id-new"].Name, "création");
+            Equal("id-new", repo.Relationships["id-r7"].SourceId, "source");
+            Equal("Tickets résolus", repo.Relationships["id-r3"].Name, "relation");
+            Equal("Pilotage BI", repo.Diagrams["id-v-bi"].Name, "vue");
+            Equal(0, ArchiReturn.Compare(repo, first, last).Rows.Count, "rejeu sans doublons");
+        });
+
+        Test("Retour Archi : vue et relation déplacées ensemble, créations homonymes protégées", () =>
+        {
+            var repo = Imported(out _);
+            var first = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            var last = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            last.Relationships["id-r3"].TargetId = "id-legacy";
+            last.Diagrams["id-v-cible"].Nodes.Single(n => n.Id == "id-n5").ElementId = "id-legacy";
+            foreach (var id in new[] { "n1", "n2" })
+                last.Objects[id] = new ArchObject { Id = id, TypeKey = repo.Objects["id-itsm"].TypeKey, Name = "Doublon" };
+            var review = ArchiReturn.Compare(repo, first, last);
+            Equal(2, review.Rows.Count(r => r.Locked && r.Action == "create"), "homonymes");
+            var link = review.Rows.FindIndex(r => r.Id == "id-r3");
+            var view = review.Rows.FindIndex(r => r.Id == "id-v-cible");
+            foreach (var index in new[] { link, view })
+            {
+                try { review.Apply(repo, [index], "test"); True(false, "vue incohérente"); }
+                catch (ArgumentException) { }
+            }
+            Equal(2, review.Apply(repo, [link, view], "test"), "liaison cohérente");
         });
 
         Test("Retour Archi API : export réel, validation sélective et refus du rejeu", () =>

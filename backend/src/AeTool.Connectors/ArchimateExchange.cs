@@ -16,7 +16,7 @@ public static class ArchimateExchange
 
     // ------------------------------------------------------------------ Import
 
-    // Lire uniquement les objets sur une copie isolée, sans enrichissement de catalogue ni archivage.
+    // Lire les objets, relations et vues sur une copie isolée, sans enrichissement de catalogue ni archivage.
     public static Repository ReadReturn(string xml, Metamodel metamodel)
     {
         if (string.IsNullOrWhiteSpace(xml)) throw new ArgumentException("Deux fichiers XML sont nécessaires.");
@@ -33,6 +33,10 @@ public static class ArchimateExchange
         var transcoder = new Transcoder(repo.Metamodel);
         var names = ImportPropertyDefinitions(model, report, transcoder);
         ImportElements(model, repo, report, names, transcoder, "lecture");
+        ImportRelationships(model, repo, report, names, transcoder);
+        ImportDiagrams(model, repo, report, names, transcoder);
+        if (repo.Objects.Keys.Concat(repo.Relationships.Keys).Concat(repo.Diagrams.Keys).GroupBy(id => id).Any(g => g.Count() > 1))
+            throw new ArgumentException("Un identifiant désigne plusieurs éléments du modèle.");
         if (report.Anomalies.FirstOrDefault(a => a.Severity == "erreur") is { } error)
             throw new ArgumentException(error.Message);
         return repo;

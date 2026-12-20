@@ -5,7 +5,7 @@
     <span>AE Tool conserve ici une copie initiale de chaque export créé avec ce bouton.</span>
   </div>
   <p>Après modification dans Archi, choisissez la référence du fichier initial puis chargez le retour au format Open Exchange.</p>
-  <p class="small muted">Seuls les noms et propriétés des objets communs sont comparés. Les objets nouveaux ou absents, les vues et les relations sont ignorés.</p>
+  <p class="small muted">Comparez les noms et propriétés, ainsi que les changements apportés aux objets, relations et vues. Vérifiez le retour par rapport à la version initiale et au référentiel actuel.</p>
   <div class="line files">
     <label>Version initiale
       <select [disabled]="busy() || importing()" (change)="choose($any($event.target).value)">
@@ -25,38 +25,45 @@
   </div>
   @if (busy()) { <p role="status">Traitement en cours…</p> }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-  @if (updated() !== null) { <p role="status">Retour appliqué · {{ updated() }} mise(s) à jour.</p> }
+  @if (updated() !== null) { <p role="status">Retour Archi · {{ updated() }} modification(s) appliquée(s).</p> }
   @if (comparison(); as c) {
-    <p role="status"><b>{{ c.rows.length }} écarts</b> · {{ conflicts() }} conflits · {{ locked() }} champs protégés · {{ c.skipped }} objets ignorés</p>
+    <p role="status"><b>{{ c.rows.length }} écarts</b> · {{ conflicts() }} conflits · {{ structural() }} changements de structure · {{ locked() }} lignes protégées · {{ c.skipped }} éléments ignorés</p>
     @if (c.rows.length) {
-      <p>Cocher une ligne remplace la valeur actuelle par celle du retour. Une valeur vide efface la propriété. Les conflits et suppressions exigent un choix individuel.</p>
-      @if (locked()) { <p class="small muted">Les champs protégés restent inchangés, notamment lorsqu’une autre source fait foi.</p> }
+      <p>Pour les champs, la valeur du retour remplace la valeur actuelle. Une valeur vide efface la propriété. Cochez les conflits et les effacements un par un.</p>
+      @if (structural()) {
+        <p class="note">Cochez chaque changement de structure séparément. Vérifiez les dépendances des relations et des vues et sélectionnez aussi les créations nécessaires. L’archivage est réversible et ne supprime rien définitivement.</p>
+      }
+      @if (locked()) { <p class="small muted">Les lignes protégées restent inchangées, notamment lorsqu’une autre source fait foi.</p> }
       <div class="line">
-        <button type="button" class="ghost" [disabled]="busy() || !safe().size" (click)="selected.set(safe())">Sélectionner hors conflits et suppressions</button>
+        <button type="button" class="ghost" [disabled]="busy() || !safe().size" (click)="selected.set(safe())">Sélectionner uniquement les champs sans conflit ni effacement</button>
         <button type="button" class="ghost" [disabled]="busy() || !choices().length" (click)="uncheck()">Tout décocher</button>
       </div>
       <div class="scroll"><table>
-        <tr><th>Appliquer</th><th>Objet</th><th>Champ</th><th>XML initial</th><th>Référentiel actuel</th><th>XML de retour</th></tr>
+        <tr><th>Appliquer</th><th>Élément</th><th>Action et motif</th><th>XML initial</th><th>Référentiel actuel</th><th>XML de retour</th></tr>
         @for (row of c.rows; track $index; let i = $index) {
+          @let detail = display()[i];
           <tr [class.conflict]="row.conflict">
             <td>
               <input type="checkbox" [disabled]="busy() || row.locked" [checked]="selected().has(i)"
-                [attr.aria-label]="'Appliquer le retour pour ' + row.name + ' · ' + fieldName(row.key,labels())" (change)="toggle(i)" />
+                [attr.aria-label]="detail.action + ' · ' + detail.kind + ' · ' + row.name + ' · ' + detail.title" (change)="toggle(i)" />
               @if (row.conflict) { <b>Conflit</b> }
-              @if (!row.incoming?.trim()) { <small>Suppression</small> }
-              @if (row.locked) { <small>Champ protégé</small> }
+              @if (row.locked) { <small>Ligne protégée</small> }
             </td>
-            <td>{{ row.name }}<small>{{ row.id }}</small></td>
-            <td>{{ fieldName(row.key,labels()) }}</td>
+            <td><b>{{ detail.kind }}</b> · {{ row.name || row.id }}<small>{{ row.id }}</small></td>
+            <td class="operation">
+              <strong [class.archive]="row.action === 'archive'">{{ detail.action }}</strong> · {{ detail.title }}
+              @if (row.reason) { <p class="reason">{{ row.reason }}</p> }
+            </td>
             @for (value of [row.before,row.current,row.incoming]; track $index) {
-              <td class="value">@if (value?.trim()) { {{ value }} } @else { <i>(vide)</i> }</td>
+              <td class="value">@if (value?.trim()) { {{ value }} } @else { <i>{{ detail.empty }}</i> }</td>
             }
           </tr>
         }
       </table></div>
       <div class="line">
         <button type="button" [disabled]="busy() || importing() || !c.token || !choices().length" (click)="apply()">Appliquer la sélection ({{ choices().length }})</button>
-        <span class="muted small">Les valeurs non cochées sont conservées.</span>
+        @if (archives()) { <strong class="archive">{{ archives() }} archivage(s) sélectionné(s)</strong> }
+        <span class="muted small">Seules les lignes cochées seront appliquées.</span>
       </div>
     } @else { <p>Aucune différence à appliquer dans ce périmètre.</p> }
   }

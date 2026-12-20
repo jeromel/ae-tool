@@ -81,7 +81,15 @@ Dans **Administration › Imports › Retour contrôlé d’un modèle Archi**, 
 
 Les copies sont réservées aux administrateurs et classées par compte et modèle. En mode ouvert, tous les utilisateurs partagent le compte anonyme. Elles restent dans le sous-dossier `archi-exports` des données, hors des sauvegardes internes du référentiel. Protéger ce dossier comme le référentiel. Utiliser **Supprimer la copie** lorsque le retour est terminé. Cette action laisse le référentiel et les fichiers téléchargés intacts.
 
-Ce parcours couvre les noms et propriétés des objets actifs communs de type stable. Les descriptions, vues, relations, créations et retraits d’objets en sont exclus. Un objet absent du XML reste dans le référentiel. Pour qualifier de nouveaux éléments, utiliser l’assistant de qualification. L’import classique du modèle reste indépendant et peut écraser des valeurs ou archiver des éléments absents.
+Les noms et propriétés des objets actifs communs de type stable se traitent champ par champ. Les changements de type et de description de ces objets restent hors du retour contrôlé.
+
+**Changements de structure**. Chaque création ou archivage d’objet, chaque création, remplacement ou archivage de relation ou de vue se coche individuellement. La sélection groupée des champs les laisse de côté. Une absence dans le fichier de retour ne suffit jamais à archiver un élément. Utiliser un modèle complet et vérifier les retraits avant validation.
+
+Par exemple, pour une application ajoutée dans une nouvelle vue, cocher l’application et la vue ensemble ou intégrer l’application en premier. Pour déplacer une relation vers une autre application, vérifier aussi les vues qui dessinent cette relation. Une sélection qui laisserait une dépendance manquante ou une connexion incohérente est refusée en entier.
+
+Les changements de structure concurrents et les dispositions locales sont protégés. Examiner le motif affiché sur la ligne. Pour qualifier de nouveaux éléments, lever un doute sur un doublon ou préciser le type, utiliser l’assistant de qualification. Les relations et les vues sont remplacées en bloc, sans fusion fine des formes ou des propriétés. Les dossiers de classement ne sont pas repris.
+
+L’import classique du modèle reste indépendant et peut écraser des valeurs ou archiver des éléments absents.
 
 ### Rapporter dans le modèle Archi ce qui a été créé ici
 

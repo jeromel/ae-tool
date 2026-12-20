@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Api, ApiError } from '../../api';
-import { fieldName, indexes, nonConflicting, utf8, type Comparison } from './archi-differences';
+import { describe, indexes, nonConflicting, utf8, type Comparison } from './archi-differences';
 
 interface Documents { original?: string; exportId?: string; returned: string }
 interface SavedExport { id: string; filename: string; createdAt: string }
@@ -19,7 +19,10 @@ const exportsPath = '/import/archimate/exports';
     th { position:sticky; top:0; background:var(--surface); z-index:1 }
     td { min-width:110px; max-width:320px; overflow-wrap:anywhere; vertical-align:top }
     td:first-child { min-width:80px }
-    td.value { white-space:pre-wrap }
+    td.value { white-space:pre-wrap; min-width:140px }
+    td.operation { min-width:165px; max-width:260px }
+    .reason { margin:4px 0; font-size:.88rem }
+    .archive { color:var(--warn); font-weight:700 }
     .conflict { background:var(--warn-soft) }
     small { display:block; color:var(--muted) }
   `],
@@ -41,8 +44,11 @@ export class ArchiReturn {
   readonly updated = signal<number | null>(null);
   readonly busy = signal(false);
   readonly labels = signal(new Map<string,string>());
-  readonly fieldName = fieldName;
+
   readonly rows = computed(() => this.comparison()?.rows ?? []);
+  readonly display = computed(() => this.rows().map(row => describe(row, this.labels())));
+  readonly structural = computed(() => this.rows().filter(row => (row.kind ?? 'field') !== 'field').length);
+  readonly archives = computed(() => this.choices().filter(i => this.rows()[i].action === 'archive').length);
   readonly choices = computed(() => indexes(this.rows(), this.selected()));
   readonly safe = computed(() => nonConflicting(this.rows()));
   readonly conflicts = computed(() => this.rows().filter(row => row.conflict).length);

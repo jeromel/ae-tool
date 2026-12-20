@@ -4,10 +4,13 @@ using System.Text.Json;
 namespace AeTool.Application.Qualification;
 
 public sealed record ReturnRow(string Id, string Name, string Key, string? Before,
-    string? Current, string? Incoming, bool Conflict, bool Locked);
+    string? Current, string? Incoming, bool Conflict, bool Locked, string Kind = "field",
+    string Action = "update", string? Reason = null);
 
 public sealed record ArchiReturn(string Token, List<ReturnRow> Rows, int Skipped)
 {
+    private Repository? Incoming { get; init; }
+
     public static ArchiReturn Compare(Repository repo, Repository original, Repository returned)
     {
         if (original.ModelId != returned.ModelId || original.ModelId != (repo.ModelId == "" ? "id-ae-tool" : repo.ModelId))
@@ -16,6 +19,7 @@ public sealed record ArchiReturn(string Token, List<ReturnRow> Rows, int Skipped
         var skipped = 0;
         foreach (var id in original.Objects.Keys.Union(returned.Objects.Keys).Order(StringComparer.Ordinal))
         {
+            if (!original.Objects.ContainsKey(id) || !returned.Objects.ContainsKey(id)) continue;
             if (!original.Objects.TryGetValue(id, out var first) || !returned.Objects.TryGetValue(id, out var last)
                 || !repo.Objects.TryGetValue(id, out var obj) || obj.Archived || first.ArchimateType != last.ArchimateType
                 || first.TypeKey != last.TypeKey)
@@ -42,8 +46,9 @@ public sealed record ArchiReturn(string Token, List<ReturnRow> Rows, int Skipped
                 rows.Add(new(id, obj.Name, key, before, current, incoming, current != before, locked));
             }
         }
-        var token = StableIds.Of("archi", original.ModelId, JsonSerializer.Serialize(rows));
-        return new(token, rows, skipped);
+        var signatures = ReturnStructure.AddRows(repo, original, returned, rows);
+        var token = StableIds.Of("archi", original.ModelId, JsonSerializer.Serialize(rows), signatures);
+        return new(token, rows, skipped) { Incoming = returned };
     }
 
     public int Apply(Repository repo, int[] indexes, string user)
@@ -51,14 +56,17 @@ public sealed record ArchiReturn(string Token, List<ReturnRow> Rows, int Skipped
         if (indexes is not { Length: > 0 } || indexes.Any(i => i < 0 || i >= Rows.Count || Rows[i].Locked))
             throw new ArgumentException("Sélectionnez uniquement des champs modifiables.");
         var selected = indexes.Distinct().Select(i => Rows[i]).ToArray();
-        foreach (var row in selected)
+        if (selected.Any(r => r.Kind != "field"))
+            ReturnStructure.Apply(repo, Incoming!, selected.Where(r => r.Kind != "field").ToArray(), user);
+        foreach (var row in selected.Where(r => r.Kind == "field"))
         {
             var obj = repo.Objects[row.Id];
             FieldOrigin.Assign(obj, row.Key, row.Incoming);
+            obj.UpdatedBy = user;
             obj.UpdatedAt = DateTime.UtcNow;
         }
         foreach (var group in selected.GroupBy(r => r.Id))
-            repo.Log(user, "Retour Archi", group.Key, $"{Token} · {group.Count()} champs dont {group.Count(r => r.Conflict)} conflits arbitrés");
+            repo.Log(user, "Retour Archi", group.Key, $"{Token} · {group.Count()} changements dont {group.Count(r => r.Conflict)} conflits arbitrés");
         return selected.Length;
     }
 }
