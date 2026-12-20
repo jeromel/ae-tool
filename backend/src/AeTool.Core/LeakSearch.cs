@@ -110,6 +110,12 @@ public sealed class LeakSearch
     public List<LeakHit> Leaks { get; } = new();
     public List<LeakHit> Ignored { get; } = new();
 
+    // Deux emplacements du métamodèle publient les discriminants livrés avec le produit.
+    // Les noms retirés restent contrôlés partout, ainsi que ces mêmes valeurs dans les fiches.
+    private static readonly Lazy<HashSet<string>> BuiltInSubtypes = new(() =>
+        Metamodel.Default().Transcoding.Elements.Where(e => e.WhenProperty == CatalogueModel.Subtype)
+            .Select(e => e.WhenValue).OfType<string>().ToHashSet(StringComparer.Ordinal));
+
     private readonly LeakTargets _targets;
     private readonly List<(string Needle, string Value, string Origin)> _names;
 
@@ -158,7 +164,10 @@ public sealed class LeakSearch
             if (s.Contains(needle, StringComparison.Ordinal)) Leaks.Add(new(value, origin, file, path));
         foreach (var (value, origin) in _targets.Values)
         {
-            if (s.Trim() == value) Leaks.Add(new(value, origin, file, path));
+            if (s == value && file == "data/existant/metamodel.js" && BuiltInSubtypes.Value.Contains(value)
+                && System.Text.RegularExpressions.Regex.IsMatch(path, @"^\$\.(objectTypes\[[0-9]+\]\.label|transcoding\.elements\[[0-9]+\]\.whenValue)$"))
+                Ignored.Add(new(value, origin, file, path + " (sous-type livré)"));
+            else if (s.Trim() == value) Leaks.Add(new(value, origin, file, path));
             else if (s.Contains(value, StringComparison.Ordinal)) Ignored.Add(new(value, origin, file, path));
         }
     }

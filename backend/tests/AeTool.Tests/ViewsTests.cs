@@ -42,6 +42,23 @@ public static class ViewsTests
 
     public static void Run()
     {
+        Test("Fouille : un sous-type livré reste recherché dans les données et les noms", () =>
+        {
+            var word = Metamodel.Default().Transcoding.Elements.First(e => e.WhenProperty == CatalogueModel.Subtype).WhenValue!;
+            var targets = new LeakTargets();
+            targets.Values[word] = "sous-type";
+            var scan = new LeakSearch(targets);
+            var data = JsonSerializer.SerializeToElement(new { objectTypes = new[] { new { label = word } } });
+            scan.Json("data/existant/metamodel.js", data);
+            Equal(1, scan.Ignored.Count, "libellé livré signalé");
+            scan.Json("data/existant/objets.js", data);
+            Equal(1, scan.Leaks.Count, "même terme dans les données");
+            targets.Names[word] = "nom retiré";
+            var names = new LeakSearch(targets);
+            names.Json("data/existant/metamodel.js", data);
+            Equal(1, names.Leaks.Count, "nom toujours contrôlé");
+        });
+
         Console.WriteLine("Points de vue et périmètre « responsable » (029 lot 3)");
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable, contrôles ignorés)"); return; }
