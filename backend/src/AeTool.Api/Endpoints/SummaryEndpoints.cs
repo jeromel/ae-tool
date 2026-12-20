@@ -9,6 +9,8 @@ namespace AeTool.Api.Endpoints;
 /// <summary>Synthèse du référentiel, qualité et journal.</summary>
 public static class SummaryEndpoints
 {
+    public sealed record Pair(string Keep, string Retire, string? Token);
+
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/summary", (Workspace ws) => ws.Read((repo, an) => new
@@ -36,6 +38,16 @@ public static class SummaryEndpoints
 
         api.MapGet("/quality", (Workspace ws) => ws.Read((_, an) => an.Quality()));
         // Écarts au métamodèle : un résumé par code, puis les 200 premiers constats.
+        api.MapPost("/quality/identities/preview", (Workspace ws, Pair pair) =>
+            ws.Read((repo, _) => IdentityMerge.Review(repo, pair.Keep, pair.Retire)));
+        api.MapPost("/quality/identities/merge", (Workspace ws, Pair pair, HttpRequest req) =>
+        {
+            if (string.IsNullOrEmpty(pair.Token)) return Results.BadRequest();
+            var result = ws.WriteUndoable(repo => IdentityMerge.Review(repo, pair.Keep, pair.Retire, pair.Token, User(req)),
+                r => r.Applied, User(req), _ => "Fusion de fiches", _ => null);
+            return Results.Ok(result);
+        });
+
         api.MapGet("/quality/identities", (Workspace ws) => ws.Read((repo, an) =>
             IdentityAudit.Find(repo).Select(m => new
             {

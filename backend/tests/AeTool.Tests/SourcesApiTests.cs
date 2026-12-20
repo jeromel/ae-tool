@@ -1,3 +1,4 @@
+using AeTool.Core;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -57,6 +58,37 @@ public static class SourcesApiTests
     public static void Run()
     {
         Console.WriteLine("API des sources externes");
+        Test("Fusion contrôlée : propriétés, liens, dessin, conflit et rejeu", () =>
+        {
+            var repo = Imported(out _);
+            var a = repo.Objects["id-srv"];
+            var b = new ArchObject { Id = "id-cmdb-mat", Name = a.Name, TypeKey = a.TypeKey, Source = "cmdb" };
+            b.ExternalRefs["cmdb"] = "MAT";
+            b.Set("serie", "123");
+            repo.Objects.Add(b.Id, b);
+            var rel = repo.Relationships.Values.First(r => r.SourceId == a.Id);
+            rel.SourceId = b.Id;
+            var node = repo.Diagrams.Values.SelectMany(d => d.AllNodes()).First();
+            node.ElementId = b.Id;
+            MergeReview Run(string? token = null) => IdentityMerge.Review(repo, a.Id, b.Id, token, "test");
+            var review = Run();
+            True(review.Token != null, review.Error ?? "aperçu");
+            b.Set("serie", "456");
+            True(Run(review.Token).Error != null && !b.Archived, "aperçu périmé");
+            a.Set("serie", "autre");
+            True(Run().Error != null, "conflit");
+            a.Properties.RemoveAll(p => p.Key == "serie");
+            True(Run(Run().Token).Applied, "fusion");
+            True(b.Archived && b.ExternalRefs.Count == 0 && a.ExternalRefs["cmdb"] == "MAT", "source transférée");
+            Equal(Validation.Proposed, a.ValidationStatus, "nouvelle validation requise");
+            Equal(a.Id, node.ElementId, "vue");
+            Equal(a.Id, rel.SourceId, "relation");
+            Equal("456", a.Get("serie"), "propriété");
+            True(Run(review.Token).Error != null, "rejeu bloqué");
+            AeTool.Connectors.ArchimateExchange.Import(new MemoryStream(Encoding.UTF8.GetBytes(Fixtures.Model())), repo);
+            Equal("456", repo.Objects[a.Id].Get("serie"), "réimport Archi");
+        });
+
         Test("Qualité des identités : alias, type, archivage et conservation des fiches", () =>
         {
             var repo = Imported(out _);

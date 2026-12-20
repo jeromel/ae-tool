@@ -11,7 +11,6 @@ import { ProjectsPage } from './pages/projects';
 import { CapabilitiesPage } from './pages/capabilities';
 import { ListSpacePage } from './pages/list-space';
 import { ImpactPage } from './features/impact/impact.page';
-import { QualityPage } from './pages/quality';
 import { APPLICATIONS, DATA, FLOWS, INFRASTRUCTURE } from './spaces.config';
 import { ADMIN_TABS, AdminShell } from './pages/admin';
 
@@ -100,7 +99,7 @@ const protectedRoutes: Routes = [
   { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage) },
   { path: 'impact', component: ImpactPage },
   // Contribuer.
-  { path: 'qualite', component: QualityPage },
+  { path: 'qualite', loadComponent: () => import('./pages/quality').then((m) => m.QualityPage) },
   { path: 'a-traiter', loadComponent: () => import('./pages/worklist').then((m) => m.WorklistPage), canActivate: [outsideViews('contributeur')] },
   { path: 'mes-saisies', loadComponent: () => import('./pages/my-entries').then((m) => m.MyEntriesPage), canActivate: [requires('contributeur')] },
   { path: 'validations', loadComponent: () => import('./pages/validation').then((m) => m.ValidationPage), canActivate: [requires('valideur')] },

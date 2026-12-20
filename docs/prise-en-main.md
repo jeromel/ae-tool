@@ -414,3 +414,11 @@ Dans **Imports**, choisissez le fichier XML Archi. Si un objet du même type por
 - **En attente** permet de libérer une fiche déjà sélectionnée. Une fiche ne peut être retenue qu’une fois dans cette revue.
 
 Cliquez sur **Confirmer et importer** une fois toutes les lignes traitées. Si vous avez un doute, annulez. Aucun objet du lot en attente ne sera ajouté. Le rattachement est mémorisé pour les mêmes identifiants de modèle et d’élément Archi. Un changement de type incompatible nécessite une vérification.
+
+## Regrouper deux fiches déjà présentes
+
+Dans **Qualité du référentiel → Doublons possibles**, recherchez le code matériel et comparez les deux fiches. Un administrateur peut choisir **Examiner la fusion** pour une fiche Archi sans liaison externe et une fiche issue d’une source tabulaire unique. Les deux fiches actives doivent partager un type et un nom ou un alias. Vérifiez que le dessin désigne bien cet équipement précis. Un poste générique ne doit pas être fusionné avec un poste individuel.
+
+L’aperçu indique les propriétés supplémentaires, les relations et les occurrences à rediriger. **Confirmer la fusion** conserve l’identifiant Archi, transfère le code externe et la provenance, puis archive la fiche externe. Les deux historiques restent rattachés à leurs identifiants d’origine avec une entrée de renvoi. La fiche consolidée retourne au statut **Proposé**.
+
+Si les valeurs divergent, consultez les sources avant toute correction. Si les données ont changé depuis l’aperçu, relancez l’examen. Les références dans les scénarios, les impacts ou d’autres données non redirigées peuvent bloquer la fusion. Le contrôle conservateur peut aussi repérer un identifiant dans un texte libre.
