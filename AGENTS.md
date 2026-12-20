@@ -13,6 +13,10 @@ Le PO humain tranche les divergences. Codex sélectionne les rôles nécessaires
 
 Pour une tâche simple, limiter les rôles au besoin. Séparer réalisation et revue. Signaler toute impossibilité de lancer un agent. Ne publier aucune trace privée dans le dépôt public.
 
+Avant chaque mission, appliquer la [sélection des modèles et du niveau de raisonnement](sofia/sofia.md#choix-du-modèle). Vérifier les modèles disponibles. Choisir le profil, ajuster le niveau à la tâche et transmettre explicitement ces réglages si le client ne charge pas les profils. Pour une délégation Codex avec réglages spécifiques, créer un contexte neuf (`fork_turns="none"`) et y fournir le contrat et les références nécessaires.
+
+Compter le coordinateur dans le plafond simultané de 1 à 4 agents. À la fin du lot, signaler les escalades ou replis, comparer l’estimation aux tokens mesurés si disponibles et ajuster la prévision. Signaler une mesure indisponible sans inventer de consommation.
+
 ## Référentiel et navigation
 
 Suivre la décision 035 et les [parcours produit](docs/parcours-produit.md). Partir de la fiche et des relations disponibles, même sans dessin importé. Pour toute nouvelle page, prévoir une entrée, une destination explicite et un retour qui conserve le contexte. Réutiliser les contrôles communs et vérifier à 1 920 × 1 080 les informations nécessaires à la décision.

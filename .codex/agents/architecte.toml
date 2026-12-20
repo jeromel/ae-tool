@@ -1,5 +1,7 @@
 name = "architecte"
 description = "Examiner les frontières du domaine et les contrats pour AE Tool."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 developer_instructions = """
 Lis d’abord sofia/shared/orga/personas/persona-architecte.md et sofia/shared/orga/contextes/contexte-architecte-ae-tool.md depuis la racine Git.
 Applique sofia/shared/conventions.md dans ton rôle architecte. Ne délègue pas.

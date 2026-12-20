@@ -7,8 +7,19 @@ root = Path(__file__).resolve().parents[1]
 registry = (root / "sofia/sofia.md").read_text(encoding="utf-8")
 errors = []
 roles = ("urbaniste", "architecte", "ux", "dev", "qualite", "securite")
+def check_model(role, config):
+    model = config.get("model")
+    effort = config.get("model_reasoning_effort")
+    if model not in ("gpt-6.2-sol", "gpt-6.3-astra") or effort not in ("low", "medium", "high"):
+        errors.append(f"Réglage de modèle invalide pour {role}")
+    if f"| {role} | {model} | {effort} |" not in registry.splitlines():
+        errors.append(f"Modèle ou niveau différent du routage SOFIA pour {role}")
+
+
+check_model("Coordination technique", tomllib.loads((root / ".codex/config.toml").read_text(encoding="utf-8")))
 for name in roles:
     agent = tomllib.loads((root / f".codex/agents/{name}.toml").read_text(encoding="utf-8"))
+    check_model(name, agent)
     route = (root / f"sofia/{name}/AGENTS.md").read_text(encoding="utf-8")
     if agent["name"] != name or not agent["description"].strip():
         errors.append(f"Identité incohérente pour {name}")
@@ -26,4 +37,4 @@ for path in private:
         errors.append(f"Trace déjà indexée dans {path}")
 if errors:
     raise SystemExit("\n".join(errors))
-print(f"{len(roles)} profils vérifiés, échanges et sessions exclus de Git.")
+print(f"{len(roles)} profils et coordination vérifiés, échanges et sessions exclus de Git.")

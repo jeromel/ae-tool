@@ -1,0 +1,3 @@
+# Coordination Codex du projet AE Tool. Le PO reste décisionnaire.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"

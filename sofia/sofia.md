@@ -12,6 +12,41 @@ L’instance réside dans sofia/ pour cohabiter avec le produit et les consignes
 | [qualite](shared/orga/personas/persona-qualite.md) | Contre-vérifier les scénarios et les régressions | [qualite/](shared/orga/contextes/contexte-qualite-ae-tool.md) |
 | [securite](shared/orga/personas/persona-securite.md) | Contrôler la confidentialité et les droits | [securite/](shared/orga/contextes/contexte-securite-ae-tool.md) |
 
+## Choix du modèle
+
+La configuration du projet fixe le défaut du coordinateur technique. Les six profils de `.codex/agents/` fixent les autres défauts. Le PO humain conserve les arbitrages.
+
+| Mission | Modèle | Raisonnement |
+|---|---|---|
+| Coordination technique | gpt-6.3-astra | high |
+| urbaniste | gpt-6.3-astra | high |
+| architecte | gpt-6.3-astra | high |
+| securite | gpt-6.3-astra | high |
+| ux | gpt-6.3-astra | medium |
+| dev | gpt-6.2-sol | medium |
+| qualite | gpt-6.2-sol | medium |
+
+### Ajustement par mission
+
+- **Faible** (`gpt-6.2-sol`, `low`) pour une recherche ciblée, une mise à jour documentaire ou une correction mécanique. Garder le rôle correspondant au sujet.
+- **Moyen** (`medium`) pour le développement Angular ou .NET courant, les tests et les parcours UX. Utiliser le modèle du profil.
+- **Fort** (`gpt-6.3-astra`, `high`) dès le départ pour la revue de code indépendante, une évolution du métamodèle, les frontières DDD, la consolidation multisource, les droits ou une migration à risque.
+
+Si une hypothèse est invalidée et que le niveau courant ne permet pas de résoudre le problème, monter d’un niveau pour le point bloquant. Transmettre le test en échec, les faits établis et les fichiers concernés. Une panne réseau ou une dépendance absente relève de l’environnement. Après résolution, reprendre le niveau normal pour les tâches suivantes. Si le client impose un nouveau lancement, libérer le créneau précédent et transmettre le contexte minimal au remplaçant.
+
+Vérifier la disponibilité au lancement. Si le modèle demandé manque, préférer un modèle disponible de capacité comparable au même niveau, sinon hériter du parent et signaler la limite. Respecter les réglages explicites de la session. Ces consignes guident la coordination et ne modifient pas un agent déjà lancé.
+
+### Nombre maximal d’agents actifs, coordinateur compris
+
+| Travail | Plafond | Exemple |
+|---|---:|---|
+| Correction simple | 1 | Le coordinateur corrige puis vérifie séparément |
+| Fonctionnalité classique | 2 | Développement puis revue indépendante dans le même créneau |
+| Fonctionnalité transverse | 3 | UX et développement sur des périmètres séparés |
+| Décision majeure | 4 | Architecture, urbanisme et sécurité si nécessaire |
+
+Ne mobiliser que les compétences utiles. Sérialiser les missions qui partagent les mêmes fichiers. Un plafond ne constitue pas un objectif de consommation.
+
 ## Démarrer
 
 Ouvrir la racine du dépôt comme projet de confiance dans Codex. Les profils TOML de .codex/agents/ renvoient aux mêmes contrats que les espaces individuels. Si le client ne découvre pas les profils, transmettre à chaque sous-agent neuf son fichier sofia/<rôle>/AGENTS.md et la mission. Ne pas importer les conversations des autres rôles.
