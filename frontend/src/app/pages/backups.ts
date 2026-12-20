@@ -20,6 +20,7 @@ interface Status {
   journalEntries: number;
   authMode: string;
   covered: string[];
+  protectedSnapshot: boolean;
 }
 
 const REASONS: Record<string, string> = {
@@ -43,6 +44,13 @@ const REASONS: Record<string, string> = {
     @if (message()) { <div class="note" role="status">{{ message() }}</div> }
 
     @if (status(); as s) {
+      @if (s.protectedSnapshot) {
+        <div class="note"><b>Pilote sur données fictives · référentiel, journal et sauvegardes chiffrés</b>
+          <p>Gardez le nom des sauvegardes et conservez les clés à part. Les autres fichiers et les exports ne sont pas couverts par ce pilote.</p>
+        </div>
+      } @else {
+        <p class="note">Le référentiel, le journal et les sauvegardes sont lisibles hors du volume protégé. Limitez les accès aux copies téléchargées.</p>
+      }
       <div class="stats">
         <div class="stat"><b>{{ s.backupCount }}</b><span>sauvegarde(s) conservée(s)</span></div>
         <div class="stat"><b class="date">{{ s.lastBackup ? (s.lastBackup.at | date: 'dd/MM HH:mm') : 'aucune' }}</b><span>dernière sauvegarde</span></div>

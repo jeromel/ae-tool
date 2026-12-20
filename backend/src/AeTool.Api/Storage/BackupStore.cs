@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -21,12 +22,17 @@ public sealed class BackupStore
     public const string DailyReason = "auto";
     private static readonly Regex NamePattern = new(@"^referentiel-(\d{8})-(\d{6})-([a-z0-9-]+)\.json\.gz$", RegexOptions.Compiled);
 
+    private readonly IDataProtector? _protector;
+    private string Extension => _protector == null ? ".json.gz" : ".json.gz.ae";
+    private Match MatchName(string name) => name.EndsWith(Extension, StringComparison.Ordinal)
+        ? NamePattern.Match(_protector == null ? name : name[..^3]) : Match.Empty;
     private readonly string _folder;
     private readonly int _toKeep;
     private readonly int _dailyToKeep;
 
-    public BackupStore(string folder, int toKeep, int dailyToKeep = DefaultDailyToKeep)
+    public BackupStore(string folder, int toKeep, int dailyToKeep = DefaultDailyToKeep, IDataProtector? protector = null)
     {
+        _protector = protector;
         _folder = folder;
         _toKeep = toKeep > 0 ? toKeep : DefaultToKeep;
         _dailyToKeep = dailyToKeep > 0 ? dailyToKeep : DefaultDailyToKeep;
@@ -37,21 +43,29 @@ public sealed class BackupStore
         Directory.CreateDirectory(_folder);
         var motif = Text.Slug(reason) is { Length: > 0 } slug ? slug : "sauvegarde";
         var stem = $"referentiel-{now:yyyyMMdd-HHmmss}-";
-        var name = stem + motif + ".json.gz";
+        var name = stem + motif + Extension;
         // Deux sauvegardes dans la même seconde ne s'écrasent jamais : un numéro s'ajoute au motif.
-        for (var n = 2; File.Exists(Path.Combine(_folder, name)); n++) name = $"{stem}{motif}-{n}.json.gz";
-        AtomicFile.Write(Path.Combine(_folder, name), file =>
+        for (var n = 2; File.Exists(Path.Combine(_folder, name)); n++) name = $"{stem}{motif}-{n}{Extension}";
+        void Compress(Stream file)
         {
             using var zip = new GZipStream(file, CompressionLevel.Optimal, leaveOpen: true);
             JsonSerializer.Serialize(zip, repository);
-        });
+        }
+        var path = Path.Combine(_folder, name);
+        if (_protector == null) AtomicFile.Write(path, Compress);
+        else
+        {
+            using var compressed = new MemoryStream();
+            Compress(compressed);
+            AtomicFile.Write(path, _protector.CreateProtector(name).Protect(compressed.ToArray()), ownerOnly: true);
+        }
         Rotate();
         return Describe(Path.Combine(_folder, name))!;
     }
 
     /// <summary>Sauvegardes présentes, les plus récentes d'abord.</summary>
     public List<BackupInfo> List() =>
-        (Directory.Exists(_folder) ? Directory.GetFiles(_folder, "referentiel-*.json.gz") : Array.Empty<string>())
+        (Directory.Exists(_folder) ? Directory.GetFiles(_folder, "referentiel-*" + Extension) : Array.Empty<string>())
             .Select(f => (File: f, Info: Describe(f))).Where(x => x.Info is not null)
             // À la même seconde, la date d'écriture départage (un motif numéroté vient après l'autre).
             .OrderByDescending(x => x.Info!.At).ThenByDescending(x => File.GetLastWriteTimeUtc(x.File)).Select(x => x.Info!).ToList();
@@ -59,14 +73,15 @@ public sealed class BackupStore
     /// <summary>Chemin d'une sauvegarde par son nom, ou null si le nom n'est pas celui d'une sauvegarde existante (aucun chemin n'est jamais accepté).</summary>
     public string? PathOf(string? name)
     {
-        if (name is null || !NamePattern.IsMatch(name)) return null;
+        if (name is null || !MatchName(name).Success) return null;
         var path = Path.Combine(_folder, name);
         return File.Exists(path) ? path : null;
     }
 
     public Repository Read(string path)
     {
-        using var file = File.OpenRead(path);
+        using Stream file = _protector == null ? File.OpenRead(path)
+            : ProtectedStore.Unprotect(_protector.CreateProtector(Path.GetFileName(path)), File.ReadAllBytes(path));
         using var zip = new GZipStream(file, CompressionMode.Decompress);
         return RepositoryUpgrader.Read(zip, out _);
     }
@@ -74,7 +89,7 @@ public sealed class BackupStore
     private BackupInfo? Describe(string path)
     {
         var name = Path.GetFileName(path);
-        var m = NamePattern.Match(name);
+        var m = MatchName(name);
         if (!m.Success || !DateTime.TryParseExact(m.Groups[1].Value + m.Groups[2].Value, "yyyyMMddHHmmss", null,
                 System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var at)) return null;
         return new BackupInfo(name, m.Groups[3].Value, at, new FileInfo(path).Length);

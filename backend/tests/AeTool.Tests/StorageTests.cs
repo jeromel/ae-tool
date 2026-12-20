@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -43,6 +44,80 @@ public static class StorageTests
     public static void Run()
     {
         Console.WriteLine("Stockage : journal séparé, écriture sûre, sauvegardes");
+
+        Test("Pilote protégé : réouverture, copie, restauration et refus sans repli", () =>
+        {
+            using var data = new Dir();
+            using var keys = new Dir();
+            using var other = new Dir();
+            using var otherKeys = new Dir();
+            foreach (var dir in new[] { data, keys, other, otherKeys })
+                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(dir.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var path = Path.Combine(data.Path, ProtectedStore.FileName);
+            static IRepositoryStore Open(Dir dir, Dir key, bool init = false) =>
+                ProtectedStore.Open(new DataPaths(Path.Combine(dir.Path, ProtectedStore.FileName)),
+                    new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Storage:KeyDirectory"] = key.Path,
+                        ["Storage:InitializeProtected"] = init.ToString()
+                    }).Build());
+            static void Refused(Action action)
+            {
+                try { action(); }
+                catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException) { return; }
+                throw new Exception("Le stockage aurait dû refuser l’opération.");
+            }
+            Refused(() => Open(data, data, true));
+            Refused(() => Open(data, keys));
+            var store = Open(data, keys, true);
+            var ws = new Workspace(store, new Clock());
+            AddObject(ws, "id-x", "CONFIDENTIEL-TEST");
+            ws.Append(new JournalEntry { Action = "MARQUEUR-JOURNAL" });
+            var backup = store.Backup(store.Load(), "test", DateTime.UtcNow);
+            var file = store.BackupPath(backup.Name)!;
+            True(file.EndsWith(".gz.ae"), "nom du téléchargement");
+            foreach (var f in Directory.GetFiles(data.Path, "*", SearchOption.AllDirectories))
+            {
+                var raw = Encoding.UTF8.GetString(File.ReadAllBytes(f));
+                True(!raw.Contains("CONFIDENTIEL-TEST") && !raw.Contains("MARQUEUR-JOURNAL"), "marqueurs absents");
+            }
+            using var copy = new Dir();
+            using var rescue = new Dir();
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(rescue.Path, File.GetUnixFileMode(keys.Path));
+            foreach (var f in Directory.GetFiles(data.Path)) File.Copy(f, Path.Combine(copy.Path, Path.GetFileName(f)));
+            Directory.CreateDirectory(copy.Backups);
+            File.Copy(file, Path.Combine(copy.Backups, backup.Name));
+            Refused(() => Open(copy, rescue));
+            foreach (var f in Directory.GetFiles(keys.Path)) File.Copy(f, Path.Combine(rescue.Path, Path.GetFileName(f)));
+            var recovered = Open(copy, rescue);
+            Equal("CONFIDENTIEL-TEST", recovered.Load().Objects["id-x"].Name, "copie et secours séparé");
+            True(recovered.ReadBackup(recovered.BackupPath(backup.Name)!).Journal.Any(e => e.Action == "MARQUEUR-JOURNAL"), "historique du secours");
+            var reopened = Open(data, keys);
+            True(reopened.Load().Journal.Any(e => e.Action == "MARQUEUR-JOURNAL"), "journal conservé");
+            Equal("CONFIDENTIEL-TEST", reopened.ReadBackup(file).Objects["id-x"].Name, "sauvegarde lisible");
+            var snapshot = File.ReadAllBytes(path);
+            Refused(() => Open(data, keys, true));
+            Refused(() => ProtectedStore.Open(new DataPaths(data.Repository), new ConfigurationBuilder().Build()));
+            Refused(() => Open(data, otherKeys));
+            Open(other, otherKeys, true);
+            Refused(() => Open(data, otherKeys));
+            True(snapshot.SequenceEqual(File.ReadAllBytes(path)), "aucun écrasement");
+            AddObject(ws, "id-y", "après");
+            ws.Restore(backup.Name, "test");
+            True(!store.Load().Objects.ContainsKey("id-y"), "restauration effective");
+            var current = File.ReadAllBytes(path);
+            File.WriteAllBytes(file, current);
+            Refused(() => ws.Restore(backup.Name, "test"));
+            True(current.SequenceEqual(File.ReadAllBytes(path)), "sauvegarde substituée refusée");
+            current[^1] ^= 1;
+            File.WriteAllBytes(path, current);
+            Refused(() => Open(data, keys));
+            Refused(() => store.Save(new Repository()));
+            True(current.SequenceEqual(File.ReadAllBytes(path)), "altération sans écrasement");
+            File.Move(path, path + ".tmp");
+            Refused(() => Open(data, keys));
+            True(!File.Exists(path), "aucune recréation à vide");
+        });
 
         Test("le journal n'est plus dans le fichier du référentiel : il est dans journal.jsonl, relu au démarrage", () =>
         {

@@ -25,13 +25,12 @@ public static class AppHost
         var dataPath = builder.Configuration["DataPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "referentiel.json");
         var paths = new DataPaths(dataPath);
         // Avant toute lecture du dossier de données : un remplacement interrompu (FAT32, exFAT) s'achève, ou se signale.
+        var store = ProtectedStore.Open(paths, builder.Configuration);
         var recovery = AeTool.Api.Storage.AtomicFile.RecoverInterrupted(paths.Directory);
         builder.Services.AddSingleton(paths);
         builder.Services.AddSingleton<ArchiExportStore>();
         builder.Services.AddSingleton<DrawingExportStore>();
-        builder.Services.AddSingleton<IRepositoryStore>(new JsonFileStore(paths.RepositoryFile,
-            builder.Configuration.GetValue("Storage:BackupsToKeep", BackupStore.DefaultToKeep),
-            builder.Configuration.GetValue("Storage:DailyBackupsToKeep", BackupStore.DefaultDailyToKeep)));
+        builder.Services.AddSingleton<IRepositoryStore>(store);
         builder.Services.AddSingleton<Workspace>();
         builder.Services.AddSingleton<IQualificationWriter>(sp => sp.GetRequiredService<Workspace>());
         builder.Services.AddSingleton<IQualificationStore, QualificationStore>();

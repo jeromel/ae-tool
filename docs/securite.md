@@ -1,6 +1,6 @@
 # Sécurité : auto-évaluation
 
-[Exigence de confidentialité élevée et essais à réaliser](decisions/038-confidentialite-poste.md) — le référentiel, le journal et les sauvegardes restent lisibles hors du volume protégé.
+[Exigence de confidentialité élevée](decisions/038-confidentialite-poste.md) — le stockage standard reste lisible hors du volume protégé. Le [pilote chiffré](stockage-protege.md) est réservé aux données fictives.
 
 Ce document dit ce que l'outil protège, comment, et ce qui reste à la charge de l'exploitant. C'est une auto-évaluation
 faite pendant le développement : **elle ne remplace ni une homologation par la DSI et le RSSI, ni un test d'intrusion.**

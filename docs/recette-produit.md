@@ -2,6 +2,11 @@
 
 Une case cochée correspond à une vérification effectuée. Les cas ouverts restent à démontrer.
 
+## P0 — Stockage protégé sur poste
+
+- [x] [Pilote isolé](stockage-protege.md) du référentiel, journal et sauvegardes. Essais de mauvaise clé, altération, restauration et téléchargement.
+- [ ] Avant données sensibles, couvrir les autres fichiers, les migrations, le secours indépendant du compte, la rotation et la détection des retours arrière. Mesurer sur poste témoin et vérifier les échanges selon [038](decisions/038-confidentialite-poste.md).
+
 ## P0 — Une seule fiche par serveur
 
 Avant correction, le chargement du serveur CMDB MAT-01 puis de l’objet Archi id-srv produisait deux fiches SRV-APP-01 au lieu d’une.

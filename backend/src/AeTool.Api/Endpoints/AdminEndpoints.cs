@@ -23,7 +23,9 @@ public static class AdminEndpoints
                 SchemaVersion = schema, CurrentSchemaVersion = Repository.CurrentSchemaVersion,
                 DataDirectory = paths.Directory, Files = files, TotalSize = files.Sum(f => f.Size),
                 BackupCount = backups.Count, LastBackup = backups.FirstOrDefault(), JournalEntries = journal, AuthMode = auth.Mode,
-                Covered = new[] { Path.GetFileName(paths.RepositoryFile), Storage.JournalFile.FileName },
+                ProtectedSnapshot = paths.RepositoryFile.EndsWith(".ae", StringComparison.Ordinal),
+                Covered = paths.RepositoryFile.EndsWith(".ae", StringComparison.Ordinal)
+                    ? new[] { Path.GetFileName(paths.RepositoryFile) } : new[] { Path.GetFileName(paths.RepositoryFile), Storage.JournalFile.FileName },
             };
         });
 
@@ -33,7 +35,7 @@ public static class AdminEndpoints
 
         // Le nom est validé contre un motif strict puis cherché dans le dossier des sauvegardes : aucun chemin fourni n'est jamais ouvert.
         api.MapGet("/admin/backups/{name}", (Workspace ws, string name) =>
-            ws.BackupPath(name) is { } path ? Results.File(path, "application/gzip", name) : Results.NotFound(new { error = "Sauvegarde introuvable." }));
+            ws.BackupPath(name) is { } path ? Results.File(path, name.EndsWith(".ae", StringComparison.Ordinal) ? "application/octet-stream" : "application/gzip", name) : Results.NotFound(new { error = "Sauvegarde introuvable." }));
 
         api.MapPost("/admin/backups/{name}/restore", (Workspace ws, string name, HttpRequest req) =>
         {
