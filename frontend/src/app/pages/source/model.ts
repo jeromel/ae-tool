@@ -1,14 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Api } from '../../api';
 
-/** Un lien vers un type du métamodèle, tel que la matrice de transcodification le porte. */
-export interface TypeRow { sourceValue: string; typeKey: string; }
-/** Colonne de la source reprise vers une propriété ; `creating` n'existe que dans l'écran (saisie d'une nouvelle clé). */
-export interface FieldRow { sourceField: string; propertyKey: string; label: string; creating?: boolean; }
-export interface Mapping {
-  idField: string; nameField: string; typeField: string; defaultTypeKey: string;
-  types: TypeRow[]; fields: FieldRow[];
-}
+import { toDraft, toPayload, simulationInput, type Mapping, type Simulation } from './mapping-data';
+export { toDraft, toPayload, type TypeRow, type FieldRow, type Mapping } from './mapping-data';
 
 export interface Profile {
   key: string; label: string; kind: 'fichier' | 'api';
@@ -40,24 +34,6 @@ export interface Report {
 export interface Pending { externalId: string; name: string; action: 'lier' | 'creer' | 'ignorer' | 'delier'; objectId?: string; objectName?: string; status: string; }
 
 export const ACTION_LABELS: Record<Pending['action'], string> = { lier: 'Lier', creer: 'Créer', ignorer: 'Ignorer', delier: 'Délier' };
-
-export function toDraft(m: any): Mapping {
-  return {
-    idField: m.idField ?? '', nameField: m.nameField ?? '', typeField: m.typeField ?? '', defaultTypeKey: m.defaultTypeKey ?? '',
-    types: (m.types ?? []).map((t: any) => ({ sourceValue: t.sourceValue, typeKey: t.typeKey })),
-    fields: (m.fields ?? []).map((f: any) => ({ sourceField: f.sourceField, propertyKey: f.propertyKey, label: f.label ?? '' })),
-  };
-}
-
-/** Ce que le serveur attend : sans les champs propres à l'écran, sans lignes vides. */
-export function toPayload(d: Mapping): any {
-  return {
-    idField: d.idField.trim(), nameField: d.nameField.trim(), typeField: d.typeField.trim() || null, defaultTypeKey: d.defaultTypeKey || null,
-    types: d.types.filter((t) => t.sourceValue.trim() || t.typeKey).map((t) => ({ sourceValue: t.sourceValue, typeKey: t.typeKey })),
-    fields: d.fields.filter((f) => f.sourceField.trim() || f.propertyKey.trim())
-      .map((f) => ({ sourceField: f.sourceField, propertyKey: f.propertyKey, label: f.label.trim() || null })),
-  };
-}
 
 /**
  * État d'une source ouverte, partagé par ses trois onglets : changer d'onglet ne fait perdre ni un brouillon,
@@ -94,6 +70,22 @@ export class SourceState {
     return !!p && JSON.stringify(this.connection()) !== JSON.stringify(p.connection);
   });
   readonly columns = computed(() => this.preview()?.columns ?? []);
+
+  async mappings() {
+    const profiles = await this.api.get<Profile[]>('/sources');
+    return profiles.filter(p => p.key !== this.profile()?.key)
+      .map(p => ({key:p.key, label:p.label, mapping:p.mapping ? toDraft(p.mapping) : null}));
+  }
+
+  async mappingFrom(key: string) {
+    const profile = await this.api.get<Profile>('/sources/' + encodeURIComponent(key));
+    return toDraft(profile.mapping);
+  }
+
+  simulate(mapping: Mapping, preview: Preview) {
+    return this.api.post<Simulation>('/sources/' + encodeURIComponent(this.profile()!.key) + '/simulate',
+      simulationInput(mapping, preview.rows));
+  }
 
   async open(key: string): Promise<void> {
     this.error.set('');

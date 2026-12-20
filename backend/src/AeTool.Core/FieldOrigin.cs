@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace AeTool.Core;
 
 public sealed record FieldObservation(string Source, string SourceLabel, string ExternalId, string Column,
-    string? Value, string? Category, string Version, DateTime At, bool Active);
+    string? Value, string? Category, string Version, DateTime At, bool Active, string? RawValue = null);
 
 /// <summary>Dernière valeur observée pour chaque profil, indépendamment de la valeur consolidée.</summary>
 public sealed class FieldOrigin
@@ -51,13 +51,13 @@ public sealed class FieldOrigin
         if (!repo.FieldOrigins.TryGetValue(obj.Id, out var fields)) repo.FieldOrigins[obj.Id] = fields = new();
         var seen = new HashSet<string>();
         var updated = false;
-        void Record(string key, string column, string? value)
+        void Record(string key, string column, string? value, string? raw)
         {
             seen.Add(key);
             if (!fields.TryGetValue(key, out var field)) fields[key] = field = new();
             var old = field.Values.GetValueOrDefault(profile.Key);
             var observation = new FieldObservation(profile.Key, profile.Label, row.ExternalId, column,
-                value, row.TypeValue, version, old?.At ?? DateTime.UtcNow, true);
+                value, row.TypeValue, version, old?.At ?? DateTime.UtcNow, true, raw);
             if (observation != old) field.Values[profile.Key] = observation with { At = DateTime.UtcNow };
             if (!sync) return;
             if (field.Authority == null)
@@ -72,9 +72,9 @@ public sealed class FieldOrigin
             else if (field.Authority != profile.Key) return;
             updated |= Assign(obj, key, value);
         }
-        Record(Name, profile.Mapping.NameField, row.Name);
+        Record(Name, profile.Mapping.NameField, row.Name, row.Name);
         foreach (var f in profile.Mapping.Fields)
-            if (row.Fields.TryGetValue(f.SourceField, out var value)) Record(Key(f.PropertyKey), f.SourceField, value);
+            if (row.Fields.TryGetValue(f.SourceField, out var value)) Record(Key(f.PropertyKey), f.SourceField, SourceConversion.Convert(f, value), value);
         Deactivate(fields, profile.Key, seen);
         return updated;
     }

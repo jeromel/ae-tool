@@ -1,4 +1,5 @@
 export interface Observation {
+  rawValue?: string | null;
   source: string;
   sourceLabel: string;
   externalId: string;

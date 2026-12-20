@@ -71,7 +71,7 @@ public sealed class SourceService
         var report = _ws.Read((repo, _) => Reconciler.Compare(repo, profile, set.Records));
         report.Issues = table.Issues.Concat(set.Issues).ToList();
         if (table.Truncated) report.Notes.Add("Lecture partielle de la source : la liste des objets disparus n'est pas fiable.");
-        var run = new SavedRun { Report = report, Records = set.Records, SourceName = fileName, RowsRead = table.Rows.Count, SourceTotal = table.Total, Truncated = table.Truncated };
+        var run = new SavedRun { MappingVersion = FieldOrigin.Version(profile), Report = report, Records = set.Records, SourceName = fileName, RowsRead = table.Rows.Count, SourceTotal = table.Total, Truncated = table.Truncated };
         _runs.Put(profile.Key, run);
         profile.LastRunAt = DateTime.UtcNow;
         profile.LastRunBy = user;
@@ -87,6 +87,8 @@ public sealed class SourceService
             var profile = _store.Get(key);
             var run = _runs.Get(key);
             if (profile is null || run is null) return null;
+            // Une lecture achevée après une modification du profil ne peut pas appliquer les nouvelles règles.
+            if (run.MappingVersion != null && run.MappingVersion != FieldOrigin.Version(profile)) return null;
             var result = _ws.Write(repo => Reconciler.Apply(repo, profile, run.Report, run.Records, request, user));
             _store.Save(profile);
             var report = _ws.Read((repo, _) => Reconciler.Compare(repo, profile, run.Records));
@@ -94,7 +96,7 @@ public sealed class SourceService
             report.Notes = run.Report.Notes;
             var updated = new SavedRun
             {
-                Report = report, Records = run.Records, SourceName = run.SourceName, RowsRead = run.RowsRead,
+                MappingVersion = FieldOrigin.Version(profile), Report = report, Records = run.Records, SourceName = run.SourceName, RowsRead = run.RowsRead,
                 SourceTotal = run.SourceTotal, Truncated = run.Truncated,
             };
             _runs.Put(key, updated);

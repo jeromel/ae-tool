@@ -78,29 +78,45 @@ public static partial class SourceValidator
             ? connection.Where(c => RestSourceClient.ConnectionKeys.Contains(c.Key) && c.Value.Length <= 500).ToDictionary(c => c.Key, c => c.Value.Trim())
             : new();
 
-    private static string? MappingError(SourceMapping m, Metamodel metamodel)
+    internal static string? MappingError(SourceMapping m, Metamodel metamodel)
     {
+        if (m.Types == null || m.Fields == null || m.Types.Any(t => t == null) || m.Fields.Any(f => f == null))
+            return "Mappage incomplet.";
         if (string.IsNullOrWhiteSpace(m.IdField) || string.IsNullOrWhiteSpace(m.NameField)) return "Les colonnes de l'identifiant et du nom sont obligatoires.";
         // Contrôlé avant la recherche du type : une clé absente passerait sinon pour « aucun type inconnu ».
         if (m.Types.Any(t => string.IsNullOrWhiteSpace(t.TypeKey))) return "Chaque valeur de nature doit être associée à un type du métamodèle.";
         var keys = m.Types.Select(t => t.TypeKey).Concat(string.IsNullOrWhiteSpace(m.DefaultTypeKey) ? Array.Empty<string>() : new[] { m.DefaultTypeKey });
         if (keys.FirstOrDefault(k => metamodel.Type(k) is null) is { } unknown) return $"Type inconnu du métamodèle : {unknown}";
         if (m.Types.Any(t => string.IsNullOrWhiteSpace(t.SourceValue))) return "Chaque type du mappage doit indiquer la valeur de la source qu'il remplace.";
+        if (m.Types.Any(t => SourceConversion.CategoryKey(t.SourceValue).Length == 0) ||
+            m.Types.GroupBy(t => SourceConversion.CategoryKey(t.SourceValue)).Any(g => g.Count() > 1))
+            return "Chaque chemin de catégorie doit être renseigné et unique.";
         if (m.Types.Count > 0 && string.IsNullOrWhiteSpace(m.TypeField)) return "Des valeurs de nature sont associées à des types, mais la colonne de nature n'est pas indiquée.";
         if (m.Fields.Count > 100) return "Trop de propriétés reprises (100 au plus).";
         if (m.Fields.Any(f => string.IsNullOrWhiteSpace(f.SourceField) || string.IsNullOrWhiteSpace(f.PropertyKey) || f.PropertyKey.Length > 100))
             return "Chaque propriété reprise doit indiquer une colonne de la source et une clé de propriété.";
-        if (m.Fields.GroupBy(f => f.PropertyKey).Any(g => g.Count() > 1)) return "Une même propriété ne peut être alimentée que par une colonne.";
+        foreach (var f in m.Fields)
+        {
+            if (f.Transform is not ("trim" or "upper" or "lower" or "leaf")) return "Transformation inconnue.";
+            if (f.Translations == null || f.Translations.Count > 500 ||
+                f.Translations.Any(t => t == null || string.IsNullOrWhiteSpace(t.From) || string.IsNullOrWhiteSpace(t.To)))
+                return $"« {f.SourceField} » : renseignez les deux valeurs de chaque conversion (500 au plus).";
+            if (f.Translations.GroupBy(t => SourceConversion.Normalize(f.Transform, t.From), StringComparer.OrdinalIgnoreCase)
+                .Any(g => g.Count() > 1)) return $"« {f.SourceField} » : plusieurs conversions pour la même valeur.";
+        }
+        if (m.Fields.GroupBy(f => f.PropertyKey.Trim()).Any(g => g.Count() > 1)) return "Une même propriété ne peut être alimentée que par une colonne.";
         return null;
     }
 
-    private static SourceMapping Clean(SourceMapping m) => new()
+    internal static SourceMapping Clean(SourceMapping m) => new()
     {
         IdField = m.IdField.Trim(), NameField = m.NameField.Trim(),
         TypeField = string.IsNullOrWhiteSpace(m.TypeField) ? null : m.TypeField.Trim(),
         DefaultTypeKey = string.IsNullOrWhiteSpace(m.DefaultTypeKey) ? null : m.DefaultTypeKey,
-        Types = m.Types.Select(t => new TypeMapping { SourceValue = t.SourceValue.Trim(), TypeKey = t.TypeKey }).ToList(),
+        Types = m.Types.Select(t => new TypeMapping { SourceValue = t.SourceValue.Trim(), TypeKey = t.TypeKey, Descendants = t.Descendants }).ToList(),
         Fields = m.Fields.Select(f => new FieldMapping
-        { SourceField = f.SourceField.Trim(), PropertyKey = f.PropertyKey.Trim(), Label = string.IsNullOrWhiteSpace(f.Label) ? null : f.Label.Trim() }).ToList(),
+        { SourceField = f.SourceField.Trim(), PropertyKey = f.PropertyKey.Trim(), Transform = f.Transform,
+          Translations = f.Translations.Select(t => new ValueTranslation(t.From.Trim(), t.To.Trim())).ToList(),
+          Label = string.IsNullOrWhiteSpace(f.Label) ? null : f.Label.Trim() }).ToList(),
     };
 }

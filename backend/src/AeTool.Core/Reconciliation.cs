@@ -9,6 +9,7 @@ namespace AeTool.Core;
 /// <summary>Valeur de la colonne de la source → type du métamodèle.</summary>
 public sealed class TypeMapping
 {
+    public bool Descendants { get; set; }
     public string SourceValue { get; set; } = "";
     public string TypeKey { get; set; } = "";
 }
@@ -16,6 +17,8 @@ public sealed class TypeMapping
 /// <summary>Colonne de la source → propriété du référentiel.</summary>
 public sealed class FieldMapping
 {
+    public string Transform { get; set; } = "trim";
+    public List<ValueTranslation> Translations { get; set; } = new();
     public string SourceField { get; set; } = "";
     public string PropertyKey { get; set; } = "";
     public string? Label { get; set; }
@@ -396,7 +399,7 @@ public static class Reconciler
     public static string? ResolveType(Metamodel metamodel, SourceMapping mapping, string? typeValue)
     {
         var key = string.IsNullOrWhiteSpace(typeValue) ? null
-            : mapping.Types.FirstOrDefault(t => Text.Key(t.SourceValue) == Text.Key(typeValue))?.TypeKey;
+            : SourceConversion.Category(mapping.Types, typeValue);
         key ??= mapping.DefaultTypeKey;
         return key is not null && metamodel.Type(key) is { Archived: false } ? key : null;
     }
@@ -409,6 +412,7 @@ public static class Reconciler
         foreach (var f in mapping.Fields)
         {
             if (!record.Fields.TryGetValue(f.SourceField, out var incoming)) continue;
+            incoming = SourceConversion.Convert(f, incoming);
             var current = obj.Get(f.PropertyKey);
             if (Clean(current) != Clean(incoming)) list.Add(new Difference(f.PropertyKey, f.Label ?? f.PropertyKey, current, incoming));
         }
@@ -544,7 +548,7 @@ public static class Reconciler
             };
             obj.ExternalRefs[_profile.Key] = externalId;
             foreach (var f in _profile.Mapping.Fields)
-                if (record.Fields.TryGetValue(f.SourceField, out var v) && Clean(v) is { } value) obj.Set(f.PropertyKey, value);
+                if (record.Fields.TryGetValue(f.SourceField, out var v) && SourceConversion.Convert(f, v) is { } value) obj.Set(f.PropertyKey, value);
             Touch(obj);
             _repo.Objects[obj.Id] = obj;
             _linkedByExternalId[externalId] = obj;

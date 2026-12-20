@@ -194,3 +194,16 @@ Sur la fiche PC-RH-101, ouvrir **Origine des valeurs** avec un compte administra
 - Revenir en mode automatique conserve la valeur courante jusqu’à la prochaine synchronisation. Une colonne présente mais vide peut effacer une propriété. Pour le nom, le paramètre de maîtrise du profil continue de s’appliquer.
 
 Le panneau conserve la dernière observation de chaque profil par champ, avec la catégorie et la version du mappage. La date indique le dernier changement d’observation. Les imports précédant cette fonctionnalité ne sont pas reconstitués. Une nouvelle synchronisation est nécessaire. Le journal de la fiche conserve les modifications de valeur et les arbitrages.
+
+## Simuler des catégories et des conversions CMDB
+
+Dans **Administration → Sources**, ouvrir un profil fichier puis son onglet **Correspondances**. Charger un aperçu de `hydreane-transcodage.csv`. Les cinq lignes sont fictives.
+
+1. Choisir **Code** pour l’identifiant, **Nom** pour le libellé et **Catégorie** pour la nature.
+2. Associer `Informatique/Postes` à **Équipement informatique** et `Informatique/Serveurs` à **Serveur** en cochant **Descendants** pour les deux. Une correspondance exacte est prioritaire, puis la branche la plus précise. Le séparateur est `/`. Une règle sur `Postes` ne couvre pas `Postes mobiles`.
+3. Reprendre **Affectation** dans `parc.direction`. Choisir le dernier segment du chemin et traduire « Ressources humaines » en « DRH » et « Finances » en « DAF ».
+4. Reprendre **État** dans `parc.statut`. Choisir les majuscules et traduire « ACTIF » en « En service ». Une valeur sans traduction garde le résultat de la transformation, par exemple « STOCK ».
+5. Cliquer sur **Simuler les correspondances**. Vérifier les trois équipements et les deux serveurs. La simulation utilise au plus cinq lignes, sans écrire dans le référentiel. Enregistrer puis lancer le rapprochement complet et vérifier les propositions avant de les appliquer.
+6. Sur un autre profil, choisir **Lister les autres profils** puis **Copier dans le brouillon**. Seules les correspondances sont reprises. Les réglages de connexion, les secrets et la maîtrise du nom restent propres au profil cible.
+
+Une conversion s’applique à la comparaison, à la création et à la synchronisation. **Origine des valeurs** permet de comparer la valeur brute et le résultat. Un changement de mappage impose un nouveau rapprochement avant application.

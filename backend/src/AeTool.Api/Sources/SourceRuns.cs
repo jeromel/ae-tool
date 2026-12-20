@@ -7,6 +7,7 @@ namespace AeTool.Api.Sources;
 /// <summary>Dernier rapprochement d'une source : le rapport et les enregistrements lus, pour pouvoir appliquer des décisions plus tard.</summary>
 public sealed class SavedRun
 {
+    public string? MappingVersion { get; set; }
     public ReconciliationReport Report { get; set; } = new();
     public List<SourceRecord> Records { get; set; } = new();
     /// <summary>Nom du fichier lu (mode fichier).</summary>

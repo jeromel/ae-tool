@@ -27,11 +27,11 @@
       @if (selected() === f.key) {
         <p class="actual">Valeur actuelle · <b>{{ f.current || '(vide)' }}</b></p>
         <div class="scroll"><table>
-          <tr><th>Source et identifiant externe</th><th>Colonne</th><th>Valeur reçue</th><th>Catégorie</th><th>Version</th><th>Observation</th></tr>
+          <tr><th>Source et identifiant externe</th><th>Colonne</th><th>Valeur transcodée</th><th>Catégorie</th><th>Version</th><th>Observation</th></tr>
           @for (v of f.values; track $index) {
             <tr>
               <td><b>{{ v.sourceLabel || v.source }}</b> · {{ v.source }}<br>{{ v.externalId }}</td>
-              <td>{{ v.column }}</td><td>{{ v.value || '(vide)' }}</td><td>{{ v.category || '—' }}</td>
+              <td>{{ v.column }}</td><td>{{ v.value || '(vide)' }}@if (v.rawValue != null && v.rawValue !== v.value) { <div class="small muted">Valeur brute · {{ v.rawValue || '(vide)' }}</div> }</td><td>{{ v.category || '—' }}</td>
               <td>{{ v.version }}</td><td>{{ v.at | date:'dd/MM/yyyy HH:mm' }}<br>{{ v.active ? 'Active' : 'Inactive' }}</td>
             </tr>
           } @empty { <tr><td colspan="6">Aucune observation pour ce champ.</td></tr> }

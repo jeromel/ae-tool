@@ -58,6 +58,52 @@ public static class SourcesApiTests
     {
         Console.WriteLine("API des sources externes");
 
+        Test("CMDB : simulation sans écriture, catégories hiérarchiques et valeurs d’origine", () =>
+        {
+            using var server = ServerWithModel();
+            var node = TypeOf(server, "id-srv");
+            var app = TypeOf(server, "id-itsm");
+            const string path = "/api/sources/parc";
+            Ok(server, HttpMethod.Put, path, FileProfile(node, app));
+            var mapping = new
+            {
+                idField = "id", nameField = "nom", typeField = "categorie",
+                types = new[]
+                {
+                    new { sourceValue = "IT", typeKey = app, descendants = true },
+                    new { sourceValue = "IT / Matériel", typeKey = node, descendants = true },
+                    new { sourceValue = "IT/Matériel/Logiciel", typeKey = app, descendants = false }
+                },
+                fields = new[]
+                {
+                    new { sourceField = "site", propertyKey = "parc.site", transform = "leaf",
+                        translations = new[] { new { from = "siège", to = "Central" } } }
+                }
+            };
+            var rows = new[] { "IT/Matériel/Serveur", "IT/Matériel/Logiciel", "IT/Matériels", "ITO" }
+                .Select((categorie,i) => new { id = i.ToString(), nom = $"Poste {i}", categorie, site = "Paris/Siège" });
+            var sim = Ok(server, HttpMethod.Post, path + "/simulate", JsonSerializer.Serialize(new { mapping, rows }));
+            var samples = sim.GetProperty("rows");
+            Equal(node, samples[0].GetProperty("typeKey").GetString(), "ancêtre le plus précis");
+            Equal(app, samples[1].GetProperty("typeKey").GetString(), "exact");
+            Equal(app, samples[2].GetProperty("typeKey").GetString(), "frontière de segment");
+            Equal(JsonValueKind.Null, samples[3].GetProperty("typeKey").ValueKind, "pas de préfixe partiel");
+            Equal("Central", samples[0].GetProperty("fields")[0].GetProperty("value").GetString());
+            Equal("serie", Ok(server, HttpMethod.Get, path).GetProperty("mapping").GetProperty("fields")[0].GetProperty("sourceField").GetString(), "profil initial inchangé");
+            Ok(server, HttpMethod.Put, path, JsonSerializer.Serialize(new { label = "Parc", mapping }));
+            const string input = "id;nom;categorie;site\n0;Poste 0;IT/Matériel/Serveur;Paris/Siège";
+            Ok(server, HttpMethod.Post, path + "/run?name=parc.csv", input);
+            var apply = Ok(server, HttpMethod.Post, path + "/apply", "{\"decisions\":[{\"externalId\":\"0\",\"action\":\"creer\"}]}");
+            Equal(0, apply.GetProperty("report").GetProperty("lines")[0].GetProperty("differences").GetArrayLength(), "comparaison après transformation");
+            var field = server.GetJson("/api/objects/id-parc-0/origins").GetProperty("fields").EnumerateArray()
+                .Single(x => x.GetProperty("key").GetString() == "parc.site");
+            Equal("Central", field.GetProperty("current").GetString());
+            Equal("Paris/Siège", field.GetProperty("values")[0].GetProperty("rawValue").GetString());
+            Equal("IT/Matériel/Serveur", field.GetProperty("values")[0].GetProperty("category").GetString());
+            var invalid = JsonSerializer.Serialize(new { mapping, rows }).Replace("\"leaf\"", "\"autre\"");
+            Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, path + "/simulate", invalid).Status);
+        });
+
         Test("fichier : profil, aperçu, rapprochement, décisions, objet lié avec propriétés, rejeu sans écart", () =>
         {
             using var server = ServerWithModel();

@@ -1,3 +1,4 @@
+using AeTool.Application.Sources;
 using AeTool.Api.Sources;
 using AeTool.Connectors;
 using AeTool.Core;
@@ -8,6 +9,8 @@ namespace AeTool.Api.Endpoints;
 /// <summary>Sources externes (CMDB, outil de projets, fichiers) : profils, aperçu, rapprochement, application des décisions.</summary>
 public static class SourceEndpoints
 {
+    public sealed record Simulation(SourceMapping Mapping, List<Dictionary<string, string?>> Rows);
+
     private const int PreviewRows = 5;
     private const int DefaultTake = 500;
     private const int MaxTake = 2000;
@@ -72,6 +75,16 @@ public static class SourceEndpoints
             if (profile.Kind != SourceProfile.KindApi) return Results.BadRequest(new { error = "Le test de connexion ne concerne que les sources lues par API." });
             var (ok, total, message) = await service.TestAsync(profile, ct);
             return Results.Ok(new { ok, total, message });
+        });
+
+        g.MapPost("/{key}/simulate", (string key, Simulation input, SourceStore store, Workspace ws) =>
+        {
+            if (store.Get(key) is null) return Results.NotFound();
+            if (input.Mapping == null || input.Rows is not { Count: > 0 and <= PreviewRows } || input.Rows.Any(r => r == null))
+                return Results.BadRequest(new { error = "Fournissez un mappage et une à cinq lignes d’aperçu." });
+            return ws.Read<IResult>((repo, _) => SourceValidator.MappingError(input.Mapping, repo.Metamodel) is { } error
+                ? Results.BadRequest(new { error })
+                : Results.Ok(MappingPreview.Simulate(repo.Metamodel, SourceValidator.Clean(input.Mapping), input.Rows)));
         });
 
         g.MapPost("/{key}/preview", (string key, string? name, SourceStore store, SourceService service, HttpRequest req, CancellationToken ct) =>
