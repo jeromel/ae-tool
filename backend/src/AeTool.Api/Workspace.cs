@@ -15,11 +15,13 @@ namespace AeTool.Api;
 public sealed class DataPaths
 {
     public string RepositoryFile { get; }
+    public PrivateFiles Files { get; internal set; }
     public string Directory { get; }
 
     public DataPaths(string repositoryFile)
     {
         RepositoryFile = Path.GetFullPath(repositoryFile);
+        Files = new PrivateFiles(RepositoryFile);
         Directory = Path.GetDirectoryName(RepositoryFile)!;
     }
 

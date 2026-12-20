@@ -20,9 +20,9 @@ public sealed class QualificationStore(DataPaths paths) : IQualificationStore
             .Select(s => s.Info).OrderByDescending(i => i.UpdatedAt).ToArray();
     }
 
-    private static QualificationSession ReadFile(string path)
+    private QualificationSession ReadFile(string path)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        using var stream = paths.Files.Read(path);
         return JsonSerializer.Deserialize<QualificationSession>(stream) ?? throw new InvalidDataException("Session illisible.");
     }
 
@@ -33,5 +33,5 @@ public sealed class QualificationStore(DataPaths paths) : IQualificationStore
     }
 
     public void Save(string owner, QualificationSession session, WorkshopKind kind) =>
-        AtomicFile.Write(Location(owner, session.Info.Id, kind), stream => JsonSerializer.Serialize(stream, session), ownerOnly: true);
+        paths.Files.Write(Location(owner, session.Info.Id, kind), stream => JsonSerializer.Serialize(stream, session));
 }

@@ -67,10 +67,14 @@ public sealed class JsonUserStore : IUserStore
     private readonly object _gate = new();
     private List<UserAccount> _users;
 
-    public JsonUserStore(string path)
+    private readonly Storage.PrivateFiles _files;
+
+    public JsonUserStore(string path, Storage.PrivateFiles? files = null)
     {
         _path = path;
-        _users = File.Exists(path) ? JsonSerializer.Deserialize<List<UserAccount>>(File.ReadAllText(path), Options) ?? new() : new();
+        _files = files ?? new Storage.PrivateFiles(Path.GetFullPath(path));
+        if (_files.Protected && !File.Exists(path)) throw new InvalidDataException("Comptes protégés absents.");
+        _users = File.Exists(path) ? JsonSerializer.Deserialize<List<UserAccount>>(_files.Text(path), Options) ?? new() : new();
     }
 
     public int Count { get { lock (_gate) return _users.Count; } }
@@ -100,6 +104,6 @@ public sealed class JsonUserStore : IUserStore
     private void Save(List<UserAccount> users)
     {
         // Écriture sûre et vidée sur le disque (W9) ; hachages de mots de passe : lisible par le seul compte du service.
-        AeTool.Api.Storage.AtomicFile.WriteText(_path, JsonSerializer.Serialize(users, Options), ownerOnly: true);
+        _files.Write(_path, JsonSerializer.SerializeToUtf8Bytes(users, Options));
     }
 }

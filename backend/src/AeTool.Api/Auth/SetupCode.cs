@@ -16,9 +16,12 @@ public sealed class SetupCode
     private readonly object _gate = new();
     private string? _code;
 
-    public SetupCode(string file, Action<string> announce)
+    private readonly bool _consoleOnly;
+
+    public SetupCode(string file, Action<string> announce, bool consoleOnly = false)
     {
         _file = file;
+        _consoleOnly = consoleOnly;
         _announce = announce;
     }
 
@@ -28,6 +31,12 @@ public sealed class SetupCode
         lock (_gate)
         {
             _code = Generate();
+            if (_consoleOnly)
+            {
+                if (Console.IsOutputRedirected) throw new InvalidOperationException("Première installation protégée · ouvrir une console interactive.");
+                _announce($"Code d’installation à usage unique · {_code}");
+                return;
+            }
             AeTool.Api.Storage.AtomicFile.WriteText(_file, _code + Environment.NewLine, ownerOnly: true);
             _announce($"Premier lancement : code d'installation {_code} (également dans {_file}). Il ne sert qu'une fois.");
         }
@@ -51,7 +60,7 @@ public sealed class SetupCode
         lock (_gate)
         {
             _code = null;
-            File.Delete(_file);
+            if (!_consoleOnly) File.Delete(_file);
         }
     }
 

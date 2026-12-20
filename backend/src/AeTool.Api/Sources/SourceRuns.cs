@@ -38,7 +38,8 @@ public sealed class SourceRuns
             if (_cache.TryGetValue(key, out var run)) return run;
             var path = PathOf(key);
             if (!File.Exists(path)) return null;
-            var loaded = JsonSerializer.Deserialize<SavedRun>(File.ReadAllBytes(path), Json);
+            using var stream = _paths.Files.Read(path);
+            var loaded = JsonSerializer.Deserialize<SavedRun>(stream, Json);
             if (loaded is not null) _cache[key] = loaded;
             return loaded;
         }
@@ -48,8 +49,8 @@ public sealed class SourceRuns
     {
         lock (_gate)
         {
+            _paths.Files.Write(PathOf(key), JsonSerializer.SerializeToUtf8Bytes(run, Json));
             _cache[key] = run;
-            AtomicFile.Write(PathOf(key), JsonSerializer.SerializeToUtf8Bytes(run, Json), ownerOnly: true);
         }
     }
 
@@ -58,7 +59,7 @@ public sealed class SourceRuns
         lock (_gate)
         {
             _cache.Remove(key);
-            File.Delete(PathOf(key));
+            _paths.Files.Delete(PathOf(key));
         }
     }
 }

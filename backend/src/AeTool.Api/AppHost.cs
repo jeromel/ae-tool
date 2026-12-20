@@ -26,7 +26,7 @@ public static class AppHost
         var paths = new DataPaths(dataPath);
         // Avant toute lecture du dossier de données : un remplacement interrompu (FAT32, exFAT) s'achève, ou se signale.
         var store = ProtectedStore.Open(paths, builder.Configuration);
-        var recovery = AeTool.Api.Storage.AtomicFile.RecoverInterrupted(paths.Directory);
+        var recovery = paths.Files.Protected ? new AtomicFile.Recovery([], []) : AtomicFile.RecoverInterrupted(paths.Directory);
         builder.Services.AddSingleton(paths);
         builder.Services.AddSingleton<ArchiExportStore>();
         builder.Services.AddSingleton<DrawingExportStore>();

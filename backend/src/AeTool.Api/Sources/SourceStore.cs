@@ -36,15 +36,17 @@ public sealed class SourceStore
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly object _gate = new();
     private readonly string _path;
+    private readonly PrivateFiles _files;
     private readonly IDataProtector _protector;
     private readonly Dictionary<string, StoredSource> _sources;
 
     public SourceStore(DataPaths paths, IDataProtectionProvider protection)
     {
+        _files = paths.Files;
         _path = paths.File("sources.json");
         _protector = protection.CreateProtector("ae-tool.sources.secret.v1");
         _sources = File.Exists(_path)
-            ? (JsonSerializer.Deserialize<List<StoredSource>>(File.ReadAllText(_path), Json) ?? new()).ToDictionary(s => s.Profile.Key)
+            ? (JsonSerializer.Deserialize<List<StoredSource>>(_files.Text(_path), Json) ?? new()).ToDictionary(s => s.Profile.Key)
             : new();
         foreach (var s in _sources.Values)
         {
@@ -155,5 +157,5 @@ public sealed class SourceStore
 
     private static SourceProfile Copy(SourceProfile p) => JsonSerializer.Deserialize<SourceProfile>(JsonSerializer.Serialize(p, Json), Json)!;
 
-    private void Persist() => AtomicFile.Write(_path, ownerOnly: true, content: JsonSerializer.SerializeToUtf8Bytes(_sources.Values.ToList(), Json));
+    private void Persist() => _files.Write(_path, JsonSerializer.SerializeToUtf8Bytes(_sources.Values.ToList(), Json));
 }

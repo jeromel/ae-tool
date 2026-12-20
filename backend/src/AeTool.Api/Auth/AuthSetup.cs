@@ -35,10 +35,12 @@ public static class AuthSetup
         var cookies = Hosting.HttpAllowed(builder.Configuration, builder.Environment) ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         services.AddSingleton(settings);
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<IUserStore>(new JsonUserStore(paths.File("utilisateurs.json")));
+        services.AddSingleton<IUserStore>(new JsonUserStore(paths.File("utilisateurs.json"), paths.Files));
         services.AddSingleton(sp =>
         {
             var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Installation");
+            if (paths.Files.Protected)
+                return new SetupCode(paths.File("code-installation.txt"), Console.WriteLine, consoleOnly: true);
             return new SetupCode(paths.File("code-installation.txt"), message => log.LogWarning("{Message}", message));
         });
         services.AddSingleton<IAuditLog, WorkspaceAuditLog>();

@@ -46,7 +46,7 @@ const REASONS: Record<string, string> = {
     @if (status(); as s) {
       @if (s.protectedSnapshot) {
         <div class="note"><b>Pilote sur données fictives · référentiel, journal et sauvegardes chiffrés</b>
-          <p>Gardez le nom des sauvegardes et conservez les clés à part. Les autres fichiers et les exports ne sont pas couverts par ce pilote.</p>
+          <p>Le dossier protège aussi les comptes, les sources, les ateliers d’import et les historiques de dessin. La sauvegarde téléchargée contient uniquement le référentiel et le journal. Gardez son nom et conservez les clés à part. Les exports destinés aux outils tiers restent à protéger.</p>
         </div>
       } @else {
         <p class="note">Le référentiel, le journal et les sauvegardes sont lisibles hors du volume protégé. Limitez les accès aux copies téléchargées.</p>
@@ -60,6 +60,11 @@ const REASONS: Record<string, string> = {
       </div>
     }
 
+    @if (!status()) {
+      @if (error()) {
+        <p role="status">État du stockage indisponible. <button (click)="load()">Réessayer</button></p>
+      } @else { <p role="status">Lecture de l’état du stockage…</p> }
+    } @else {
     <div class="card flush">
       <div class="tools">
         <button type="button" [disabled]="busy()" (click)="backupNow()">Sauvegarder maintenant</button>
@@ -68,7 +73,7 @@ const REASONS: Record<string, string> = {
       @if (restoring(); as name) {
         <div class="confirm" role="alertdialog" aria-label="Confirmer la restauration">
           <b>Restaurer {{ name }} ?</b>
-          <p>Le référentiel actuel sera remplacé par le contenu de cette sauvegarde. Une sauvegarde de précaution de l'état actuel est prise juste avant, et le journal est conservé en entier : la restauration y sera tracée.</p>
+          <p>Le référentiel actuel sera remplacé. Les comptes, les profils de sources et les ateliers ne seront pas restaurés. Une sauvegarde de précaution de l'état actuel est prise juste avant, et le journal est conservé en entier : la restauration y sera tracée.</p>
           <button type="button" [disabled]="busy()" (click)="restore(name)">Oui, restaurer</button>
           <button type="button" class="ghost" (click)="restoring.set(null)">Annuler</button>
         </div>
@@ -92,6 +97,7 @@ const REASONS: Record<string, string> = {
       </div>
     </div>
 
+    }
     @if (status(); as s) {
       <div class="card">
         <h2>Fichiers du dossier de données</h2>
@@ -147,11 +153,13 @@ export class BackupsPage {
   }
 
   async load(): Promise<void> {
+    this.error.set('');
     try {
       const [backups, status] = await Promise.all([this.api.get<Backup[]>('/admin/backups'), this.api.get<Status>('/admin/status')]);
       this.backups.set(backups);
       this.status.set(status);
     } catch (e) {
+      this.status.set(null);
       this.error.set((e as Error).message);
     }
   }

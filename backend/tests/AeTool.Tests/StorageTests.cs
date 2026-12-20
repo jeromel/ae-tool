@@ -45,6 +45,30 @@ public static class StorageTests
     {
         Console.WriteLine("Stockage : journal séparé, écriture sûre, sauvegardes");
 
+        Test("Protection des rapprochements et des historiques de dessin dans le dossier du pilote", () =>
+        {
+            using var data = new Dir();
+            using var keys = new Dir();
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(keys.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var paths = new DataPaths(Path.Combine(data.Path, ProtectedStore.FileName));
+            ProtectedStore.Open(paths, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Storage:KeyDirectory"] = keys.Path, ["Storage:InitializeProtected"] = "true"
+            }).Build());
+            const string sample = "TEST-FICTIF-RESERVE";
+            new AeTool.Api.Sources.SourceRuns(paths).Put("cmdb", new() { SourceName = sample });
+            var users = new AeTool.Api.Auth.JsonUserStore(paths.File("utilisateurs.json"), paths.Files);
+            users.Write(list => { list.Add(new() { Login = sample }); return 1; });
+            Equal(sample, new AeTool.Api.Auth.JsonUserStore(paths.File("utilisateurs.json"), paths.Files).All().Single().Login, "comptes protégés");
+            var drawings = new DrawingExportStore(paths);
+            var repo = new Repository();
+            var version = drawings.Save("admin", repo, Encoding.UTF8.GetBytes(sample));
+            Equal(sample, drawings.Read("admin", repo, version.Id), "lecture du dessin");
+            Equal(sample, new AeTool.Api.Sources.SourceRuns(paths).Get("cmdb")!.SourceName, "relecture");
+            foreach (var f in Directory.GetFiles(data.Path, "*", SearchOption.AllDirectories))
+                True(!Encoding.UTF8.GetString(File.ReadAllBytes(f)).Contains(sample), "aucune donnée de rapprochement en clair");
+        });
+
         Test("Pilote protégé : réouverture, copie, restauration et refus sans repli", () =>
         {
             using var data = new Dir();
@@ -106,6 +130,11 @@ public static class StorageTests
             ws.Restore(backup.Name, "test");
             True(!store.Load().Objects.ContainsKey("id-y"), "restauration effective");
             var current = File.ReadAllBytes(path);
+            File.WriteAllBytes(path, snapshot);
+            Refused(() => Open(data, keys));
+            True(snapshot.SequenceEqual(File.ReadAllBytes(path)), "ancien instantané valide refusé après redémarrage");
+            File.WriteAllBytes(path, current);
+            Open(data, keys);
             File.WriteAllBytes(file, current);
             Refused(() => ws.Restore(backup.Name, "test"));
             True(current.SequenceEqual(File.ReadAllBytes(path)), "sauvegarde substituée refusée");

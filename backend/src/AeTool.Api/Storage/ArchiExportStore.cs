@@ -14,7 +14,7 @@ public abstract class XmlExportStore(DataPaths paths, string directory)
 {
     public sealed record Version(Guid Id, DateTime CreatedAt, string Filename);
     private string Folder(string owner, Repository repo) => Path.Combine(paths.Directory, directory,
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { Path.GetFileName(paths.RepositoryFile), owner, repo.ModelId }))));
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { paths.Files.LogicalName, owner, repo.ModelId }))));
 
     private static Version Info(Guid id, string path) =>
         new(id, File.GetLastWriteTimeUtc(path), $"archi-{id:N}.xml");
@@ -24,11 +24,11 @@ public abstract class XmlExportStore(DataPaths paths, string directory)
         if (xml.LongLength > SafeXml.MaxBytes) throw new InvalidDataException("Le XML dépasse la limite de lecture.");
         var id = version ?? Guid.NewGuid();
         var path = Path.Combine(Folder(owner, repo), $"{id:N}.xml.gz");
-        AtomicFile.Write(path, stream =>
+        paths.Files.Write(path, stream =>
         {
             using var gzip = new GZipStream(stream, CompressionLevel.Fastest, leaveOpen: true);
             gzip.Write(xml);
-        }, ownerOnly: true);
+        });
         return Info(id, path);
     }
 
@@ -47,7 +47,7 @@ public abstract class XmlExportStore(DataPaths paths, string directory)
     {
         var path = Path.Combine(Folder(owner, repo), $"{id:N}.xml.gz");
         if (!File.Exists(path)) throw new ArgumentException("Export initial introuvable. Choisissez un autre export ou chargez le XML initial.");
-        using var gzip = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
+        using var gzip = new GZipStream(paths.Files.Read(path), CompressionMode.Decompress);
         using var bytes = new MemoryStream();
         var buffer = new byte[65536];
         int n;

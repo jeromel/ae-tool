@@ -50,6 +50,7 @@ public sealed class ImportAll
     private readonly object _gate = new();
     private readonly SemaphoreSlim _running = new(1, 1);
     private readonly string _path;
+    private readonly PrivateFiles _files;
     private readonly Workspace _ws;
     private readonly SourceStore _sources;
     private readonly SourceService _service;
@@ -76,15 +77,16 @@ public sealed class ImportAll
 
     public ImportAll(DataPaths paths, Workspace ws, SourceStore sources, SourceService service, IConfiguration config)
     {
+        _files = paths.Files;
         _path = paths.File("import-sources.json");
         _dataDir = Real(paths.Directory);
         // Le dernier compte rendu survit au redémarrage (revue de Colbert, 10/12). Illisible : on repart sans, le journal garde chaque import.
         _lastPath = paths.File("import-dernier.json");
-        try { Last = File.Exists(_lastPath) ? JsonSerializer.Deserialize<ImportAllRun>(File.ReadAllText(_lastPath), Json) : null; }
-        catch (Exception x) when (x is JsonException or IOException or NotSupportedException) { Last = null; }
+        try { Last = File.Exists(_lastPath) ? JsonSerializer.Deserialize<ImportAllRun>(_files.Text(_lastPath), Json) : null; }
+        catch (Exception x) when (!_files.Protected && x is JsonException or IOException or NotSupportedException) { Last = null; }
         _root = config[RootSetting] is { Length: > 0 } root ? Real(root) : null;
         _ws = ws; _sources = sources; _service = service;
-        _entries = File.Exists(_path) ? JsonSerializer.Deserialize<List<ImportAllEntry>>(File.ReadAllText(_path), Json) ?? new() : new();
+        _entries = File.Exists(_path) ? JsonSerializer.Deserialize<List<ImportAllEntry>>(_files.Text(_path), Json) ?? new() : new();
     }
 
     public static string NatureLabel(string nature) => nature switch
@@ -118,7 +120,7 @@ public sealed class ImportAll
         lock (_gate)
         {
             _entries = clean;
-            AtomicFile.Write(_path, ownerOnly: true, content: JsonSerializer.SerializeToUtf8Bytes(_entries, Json));
+            _files.Write(_path, JsonSerializer.SerializeToUtf8Bytes(_entries, Json));
         }
         return null;
     }
@@ -224,7 +226,7 @@ public sealed class ImportAll
             }
             var run = new ImportAllRun(DateTime.UtcNow, user, sections, stopped);
             Last = run;
-            AtomicFile.Write(_lastPath, ownerOnly: true, content: JsonSerializer.SerializeToUtf8Bytes(run, Json));
+            _files.Write(_lastPath, JsonSerializer.SerializeToUtf8Bytes(run, Json));
             return run;
         }
         finally { _running.Release(); }

@@ -13,7 +13,7 @@ public static class KeyStorage
 
     public static IServiceCollection AddKeyStorage(this IServiceCollection services, DataPaths paths)
     {
-        var directory = Path.Combine(paths.Directory, DirectoryName);
+        var directory = Path.Combine(paths.Files.KeyDirectory ?? paths.Directory, DirectoryName);
         Directory.CreateDirectory(directory);
         var protection = services.AddDataProtection().SetApplicationName("ae-tool").PersistKeysToFileSystem(new DirectoryInfo(directory));
         // Sous Windows, les clés sont elles-mêmes chiffrées par DPAPI, liées au compte qui exécute l'application.

@@ -13,7 +13,7 @@ public sealed class ProtectedStore : IRepositoryStore
     private readonly string _path;
     private readonly IDataProtector _snapshot;
     private readonly BackupStore _backups;
-    private byte[]? _lastSnapshot;
+    private readonly PrivateFiles _files;
 
     public static IRepositoryStore Open(DataPaths paths, IConfiguration config)
     {
@@ -48,13 +48,15 @@ public sealed class ProtectedStore : IRepositoryStore
             (UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
              UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
             throw new InvalidOperationException("Réserver le dossier des clés au compte d’exécution.");
+        PrivateFiles.RejectLinks(data);
+        PrivateFiles.RejectLinks(keys);
         var marker = Path.Combine(data.FullName, Marker);
         if (init)
         {
             if (data.EnumerateFileSystemInfos().Any() || keys.EnumerateFileSystemInfos().Any())
                 throw new InvalidOperationException("Initialisation refusée. Les deux dossiers doivent être vides.");
         }
-        else if (!File.Exists(marker) || !File.Exists(_path) || !keys.EnumerateFiles("key-*.xml").Any()
+        else if (!File.Exists(marker) || File.ReadAllText(marker) != "v2" || !File.Exists(_path) || !keys.EnumerateFiles("key-*.xml").Any()
                  || File.Exists(Path.Combine(paths.Directory, JournalFile.FileName))
                  || File.Exists(Path.Combine(paths.Directory, "referentiel.json")))
             throw new InvalidOperationException("Stockage protégé incomplet ou mixte. Rétablir les fichiers et les clés.");
@@ -64,16 +66,19 @@ public sealed class ProtectedStore : IRepositoryStore
             if (OperatingSystem.IsWindows()) builder.ProtectKeysWithDpapi();
             if (!init) builder.DisableAutomaticKeyGeneration();
         });
+        _files = paths.Files = new PrivateFiles(_path, keys, provider, init, null);
         _snapshot = provider.CreateProtector("snapshot-v1");
         _backups = new BackupStore(Path.Combine(paths.Directory, BackupStore.FolderName), keep, daily,
             provider.CreateProtector("backup-v1"));
         if (init)
         {
-            AtomicFile.WriteText(marker, "v1", true);
+            AtomicFile.WriteText(marker, "v2", true);
+            _files.Write(paths.File("utilisateurs.json"), "[]"u8.ToArray());
             Save(new Repository());
         }
         // Contrôler avant le démarrage des autres services et avant la reprise de temporaires.
         Load();
+        if (init) _files.Publish();
     }
 
     public Repository Load()
@@ -82,7 +87,6 @@ public sealed class ProtectedStore : IRepositoryStore
         using var stream = Unprotect(_snapshot, encrypted);
         var repo = RepositoryUpgrader.Read(stream, out var upgraded);
         if (upgraded || repo.ReadOnly) throw new InvalidOperationException("Schéma incompatible avec le pilote protégé.");
-        _lastSnapshot = SHA256.HashData(encrypted);
         return repo;
     }
 
@@ -99,15 +103,7 @@ public sealed class ProtectedStore : IRepositoryStore
         try
         {
             var encrypted = _snapshot.Protect(bytes);
-            // Un seul écrivain. Détecter une substitution depuis la dernière lecture avant remplacement.
-            if (_lastSnapshot != null)
-            {
-                using var previous = File.OpenRead(_path);
-                if (!_lastSnapshot.AsSpan().SequenceEqual(SHA256.HashData(previous)))
-                    throw new InvalidDataException("Le fichier protégé a changé. Écriture refusée.");
-            }
-            AtomicFile.Write(_path, encrypted, ownerOnly: true);
-            _lastSnapshot = SHA256.HashData(encrypted);
+            _files.WriteEncrypted(_path, encrypted);
         }
         finally { CryptographicOperations.ZeroMemory(bytes); }
     }

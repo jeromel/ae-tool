@@ -5,7 +5,8 @@ Une case cochée correspond à une vérification effectuée. Les cas ouverts res
 ## P0 — Stockage protégé sur poste
 
 - [x] [Pilote isolé](stockage-protege.md) du référentiel, journal et sauvegardes. Essais de mauvaise clé, altération, restauration et téléchargement.
-- [ ] Avant données sensibles, couvrir les autres fichiers, les migrations, le secours indépendant du compte, la rotation et la détection des retours arrière. Mesurer sur poste témoin et vérifier les échanges selon [038](decisions/038-confidentialite-poste.md).
+- [x] Protéger les annexes internes et refuser un ancien instantané face à un inventaire récent. Le téléchargement de sauvegarde reste limité au graphe et au journal.
+- [ ] Avant données sensibles, éprouver les migrations, le secours indépendant du compte, la rotation et la détection des retours arrière. Mesurer sur poste témoin et vérifier les échanges selon [038](decisions/038-confidentialite-poste.md).
 
 ## P0 — Une seule fiche par serveur
 
