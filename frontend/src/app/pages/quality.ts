@@ -4,6 +4,12 @@ import { Api } from '../api';
 import { Session } from '../session';
 import { isIsolated, isOrphan } from '../space-filters';
 
+interface IdentityGroup {
+  label: string;
+  type: string;
+  items: { id: string; name: string; source: string; refs: string[]; incoming: number; outgoing: number }[];
+}
+
 const CODE_LABELS: Record<string, string> = {
   'type-inconnu': 'Type inconnu',
   'type-archive': 'Type archivé',
@@ -29,6 +35,32 @@ const CODE_LABELS: Record<string, string> = {
   template: `
     <h1>Qualité du référentiel</h1>
     <p class="lead">Vérifiez les données manquantes et leurs conséquences sur les analyses.</p>
+    <details class="card">
+      <summary>Doublons possibles · {{ identityError() ? 'Vérification indisponible' : identities()?.length ?? 'Vérification en cours…' }}</summary>
+      @if (identityError()) {
+        <p>Impossible de vérifier les fiches. <button class="btn" (click)="loadIdentities()">Réessayer</button></p>
+      } @else if (identities(); as groups) {
+        @if (groups.length) {
+          <p>Ces fiches actives de même type partagent un nom ou un alias. Comparez les identifiants et les relations avant de conclure. Aucune fusion automatique.</p>
+          <label>Rechercher <input type="search" placeholder="Nom, type, code matériel…" (input)="identitySearch.set($any($event.target).value)" /></label>
+          <div style="max-height:42vh; overflow:auto">
+            @for (group of filteredIdentities(); track group) {
+              <h3>{{ group.label }} · {{ group.type }}</h3>
+              <table>
+                <tr><th>Fiche</th><th>Source et références</th><th>Liens entrants</th><th>Liens sortants</th></tr>
+                @for (item of group.items; track item.id) {
+                  <tr>
+                    <td><a [routerLink]="['/objets', item.id]">{{ item.name }}</a><br><small>{{ item.id }}</small></td>
+                    <td>{{ item.source || 'Source inconnue' }} @for (ref of item.refs; track ref) { <div>{{ ref }}</div> }</td>
+                    <td>{{ item.incoming }}</td><td>{{ item.outgoing }}</td>
+                  </tr>
+                }
+              </table>
+            } @empty { <p>Aucun groupe pour cette recherche.</p> }
+          </div>
+        } @else { <p>Aucun nom ou alias commun détecté entre fiches actives du même type, hors groupes dynamiques.</p> }
+      }
+    </details>
     <div class="review-grid">
     <div class="card">
       <h2>À traiter</h2>
@@ -163,6 +195,19 @@ export class QualityPage {
   catalogue = signal<any>(null);
   busy = signal(false);
   message = signal('');
+  identities = signal<IdentityGroup[] | null>(null);
+  identityError = signal(false);
+  identitySearch = signal('');
+  filteredIdentities = computed(() => {
+    const query = this.identitySearch().trim().toLowerCase();
+    return this.identities()?.filter(g => !query || [g.label, g.type,
+      ...g.items.flatMap(i => [i.name, i.id, i.source, ...i.refs])].join(' ').toLowerCase().includes(query)) ?? [];
+  });
+  async loadIdentities() {
+    this.identityError.set(false);
+    try { this.identities.set(await this.api.get<IdentityGroup[]>('/quality/identities')); }
+    catch { this.identityError.set(true); }
+  }
   quality = signal<any[]>([]);
   conformity = signal<any>(null);
   /** Nature de constat retenue pour filtrer la liste ; vide = toutes. */
@@ -196,6 +241,7 @@ export class QualityPage {
   });
 
   constructor() {
+    void this.loadIdentities();
     this.api.get('/quality/conformity').then((c) => this.conformity.set(c));
     this.api.get('/catalogue/qualite').then((c) => this.catalogue.set(c));
     this.api.get('/quality').then((q) => this.quality.set(q));
@@ -228,6 +274,7 @@ export class QualityPage {
     this.busy.set(true);
     try {
       await this.api.post(`/objects/${encodeURIComponent(orgId)}/autres-noms`, { name: text });
+      void this.loadIdentities();
       this.aliasMessage.set(`« ${text} » est désormais un autre nom de ${org.name}.`);
       await this.loadOwners();
     } catch (e) {

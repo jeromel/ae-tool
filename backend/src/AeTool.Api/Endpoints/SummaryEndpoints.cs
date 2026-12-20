@@ -36,6 +36,18 @@ public static class SummaryEndpoints
 
         api.MapGet("/quality", (Workspace ws) => ws.Read((_, an) => an.Quality()));
         // Écarts au métamodèle : un résumé par code, puis les 200 premiers constats.
+        api.MapGet("/quality/identities", (Workspace ws) => ws.Read((repo, an) =>
+            IdentityAudit.Find(repo).Select(m => new
+            {
+                m.Label, m.Type,
+                Items = m.Objects.Select(o => new
+                {
+                    o.Id, o.Name, o.Source,
+                    Refs = o.ExternalRefs.Where(p => !p.Key.StartsWith('@')).Select(p => $"{p.Key} · {p.Value}").ToArray(),
+                    Incoming = an.Incoming(o.Id).Count(), Outgoing = an.Outgoing(o.Id).Count()
+                }).ToArray()
+            }).ToArray()));
+
         api.MapGet("/quality/conformity", (Workspace ws) => ws.Read((repo, _) =>
         {
             var issues = Conformity.Check(repo);

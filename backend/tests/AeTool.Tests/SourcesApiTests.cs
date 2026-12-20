@@ -57,6 +57,22 @@ public static class SourcesApiTests
     public static void Run()
     {
         Console.WriteLine("API des sources externes");
+        Test("Qualité des identités : alias, type, archivage et conservation des fiches", () =>
+        {
+            var repo = Imported(out _);
+            var original = repo.Objects["id-srv"];
+            var other = new AeTool.Core.ArchObject { Id = "machine", Name = "Hôte 1", TypeKey = original.TypeKey };
+            repo.Objects.Add(other.Id, other);
+            AeTool.Core.CreationPlan.AddAlias(other, original.Name.ToLowerInvariant(), repo.Metamodel);
+            int Matches() => AeTool.Core.IdentityAudit.Find(repo).Count(m => m.Objects.Contains(other));
+            Equal(1, Matches(), "même type et alias");
+            other.Archived = true;
+            Equal(0, Matches(), "archive ignorée");
+            other.Archived = false;
+            other.TypeKey = repo.Objects["id-itsm"].TypeKey;
+            Equal(0, Matches(), "autre type ignoré");
+        });
+
         Test("CMDB puis Archi avec arbitrage et réimport sans doublon", () =>
         {
             using var server = new ApiTests.Server();
@@ -84,6 +100,7 @@ public static class SourcesApiTests
             Ok(server, HttpMethod.Post, import, xml);
             ReadCsv();
             var objects = Objects(server);
+            Equal(0, server.GetJson("/api/quality/identities").GetArrayLength(), "aucun doublon après arbitrage");
             Equal(types.Objects.Count, objects.EnumerateObject().Count(), "nombre de fiches");
             Equal("MAT-01", objects.GetProperty(original).GetProperty("ExternalRefs").GetProperty("cmdb").GetString(), "code matériel");
         });

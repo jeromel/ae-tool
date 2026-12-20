@@ -10,7 +10,8 @@ Avant correction, le chargement du serveur CMDB MAT-01 puis de l’objet Archi i
 - [x] Relier les deux identités. Recharger le XML puis relire le CSV. Conserver une fiche serveur et son code matériel, huit objets au total dans le modèle de test.
 - [x] Retrouver id-srv sur l’élément et dans les relations de l’export XML.
 - [x] Permettre deux homonymes distincts et bloquer une collision d’identifiants ou un rattachement devenu incompatible.
-- [ ] Traiter les doublons créés avant cette correction et les noms divergents sans alias.
+- [x] Qualité du référentiel — détecter les noms ou alias communs de même type, comparer les références et les liens. Recherche par code matériel et ouverture de fiche vérifiées dans Chromium à 1 920 × 1 080 sur une copie Hydréane avec un homonyme ajouté.
+- [ ] Fusionner après arbitrage en préservant relations, vues, propriétés et historique. Traiter les noms divergents sans alias.
 - [ ] Vérifier séparément le rapprochement avec draw.io et les parcours d’import en masse.
 
 Preuves reproductibles dans les tests [du connecteur](../backend/tests/AeTool.Tests/ArchiPendingTests.cs), [de l’API](../backend/tests/AeTool.Tests/SourcesApiTests.cs) et [des décisions côté interface](../frontend/tests/archi-identity.test.ts). Parcours également joué dans Chromium sur une base isolée. Aucun test sur une CMDB de production.
