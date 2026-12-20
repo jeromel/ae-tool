@@ -1,0 +1,42 @@
+<details>
+  <summary>Retour de mise en page draw.io
+    @if (updated() !== null) { <span role="status"> · Dernier retour appliqué à {{ updated() }} forme(s)</span> }
+  </summary>
+  <div class="content">
+    <p><b>Gardez votre BPMN original.</b> Le fichier reconstruit utilise des styles simplifiés. Travaillez sur cette copie sans remplacer votre dessin d’origine.</p>
+    <p>Déplacez ou redimensionnez les formes dans draw.io, puis enregistrez en XML UTF-8. Conservez l’identifiant de la page, qui porte la version. Les libellés, liens et ajouts ne sont pas appliqués ici.</p>
+    <div class="line">
+      <button type="button" class="ghost" [disabled]="busy()" (click)="download(source)">Exporter la copie .drawio</button>
+      <label>Copie modifiée <input #source type="file" accept=".drawio,.xml" [disabled]="busy()" (change)="pick(source)" /></label>
+      <button type="button" [disabled]="busy() || !file()" (click)="compare()">Comparer sans modifier</button>
+      @if (busy()) { <span role="status">Traitement en cours…</span> }
+    </div>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (comparison(); as c) {
+      @for (warning of c.warnings; track $index) { <p class="note">{{ warning }}</p> }
+      @if (c.rows.length) {
+        <div class="line">
+          <b>{{ c.rows.length }} écarts · {{ c.rows.length - safe().size }} conflits</b>
+          <button type="button" class="ghost" [disabled]="busy() || !safe().size" (click)="selected.set(safe())">Sélectionner uniquement les positions sans conflit</button>
+          <button type="button" class="ghost" [disabled]="busy() || !selected().size" (click)="uncheck()">Tout décocher</button>
+        </div>
+        <div class="scroll"><table>
+          <tr><th>Appliquer</th><th>Forme</th><th>À l’export</th><th>Vue actuelle</th><th>Copie modifiée</th></tr>
+          @for (row of c.rows; track $index; let i = $index) {
+            <tr [class.conflict]="row.conflict">
+              <td><input type="checkbox" [disabled]="busy()" [checked]="selected().has(i)" [attr.aria-label]="'Appliquer la position et la taille de ' + (row.name || row.id)" (change)="toggle(i)" />
+                @if (row.conflict) { <strong>Conflit</strong> }
+              </td>
+              <td>{{ row.name || row.id }}<br><small class="muted">{{ row.id }}</small></td>
+              <td class="position">{{ row.before }}</td><td class="position">{{ row.current }}</td><td class="position">{{ row.incoming }}</td>
+            </tr>
+          }
+        </table></div>
+        <div class="line">
+          <button type="button" [disabled]="busy() || !selected().size || !c.token" (click)="apply()">Appliquer les positions et tailles ({{ selected().size }})</button>
+          <span>En cas de conflit, cocher la ligne remplace la disposition actuelle par celle de la copie.</span>
+        </div>
+      } @else { <p role="status">Aucune modification de position ou de taille à appliquer.</p> }
+    }
+  </div>
+</details>

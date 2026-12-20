@@ -28,6 +28,7 @@ public static class AppHost
         var recovery = AeTool.Api.Storage.AtomicFile.RecoverInterrupted(paths.Directory);
         builder.Services.AddSingleton(paths);
         builder.Services.AddSingleton<ArchiExportStore>();
+        builder.Services.AddSingleton<DrawingExportStore>();
         builder.Services.AddSingleton<IRepositoryStore>(new JsonFileStore(paths.RepositoryFile,
             builder.Configuration.GetValue("Storage:BackupsToKeep", BackupStore.DefaultToKeep),
             builder.Configuration.GetValue("Storage:DailyBackupsToKeep", BackupStore.DefaultDailyToKeep)));

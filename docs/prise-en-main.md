@@ -70,6 +70,21 @@ le même fichier met à jour ses vues sans doublon, même si un objet a été re
 fichier archive sa vue. L'export Archi complet n'emporte pas ces vues (Archi reste maître des siennes) ; le bouton
 « Exporter vers Archi » d'une vue draw.io l'y fait passer.
 
+### Repositionner des formes dans draw.io
+
+Dans **Vues**, ouvrir une vue issue de draw.io en tant qu’administrateur du référentiel complet, sur l’existant. Déplier **Retour de mise en page draw.io**.
+
+1. Cliquer sur **Exporter la copie .drawio**. Cette copie reconstruit une page avec ses formes, ses groupes et ses liens. Les styles sont simplifiés. Conserver le BPMN original pour continuer la modélisation.
+2. Ouvrir la copie dans draw.io et déplacer ou redimensionner les formes. Enregistrer en XML UTF-8, compressé ou non, sans changer l’identifiant de la page ou des formes.
+3. Revenir sur la même vue avec le même compte, choisir le fichier et cliquer sur **Comparer sans modifier**. Les trois colonnes donnent les coordonnées de la page (X, Y) puis la largeur et la hauteur en pixels.
+4. Cocher les positions à reprendre. Une position modifiée différemment des deux côtés exige un choix individuel. Lorsqu’un groupe et ses enfants sont déplacés ensemble, les sélectionner ensemble. La validation met à jour la disposition de cette vue et laisse les autres positions intactes.
+
+Les ajouts, retraits, libellés, relations et règles BPMN ne sont pas intégrés par ce panneau. Pour les évolutions du processus, utiliser le parcours d’import et de qualification du dessin original. Une forme dont le rattachement a changé peut être ignorée au retour.
+
+Les versions initiales sont compressées dans le sous-dossier `drawio-exports` des données, par compte, modèle et vue. Deux exports identiques réutilisent la même copie. Protéger ce dossier comme le référentiel. En mode ouvert, tous les utilisateurs partagent le compte anonyme.
+
+Pour essayer avec Hydréane, importer `facturation-cible.drawio` puis déplacer la note sur la reprise de l’historique dans la copie exportée. Vérifier qu’une seule ligne est proposée.
+
 ### Reprendre les modifications d’un dessin Archi sans réimporter tout le modèle
 
 Dans **Administration › Imports › Retour contrôlé d’un modèle Archi**, cliquer sur **Exporter pour Archi**. Le serveur conserve une copie compressée du XML téléchargé. Le début du nom de fichier et la date permettent de retrouver cette version. Le lien d’export classique reste un téléchargement simple. Importer le fichier dans Archi, modifier le modèle puis exporter un second XML Open Exchange en UTF-8. Conserver les identifiants du modèle et des éléments.

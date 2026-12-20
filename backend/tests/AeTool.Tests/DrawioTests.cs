@@ -1,3 +1,7 @@
+using AeTool.Application.Qualification;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Xml.Linq;
 using System.IO.Compression;
 using System.Text;
 using AeTool.Api.Auth;
@@ -64,6 +68,63 @@ public static class DrawioTests
 
     public static void Run()
     {
+        Test("Retour draw.io : groupe déplacé en bloc et enfant regroupé localement", () =>
+        {
+            var repo = new Repository();
+            var child = new DiagramNode { Id = "child", X = 20, Y = 40, W = 50, H = 30 };
+            var group = new DiagramNode { Id = "group", W = 120, H = 100, Children = [child] };
+            var view = new Diagram { Id = "vue", Nodes = [group] };
+            DrawingPage PageAt(int x) => new("v", [
+                new("group", null, "Couloir", new Box(x, 0, 120, 100), "1"),
+                new("child", null, "Tâche", new Box(x + 20, 40, 50, 30), "group")], []);
+            var review = new DrawingLayout(repo, view, PageAt(0), PageAt(50));
+            try { review.Apply(repo, view, [0], "test"); throw new Exception("sélection partielle acceptée"); }
+            catch (ArgumentException) { }
+            True(view.Layout == null, "aucune écriture");
+            Equal(2, review.Apply(repo, view, [0, 1], "test"), "groupe complet");
+            Equal(70, view.Placed(child).X, "coordonnée absolue enfant");
+            group.Children.Clear();
+            view.Nodes.Add(child);
+            var next = new DrawingLayout(repo, view, PageAt(50), PageAt(100));
+            True(next.Rows.All(r => r.Id != "child"), "parent modifié localement");
+        });
+
+        Test("Retour draw.io : copie, groupe, conflit, sélection, rejeu et version étrangère", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            var content = Convert.ToBase64String(Encoding.UTF8.GetBytes(File(("p1", "Atelier", Page()), ("p2", "Autre", Page()))));
+            var import = client.PostAsJsonAsync("/api/import/drawio", new { name = "atelier.drawio", content }).Result;
+            var views = import.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result.GetProperty("views");
+            var id = views[0].GetString();
+            const string root = "/api/import/qualification/drawing/";
+            var path = root + id;
+            var xml = client.PostAsJsonAsync(path + "/export", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result;
+            var page = DrawioReader.Read(S(xml)).Single();
+            var doc = XElement.Parse(xml);
+            var shape = doc.Descendants("object").Single(n => (string?)n.Attribute("label") == "Note libre");
+            var key = (string)shape.Attribute("id")!;
+            shape.Descendants("mxGeometry").Single().SetAttributeValue("x", 98);
+            shape.SetAttributeValue("label", "Ne pas renommer");
+            var changed = new { content = doc.ToString() };
+            var box = new Box(60, 200, 100, 40);
+            client.PutAsJsonAsync($"/api/diagrams/{id}/layout", new { boxes = new Dictionary<string,Box> { [key] = box } }).Result.EnsureSuccessStatusCode();
+            var review = client.PostAsJsonAsync(path + "/compare", changed).Result.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result;
+            Equal(1, review.GetProperty("rows").GetArrayLength(), "géométrie absolue des enfants inchangée");
+            True(review.GetProperty("rows")[0].GetProperty("conflict").GetBoolean(), "conflit de position");
+            Equal(1, review.GetProperty("warnings").GetArrayLength(), "libellé ignoré");
+            var payload = new { changed.content, token = review.GetProperty("token").GetString(), indexes = new[] { 0 } };
+            client.PostAsJsonAsync(path + "/apply", payload).Result.EnsureSuccessStatusCode();
+            Equal(System.Net.HttpStatusCode.Conflict, client.PostAsJsonAsync(path + "/apply", payload).Result.StatusCode, "aperçu périmé");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(root + views[1].GetString() + "/compare", changed).Result.StatusCode, "autre vue");
+            var next = client.PostAsJsonAsync(path + "/export", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result;
+            var cell = DrawioReader.Read(S(next)).Single().Cells.Single(c => c.Id == key);
+            Equal(98d, cell.X, "position enregistrée");
+            Equal("Note libre", cell.Label, "libellé conservé");
+            var packed = new { content = File((page.Id, page.Name, Packed(doc.Descendants("mxGraphModel").Single().ToString()))) };
+            client.PostAsJsonAsync(path + "/compare", packed).Result.EnsureSuccessStatusCode();
+        });
+
         Console.WriteLine("Import draw.io");
 
         Test("lecture : page en clair, page compressée et SVG modifiable donnent le même dessin", () =>

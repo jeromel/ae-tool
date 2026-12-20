@@ -1,3 +1,4 @@
+import { DrawingLayoutPanel } from '../features/qualification/drawing-layout-panel';
 import { Component, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { ScopeNote } from '../scope-note';
 import { NgTemplateOutlet } from '@angular/common';
@@ -15,7 +16,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
  * la fiche de l'élément sélectionné s'ouvre à droite sans quitter la vue.
  */
 @Component({
-  imports: [RouterLink, NgTemplateOutlet, DiagramView, NoteGauge, ScopeNote],
+  imports: [DrawingLayoutPanel, RouterLink, NgTemplateOutlet, DiagramView, NoteGauge, ScopeNote],
   host: { '(document:fullscreenchange)': 'syncFullscreen()', '(document:keydown.escape)': 'selected.set(null); flow.set(null)', '(document:click)': 'closeMenu($event)' },
   template: `
     <div class="workspace" #workspace>
@@ -118,6 +119,9 @@ import { readPref, readText, writePref, writeText } from '../prefs';
             <p><button type="button" (click)="reload()">Réessayer</button></p>
           </div>
         } @else if (diagram(); as d) {
+          @if (d.source === 'drawio' && canReturnLayout() && !editing() && !saving()) {
+            <app-drawing-layout-panel [id]="d.id" [updated]="returnedCount()" (applied)="refreshLayout($event)" />
+          }
           @if (d.nodes.length === 0) {
             <div class="empty">
               <p><b>Cette vue ne contient aucun élément.</b></p>
@@ -332,7 +336,11 @@ export class ViewsPage implements OnDestroy {
    * (AccessRules.cs, écriture sous /api/diagrams → contributeur). Rendu, couleurs, calque et fond sombre sont des
    * préférences d'affichage ouvertes à tous ; l'export vers Archi est une lecture (note-role-architecte-colbert).
    */
-  canArrange = computed(() => this.session.can('contributeur'));
+  private returnPanel = viewChild(DrawingLayoutPanel);
+  readonly returnedCount = signal<number | null>(null);
+  readonly canReturnLayout = computed(() => this.session.can('administrateur') && !this.session.business()
+    && !this.session.apercu() && !this.api.etat && !this.session.statique());
+  canArrange = computed(() => this.session.can('contributeur') && !this.returnPanel()?.busy());
   private visual = computed(() => this.mode());
 
   /** Arborescence affichée : la racine « Views » d'Archi est masquée, ses dossiers remontent d'un niveau. */
@@ -373,6 +381,7 @@ export class ViewsPage implements OnDestroy {
       this.visual();
       untracked(() => {
         this.editing.set(false);
+        this.returnedCount.set(null);
         this.load();
       });
     });
@@ -429,6 +438,11 @@ export class ViewsPage implements OnDestroy {
     } finally {
       if (this.id() === id) this.loading.set(false);
     }
+  }
+
+  refreshLayout(updated: number): void {
+    this.returnedCount.set(updated);
+    this.reload();
   }
 
   reload(): void {

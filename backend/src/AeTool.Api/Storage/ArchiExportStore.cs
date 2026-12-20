@@ -7,19 +7,22 @@ using AeTool.Core;
 
 namespace AeTool.Api.Storage;
 
-public sealed class ArchiExportStore(DataPaths paths)
+public sealed class ArchiExportStore(DataPaths paths) : XmlExportStore(paths, "archi-exports");
+public sealed class DrawingExportStore(DataPaths paths) : XmlExportStore(paths, "drawio-exports");
+
+public abstract class XmlExportStore(DataPaths paths, string directory)
 {
     public sealed record Version(Guid Id, DateTime CreatedAt, string Filename);
-    private string Folder(string owner, Repository repo) => Path.Combine(paths.Directory, "archi-exports",
+    private string Folder(string owner, Repository repo) => Path.Combine(paths.Directory, directory,
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { Path.GetFileName(paths.RepositoryFile), owner, repo.ModelId }))));
 
     private static Version Info(Guid id, string path) =>
         new(id, File.GetLastWriteTimeUtc(path), $"archi-{id:N}.xml");
 
-    public Version Save(string owner, Repository repo, byte[] xml)
+    public Version Save(string owner, Repository repo, byte[] xml, Guid? version = null)
     {
         if (xml.LongLength > SafeXml.MaxBytes) throw new InvalidDataException("Le XML dépasse la limite de lecture.");
-        var id = Guid.NewGuid();
+        var id = version ?? Guid.NewGuid();
         var path = Path.Combine(Folder(owner, repo), $"{id:N}.xml.gz");
         AtomicFile.Write(path, stream =>
         {
