@@ -43,6 +43,7 @@ Domain("Analysis", () => AnalysisTests.Run());
 Domain("Urba", () => UrbaTests.Run());
 Domain("Reconciliation", () => ReconciliationTests.Run());
 Domain("Groups", () => GroupTests.Run());
+Domain("Origins", () => OriginTests.Run());
 Domain("Tabular", () => TabularTests.Run());
 Domain("Decompression", () => DecompressionTests.Run());
 Domain("XmlLimits", () => XmlLimitsTests.Run());

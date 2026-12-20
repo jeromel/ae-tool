@@ -127,7 +127,7 @@ public static class SourceRecords
             if (name is null) { issues.Add(new SourceIssue("erreur", "nom-absent", "Ligne sans nom ; ignorée.", id)); continue; }
             if (!seen.Add(id)) { issues.Add(new SourceIssue("erreur", "identifiant-duplique", "Identifiant présent sur plusieurs lignes ; seule la première est reprise.", id)); continue; }
             var fields = new Dictionary<string, string?>();
-            foreach (var f in mapping.Fields.Where(f => row.ContainsKey(f.SourceField))) fields[f.SourceField] = Cell(row, f.SourceField);
+            foreach (var f in mapping.Fields.Where(f => row.ContainsKey(f.SourceField))) fields[f.SourceField] = row[f.SourceField];
             records.Add(new SourceRecord(id, name, string.IsNullOrWhiteSpace(mapping.TypeField) ? null : Cell(row, mapping.TypeField), fields));
         }
         return new SourceRecordSet(records, issues);
@@ -464,17 +464,22 @@ public static class Reconciler
         private readonly Dictionary<string, SourceRecord> _records;
         private readonly Dictionary<string, ArchObject> _linkedByExternalId;
         private readonly string _user;
+        private readonly string _version;
+        private readonly HashSet<string> _ambiguous;
 
         public ApplyResult Result { get; } = new();
         public HashSet<string> Decided { get; } = new();
 
         public ApplyRun(Repository repo, SourceProfile profile, ReconciliationReport report, IReadOnlyList<SourceRecord> records, string user)
         {
+            _version = FieldOrigin.Version(profile);
             _repo = repo; _profile = profile; _report = report; _user = user;
             _records = records.ToDictionary(r => r.ExternalId);
-            // Un identifiant porté par plusieurs objets est signalé ambigu au rapprochement : on garde le premier ici.
-            _linkedByExternalId = repo.Objects.Values.Where(o => o.ExternalRefs.ContainsKey(profile.Key))
-                .GroupBy(o => o.ExternalRefs[profile.Key]).ToDictionary(g => g.Key, g => g.First());
+            // Une identité externe ambiguë interdit la synchronisation, y compris si le rapport est ancien.
+            var links = repo.Objects.Values.Where(o => o.ExternalRefs.ContainsKey(profile.Key))
+                .GroupBy(o => o.ExternalRefs[profile.Key]).ToList();
+            _ambiguous = links.Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+            _linkedByExternalId = links.Where(g => !_ambiguous.Contains(g.Key)).ToDictionary(g => g.Key, g => g.Single());
         }
 
         public void EnsureProperties()
@@ -485,6 +490,8 @@ public static class Reconciler
         public void Decide(Decision d)
         {
             Decided.Add(d.ExternalId);
+            if (_ambiguous.Contains(d.ExternalId))
+            { Refuse(d, "identifiant lié à plusieurs fiches, corrigez les liens avant de synchroniser"); return; }
             if (!_records.ContainsKey(d.ExternalId) && d.Action != DecisionAction.Unlink)
             { Refuse(d, "identifiant absent de la dernière lecture de la source"); return; }
             switch (d.Action)
@@ -505,6 +512,8 @@ public static class Reconciler
 
         public void Link(string externalId, string? objectId)
         {
+            if (_ambiguous.Contains(externalId))
+            { Refuse(externalId, DecisionAction.Link, "identifiant lié à plusieurs fiches"); return; }
             if (objectId is null || !_repo.Objects.TryGetValue(objectId, out var obj) || obj.Archived)
             { Refuse(externalId, DecisionAction.Link, "aucun objet actif à lier"); return; }
             if (obj.ExternalRefs.TryGetValue(_profile.Key, out var current))
@@ -518,6 +527,7 @@ public static class Reconciler
             _linkedByExternalId[externalId] = obj;
             _profile.IgnoredIds.Remove(externalId);
             Touch(obj);
+            FieldOrigin.Observe(_repo, obj, _profile, _records[externalId], _version, false, Result.Messages);
             Result.Linked++;
         }
 
@@ -539,6 +549,7 @@ public static class Reconciler
             _repo.Objects[obj.Id] = obj;
             _linkedByExternalId[externalId] = obj;
             _profile.IgnoredIds.Remove(externalId);
+            FieldOrigin.Observe(_repo, obj, _profile, record, _version, false, Result.Messages);
             Result.Created++;
         }
 
@@ -563,6 +574,7 @@ public static class Reconciler
             if (_linkedByExternalId.Remove(externalId, out var obj))
             {
                 obj.ExternalRefs.Remove(_profile.Key);
+                if (_repo.FieldOrigins.TryGetValue(obj.Id, out var fields)) FieldOrigin.Deactivate(fields, _profile.Key);
                 Touch(obj);
                 Result.Unlinked++;
             }
@@ -573,25 +585,15 @@ public static class Reconciler
         /// <summary>Recopie la source sur chaque objet lié. Sans écart, l'objet n'est pas touché : le rejeu ne modifie rien.</summary>
         public void Sync()
         {
+            foreach (var id in _ambiguous.Where(_records.ContainsKey))
+                Result.Messages.Add($"{id} : synchronisation ignorée, plusieurs fiches portent cet identifiant.");
             foreach (var (externalId, obj) in _linkedByExternalId)
             {
                 if (obj.Archived || !_records.TryGetValue(externalId, out var record)) continue;
-                var changed = false;
-                if (_profile.SourceIsMaster && obj.Name != record.Name) { obj.Name = record.Name; changed = true; }
-                foreach (var f in _profile.Mapping.Fields)
-                    if (record.Fields.TryGetValue(f.SourceField, out var incoming)) changed |= SetProperty(obj, f.PropertyKey, Clean(incoming));
-                if (!changed) continue;
+                if (!FieldOrigin.Observe(_repo, obj, _profile, record, _version, true, Result.Messages)) continue;
                 Touch(obj);
                 Result.Updated++;
             }
-        }
-
-        private static bool SetProperty(ArchObject obj, string key, string? value)
-        {
-            if (Clean(obj.Get(key)) == value) return false;
-            if (value is null) obj.Properties.RemoveAll(p => p.Key == key);
-            else obj.Set(key, value);
-            return true;
         }
 
         private void Touch(ArchObject obj) { obj.UpdatedAt = DateTime.UtcNow; obj.UpdatedBy = _user; }

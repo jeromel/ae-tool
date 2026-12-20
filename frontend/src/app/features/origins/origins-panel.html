@@ -1,0 +1,57 @@
+<section class="card" id="origines" aria-label="Origine des valeurs">
+  <div class="bar">
+    <h2>Origine des valeurs</h2>
+    @if (fields().length) {
+      <span>{{ fields().length }} champ(s)</span>
+      @if (conflicts()) { <span class="chip warn">{{ conflicts() }} désaccord(s)</span> }
+    }
+    <button class="ghost end" [disabled]="busy()" (click)="close.emit()">Fermer</button>
+  </div>
+  @if (busy()) { <p role="status">Mise à jour des origines…</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    <button class="ghost" [disabled]="busy()" (click)="load(id())">Recharger les origines</button>
+  }
+  @if (fields().length) {
+    <p class="small muted">Ouvrez un champ pour comparer les sources. En mode automatique, un désaccord conserve la valeur actuelle. Adopter une valeur vide efface la propriété. Le nom reste obligatoire.</p>
+  } @else if (!busy() && !error()) { <p>Aucune valeur de source enregistrée pour cette fiche.</p> }
+  @for (f of fields(); track f.key) {
+    <details [open]="selected() === f.key">
+      <summary (click)="$event.preventDefault(); toggle(f)">
+        <strong>{{ f.label || f.key }}</strong>
+        <span class="value">{{ f.current || '(vide)' }}</span>
+        @if (f.conflict) { <span class="chip warn">Désaccord</span> }
+        <span class="chip">{{ authorityName(f) }}</span>
+      </summary>
+      @if (selected() === f.key) {
+        <p class="actual">Valeur actuelle · <b>{{ f.current || '(vide)' }}</b></p>
+        <div class="scroll"><table>
+          <tr><th>Source et identifiant externe</th><th>Colonne</th><th>Valeur reçue</th><th>Catégorie</th><th>Version</th><th>Observation</th></tr>
+          @for (v of f.values; track $index) {
+            <tr>
+              <td><b>{{ v.sourceLabel || v.source }}</b> · {{ v.source }}<br>{{ v.externalId }}</td>
+              <td>{{ v.column }}</td><td>{{ v.value || '(vide)' }}</td><td>{{ v.category || '—' }}</td>
+              <td>{{ v.version }}</td><td>{{ v.at | date:'dd/MM/yyyy HH:mm' }}<br>{{ v.active ? 'Active' : 'Inactive' }}</td>
+            </tr>
+          } @empty { <tr><td colspan="6">Aucune observation pour ce champ.</td></tr> }
+        </table></div>
+        <div class="decision">
+          <div class="bar">
+            <label>Valeur faisant foi
+              <select [ngModel]="authority()" (ngModelChange)="authority.set($event)" [disabled]="busy() || stale()">
+                <option [ngValue]="null">Automatique</option>
+                <option value="@local">Geler la valeur locale</option>
+                @for (v of sources(f); track $index) {
+                  <option [ngValue]="v.source">{{ v.sourceLabel || v.source }} · {{ v.source }}</option>
+                }
+              </select>
+            </label>
+            <button type="button" [disabled]="busy() || stale() || !request(f, authority())" (click)="save(f)">Appliquer à ce champ</button>
+          </div>
+          <p role="status">{{ effectText(f, authority()) }}</p>
+        </div>
+      }
+    </details>
+  }
+</section>

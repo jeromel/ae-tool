@@ -270,17 +270,17 @@ public static class DecisionTests
             True(!DecisionRegister.Matches(repo, d, "FINEO"), "pas FINEO");
         });
 
-        Test("schéma 14 : un fichier en 12 se relit avec un registre vide ; un fichier en 15 s'ouvre en lecture seule", () =>
+        Test("schéma 15 : un fichier en 12 se relit avec un registre vide ; un fichier en 16 s'ouvre en lecture seule", () =>
         {
             var repo = Hydreane(dir);
             var node = JsonSerializer.SerializeToNode(repo)!.AsObject();
             node.Remove("Decisions");
             node["SchemaVersion"] = 12;
             var old = RepositoryUpgrader.Read(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(node)), out var upgraded);
-            True(upgraded && old.Decisions.Count == 0 && old.SchemaVersion == 14 && !old.ReadOnly, "12 → 14, registre vide");
-            node["SchemaVersion"] = 15;
+            True(upgraded && old.Decisions.Count == 0 && old.SchemaVersion == 15 && !old.ReadOnly, "12 → 15, registre vide");
+            node["SchemaVersion"] = 16;
             var newer = RepositoryUpgrader.Read(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(node)), out upgraded);
-            True(!upgraded && newer.SchemaVersion == 15 && newer.ReadOnly, "15 : lecture seule, numéro gardé");
+            True(!upgraded && newer.SchemaVersion == 16 && newer.ReadOnly, "16 : lecture seule, numéro gardé");
         });
 
         Test("démonstration : les décisions d'Hydréane, les cinq statuts ; un second chargement remplace sans doubler ; aucun mot des cas réels", () =>
@@ -396,11 +396,11 @@ public static class DecisionTests
             True(journal.Contains(id) && !journal.Contains(Subject), "journal sans texte libre");
         });
 
-        Test("rouge 033 : un schéma 15 s'ouvre en lecture seule ; toute écriture refusée, la lecture et la sauvegarde complète permises", () =>
+        Test("rouge 033 : un schéma 16 s'ouvre en lecture seule ; toute écriture refusée, la lecture et la sauvegarde complète permises", () =>
         {
-            using var rig = Rig(15);
+            using var rig = Rig(16);
             var summary = rig.Admin.GetJson("/api/summary");
-            True(summary.GetProperty("readOnly").GetBoolean() && summary.GetProperty("schemaVersion").GetInt32() == 15, "le bandeau le sait");
+            True(summary.GetProperty("readOnly").GetBoolean() && summary.GetProperty("schemaVersion").GetInt32() == 16, "le bandeau le sait");
             var r = rig.Admin.Post("/api/decisions", Body());
             Equal(HttpStatusCode.Conflict, r.StatusCode, r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
             True(J(r).GetProperty("readOnly").GetBoolean(), "lecture seule dite");
@@ -409,7 +409,7 @@ public static class DecisionTests
             Equal(HttpStatusCode.OK, rig.Admin.Get($"/api/objects/{Csit}").StatusCode, "lecture permise");
             Equal(HttpStatusCode.OK, rig.Admin.Get("/api/export/json").StatusCode, "sauvegarde complète permise");
             var file = JsonNode.Parse(File.ReadAllText(Path.Combine(rig.Server.DataDirectory, "referentiel.json")))!;
-            Equal(15, file["SchemaVersion"]!.GetValue<int>(), "le fichier n'est pas réécrit");
+            Equal(16, file["SchemaVersion"]!.GetValue<int>(), "le fichier n'est pas réécrit");
         });
     }
 }

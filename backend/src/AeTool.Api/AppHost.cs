@@ -94,6 +94,7 @@ public static class AppHost
         QualificationEndpoints.Map(api);
         SourceEndpoints.Map(api);
         GroupEndpoints.Map(api);
+        OriginEndpoints.Map(api);
         ImportAllEndpoints.Map(api);
         CatalogueEndpoints.Map(api);
         AdminEndpoints.Map(api);

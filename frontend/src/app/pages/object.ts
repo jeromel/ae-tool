@@ -1,3 +1,4 @@
+import { OriginsPanel } from '../features/origins/origins-panel';
 import { GroupPanel } from '../features/groups/group-panel';
 import { GlyphPicker } from '../glyph-picker';
 import { glyphPath } from '../glyphs';
@@ -30,7 +31,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [GroupPanel, GlyphPicker, ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
+  imports: [OriginsPanel, GroupPanel, GlyphPicker, ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -58,6 +59,10 @@ import { DrawioLinkSearch } from '../drawio-link-search';
         }
       </p>
       <div class="actions">
+        @if (canSeeOrigins()) {
+          <button type="button" class="ghost" [attr.aria-expanded]="originsOpen()" aria-controls="origines"
+            (click)="originsOpen.set(!originsOpen())">Origine des valeurs</button>
+        }
         @if (groupsAvailable()) {
           @if (retourGroupe()) { <a class="btn ghost" [routerLink]="['/objets', retourGroupe()]" [queryParams]="{ groupe: 1 }">← Retour au groupe</a> }
           @if (!d.object.archived && groupe() !== '1') {
@@ -76,6 +81,9 @@ import { DrawioLinkSearch } from '../drawio-link-search';
           <button type="button" class="ghost right" (click)="confirmArchive.set(true)">Archiver</button>
         }
       </div>
+      @if (canSeeOrigins() && originsOpen()) {
+        <app-origins-panel [id]="d.brief.id" (changed)="changed()" (close)="originsOpen.set(false)" />
+      }
       @if (groupsAvailable() && groupe() === '1' && !d.object.archived && meta()) {
         <app-group-panel [id]="d.brief.id" [meta]="meta()" />
       }
@@ -250,6 +258,10 @@ export class ObjectPage {
   missing = signal(false);
   private changes = inject(HistoryRefresh);
   id = input.required<string>();
+  readonly originsOpen = signal(false);
+  readonly canSeeOrigins = computed(() => this.session.can('administrateur') && !this.session.statique() &&
+    !this.session.apercu() && !this.api.etat && !this.session.business() && !this.d()?.object.archived &&
+    !this.editing() && !this.confirmArchive());
   groupe = input<string>();
   retourGroupe = input<string>();
   readonly groupsAvailable = computed(() => !this.session.business() && !this.session.statique() && !this.api.etat && !this.session.apercu());
@@ -308,6 +320,7 @@ export class ObjectPage {
     effect(() => {
       this.id();
       this.d.set(null);
+      this.originsOpen.set(false);
       // « Corriger → » depuis Mes saisies ouvre la fiche en modification (`?modifier=1`).
       this.editing.set(this.route.snapshot.queryParamMap.get('modifier') === '1');
       this.confirmArchive.set(false);

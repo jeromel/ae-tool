@@ -7,7 +7,7 @@ const DENIED = 'Votre rôle ne permet pas cette action.';
 
 /** Erreur renvoyée par le serveur : le message, et la liste des problèmes quand le serveur en détaille (valeurs de propriétés invalides). */
 export class ApiError extends Error {
-  constructor(message: string, readonly problems: string[] = []) {
+  constructor(message: string, readonly problems: string[] = [], readonly status?: number) {
     super(message);
   }
 }
@@ -121,7 +121,7 @@ export class Api {
       }
       // Un 401 sur la connexion elle-même est un échec d'identifiants, pas une session expirée.
       if (response.status === 401 && !path.startsWith('/auth/')) this.onUnauthorized?.();
-      throw new ApiError(message, problems);
+      throw new ApiError(message, problems, response.status);
     }
     if (method !== 'GET' && !path.startsWith('/auth/') && !path.endsWith('/simulation')) this.writes.update((n) => n + 1);
     return response.status === 204 ? (undefined as T) : response.json();

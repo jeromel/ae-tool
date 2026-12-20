@@ -182,3 +182,15 @@ Ce parcours utilise les fiches individuelles de `hydreane-groupes.csv`. Les six 
 5. Pour vérifier le recalcul, remplacer DRH par DAF pour HYD-101 dans une copie du CSV. Synchroniser les fiches liées avec le même profil, puis rouvrir le groupe. Seul PC-RH-106 correspond encore.
 
 Une exception manuelle s'applique aux objets actifs du type choisi. Un groupe ne contient aucun autre groupe. Une fiche peut appartenir à plusieurs groupes. Les liens dessinés sur le groupe restent portés par ce dernier. L'appartenance ne prouve ni l'autorisation ni l'observation d'un flux réseau.
+
+## Arbitrer une direction entre deux sources
+
+Après avoir créé les six postes du parcours précédent, importer `hydreane-affectations.csv` avec un second profil fichier « Inventaire des affectations ». Utiliser **Code inventaire** comme identifiant, **Poste** comme nom et **Famille** comme catégorie. Associer la catégorie complète à **Équipement informatique** et la colonne **Direction utilisatrice** à la même propriété `parc.direction` que le premier profil. Vérifier les deux rapprochements proposés avant de les appliquer.
+
+Sur la fiche PC-RH-101, ouvrir **Origine des valeurs** avec un compte administrateur du référentiel complet. Déplier **Direction**. Le parc (HYD-101) fournit DRH, l’inventaire (INV-401) DAF. La valeur DRH reste en place tant que les deux sources actives divergent en mode automatique.
+
+- Choisir l’inventaire applique DAF immédiatement et fait sortir le poste du groupe bureautique DRH à la prochaine lecture.
+- Geler la valeur locale conserve la valeur de la fiche face aux synchronisations CMDB. Une édition manuelle reste possible.
+- Revenir en mode automatique conserve la valeur courante jusqu’à la prochaine synchronisation. Une colonne présente mais vide peut effacer une propriété. Pour le nom, le paramètre de maîtrise du profil continue de s’appliquer.
+
+Le panneau conserve la dernière observation de chaque profil par champ, avec la catégorie et la version du mappage. La date indique le dernier changement d’observation. Les imports précédant cette fonctionnalité ne sont pas reconstitués. Une nouvelle synchronisation est nécessaire. Le journal de la fiche conserve les modifications de valeur et les arbitrages.

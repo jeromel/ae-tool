@@ -36,9 +36,13 @@ public static class SourceEndpoints
             // Décision 019 : hôte hors de la liste des destinations permises, refusé dès l'enregistrement.
             if (profile.Kind == SourceProfile.KindApi && !destinations.Allows(new Uri(profile.Connection["url"])))
                 return Results.BadRequest(new { error = SourceDestinations.Refused });
+            var changedMapping = existing != null && FieldOrigin.Version(existing) != FieldOrigin.Version(profile);
             var cleared = store.Put(profile, input.Secret);
+            if (changedMapping) runs.Delete(key);
             ws.Write(repo =>
             {
+                if (changedMapping)
+                    foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
                 repo.Log(User(req), existing is null ? "Source externe créée" : "Source externe modifiée", null,
                     $"{profile.Label} ({profile.Key})" + (cleared ? " ; secret effacé : l'origine de l'adresse a changé" : ""));
                 return 0;
@@ -53,7 +57,12 @@ public static class SourceEndpoints
             store.Delete(key);
             runs.Delete(key);
             // Les liens déjà posés sur les objets restent : ils servent si la source est recréée.
-            ws.Write(repo => { repo.Log(User(req), "Source externe retirée", null, $"{profile.Label} ({profile.Key})"); return 0; });
+            ws.Write(repo =>
+            {
+                foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
+                repo.Log(User(req), "Source externe retirée", null, $"{profile.Label} ({profile.Key})");
+                return 0;
+            });
             return Results.NoContent();
         });
 

@@ -33,6 +33,7 @@ public static class RepositoryUpgrader
             foreach (var o in repo.Objects.Values) o.EnteredAt ??= o.UpdatedAt.Year >= 2000 ? o.UpdatedAt : DateTime.UtcNow;
         // 12 -> 13 (033) : le registre des décisions, vide par défaut ; aucune transformation.
         // 13 -> 14 : groupes dynamiques vides par défaut.
+        // 14 -> 15 : aucune origine inventée pour les fiches existantes.
         // Un fichier d'une version plus récente garde son numéro : le référentiel s'ouvre alors en lecture seule (033 §7).
         repo.SchemaVersion = Math.Max(version, Repository.CurrentSchemaVersion);
         // Clés réservées (Colbert) : à chaque lecture, une définition ou une valeur du site sous ces clés est refusée.

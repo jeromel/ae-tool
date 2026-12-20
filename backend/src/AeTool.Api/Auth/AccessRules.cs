@@ -18,6 +18,7 @@ public static class AccessRules
         // Sonde de disponibilité : la supervision n'a pas de session, et la réponse ne dit rien du contenu.
         if (read && p == "/api/health") return null;
         if (IsUnder(p, "/api/auth")) return IsAnonymousAuth(method, p) ? null : Roles.Reader;
+        if (IsUnder(p, "/api/objects") && p.EndsWith("/origins", StringComparison.Ordinal)) return Roles.Administrator;
         if (IsUnder(p, "/api/users") || IsUnder(p, "/api/admin") || IsUnder(p, "/api/sources")) return Roles.Administrator;
         // « Tout importer » : la liste dit les chemins du poste ou du serveur, et le fichier se relit tel quel.
         if (IsUnder(p, "/api/import/tout")) return Roles.Administrator;
