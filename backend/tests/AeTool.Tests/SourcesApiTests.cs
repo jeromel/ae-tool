@@ -57,6 +57,37 @@ public static class SourcesApiTests
     public static void Run()
     {
         Console.WriteLine("API des sources externes");
+        Test("CMDB puis Archi avec arbitrage et réimport sans doublon", () =>
+        {
+            using var server = new ApiTests.Server();
+            var types = Imported(out _);
+            const string path = "/api/sources/cmdb";
+            Ok(server, HttpMethod.Put, path, FileProfile(types.Objects["id-srv"].TypeKey, types.Objects["id-itsm"].TypeKey));
+            void ReadCsv() => Ok(server, HttpMethod.Post, path + "/run?name=parc.csv",
+                "id;nom;categorie;serie\nMAT-01;SRV-APP-01;Serveur;SER-01\n");
+            ReadCsv();
+            Ok(server, HttpMethod.Post, path + "/apply", JsonSerializer.Serialize(new
+            {
+                decisions = new[] { new { externalId = "MAT-01", action = "creer" } }
+            }));
+            var original = Objects(server).EnumerateObject().Single().Name;
+            const string import = "/api/import/archimate";
+            var xml = Fixtures.Model();
+            var review = Ok(server, HttpMethod.Post, import, xml).GetProperty("identityReview");
+            Equal(1, Objects(server).EnumerateObject().Count(), "aucune écriture avant arbitrage");
+            Ok(server, HttpMethod.Post, import + "/resolve", JsonSerializer.Serialize(new
+            {
+                content = Convert.ToBase64String(Encoding.UTF8.GetBytes(xml)),
+                token = review.GetProperty("token").GetString(),
+                choices = new Dictionary<string, string> { ["id-srv"] = original }
+            }));
+            Ok(server, HttpMethod.Post, import, xml);
+            ReadCsv();
+            var objects = Objects(server);
+            Equal(types.Objects.Count, objects.EnumerateObject().Count(), "nombre de fiches");
+            Equal("MAT-01", objects.GetProperty(original).GetProperty("ExternalRefs").GetProperty("cmdb").GetString(), "code matériel");
+        });
+
         Test("Export CMDB : colonnes choisies, dédoublonnage, aperçu lié au périmètre", () =>
         {
             using var server = ServerWithModel();

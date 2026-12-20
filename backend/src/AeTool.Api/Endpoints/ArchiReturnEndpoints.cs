@@ -49,8 +49,8 @@ public static class ArchiReturnEndpoints
             if ((files.ExportId == null) == (files.Original == null))
                 return Results.BadRequest(new { error = "Choisissez une seule version initiale." });
             var original = files.Original ?? store.Read(User(req), repo, files.ExportId!.Value);
-            var result = ArchiReturn.Compare(repo, ArchimateExchange.ReadReturn(original, repo.Metamodel),
-                ArchimateExchange.ReadReturn(files.Returned, repo.Metamodel));
+            var result = ArchiReturn.Compare(repo, ArchimateExchange.ReadReturn(original, repo.Metamodel, repo),
+                ArchimateExchange.ReadReturn(files.Returned, repo.Metamodel, repo));
             if (!apply) return Results.Ok(result);
             if (files.Token != result.Token) return Results.Conflict(new { error = "Les écarts ont changé. Relancez la comparaison." });
             return Results.Ok(new { updated = result.Apply(repo, files.Indexes ?? [], User(req)) });

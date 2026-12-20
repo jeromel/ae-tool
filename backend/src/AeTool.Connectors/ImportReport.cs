@@ -18,6 +18,7 @@ public sealed class Tally
 public sealed class ImportReport
 {
     public string Source { get; set; } = "";
+    public IdentityReview? IdentityReview { get; set; }
     public DateTime At { get; set; } = DateTime.UtcNow;
     public Dictionary<string, Tally> Counts { get; set; } = new();
     public List<Anomaly> Anomalies { get; set; } = new();

@@ -201,6 +201,8 @@ public sealed class Workspace : IDecisionWriter, IQualificationWriter
             DailyBackup();
             if (backupReason is not null) _store.Backup(_repo, backupReason, Now());
             var result = command(_repo);
+            // Un rapprochement suspendu n'a rien modifié. Ne pas dater les entrées ni enregistrer le référentiel.
+            if (result is ImportReport { IdentityReview: not null }) return result;
             _analyzer = null; _projections.Clear(); _scoped.Clear();
             ArchObject.StampEntries(_repo, DateTime.UtcNow);
             _store.Save(_repo);
@@ -257,6 +259,8 @@ public sealed class Workspace : IDecisionWriter, IQualificationWriter
     public ImportReport Import(Func<Repository, ImportReport> import, string backupReason)
     {
         var report = Write(import, backupReason);
+        // Les candidats et leurs références sont réservés à l'administrateur ayant lancé la revue.
+        if (report.IdentityReview != null) return report;
         lock (_gate)
         {
             Reports.Insert(0, report);

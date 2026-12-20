@@ -1,3 +1,5 @@
+import { ArchiIdentityPanel } from '../features/qualification/archi-identity-panel';
+import { fileContent, type IdentityChoices, type IdentityReview, type ImportResult } from '../features/qualification/archi-identity';
 import { Session } from '../session';
 import { ArchiReturn } from '../features/qualification/archi-return';
 import { Archi } from '../features/qualification/archi';
@@ -8,10 +10,10 @@ import { groupOverwrites, overwritesTitle } from '../import-report';
 import { Api } from '../api';
 
 @Component({
-  imports: [ArchiReturn, Archi, DatePipe, RouterLink],
+  imports: [ArchiIdentityPanel, ArchiReturn, Archi, DatePipe, RouterLink],
   template: `
     <h1>Imports et exports</h1>
-    <p class="lead">Les imports sont rejouables : le même fichier importé deux fois ne crée aucun doublon. Les anomalies sont signalées, jamais corrigées en silence.</p>
+    <p class="lead">Avant de créer des fiches, vérifiez les rapprochements proposés avec le référentiel.</p>
     @if (error()) { <div class="error">{{ error() }}</div> }
     <div class="card all">
       <div class="tools" style="margin: 0">
@@ -68,9 +70,14 @@ import { Api } from '../api';
       </div>
     }
     @if (!api.etat && !session.statique() && !session.apercu() && !session.business()) {
-      <app-archi-return [importing]="busy()" (working)="returnBusy.set($event)" (applied)="refresh()" />
+      <app-archi-return [importing]="busy()" (working)="returnBusy.set($event)" (applied)="pending.set(null); confirmed.set(false); refresh()" />
     }
     <app-archi />
+    @if (pending(); as p) {
+      <app-archi-identity-panel [review]="p.review" [filename]="p.file.name" [busy]="busy() || returnBusy()"
+        (confirm)="resolve($event)" (cancel)="pending.set(null)" />
+    }
+    @if (confirmed()) { <p class="note" role="status">Décisions enregistrées et modèle importé. Consultez le compte rendu ci-dessous.</p> }
     <div class="row">
       <div class="card">
         <h2>Modèle Archi</h2>
@@ -200,7 +207,31 @@ export class ImportsPage {
     return null;
   }
 
+  readonly pending = signal<{file: File; review: IdentityReview} | null>(null);
+  readonly confirmed = signal(false);
+
+  async resolve(choices: IdentityChoices) {
+    const p = this.pending();
+    if (!p || this.busy() || this.returnBusy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const report = await this.api.post<ImportResult>('/import/archimate/resolve', {
+        content: await fileContent(p.file), token: p.review.token, choices
+      });
+      this.pending.set(report.identityReview ? {file:p.file, review:report.identityReview} : null);
+      this.confirmed.set(!report.identityReview);
+    } catch (e) {
+      this.error.set((e as Error).message);
+    } finally {
+      this.busy.set(false);
+      this.refresh();
+    }
+  }
+
   async runAll(): Promise<void> {
+    this.pending.set(null);
+    this.confirmed.set(false);
     this.busy.set(true);
     this.error.set('');
     try {
@@ -231,7 +262,13 @@ export class ImportsPage {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.api.upload(path, file);
+      this.pending.set(null);
+      this.confirmed.set(false);
+      const report = await this.api.upload<ImportResult>(path, file);
+      if (report.identityReview) {
+        this.pending.set({file, review:report.identityReview});
+        setTimeout(() => document.getElementById('identities')?.scrollIntoView({block:'center'}));
+      }
     } catch (e) {
       this.error.set((e as Error).message);
     } finally {

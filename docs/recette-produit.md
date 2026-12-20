@@ -1,0 +1,29 @@
+# Recette produit
+
+Une case cochée correspond à une vérification effectuée. Les cas ouverts restent à démontrer.
+
+## P0 — Une seule fiche par serveur
+
+Avant correction, le chargement du serveur CMDB MAT-01 puis de l’objet Archi id-srv produisait deux fiches SRV-APP-01 au lieu d’une.
+
+- [x] Suspendre l’import XML classique avant d’écrire les objets quand une fiche correspond. Exiger une décision explicite.
+- [x] Relier les deux identités. Recharger le XML puis relire le CSV. Conserver une fiche serveur et son code matériel, huit objets au total dans le modèle de test.
+- [x] Retrouver id-srv sur l’élément et dans les relations de l’export XML.
+- [x] Permettre deux homonymes distincts et bloquer une collision d’identifiants ou un rattachement devenu incompatible.
+- [ ] Traiter les doublons créés avant cette correction et les noms divergents sans alias.
+- [ ] Vérifier séparément le rapprochement avec draw.io et les parcours d’import en masse.
+
+Preuves reproductibles dans les tests [du connecteur](../backend/tests/AeTool.Tests/ArchiPendingTests.cs), [de l’API](../backend/tests/AeTool.Tests/SourcesApiTests.cs) et [des décisions côté interface](../frontend/tests/archi-identity.test.ts). Parcours également joué dans Chromium sur une base isolée. Aucun test sur une CMDB de production.
+
+## P1 — Parcours Hydréane à vérifier en 1920 × 1080
+
+- [ ] Direction et chef de projet — partir d’un objectif, comparer les options et identifier la décision attendue.
+- [ ] Métier — suivre une donnée du processus aux applications et retrouver son responsable.
+- [ ] RSSI — partir d’un service exposé et retrouver les processus concernés et les personnes à prévenir.
+- [ ] Exploitation — dupliquer un serveur dans un scénario, contrôler les applications et les ports sur les flux.
+- [ ] Architecte — réconcilier le retour terrain, vérifier les écarts et retrouver l’historique.
+- [ ] Architecture backend — vérifier les dépendances entre domaine, cas d’usage et adaptateurs sur ces parcours.
+
+## P2 — Livraison
+
+- [ ] Rejouer la suite complète, vérifier sauvegarde et restauration, documenter les limites de la version.

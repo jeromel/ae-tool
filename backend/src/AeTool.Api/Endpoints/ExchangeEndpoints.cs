@@ -12,6 +12,7 @@ public sealed record DrawioImportInput(string? Name, string? Content, Dictionary
 
 public static class ExchangeEndpoints
 {
+    public sealed record Resolution(string Content, string Token, Dictionary<string,string?> Choices);
     /// <summary>Nom de fichier affiché et gardé sur les vues : sans chemin, et jamais vide.</summary>
     private static string FileName(string? name)
     {
@@ -60,6 +61,19 @@ public static class ExchangeEndpoints
     {
         ArchiReturnEndpoints.Map(api);
         DrawingLayoutEndpoints.Map(api);
+        api.MapPost("/import/archimate/resolve", (Workspace ws, HttpRequest req, Resolution input) =>
+        {
+            if (ScopeContext.View != null || ProjectionContext.Current != null) return Results.StatusCode(403);
+            byte[] xml;
+            try { xml = Convert.FromBase64String(input.Content ?? ""); }
+            catch (FormatException) { return Results.BadRequest(new { error = "Fichier XML illisible." }); }
+            var report = ws.Import(repo => ArchimateExchange.Import(new MemoryStream(xml), repo, User(req),
+                new IdentityAnswers(input.Token, input.Choices)), BackupReasons.ArchiImport);
+            if (report.Counts.Count == 0 && report.Anomalies.FirstOrDefault(a => a.Severity == "erreur") is { } problem)
+                return Results.Conflict(new { error = problem.Message });
+            return Results.Ok(report);
+        });
+
         api.MapPost("/import/archimate", async (Workspace ws, HttpRequest req) =>
         {
             var body = await Body(req);

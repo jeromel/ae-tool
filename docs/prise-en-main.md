@@ -404,3 +404,13 @@ Le pourcentage indique la part des impacts visibles dont la nature est renseign�
 Comparer les scénarios hors brouillons et les motifs. Une cible déduite reste à confirmer. Suivre les jalons, les changements et les alertes, puis ouvrir les projets à coordonner pour examiner les objets communs et les liens. Une adhérence suggère une discussion, elle ne prouve pas une dépendance de calendrier. La page détaillée du projet permet de comparer les architectures par jalon.
 
 Cette seconde vue se consulte sur l'existant avec accès à l'infrastructure. Certaines publications peuvent ne pas embarquer toutes les données nécessaires. Les lots, livrables, écarts et états sont des objets directement liés. Le chef de projet doit encore faire valider le périmètre, les bénéfices mesurables, les risques, les coûts, les ressources et les responsabilités avant lancement. Ces synthèses s'inspirent de TOGAF et ne constituent pas une validation complète des phases A et E.
+
+## Retrouver dans Archi un serveur déjà chargé depuis la CMDB
+
+Dans **Imports**, choisissez le fichier XML Archi. Si un objet du même type porte le même nom ou un alias reconnu dans une autre source, l’import classique attend votre décision. Ouvrez la fiche proposée et vérifiez le code matériel. Deux machines peuvent avoir le même nom.
+
+- **Relier** conserve la fiche existante et son identifiant CMDB. Les relations et les vues Archi pointent vers cette fiche.
+- **Créer une fiche distincte** convient si les deux objets sont réellement différents.
+- **En attente** permet de libérer une fiche déjà sélectionnée. Une fiche ne peut être retenue qu’une fois dans cette revue.
+
+Cliquez sur **Confirmer et importer** une fois toutes les lignes traitées. Si vous avez un doute, annulez. Aucun objet du lot en attente ne sera ajouté. Le rattachement est mémorisé pour les mêmes identifiants de modèle et d’élément Archi. Un changement de type incompatible nécessite une vérification.

@@ -72,6 +72,74 @@ public static class ArchiPendingTests
     {
         Console.WriteLine("Export B, pas encore dans Archi");
 
+        Test("Identité Archi : un homonyme CMDB suspend le modèle avant toute écriture", () =>
+        {
+            var repo = new Repository();
+            var server = new ArchObject { Id = "local", Name = "SRV-APP-01", TypeKey = Imported(out _).Objects["id-srv"].TypeKey };
+            server.ExternalRefs["cmdb"] = "MAT-01";
+            repo.Objects.Add(server.Id, server);
+            var before = JsonSerializer.Serialize(repo);
+            var report = ArchimateExchange.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Fixtures.Model())), repo);
+            Equal(1, repo.ActiveObjects.Count(o => o.Name == server.Name), "une fiche");
+            True(before == JsonSerializer.Serialize(repo), "modèle inchangé avant arbitrage");
+            True(report.Anomalies.Any(a => a.Code == "identite-a-decider"), "arbitrage visible");
+        });
+
+        Test("Identité Archi : rattachement durable, relations et occurrences traduites dans les deux sens", () =>
+        {
+            var repo = new Repository();
+            var server = new ArchObject { Id = "local", Name = "SRV-APP-01", TypeKey = Imported(out _).Objects["id-srv"].TypeKey };
+            server.ExternalRefs["cmdb"] = "MAT-01";
+            server.Set("site", "Paris");
+            repo.Objects.Add(server.Id, server);
+            var xml = Fixtures.Model().Replace("elementRef=\"id-ticket\"", "elementRef=\"id-srv\"");
+            ImportReport Load(IdentityAnswers? answers = null) =>
+                ArchimateExchange.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)), repo, "test", answers);
+            var review = Load().IdentityReview!;
+            Equal("local", review.Items.Single().Candidates.Single().Id, "candidat proposé");
+            var choices = new Dictionary<string,string?> { ["id-srv"] = "local" };
+            True(Load(new("périmé", choices)).Counts.Count == 0, "aperçu périmé");
+            True(Load(new(review.Token, new() { ["id-srv"] = "autre" })).Counts.Count == 0, "candidat non proposé");
+            Equal(1, repo.Objects.Count, "pas de mutation");
+            Load(new(review.Token, choices));
+            server.Name = "Nouveau nom CMDB";
+            Load();
+            Equal(8, repo.Objects.Count, "une seule fiche");
+            Equal("local", repo.Relationships["id-r4"].SourceId, "relation locale");
+            Equal("local", repo.Diagrams["id-v-bi"].Nodes.Last().ElementId, "occurrence locale");
+            Equal("MAT-01", server.ExternalRefs["cmdb"], "référence CMDB");
+            Equal("Paris", server.Get("site"), "propriété");
+            Equal("Nouveau nom CMDB", server.Name, "nom local conservé");
+            var export = ArchimateExchange.Export(repo).ToString();
+            True(export.Contains("source=\"id-srv\"") && export.Contains("elementRef=\"id-srv\""), "identifiant XML restitué");
+            var normalized = ArchimateExchange.ReadReturn(export, repo.Metamodel, repo);
+            True(normalized.Objects.ContainsKey("local") && !normalized.Objects.ContainsKey("id-srv"), "retour contrôlé");
+            True(!ArchiPending.Of(repo).Objects.Any(o => o.Id == server.Id), "déjà présent dans Archi");
+        });
+
+        Test("Identité Archi : collision directe, changement de type et homonyme distinct", () =>
+        {
+            var repo = new Repository();
+            var server = new ArchObject { Id = "id-srv", Name = "SRV-APP-01", TypeKey = Imported(out _).Objects["id-srv"].TypeKey };
+            server.ExternalRefs["cmdb"] = "MAT-01";
+            repo.Objects[server.Id] = server;
+            var xml = Fixtures.Model();
+            ImportReport Load(IdentityAnswers? answers = null) =>
+                ArchimateExchange.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)), repo, "test", answers);
+            True(Load().Anomalies.Any(a => a.Code == "identite-invalide"), "collision directe bloquée");
+            Equal(1, repo.Objects.Count, "pas d'écrasement");
+            xml = xml.Replace("id-srv", "id-externe");
+            var review = Load().IdentityReview!;
+            Load(new(review.Token, new() { ["id-externe"] = null }));
+            Load();
+            Equal(2, repo.Objects.Values.Count(o => o.Name == server.Name), "choix distinct mémorisé");
+            xml = xml.Replace("id-externe", "id-autre");
+            review = Load().IdentityReview!;
+            Load(new(review.Token, new() { ["id-autre"] = server.Id }));
+            xml = xml.Replace("xsi:type=\"Node\"", "xsi:type=\"ApplicationComponent\"");
+            True(Load().Anomalies.Any(a => a.Code == "identite-invalide"), "type incompatible");
+        });
+
         Test("Retour Archi : conflit, valeur locale seule, autorité et absence sans archivage", () =>
         {
             var repo = Imported(out _);

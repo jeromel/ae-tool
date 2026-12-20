@@ -1,5 +1,7 @@
 # À quoi sert AE-Tool ?
 
+[Suivi de la recette produit](recette-produit.md)
+
 **Permettre à chaque équipe de comprendre ce qui dépend du SI, de mesurer les conséquences possibles d’un changement et de savoir avec qui décider.**
 
 Une personne doit pouvoir partir d’une question formulée dans ses mots. Le référentiel apporte les faits visibles, la provenance et les inconnues. L’équipe garde la décision. Les parcours restent utilisables avec des données partielles et sans connaissance de TOGAF ou d’ArchiMate.

@@ -8,7 +8,7 @@ namespace AeTool.Connectors;
 /// Import et export au format d'échange ArchiMate 3 (celui d'Archi : Fichier &gt; Exporter &gt; Modèle au format Open Exchange).
 /// Les identifiants XML sont la clé d'intégration : ils sont conservés dans les deux sens et l'import est rejouable.
 /// </summary>
-public static class ArchimateExchange
+public static partial class ArchimateExchange
 {
     private static readonly XNamespace A = "http://www.opengroup.org/xsd/archimate/3.0/";
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
@@ -17,7 +17,7 @@ public static class ArchimateExchange
     // ------------------------------------------------------------------ Import
 
     // Lire les objets, relations et vues sur une copie isolée, sans enrichissement de catalogue ni archivage.
-    public static Repository ReadReturn(string xml, Metamodel metamodel)
+    public static Repository ReadReturn(string xml, Metamodel metamodel, Repository? current = null)
     {
         if (string.IsNullOrWhiteSpace(xml)) throw new ArgumentException("Deux fichiers XML sont nécessaires.");
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
@@ -29,6 +29,7 @@ public static class ArchimateExchange
             ModelId = (string)model.Attribute("identifier")!,
             Metamodel = JsonSerializer.Deserialize<Metamodel>(JsonSerializer.Serialize(metamodel))!
         };
+        if (current != null) Translate(model, Links(current, repo.ModelId));
         var report = new ImportReport();
         var transcoder = new Transcoder(repo.Metamodel);
         var names = ImportPropertyDefinitions(model, report, transcoder);
@@ -42,7 +43,7 @@ public static class ArchimateExchange
         return repo;
     }
 
-    public static ImportReport Import(Stream xml, Repository repo, string user = "import")
+    public static ImportReport Import(Stream xml, Repository repo, string user = "import", IdentityAnswers? answers = null)
     {
         var report = new ImportReport { Source = "Archi (format d'échange ArchiMate)" };
         XDocument doc;
@@ -59,6 +60,7 @@ public static class ArchimateExchange
 
         var modelId = (string?)model.Attribute("identifier") ?? "";
         // On n'archive les objets absents du fichier que si l'on réimporte le même modèle.
+        if (!Resolve(model, modelId, repo, report, answers, user)) return report;
         var sameModel = repo.ModelId != "" && repo.ModelId == modelId;
         repo.ModelId = modelId;
         repo.ModelName = Text(model.Element(A + "name")) ?? repo.ModelName;
@@ -74,7 +76,7 @@ public static class ArchimateExchange
 
         if (sameModel)
         {
-            report.For("Objets").Archived = ArchiveMissing(repo.Objects.Values.Where(o => o.Source == SourceTag && !o.Archived),
+            report.For("Objets").Archived = ArchiveMissing(repo.Objects.Values.Where(o => o.Source == SourceTag && !o.Archived && !repo.FieldOrigins.ContainsKey(o.Id)),
                 o => o.Id, seenObjects, o => o.Archived = true);
             report.For("Relations").Archived = ArchiveMissing(repo.Relationships.Values.Where(r => r.Source == SourceTag && !r.Archived),
                 r => r.Id, seenRelations, r => r.Archived = true);
@@ -144,6 +146,12 @@ public static class ArchimateExchange
             var concept = (string?)el.Attribute(Xsi + "type") ?? "";
             var raw = ReadProperties(el, propertyNames, report, id);
             repo.Objects.TryGetValue(id, out var existing);
+            if (existing != null && (Bound(existing, repo.ModelId) || repo.FieldOrigins.ContainsKey(id)))
+            {
+                tally.Unchanged++;
+                report.Notes.Add($"« {existing.Name} » : fiche liée conservée, relations et vues rattachées.");
+                continue;
+            }
             var (typeKey, origin) = ChooseObjectType(repo, report, transcoder, existing, concept, raw, id);
             var incoming = new ArchObject
             {
@@ -610,6 +618,7 @@ public static class ArchimateExchange
                 ?? "http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd"),
             new XAttribute("identifier", repo.ModelId == "" ? "id-ae-tool" : repo.ModelId),
             Named("name", repo.ModelName), elements, relationships, organizations, propertyDefinitions, views);
+        Translate(root, Links(repo, repo.ModelId).ToDictionary(p => p.Value, p => p.Key));
         return new XDocument(new XDeclaration("1.0", "UTF-8", null), root);
     }
 
