@@ -4,7 +4,7 @@ using AeTool.Core;
 namespace AeTool.Api;
 
 /// <summary>Utilisé uniquement dans Workspace.ReadCurrent. Aucun objet du fichier ne sort de la lecture.</summary>
-internal sealed class DecisionReader(Repository repo) : IDecisionReader
+internal sealed class DecisionReader(Repository repo) : IDecisionReader, IDecisionSheetReader
 {
     public IReadOnlyList<DecisionCandidate> Read(DateOnly today, string? query, string? objectId)
     {
@@ -23,5 +23,30 @@ internal sealed class DecisionReader(Repository repo) : IDecisionReader
                 string.IsNullOrWhiteSpace(objectId) || d.Links.Contains(objectId)));
         }
         return rows;
+    }
+
+    public GetDecision.Snapshot? Find(string id, DateOnly today)
+    {
+        if (!repo.Decisions.TryGetValue(id, out var d)) return null;
+
+        var f = d.FollowUp;
+        var followUp = new GetDecision.FollowUp(f.Pilot, f.WhenToReturn, f.ReviewDate, f.ExitCondition,
+            f.Open, f.ClosingJustification);
+        var history = d.History.Select(e => new GetDecision.Event(e.At, e.User, e.Action, e.Comment,
+            e.Changes?.ToArray())).ToArray();
+        // Contrat explicite : le jeton de création reste dans le stockage.
+        var detail = new GetDecision.Detail(d.Id, d.Subject, d.Choice, d.Nature, d.Status, d.Motive, d.Frame,
+            d.DecidedBy, d.Reservations, d.DecidedOn, d.Target, d.TargetToDefine, d.Realisation, followUp,
+            d.Flagged, d.Links.ToArray(), d.Documents, d.SuccessorId, d.CreatedBy, d.CreatedAt, d.UpdatedBy,
+            d.UpdatedAt, d.Version, history);
+        var links = d.Links.Select(key => repo.Objects.TryGetValue(key, out var o)
+            ? new GetDecision.Link(key, o.Name, o.TypeKey, o.Archived, true)
+            : new GetDecision.Link(key, key, null, false, false)).ToArray();
+        var successor = d.SuccessorId is { } next && repo.Decisions.TryGetValue(next, out var x)
+            ? new GetDecision.Related(x.Id, x.Subject) : null;
+        var predecessors = repo.Decisions.Values.Where(p => p.SuccessorId == d.Id)
+            .Select(p => new GetDecision.Related(p.Id, p.Subject)).ToArray();
+        return new GetDecision.Snapshot(detail, links, successor, predecessors,
+            DecisionRegister.ToConfirm(d), DecisionRegister.ToReview(d, today));
     }
 }

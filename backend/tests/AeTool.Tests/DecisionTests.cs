@@ -78,6 +78,44 @@ public static class DecisionTests
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
 
+        Test("034 : fiche détachée après relecture, liens archivés et manquants, filiation et historique", () =>
+        {
+            var temp = Directory.CreateTempSubdirectory();
+            try
+            {
+                var store = new JsonFileStore(Path.Combine(temp.FullName, "repo.json"));
+                var repo = Hydreane(dir);
+                var input = Transitional() with { Documents = "Notice | https://example.org/notice" };
+                var d = DecisionRegister.Create(repo, input, DecisionStatuses.Enacted, true, "paul", Now, "jeton-fiche");
+                DecisionRegister.Correct(repo, d, new DecisionInput(Motive: "Correction"), "paul", Now, "commentaire");
+                var next = DecisionRegister.Create(repo, Transitional("Suite"), DecisionStatuses.Enacted, true, "anne", Now, null);
+                DecisionRegister.Replace(repo, d, next.Id, null, new FollowUpFate(false, "Fin"), "anne", Now);
+                repo.Objects[Csit].Archived = true;
+                d.Links.Add("absent");
+                store.Save(repo);
+                var ws = new AeTool.Api.Workspace(store, TimeProvider.System);
+                var sheet = ws.ReadDecisionSheet(d.Id, false)!;
+                Equal(next.Id, sheet.Successor!.Id, "successeur");
+                Equal(d.Id, ws.ReadDecisionSheet(next.Id, true)!.Predecessors.Single().Id, "prédécesseur");
+                True(sheet.Links.First().Archived && !sheet.Links.Last().Exists, "liens distingués");
+                True(sheet.Documents.Single().IsWeb, "notice web");
+                ws.WriteDecision(r =>
+                {
+                    var original = r.Decisions[d.Id];
+                    original.FollowUp.Open = true;
+                    original.Links.Clear();
+                    original.History[1].Changes!.Clear();
+                    original.History[1].Comment = "autre";
+                    original.History.Clear();
+                    return original;
+                });
+                True(!sheet.Decision.FollowUp.Open && sheet.Decision.Links.Count == 2, "suivi et liens détachés");
+                Equal("commentaire", sheet.Decision.History[1].Comment, "événement détaché");
+                Equal("Correction", sheet.Decision.History[1].Changes!.Single().After, "correction détachée");
+            }
+            finally { temp.Delete(true); }
+        });
+
         Test("034 : deux validations concurrentes de la même version, une seule écriture", () =>
         {
             var temp = Directory.CreateTempSubdirectory();
@@ -352,9 +390,10 @@ public static class DecisionTests
         var web = Path.Combine(Path.GetTempPath(), "ae-web-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(web, "statique"));
         File.WriteAllText(Path.Combine(web, "statique", "app.js"), "/* interface */");
-        WorkflowApiTests.Rig Rig(int? schema = null) => new(path =>
+        WorkflowApiTests.Rig Rig(int? schema = null, Action<Repository>? seed = null) => new(path =>
         {
             var repo = Hydreane(dir);
+            seed?.Invoke(repo);
             new JsonFileStore(path).Save(repo);
             if (schema is { } v)
             {
@@ -370,6 +409,21 @@ public static class DecisionTests
             decision = new { subject = Subject, choice = "Par le relais interne.", nature = "transitoire", target = "La Messagerie collaborative.", links = new[] { Csit } },
             statut = status, atteste = attest, jeton = token,
         };
+
+        Test("034 : le jeton survit à la relecture et reste hors de la fiche", () =>
+        {
+            const string token = "jeton-prive-034";
+            string id = "";
+            using var rig = Rig(seed: repo => id = DecisionRegister.Create(repo, Transitional(Subject),
+                DecisionStatuses.Reported, false, "paul", Now, token).Id);
+            var sheet = rig.Contributor.GetJson($"/api/decisions/{id}");
+            True(!sheet.GetProperty("decision").TryGetProperty("creationToken", out _) &&
+                !sheet.ToString().Contains(token), "jeton absent");
+            True(!sheet.GetProperty("canValidate").GetBoolean(), "contributeur");
+            True(rig.Validator.GetJson($"/api/decisions/{id}").GetProperty("canValidate").GetBoolean(), "valideur");
+            Equal(id, J(rig.Contributor.Post("/api/decisions", Body(token: token))).GetProperty("id").GetString(), "rejeu");
+            Equal(HttpStatusCode.NotFound, rig.Contributor.Get("/api/decisions/absente").StatusCode, "absente");
+        });
 
         Test("034 : liste filtrée par objet, nom lié et question, sans historique ni indicateurs internes", () =>
         {
@@ -404,7 +458,7 @@ public static class DecisionTests
             var full = rig.Account("rene", AeTool.Api.Auth.Roles.Reader, ReadScope.All);
             foreach (var reader in new[] { rig.Reader, full })
             {
-                foreach (var path in new[] { "/api/decisions?question=inconnue", $"/api/decisions/{id}", "/api/decisions?q=relais", $"/api/decisions?objectId={Csit}", "/api/decisions" })
+                foreach (var path in new[] { "/api/decisions/absente", "/api/decisions?question=inconnue", $"/api/decisions/{id}", "/api/decisions?q=relais", $"/api/decisions?objectId={Csit}", "/api/decisions" })
                     Equal(HttpStatusCode.Forbidden, reader.Get(path).StatusCode, "lecteur : " + path);
                 Equal(HttpStatusCode.Forbidden, reader.Post("/api/decisions", Body()).StatusCode, "lecteur : consigner");
                 Equal(HttpStatusCode.Forbidden, reader.Post($"/api/decisions/{id}/acter", new { version = 1, atteste = true }).StatusCode, "lecteur : acter");
@@ -417,7 +471,7 @@ public static class DecisionTests
             var id = J(rig.Admin.Post("/api/decisions", Body())).GetProperty("id").GetString()!;
             True(!rig.Admin.Get($"/api/objects/{Csit}").Content.ReadAsStringAsync().GetAwaiter().GetResult().Contains(Subject), "la réponse d'un objet");
             Equal(HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "portefeuille" }).StatusCode, "aperçu");
-            foreach (var path in new[] { "/api/decisions?question=inconnue", $"/api/decisions/{id}", "/api/decisions", $"/api/decisions?objectId={Csit}" })
+            foreach (var path in new[] { "/api/decisions/absente", "/api/decisions?question=inconnue", $"/api/decisions/{id}", "/api/decisions", $"/api/decisions?objectId={Csit}" })
                 Equal(HttpStatusCode.Forbidden, rig.Admin.Get(path).StatusCode, "aperçu : " + path);
             Equal(HttpStatusCode.Forbidden, rig.Admin.Post("/api/decisions", Body()).StatusCode, "aperçu : consigner");
             Equal(HttpStatusCode.Forbidden, rig.Admin.Post($"/api/decisions/{id}/acter", new { version = 1, atteste = true }).StatusCode, "aperçu : acter");

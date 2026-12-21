@@ -153,6 +153,9 @@ public sealed class Workspace : IDecisionWriter, IQualificationWriter
         lock (_gate) return query(_repo, _analyzer ??= new Analyzer(_repo));
     }
 
+    public GetDecision.Result? ReadDecisionSheet(string id, bool canValidate) =>
+        ReadCurrent((repo, _) => GetDecision.Execute(new DecisionReader(repo), id, DecisionRegister.Today(Clock), canValidate));
+
     /// <summary>
     /// 031a : la page d'un projet se calcule sur l'existant entier (ses jalons s'y projettent), et ne montre que le périmètre
     /// du projet. Elle s'ouvre au « tout », et dans une vue qui garde l'infrastructure, sans organisation, au « tout » ou

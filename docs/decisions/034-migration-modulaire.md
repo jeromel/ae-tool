@@ -88,5 +88,18 @@ Les liens, documents et commentaires restent hors du port. La réponse HTTP
 conserve uniquement les lignes sélectionnées, les compteurs globaux et la date.
 
 Ce choix trie le registre entier même pour une recherche sélective. Mesurer le
-coût sur un registre volumineux avant toute optimisation. La fiche de détail et
-les autres commandes historiques utilisent encore le modèle du fichier.
+coût sur un registre volumineux avant toute optimisation.
+
+### Application au registre · ouvrir une fiche (A2)
+
+Le contributeur retrouve le suivi, les documents et les corrections d’une décision
+dans une même version. Workspace.ReadCurrent contrôle le périmètre et protège
+la copie du suivi, des liens, des événements et des changements avant la
+sérialisation HTTP. La fiche distingue un objet archivé d’un objet absent.
+Les décisions liées fournissent uniquement leur identifiant et leur sujet.
+
+Le GET /api/decisions/{id} omet désormais decision.creationToken. Cette valeur
+technique reste dans le fichier pour que le rejeu du formulaire retrouve la
+décision créée. Les clients externes doivent conserver leur propre jeton de
+création. Aucun changement de schéma. Les autres commandes historiques
+restent à isoler, en particulier la correction d’une décision.

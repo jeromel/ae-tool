@@ -21,8 +21,6 @@ public sealed record DecisionActionInput(int Version, bool Atteste = false, bool
 /// </summary>
 public static class DecisionEndpoints
 {
-    public sealed record LinkView(string Id, string Name, string? TypeKey, bool Archived, bool Exists);
-
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/decisions", (Workspace ws, string? q, string? question, string? objectId) => ws.ReadCurrent((repo, _) =>
@@ -34,8 +32,11 @@ public static class DecisionEndpoints
                 : Results.Ok(result);
         }));
 
-        api.MapGet("/decisions/{id}", (Workspace ws, string id, HttpRequest req) => ws.ReadCurrent((repo, _) =>
-            repo.Decisions.TryGetValue(id, out var d) ? Results.Ok(Sheet(repo, d, DecisionRegister.Today(ws.Clock), req)) : Results.NotFound()));
+        api.MapGet("/decisions/{id}", (Workspace ws, string id, HttpRequest req) =>
+        {
+            var sheet = ws.ReadDecisionSheet(id, IsValidator(req));
+            return sheet is null ? Results.NotFound() : Results.Ok(sheet);
+        });
 
         api.MapPost("/decisions", (Workspace ws, DecisionCreateInput input, HttpRequest req) => Guarded(req, () =>
         {
@@ -113,20 +114,5 @@ public static class DecisionEndpoints
         catch (DecisionRefusedException e) { return Results.BadRequest(new { error = e.Message, field = e.Field }); }
         catch (DecisionConflictException e) { return Results.Conflict(new { error = e.Message, version = e.Current }); }
         catch (ReadOnlyRepositoryException e) { return Results.Conflict(new { error = e.Message, readOnly = true }); }
-    }
-
-    private static object Sheet(Repository repo, ArchDecision d, DateOnly today, HttpRequest req)
-    {
-        var links = d.Links.Select(id => repo.Objects.TryGetValue(id, out var o)
-            ? new LinkView(id, o.Name, o.TypeKey, o.Archived, true) : new LinkView(id, id, null, false, false)).ToList();
-        var successor = d.SuccessorId is { } s && repo.Decisions.TryGetValue(s, out var x) ? new { x.Id, x.Subject } : null;
-        var predecessors = repo.Decisions.Values.Where(p => p.SuccessorId == d.Id).Select(p => new { p.Id, p.Subject }).ToList();
-        return new
-        {
-            Decision = d, Links = links, Successor = successor, Predecessors = predecessors,
-            Documents = DocumentLinks.Parse(d.Documents),
-            ToConfirm = DecisionRegister.ToConfirm(d), ToReview = DecisionRegister.ToReview(d, today),
-            CanValidate = IsValidator(req),
-        };
     }
 }
