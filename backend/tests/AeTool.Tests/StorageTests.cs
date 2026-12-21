@@ -45,6 +45,81 @@ public static class StorageTests
     {
         Console.WriteLine("Stockage : journal séparé, écriture sûre, sauvegardes");
 
+        Test("Transfert hors ligne puis rotation : journal, comptes, historique, archives et source intacte", () =>
+        {
+            using var source = new Dir();
+            using var target = new Dir();
+            using var keys = new Dir();
+            using var rotated = new Dir();
+            using var newKeys = new Dir();
+            foreach (var dir in new[] { keys, newKeys, target, rotated })
+                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(dir.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            static string ProtectedPath(Dir dir) => Path.Combine(dir.Path, ProtectedStore.FileName);
+            static IConfiguration Settings(string from, Dir to, Dir keys, Dir? previous = null) =>
+                new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Source"] = from, ["DataPath"] = ProtectedPath(to), ["Storage:KeyDirectory"] = keys.Path,
+                    ["SourceStorage:KeyDirectory"] = previous?.Path
+                }).Build();
+            var repo = Imported(out _);
+            repo.Log("test", "Transfert fictif");
+            var standard = source.Store();
+            standard.Save(repo);
+            var contents = File.ReadAllBytes(source.Repository);
+            var users = new AeTool.Api.Auth.JsonUserStore(Path.Combine(source.Path, "utilisateurs.json"));
+            users.Write(list =>
+            {
+                list.Add(new() { Id = "a", Login = "admin", Role = "administrateur", PasswordHash = "exemple" });
+                list.Add(new() { Id = "b", Login = "lecteur", Disabled = true, ReadScope = "metier" });
+                return true;
+            });
+            File.WriteAllText(Path.Combine(source.Path, "sources.json"), """[{"profile":{"key":"parc"},"protectedSecret":"ancien","secretOrigin":"https://example.org"}]""");
+            var xml = new ArchiExportStore(new DataPaths(source.Repository)).Save("test", repo, "<model/>"u8.ToArray());
+            standard.Backup(repo, "test", DateTime.UtcNow);
+            standard.Backup(repo, "auto", DateTime.UtcNow);
+            var first = Settings(source.Repository, target, keys);
+            var second = Settings(ProtectedPath(target), rotated, newKeys, keys);
+            var report = StorageTransfer.Run(first);
+            Equal(2, report.Backups, "toutes les sauvegardes");
+            Equal(2, report.Accounts, "comptes");
+            True(contents.SequenceEqual(File.ReadAllBytes(source.Repository)), "source intacte");
+            Equal(report, StorageTransfer.Run(second), "rotation");
+            var paths = new DataPaths(ProtectedPath(rotated));
+            var store = ProtectedStore.Open(paths, second);
+            var restored = store.Load();
+            True(restored.Journal.Any(e => e.Action == "Transfert fictif"), "journal");
+            Equal("<model/>", new ArchiExportStore(paths).Read("test", restored, xml.Id), "identité logique du dessin");
+            var reader = new AeTool.Api.Auth.JsonUserStore(paths.File("utilisateurs.json"), paths.Files).All().Single(u => u.Id == "b");
+            True(reader.Disabled && reader.ReadScope == "metier", "état et périmètre");
+            True(!paths.Files.Text(paths.File("sources.json")).Contains("ancien"), "secret à ressaisir");
+            True(store.Backups().All(b => store.ReadBackup(store.BackupPath(b.Name)!).Objects.Count == repo.Objects.Count), "archives relues");
+            try { StorageTransfer.Run(first); throw new Exception("Écrasement de cible"); }
+            catch (InvalidOperationException) { }
+        });
+
+        Test("Transfert interrompu : une sauvegarde illisible ne publie pas la destination", () =>
+        {
+            using var source = new Dir();
+            using var target = new Dir();
+            using var keys = new Dir();
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(keys.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var repo = new Repository();
+            repo.Log("test", "exemple");
+            var store = source.Store();
+            store.Save(repo);
+            var b = store.Backup(repo, "test", DateTime.UtcNow);
+            File.WriteAllText(store.BackupPath(b.Name)!, "tronqué");
+            File.WriteAllText(Path.Combine(source.Path, "utilisateurs.json"), """[{"Id":"a","Login":"admin","Role":"administrateur","PasswordHash":"exemple"}]""");
+            var path = Path.Combine(target.Path, ProtectedStore.FileName);
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+              { ["Source"] = source.Repository, ["DataPath"] = path, ["Storage:KeyDirectory"] = keys.Path }).Build();
+            try { StorageTransfer.Run(config); throw new Exception("Transfert accepté"); }
+            catch (InvalidDataException) { }
+            True(File.Exists(path), "interruption après écriture");
+            try { ProtectedStore.Open(new DataPaths(path), config); throw new Exception("Publication partielle"); }
+            catch (InvalidDataException) { }
+        });
+
         Test("Protection des rapprochements et des historiques de dessin dans le dossier du pilote", () =>
         {
             using var data = new Dir();

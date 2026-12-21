@@ -46,6 +46,22 @@ public sealed class BackupStore
         var name = stem + motif + Extension;
         // Deux sauvegardes dans la même seconde ne s'écrasent jamais : un numéro s'ajoute au motif.
         for (var n = 2; File.Exists(Path.Combine(_folder, name)); n++) name = $"{stem}{motif}-{n}{Extension}";
+        Write(repository, name);
+        Rotate();
+        return Describe(Path.Combine(_folder, name))!;
+    }
+
+    // Reprise hors ligne : les quotas ne s'appliquent pas pendant le transfert.
+    internal void Import(BackupInfo info, Repository repository)
+    {
+        var name = info.Name.EndsWith(".ae", StringComparison.Ordinal) ? info.Name : info.Name + ".ae";
+        if (_protector == null || !MatchName(name).Success || File.Exists(Path.Combine(_folder, name)))
+            throw new InvalidDataException("Sauvegarde incompatible ou dupliquée.");
+        Write(repository, name);
+    }
+
+    private void Write(Repository repository, string name)
+    {
         void Compress(Stream file)
         {
             using var zip = new GZipStream(file, CompressionLevel.Optimal, leaveOpen: true);
@@ -59,8 +75,6 @@ public sealed class BackupStore
             Compress(compressed);
             AtomicFile.Write(path, _protector.CreateProtector(name).Protect(compressed.ToArray()), ownerOnly: true);
         }
-        Rotate();
-        return Describe(Path.Combine(_folder, name))!;
     }
 
     /// <summary>Sauvegardes présentes, les plus récentes d'abord.</summary>

@@ -1,4 +1,20 @@
 using AeTool.Api;
+using AeTool.Api.Storage;
+
+if (args.FirstOrDefault() == "--transfer-storage")
+{
+    try
+    {
+        var report = StorageTransfer.Run(new ConfigurationBuilder().AddCommandLine(args[1..]).Build());
+        Console.WriteLine($"Transfert vérifié · {report.Objects} objets, {report.Journal} événements, {report.Accounts} comptes, {report.Files} annexes, {report.Backups} sauvegardes. Ressaisir les secrets des sources.");
+        return 0;
+    }
+    catch (Exception e)
+    {
+        Console.Error.WriteLine($"Transfert refusé ({e.GetType().Name}). Conserver la source, vérifier les dossiers, comptes, journal et clés. Ne pas utiliser la cible.");
+        return 1;
+    }
+}
 
 // Point d'entrée de l'API REST de l'outil d'architecture d'entreprise. La composition est dans AppHost.
 IReadOnlyList<string> urls = Array.Empty<string>();

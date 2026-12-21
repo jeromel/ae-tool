@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using AeTool.Core;
 using Microsoft.AspNetCore.DataProtection;
@@ -15,21 +16,25 @@ public sealed class ProtectedStore : IRepositoryStore
     private readonly BackupStore _backups;
     private readonly PrivateFiles _files;
 
-    public static IRepositoryStore Open(DataPaths paths, IConfiguration config)
+    public static IRepositoryStore Open(DataPaths paths, IConfiguration config) =>
+        Open(paths, config, null, false);
+
+    internal static IRepositoryStore Open(DataPaths paths, IConfiguration config, string? originalName, bool legacySource)
     {
         var keep = config.GetValue("Storage:BackupsToKeep", BackupStore.DefaultToKeep);
         var daily = config.GetValue("Storage:DailyBackupsToKeep", BackupStore.DefaultDailyToKeep);
         var keys = config["Storage:KeyDirectory"];
         var init = config.GetValue<bool>("Storage:InitializeProtected");
-        if (keys == null && !init && !paths.RepositoryFile.EndsWith(".ae", StringComparison.OrdinalIgnoreCase)
+        var thumbprint = config["Storage:Certificate"];
+        if (thumbprint == null && keys == null && !init && !paths.RepositoryFile.EndsWith(".ae", StringComparison.OrdinalIgnoreCase)
             && !File.Exists(Path.Combine(paths.Directory, Marker)) && !File.Exists(Path.Combine(paths.Directory, FileName)))
             return new JsonFileStore(paths.RepositoryFile, keep, daily);
         if (Path.GetFileName(paths.RepositoryFile) != FileName || string.IsNullOrWhiteSpace(keys) || !Path.IsPathFullyQualified(keys))
             throw new InvalidOperationException("Stockage protégé · préciser le chemin de referentiel.ae et un dossier de clés absolu séparé.");
-        return new ProtectedStore(paths, new DirectoryInfo(keys), init, keep, daily);
+        return new ProtectedStore(paths, new DirectoryInfo(keys), init, keep, daily, originalName, legacySource, thumbprint);
     }
 
-    private ProtectedStore(DataPaths paths, DirectoryInfo keys, bool init, int keep, int daily)
+    private ProtectedStore(DataPaths paths, DirectoryInfo keys, bool init, int keep, int daily, string? original, bool legacy, string? thumbprint)
     {
         _path = paths.RepositoryFile;
         var data = new DirectoryInfo(paths.Directory);
@@ -56,17 +61,22 @@ public sealed class ProtectedStore : IRepositoryStore
             if (data.EnumerateFileSystemInfos().Any() || keys.EnumerateFileSystemInfos().Any())
                 throw new InvalidOperationException("Initialisation refusée. Les deux dossiers doivent être vides.");
         }
-        else if (!File.Exists(marker) || File.ReadAllText(marker) != "v2" || !File.Exists(_path) || !keys.EnumerateFiles("key-*.xml").Any()
+        else if (!File.Exists(marker) || File.ReadAllText(marker) != (legacy ? "v1" : "v2") || !File.Exists(_path) || !keys.EnumerateFiles("key-*.xml").Any()
                  || File.Exists(Path.Combine(paths.Directory, JournalFile.FileName))
                  || File.Exists(Path.Combine(paths.Directory, "referentiel.json")))
             throw new InvalidOperationException("Stockage protégé incomplet ou mixte. Rétablir les fichiers et les clés.");
+        var certificate = thumbprint == null ? null : Certificate(thumbprint, init);
         var provider = DataProtectionProvider.Create(keys, builder =>
         {
             builder.SetApplicationName("ae-tool-storage-v1");
-            if (OperatingSystem.IsWindows()) builder.ProtectKeysWithDpapi();
+            if (certificate != null) builder.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate(certificate);
+            else if (OperatingSystem.IsWindows()) builder.ProtectKeysWithDpapi();
             if (!init) builder.DisableAutomaticKeyGeneration();
         });
-        _files = paths.Files = new PrivateFiles(_path, keys, provider, init, null);
+        _files = paths.Files = legacy ? paths.Files : new PrivateFiles(_path, keys, provider, init, original);
+        if (!legacy && !init && !string.Equals(_files.CertificateId, certificate?.Thumbprint, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Certificat de stockage différent de celui attendu.");
+        if (init) _files.CertificateId = certificate?.Thumbprint;
         _snapshot = provider.CreateProtector("snapshot-v1");
         _backups = new BackupStore(Path.Combine(paths.Directory, BackupStore.FolderName), keep, daily,
             provider.CreateProtector("backup-v1"));
@@ -78,8 +88,27 @@ public sealed class ProtectedStore : IRepositoryStore
         }
         // Contrôler avant le démarrage des autres services et avant la reprise de temporaires.
         Load();
-        if (init) _files.Publish();
+        if (init && original == null) _files.Publish();
     }
+
+    private static X509Certificate2 Certificate(string id, bool init)
+    {
+        using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
+        store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+        var cert = store.Certificates.SingleOrDefault(c => c.Thumbprint.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (cert == null || !cert.HasPrivateKey || (init && (cert.NotBefore > DateTime.Now || cert.NotAfter < DateTime.Now)))
+            throw new InvalidOperationException("Certificat de stockage absent, sans clé privée ou hors validité pour l’initialisation.");
+        using var rsa = cert.GetRSAPrivateKey();
+        if (rsa is null || rsa.KeySize < 2048) throw new InvalidOperationException("Certificat RSA de stockage requis.");
+        return cert;
+    }
+
+    internal void TransferBackup(BackupInfo info, Repository repository)
+    {
+        _backups.Import(info, repository);
+    }
+
+    internal void Publish() => _files.Publish();
 
     public Repository Load()
     {

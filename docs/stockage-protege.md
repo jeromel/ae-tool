@@ -1,6 +1,6 @@
 # Pilote de stockage protégé sur poste individuel
 
-**Données fictives uniquement.** Ce pilote de la [décision 038](decisions/038-confidentialite-poste.md) est facultatif. Il ne convertit aucun dossier existant. L’installation standard conserve son fonctionnement et ses fichiers lisibles. Un seul processus peut écrire dans le dossier.
+**Données fictives uniquement.** Ce pilote de la [décision 038](decisions/038-confidentialite-poste.md) est facultatif. Le démarrage ne convertit aucun dossier existant. Une commande séparée réalise la migration hors ligne. L’installation standard conserve son fonctionnement et ses fichiers lisibles. Un seul processus peut écrire dans le dossier.
 
 ## Périmètre
 
@@ -33,5 +33,30 @@ Dès le deuxième démarrage, retirer le dernier paramètre. Conserver les deux 
 - Conserver une copie cohérente hors ligne, application arrêtée, avec le marqueur caché `.ae-protected`, le fichier principal et les sauvegardes. Sécuriser le trousseau séparément. Prévoir aussi les autres données de l’application selon le [guide d’exploitation](exploitation.md).
 - Un fichier principal absent, altéré ou de schéma incompatible bloque l’ouverture. Après interruption, préserver tous les fichiers, y compris les temporaires. Reprendre une copie complète vérifiée dans un autre dossier isolé. Le pilote ne promeut pas automatiquement un temporaire et ne sait pas recréer le dossier à partir du seul téléchargement.
 - Un inventaire authentifié dans le dossier des clés contrôle les fichiers actifs au redémarrage. Remplacer un fichier par une ancienne copie valide sans remettre aussi l’inventaire bloque l’ouverture. Restaurer simultanément les deux dossiers à une date antérieure reste indétectable sans témoin indépendant. Une interruption entre écriture et mise à jour de l’inventaire peut imposer une reprise du dossier complet. L’historique est authentifié en bloc. Chaque ajout réécrit le graphe et le journal, y compris lors des connexions.
-- Le trousseau se crée uniquement à l’initialisation. La rotation automatique est désactivée à la réouverture. Le secours indépendant du compte Windows, la rotation et les migrations restent à concevoir et éprouver. Aucun engagement de récupération après perte du compte ou des clés.
+- Le trousseau se crée uniquement à l’initialisation. La rotation automatique est désactivée à la réouverture. La rotation hors ligne et le secours par certificat doivent encore être qualifiés sur les postes cibles. Aucun engagement de récupération après perte du compte ou des clés.
 - Avant déploiement, exécuter la recette complète de la décision 038, dont la reprise sur un second poste et les mesures de mémoire et de latence à 6 et 50 Mo. Les essais dans deux répertoires d’une même machine ne couvrent pas ces situations.
+
+## Migrer ou renouveler le trousseau hors ligne
+
+Arrêter le service et conserver une sauvegarde indépendante. Préparer deux répertoires cibles privés, vides et disjoints de la source et du trousseau précédent. Ne pas utiliser de jonctions ou de liens. Le transfert exige les comptes, un administrateur actif et un journal lisible. Vérifier les fichiers inconnus ou temporaires avant de relancer. Avec une API publiée, exécuter par exemple sous PowerShell, en adaptant les chemins absolus.
+
+```powershell
+dotnet AeTool.Api.dll --transfer-storage --Source=C:\Ancien\referentiel.json --DataPath=C:\Nouveau\referentiel.ae --Storage:KeyDirectory=C:\ClesNouvelles
+```
+
+Pour renouveler les clés d’un pilote protégé, utiliser le chemin du fichier source `referentiel.ae` et ajouter `--SourceStorage:KeyDirectory=C:\ClesAnciennes`. Une destination neuve génère un autre trousseau. Le transfert conserve les archives sans appliquer de quota. Les quotas normaux s’appliquent aux sauvegardes suivantes.
+
+Pour une récupération indépendante du compte, configurer au transfert et aux démarrages suivants `--Storage:Certificate=EMPREINTE` avec l’empreinte du certificat RSA approuvé dans le magasin personnel de l’utilisateur, clé privée accessible. Ajouter `--SourceStorage:Certificate=ANCIENNE_EMPREINTE` pour ouvrir une source déjà liée à un certificat. Prévoir un secours indépendant de la clé privée sous contrôle de l’exploitation. Ne jamais placer le secret ou le fichier de clé privée dans les arguments, dans le dossier du référentiel ou dans les traces.
+
+La cible ne devient utilisable qu’après relecture du référentiel, des annexes et de chaque sauvegarde. En cas d’échec, conserver la source, isoler la destination incomplète et recommencer vers deux dossiers neufs. Après succès, lancer avec les chemins cibles sans option d’initialisation. Vérifier les comptes et les accès, ressaisir les secrets des connecteurs, valider la lecture des dessins et éprouver la restauration avant de retirer les anciens supports. La migration ne supprime pas les copies en clair d’origine.
+
+## Mesure indicative en environnement Linux
+
+Essai ponctuel sur un texte synthétique répétitif. Les durées incluent la réouverture et la lecture, puis pour la restauration la lecture de l’archive et la réécriture du référentiel. Le pic est celui du processus sur la séquence de tests. Une reprise avec le certificat de test dans un second profil Linux a réussi après refus sans le certificat.
+
+| Charge ajoutée | Écriture | Ouverture | Restauration | Pic mémoire |
+|---|---:|---:|---:|---:|
+| 6 Mio | 186 ms | 408 ms | 201 ms | 164 Mio |
+| 50 Mio | 1 595 ms | 809 ms | 451 ms | 1 189 Mio |
+
+Mesurer à nouveau sur un graphe représentatif et sur le poste bureautique cible. Les deux profils utilisaient le même hôte Linux et le même compte système.

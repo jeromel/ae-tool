@@ -16,6 +16,7 @@ public sealed class PrivateFiles
     private readonly object _gate = new();
     public bool Protected => _files != null;
     public string? KeyDirectory { get; }
+    internal string? CertificateId { get; set; }
     public string LogicalName { get; }
 
     internal PrivateFiles(string path)
@@ -24,7 +25,7 @@ public sealed class PrivateFiles
         LogicalName = Path.GetFileName(path);
     }
 
-    private sealed record Index(string LogicalName, Dictionary<string,string> Hashes, bool Ready);
+    private sealed record Index(string LogicalName, Dictionary<string,string> Hashes, bool Ready, string? CertificateId);
 
     internal PrivateFiles(string path, DirectoryInfo keys, IDataProtectionProvider provider, bool init, string? original) : this(path)
     {
@@ -42,6 +43,7 @@ public sealed class PrivateFiles
         var index = JsonSerializer.Deserialize<Index>(stream) ?? throw new InvalidDataException("Inventaire absent.");
         if (!index.Ready) throw new InvalidDataException("Initialisation ou migration interrompue. Dossier non publié.");
         _ready = true;
+        CertificateId = index.CertificateId;
         LogicalName = index.LogicalName;
         _hashes = index.Hashes;
         if (!_hashes.ContainsKey(ProtectedStore.FileName) || !_hashes.ContainsKey("utilisateurs.json"))
@@ -93,7 +95,7 @@ public sealed class PrivateFiles
     }
 
     private void Commit() => AtomicFile.Write(_index!, _state!.Protect(JsonSerializer.SerializeToUtf8Bytes(
-        new Index(LogicalName, _hashes, _ready))), ownerOnly: true);
+        new Index(LogicalName, _hashes, _ready, CertificateId))), ownerOnly: true);
 
     internal void WriteEncrypted(string path, byte[] encrypted)
     {
