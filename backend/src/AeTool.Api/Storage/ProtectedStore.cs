@@ -112,16 +112,29 @@ public sealed class ProtectedStore : IRepositoryStore
 
     public Repository Load()
     {
-        var encrypted = File.ReadAllBytes(_path);
-        using var stream = Unprotect(_snapshot, encrypted);
-        var repo = RepositoryUpgrader.Read(stream, out var upgraded);
-        if (upgraded || repo.ReadOnly) throw new InvalidOperationException("Schéma incompatible avec le pilote protégé.");
-        return repo;
+        var bytes = Decrypt(_snapshot, _files.ReadSnapshot(_path));
+        try { return RepositoryUpgrader.ReadCurrentSnapshot(bytes); }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
     }
 
-    internal static MemoryStream Unprotect(IDataProtector protector, byte[] encrypted)
+    private sealed class ClearOnDispose : MemoryStream
     {
-        try { return new MemoryStream(protector.Unprotect(encrypted), writable: false); }
+        private readonly byte[] _content;
+        public ClearOnDispose(byte[] content) : base(content, writable: false) => _content = content;
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) CryptographicOperations.ZeroMemory(_content);
+            base.Dispose(disposing);
+        }
+    }
+
+    internal static MemoryStream Unprotect(IDataProtector protector, byte[] encrypted) =>
+        new ClearOnDispose(Decrypt(protector, encrypted));
+
+    private static byte[] Decrypt(IDataProtector protector, byte[] encrypted)
+    {
+        try { return protector.Unprotect(encrypted); }
         catch (CryptographicException) { throw new InvalidDataException("Fichier protégé illisible. Vérifier la clé et l’intégrité."); }
     }
 

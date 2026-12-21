@@ -90,3 +90,20 @@ Linux, deux processeurs logiques alloués, limite mémoire de 8 Gio, SDK .NET 10
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 6000227 | 5024 | 10045 | 1005 | 447 (428–649) | 164 (150–265) | 114 (113–171) | 299 (288–406) | 312 |
 | 50000598 | 41700 | 83397 | 8340 | 2007 (1956–2952) | 792 (661–934) | 595 (566–631) | 1105 (1092–1175) | 2075 |
+
+### Comparaison après optimisation de la lecture
+
+Le pilote lit directement le tampon déchiffré sans construire l’arbre JSON complet. Il exige une version de schéma explicite, unique et compatible. Les règles de mise à niveau du métamodèle restent communes aux deux lectures. Le tampon est effacé après usage, même en cas d’erreur. Les objets déjà chargés restent accessibles à la session autorisée.
+
+En version 2, chaque lecture de l’instantané contrôle les octets contre l’inventaire chargé à l’ouverture. Substituer une ancienne copie du fichier principal après le démarrage provoque un refus. Remettre ensemble le dossier et le trousseau à un état antérieur avant démarrage reste un risque ouvert.
+
+Nouvelle comparaison sur le même hôte Linux avec le même banc, d’abord au commit `856bfa5`, puis avec la lecture optimisée. Trois processus par taille et par version. Les volumes, la graine et les effectifs sont identiques aux références ci-dessus. Durées médianes en millisecondes et intervalles observés. Pic maximal en Mio.
+
+| Graphe | Lecture | Ouverture | Copie | Écriture | Restauration | Pic |
+|---|---|---:|---:|---:|---:|---:|
+| 6 Mo | Initiale | 560 (361–770) | 153 (125–207) | 147 (129–150) | 354 (336–429) | 270 |
+| 6 Mo | Optimisée | 349 (225–578) | 175 (128–333) | 137 (111–174) | 425 (290–567) | 240 |
+| 50 Mo | Initiale | 1793 (1622–1817) | 585 (578–637) | 593 (588–612) | 1055 (1053–1171) | 2087 |
+| 50 Mo | Optimisée | 1382 (1279–1651) | 613 (612–700) | 561 (554–611) | 1162 (1090–1235) | 1500 |
+
+Les deux tailles ouvrent plus vite en médiane et le processus consomme moins au pic. Les médianes de copie et de restauration ont augmenté sur ces séries courtes. Ces mesures ne suffisent pas à attribuer ces écarts à une cause précise. Les seuils sur poste Windows et la durée jusqu’à la première consultation restent à mesurer.

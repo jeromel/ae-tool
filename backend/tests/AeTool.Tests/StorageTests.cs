@@ -144,6 +144,38 @@ public static class StorageTests
                 True(!Encoding.UTF8.GetString(File.ReadAllBytes(f)).Contains(sample), "aucune donnée de rapprochement en clair");
         });
 
+        Test("Instantané courant : version explicite unique et parité avec la lecture classique", () =>
+        {
+            foreach (var json in new[] { "{}", "[]", "{\"SchemaVersion\":1}", "{\"SchemaVersion\":99999}",
+                "{\"SchemaVersion\":1,\"SchemaVersion\":" + Repository.CurrentSchemaVersion + "}",
+                "{\"Objects\":{},\"SchemaVersion\":null}", "{\"SchemaVersion\":" + Repository.CurrentSchemaVersion + "}{}" })
+            {
+                var refused = false;
+                try { RepositoryUpgrader.ReadCurrentSnapshot(Encoding.UTF8.GetBytes(json)); }
+                catch (Exception e) when (e is InvalidDataException or JsonException) { refused = true; }
+                True(refused, "instantané incompatible refusé");
+            }
+            var repo = new Repository();
+            repo.Metamodel.Transcoding.TypeMarkerProperty = "ae:type";
+            repo.Metamodel.Settings.ListeningPortsKey = "ecoutes-locales";
+            repo.Metamodel.Settings.FlowPortKey = "port-local";
+            repo.Metamodel.PropertyDefinitions.RemoveAll(p => p.Key is ShippedProperties.FlowPort or ShippedProperties.ListeningPorts);
+            foreach (var omitListening in new[] { false, true })
+            foreach (var omitFlow in new[] { false, true })
+            {
+                var root = JsonSerializer.SerializeToNode(repo)!.AsObject();
+                var settings = root["Metamodel"]!["Settings"]!.AsObject();
+                if (omitListening) settings.Remove("ListeningPortsKey");
+                if (omitFlow) settings.Remove("FlowPortKey");
+                var bytes = JsonSerializer.SerializeToUtf8Bytes(root);
+                var classic = RepositoryUpgrader.Read(new MemoryStream(bytes), out _);
+                var fast = RepositoryUpgrader.ReadCurrentSnapshot(bytes);
+                True(JsonSerializer.Serialize(classic) == JsonSerializer.Serialize(fast), "mêmes règles et valeurs");
+                Equal(omitListening, fast.Metamodel.Property(ShippedProperties.ListeningPorts) != null);
+                Equal(omitFlow, fast.Metamodel.Property(ShippedProperties.FlowPort) != null);
+            }
+        });
+
         Test("Pilote protégé : réouverture, copie, restauration et refus sans repli", () =>
         {
             using var data = new Dir();
@@ -206,6 +238,7 @@ public static class StorageTests
             True(!store.Load().Objects.ContainsKey("id-y"), "restauration effective");
             var current = File.ReadAllBytes(path);
             File.WriteAllBytes(path, snapshot);
+            Refused(() => store.Load());
             Refused(() => Open(data, keys));
             True(snapshot.SequenceEqual(File.ReadAllBytes(path)), "ancien instantané valide refusé après redémarrage");
             File.WriteAllBytes(path, current);

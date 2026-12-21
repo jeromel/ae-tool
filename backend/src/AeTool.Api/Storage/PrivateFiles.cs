@@ -97,6 +97,19 @@ public sealed class PrivateFiles
     private void Commit() => AtomicFile.Write(_index!, _state!.Protect(JsonSerializer.SerializeToUtf8Bytes(
         new Index(LogicalName, _hashes, _ready, CertificateId))), ownerOnly: true);
 
+    // Vérifier exactement les octets qui seront déchiffrés, même après l'ouverture du magasin.
+    internal byte[] ReadSnapshot(string path)
+    {
+        lock (_gate)
+        {
+            var name = Name(path);
+            var bytes = File.ReadAllBytes(path);
+            // Seule la source historique v1 du transfert hors ligne n'a pas d'inventaire.
+            if (Protected) Verify(name, SHA256.HashData(bytes));
+            return bytes;
+        }
+    }
+
     internal void WriteEncrypted(string path, byte[] encrypted)
     {
         lock (_gate)

@@ -36,11 +36,54 @@ public static class RepositoryUpgrader
         // 14 -> 15 : aucune origine inventée pour les fiches existantes.
         // Un fichier d'une version plus récente garde son numéro : le référentiel s'ouvre alors en lecture seule (033 §7).
         repo.SchemaVersion = Math.Max(version, Repository.CurrentSchemaVersion);
+        return FinalizeRead(repo, version,
+            version <= Repository.CurrentSchemaVersion && root["Metamodel"]?["Settings"]?["ListeningPortsKey"] is null,
+            version <= Repository.CurrentSchemaVersion && root["Metamodel"]?["Settings"]?["FlowPortKey"] is null);
+    }
+
+    /// <summary>Instantané protégé au schéma courant uniquement. Le tampon reste la propriété de l'appelant.</summary>
+    public static Repository ReadCurrentSnapshot(ReadOnlySpan<byte> json)
+    {
+        // La désérialisation seule masquerait une version absente avec les valeurs par défaut du modèle.
+        // Examiner les trois niveaux utiles sans construire un arbre JSON du graphe entier.
+        var reader = new Utf8JsonReader(json);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) throw new JsonException();
+        int? version = null;
+        bool listening = false, flow = false;
+        var seen = new HashSet<(int Depth, string Key)>();
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName) continue;
+            var key = reader.GetString()!;
+            var depth = reader.CurrentDepth;
+            if (!seen.Add((depth, key)) || !reader.Read()) throw new JsonException();
+            switch (depth, key)
+            {
+                case (1, "SchemaVersion"):
+                    if (reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out var schema)) throw new JsonException();
+                    version = schema;
+                    break;
+                case (1, "Metamodel") or (2, "Settings"):
+                    if (reader.TokenType != JsonTokenType.StartObject) throw new JsonException();
+                    continue;
+                case (3, "ListeningPortsKey"): listening = reader.TokenType != JsonTokenType.Null; break;
+                case (3, "FlowPortKey"): flow = reader.TokenType != JsonTokenType.Null; break;
+            }
+            reader.Skip();
+        }
+        if (version != Repository.CurrentSchemaVersion)
+            throw new InvalidDataException("Schéma incompatible avec le pilote protégé.");
+        var repo = JsonSerializer.Deserialize<Repository>(json) ?? throw new JsonException();
+        return FinalizeRead(repo, version.Value, !listening, !flow);
+    }
+
+    private static Repository FinalizeRead(Repository repo, int version, bool addListening, bool addFlow)
+    {
         // Clés réservées (Colbert) : à chaque lecture, une définition ou une valeur du site sous ces clés est refusée.
         ShippedProperties.RefuseReserved(repo);
-        if (version <= Repository.CurrentSchemaVersion && root["Metamodel"]?["Settings"]?["ListeningPortsKey"] is null)
+        if (addListening)
             ShippedProperties.AddListeningPorts(repo.Metamodel);
-        if (version <= Repository.CurrentSchemaVersion && root["Metamodel"]?["Settings"]?["FlowPortKey"] is null)
+        if (addFlow)
             ShippedProperties.AddFlowPort(repo.Metamodel);
         if (version >= 12 && version <= Repository.CurrentSchemaVersion) ShippedProperties.AddBpmn(repo.Metamodel);
         // Marqueur de type : l'ancien défaut « ae:type » passe à « ae.type » (ADR 017, point 8). Pas de version de schéma :
