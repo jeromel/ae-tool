@@ -7,6 +7,7 @@ Une case cochée correspond à une vérification effectuée. Les cas ouverts res
 - [x] [Pilote isolé](stockage-protege.md) du référentiel, journal et sauvegardes. Essais de mauvaise clé, altération, restauration et téléchargement.
 - [x] Protéger les annexes internes et refuser un ancien instantané face à un inventaire récent. Le téléchargement de sauvegarde reste limité au graphe et au journal.
 - [x] Transfert hors ligne, rotation par copie, refus de cible incomplète, reprise X.509 entre profils Linux et [mesures synthétiques](stockage-protege.md).
+- [x] [Banc sur graphe fictif](stockage-protege.md#banc-de-qualification-sur-graphe-fictif) de 6 et 50 Mo sous Linux, trois essais par taille, contrôle de l’archive avant fusion et relecture après restauration.
 - [ ] Avant données sensibles, éprouver le secours sur un autre PC, détecter un retour simultané du dossier et du trousseau, mesurer sur poste témoin et vérifier les échanges tiers selon [038](decisions/038-confidentialite-poste.md).
 
 ## P0 — Une seule fiche par serveur

@@ -1,5 +1,7 @@
 using AeTool.Tests;
 
+if (args.Contains("--banc-poste")) return WorkstationBench.Run(args);
+
 // Tests automatisés, sans framework tiers : `dotnet run --project tests/AeTool.Tests`.
 // Code de sortie 0 si tout passe, 1 sinon. Options : `--fichier chemin.xml` rejoue les contrôles d'import sur un vrai export Archi ;
 // `--v1 chemin.json` migre un vrai référentiel au format 1 et contrôle les effectifs.

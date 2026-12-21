@@ -60,3 +60,33 @@ Essai ponctuel sur un texte synthétique répétitif. Les durées incluent la r�
 | 50 Mio | 1 595 ms | 809 ms | 451 ms | 1 189 Mio |
 
 Mesurer à nouveau sur un graphe représentatif et sur le poste bureautique cible. Les deux profils utilisaient le même hôte Linux et le même compte système.
+
+## Banc de qualification sur graphe fictif
+
+Depuis la racine du dépôt, sur un poste disposant du SDK .NET et de Node.js du projet, lancer la commande suivante. Aucun serveur ni fichier de l’entreprise n’est nécessaire.
+
+```powershell
+node outils/banc-poste.mjs
+```
+
+Utiliser le compte habituel sans élévation. Avant l’essai, vérifier que le dossier temporaire du compte est privé, sur un volume local chiffré et hors synchronisation. Fermer les traitements lourds et conserver une marge de plusieurs Gio de mémoire et d’espace disque. Le banc n’accepte aucun chemin. Il crée un dossier temporaire neuf par essai, avec deux sous-dossiers distincts pour les données et le trousseau. Il les supprime à la fin, y compris en cas d’erreur gérée. Après un arrêt brutal, vérifier les éventuels résidus `ae-banc-*` du compte avant de retirer uniquement ceux de l’essai terminé.
+
+La commande compile le projet de tests en Release et lance trois processus successifs par taille. La progression va sur la sortie d’erreur. La sortie standard contient deux lignes JSON agrégées. Vérifier le code de sortie zéro, les deux tailles et `verified: true` sur chacune. En cas d’échec, écarter toute série partielle. Pour transmettre les résultats, conserver uniquement ces lignes et le profil technique général du poste, sans son nom, chemin de compte ni trousseau.
+
+- `seed` fixe le générateur. `bytes` représente la taille du JSON UTF-8 initial en mémoire, en octets décimaux. Le dernier objet et ses liens peuvent dépasser légèrement la cible. `encryptedBytes` mesure le fichier principal après protection. Les compteurs décrivent l’état initial.
+- `openMs` mesure la réouverture après création, y compris le contrôle du stockage et le chargement dans l’espace de travail. Le cache du système peut déjà être chaud.
+- `backupMs` couvre la sauvegarde manuelle et sa trace. Le banc vérifie séparément le contenu de l’archive avant la fusion des journaux.
+- `writeMs` mesure la première modification d’un flux avec sauvegarde quotidienne et journalisation. Une réouverture contrôle la nouvelle cible.
+- `restoreMs` comprend la copie de précaution et la restauration. Le banc rouvre ensuite les données, compare les objets et relations avec leurs propriétés, contrôle les entrées antérieures et les trois événements attendus. Les relectures de vérification sont hors chronométrage.
+- Les durées donnent minimum, médiane et maximum. `peakBytes` donne le plus haut pic de mémoire résidente des trois processus. Il inclut la génération, le graphe de référence, l’archive et les relectures. Il ne représente pas la consommation habituelle de l’application.
+
+La charge est un graphe d’applications avec relations de flux, versions, ports et journal. Elle ne modélise ni les dessins, ni les imports concurrents, ni le coût du navigateur. Les seuils restent à fixer avec l’exploitation. Ce test local ne valide ni le secours sur un second poste, ni les comptes et secrets, ni la résistance à la restauration simultanée d’anciennes copies du dossier et du trousseau.
+
+### Résultats de référence du banc
+
+Linux, deux processeurs logiques alloués, limite mémoire de 8 Gio, SDK .NET 10.0.405, Node 24.22.3, graine 3801. Trois essais par taille. Durées en millisecondes, médiane suivie de l’intervalle observé.
+
+| Octets JSON | Objets | Flux | Journal | Ouverture | Copie | Écriture | Restauration | Pic en Mio |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 6000227 | 5024 | 10045 | 1005 | 447 (428–649) | 164 (150–265) | 114 (113–171) | 299 (288–406) | 312 |
+| 50000598 | 41700 | 83397 | 8340 | 2007 (1956–2952) | 792 (661–934) | 595 (566–631) | 1105 (1092–1175) | 2075 |
