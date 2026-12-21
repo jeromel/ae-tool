@@ -9,7 +9,9 @@ namespace AeTool.Api.Endpoints;
 /// <summary>Synthèse du référentiel, qualité et journal.</summary>
 public static class SummaryEndpoints
 {
-    public sealed record Pair(string Keep, string Retire, string? Token);
+    public sealed record Pair(string Keep, string Retire, string? Token, bool ConfirmDifferentNames = false,
+        Dictionary<string, string>? ImpactChoices = null);
+    public sealed record IdentitySearch(string? Query, string? Keep);
 
     public static void Map(RouteGroupBuilder api)
     {
@@ -37,14 +39,29 @@ public static class SummaryEndpoints
         }));
 
         api.MapGet("/quality", (Workspace ws) => ws.Read((_, an) => an.Quality()));
-        // Écarts au métamodèle : un résumé par code, puis les 200 premiers constats.
+        // Recherche manuelle et arbitrages réservés aux administrateurs (AccessRules, écritures sous /quality).
+        api.MapPost("/quality/identities/candidates", (Workspace ws, IdentitySearch search) =>
+            ws.Read((repo, an) => IdentityAudit.Candidates(repo, an, search.Query, search.Keep)));
         api.MapPost("/quality/identities/preview", (Workspace ws, Pair pair) =>
             ws.Read((repo, _) => IdentityMerge.Review(repo, pair.Keep, pair.Retire)));
         api.MapPost("/quality/identities/merge", (Workspace ws, Pair pair, HttpRequest req) =>
         {
             if (string.IsNullOrEmpty(pair.Token)) return Results.BadRequest();
-            var result = ws.WriteUndoable(repo => IdentityMerge.Review(repo, pair.Keep, pair.Retire, pair.Token, User(req)),
+            var result = ws.WriteUndoable(repo => IdentityMerge.Review(repo, pair.Keep, pair.Retire, pair.Token, User(req),
+                    pair.ConfirmDifferentNames, pair.ImpactChoices),
                 r => r.Applied, User(req), _ => "Fusion de fiches", _ => null);
+            return Results.Ok(result);
+        });
+
+        api.MapPost("/quality/identities/distinct", (Workspace ws, Pair pair, HttpRequest req) =>
+        {
+            if (string.IsNullOrEmpty(pair.Token)) return Results.BadRequest();
+            MergeReview? result = null;
+            ws.WriteDecision(repo =>
+            {
+                result = IdentityMerge.Review(repo, pair.Keep, pair.Retire, pair.Token, User(req), distinct: true);
+                return result.Applied ? result : null;
+            });
             return Results.Ok(result);
         });
 
@@ -60,6 +77,7 @@ public static class SummaryEndpoints
                 }).ToArray()
             }).ToArray()));
 
+        // Écarts au métamodèle : un résumé par code, puis les 200 premiers constats.
         api.MapGet("/quality/conformity", (Workspace ws) => ws.Read((repo, _) =>
         {
             var issues = Conformity.Check(repo);

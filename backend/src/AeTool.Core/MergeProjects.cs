@@ -2,24 +2,36 @@ using System.Text.Json;
 
 namespace AeTool.Core;
 
+public sealed record ImpactOption(string Nature, string Origin, string? Comment, string[] DiagramIds);
+public sealed record ImpactConflict(string ProjectId, string Label, ImpactOption Keep, ImpactOption Retire);
+
 /// <summary>Prépare les redirections sur des copies. Les états de référence des changements restent intacts.</summary>
 internal sealed class MergeProjects
 {
     public Dictionary<string, Scenario> Drafts { get; } = new();
     public List<ProjectImpact> Impacts { get; } = new();
+    public List<ImpactConflict> Conflicts { get; } = new();
     public List<string> Preview { get; } = new();
 
     public string? Prepare(Repository repo, string keep, string retire)
     {
         string Label(string id) => repo.Objects.GetValueOrDefault(id)?.Name ?? id;
-        foreach (var impact in repo.Impacts)
+        if (repo.Impacts.Any(i => i.ProjectId == retire)) return "Le doublon est lui-même un projet porteur d’impacts.";
+        static ImpactOption Option(ProjectImpact i) => new(i.Nature, i.Origin, i.Comment, i.DiagramIds.ToArray());
+        var byProject = repo.Impacts.Where(i => i.ObjectId == retire || i.ObjectId == keep).GroupBy(i => i.ProjectId);
+        foreach (var group in byProject)
         {
-            if (impact.ProjectId == retire) return "Le doublon est lui-même un projet porteur d’impacts.";
-            if (impact.ObjectId != retire) continue;
-            if (impact.ProjectId == keep || repo.Impacts.Any(i => i.ProjectId == impact.ProjectId && i.ObjectId == keep))
-                return $"Vérifiez les deux fiches dans les impacts du projet « {Label(impact.ProjectId)} ».";
+            var project = group.Key;
+            var transferred = group.Where(i => i.ObjectId == retire).ToList();
+            if (transferred.Count == 0) continue;
+            var existing = group.Where(i => i.ObjectId == keep).ToList();
+            if (project == keep || transferred.Count != 1 || existing.Count > 1)
+                return $"Vérifiez les impacts du projet « {Label(project)} » avant la fusion.";
+            var impact = transferred[0];
             Impacts.Add(impact);
-            Preview.Add($"Impact · {Label(impact.ProjectId)} · {impact.Nature}");
+            if (existing.Count == 1)
+                Conflicts.Add(new(project, Label(project), Option(existing[0]), Option(impact)));
+            else Preview.Add($"Impact · {Label(project)} · {impact.Nature}");
         }
 
         var marker = JsonSerializer.Serialize(retire)[1..^1];
@@ -69,11 +81,33 @@ internal sealed class MergeProjects
         return null;
     }
 
-    public void Apply(Repository repo, string keep, string retire, string user)
+    public bool ValidChoices(string keep, string retire, Dictionary<string, string>? choices) =>
+        (choices?.Count ?? 0) == Conflicts.Count && Conflicts.All(c =>
+            choices != null && choices.TryGetValue(c.ProjectId, out var selected) && (selected == keep || selected == retire));
+
+    public void Apply(Repository repo, string keep, string retire, string user, Dictionary<string, string>? choices)
     {
         var detail = $"Fusion de {retire} vers {keep}";
         foreach (var impact in Impacts)
         {
+            if (Conflicts.FirstOrDefault(c => c.ProjectId == impact.ProjectId) is { } conflict)
+            {
+                var selected = choices![impact.ProjectId];
+                var current = repo.Impacts.Single(i => i.ProjectId == impact.ProjectId && i.ObjectId == keep);
+                current.Nature = selected == keep ? conflict.Keep.Nature : conflict.Retire.Nature;
+                // Une décision humaine survit au recalcul des impacts déduits des vues, même « À qualifier ».
+                current.Origin = "saisie";
+                current.DiagramIds = conflict.Keep.DiagramIds.Union(conflict.Retire.DiagramIds).ToList();
+                current.Comment = string.IsNullOrEmpty(current.Comment) ? impact.Comment :
+                    string.IsNullOrEmpty(impact.Comment) ? current.Comment :
+                    $"{keep} · {current.Comment}\n{retire} · {impact.Comment}";
+                repo.Impacts.Remove(impact);
+                repo.Log(user, "Impacts arbitrés", JournalKinds.Impact, impact.ProjectId,
+                    [new($"Nature · {keep} ({conflict.Keep.Origin})", conflict.Keep.Nature, current.Nature),
+                     new($"Nature · {retire} ({conflict.Retire.Origin})", conflict.Retire.Nature, current.Nature)],
+                    $"{detail} · qualification retenue depuis {selected}");
+                continue;
+            }
             impact.ObjectId = keep;
             repo.Log(user, "Impact redirigé", JournalKinds.Impact, impact.ProjectId, null, detail);
         }

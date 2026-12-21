@@ -1,18 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { isIsolated, isOrphan } from '../space-filters';
 
-interface MergePreview {
-  error?: string;
-  token: string;
-  relations: number;
-  occurrences: number;
-  fields: string[];
-  projects: string[];
-  applied: boolean;
-}
+import { IdentityMergePanel } from '../features/quality/identity-merge-panel';
 
 interface IdentityGroup {
   label: string;
@@ -33,7 +25,7 @@ const CODE_LABELS: Record<string, string> = {
 
 /** Qualité du référentiel : ce qui manque pour que les espaces répondent, avec un lien vers chaque liste à traiter. */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, IdentityMergePanel],
   styles: `
     .review-grid > .card { min-width:0; overflow:auto }
     summary { cursor:pointer; font-weight:700; color:var(--accent) }
@@ -47,7 +39,7 @@ const CODE_LABELS: Record<string, string> = {
     <p class="lead">Vérifiez les données manquantes et leurs conséquences sur les analyses.</p>
     <details class="card">
       <summary>Doublons possibles · {{ identityError() ? 'Vérification indisponible' : identities()?.length ?? 'Vérification en cours…' }}</summary>
-      @if (mergeMessage()) { <p role="status">{{ mergeMessage() }}</p> }
+      @if (canMerge()) { <ae-identity-merge (merged)="refresh()" /> }
       @if (identityError()) {
         <p>Impossible de vérifier les fiches. <button class="btn" (click)="loadIdentities()">Réessayer</button></p>
       } @else if (identities(); as groups) {
@@ -67,34 +59,16 @@ const CODE_LABELS: Record<string, string> = {
                   </tr>
                 }
               </table>
-              @if (session.can('administrateur')) {
+              @if (canMerge()) {
                 @for (a of group.items; track a.id) {
                   @if (a.source === 'archi') {
                     @for (b of group.items; track b.id) {
                       @if (b.source !== 'archi' && b.refs.length) {
-                        <button class="btn" [disabled]="merging()" (click)="reviewMerge(group,a.id,b.id)">
+                        <button class="btn" [disabled]="panel()?.busy()" (click)="panel()?.preview(a.id,b.id)">
                           Examiner la fusion de {{ b.id }} vers {{ a.id }}
                         </button>
                       }
                     }
-                  }
-                }
-                @if (pair(); as p) {
-                  @if (p.group === group) {
-                    <div class="note">
-                      @if (p.review.error) { <p role="alert">{{ p.review.error }}</p> }
-                      @else {
-                        <p>Conserver <b>{{ p.keep }}</b> et archiver <b>{{ p.retire }}</b>. La fiche conservée repassera en validation. Transférer la référence externe, les autres noms, la provenance et les champs complémentaires.</p>
-                        <p>{{ p.review.relations }} relation(s) et {{ p.review.occurrences }} occurrence(s) dans les vues à rediriger.</p>
-                        @if (p.review.projects.length) {
-                          <b>Références projet à rediriger</b>
-                          <ul>@for (usage of p.review.projects; track $index) { <li>{{ usage }}</li> }</ul>
-                        }
-                        @for (field of p.review.fields; track $index) { <div>{{ field }}</div> }
-                        <button class="btn" [disabled]="merging()" (click)="confirmMerge()">Confirmer la fusion</button>
-                      }
-                      <button class="btn" [disabled]="merging()" (click)="pair.set(null)">Annuler</button>
-                    </div>
                   }
                 }
               }
@@ -237,32 +211,9 @@ export class QualityPage {
   catalogue = signal<any>(null);
   busy = signal(false);
   message = signal('');
-  merging = signal(false);
-  mergeMessage = signal('');
-  pair = signal<{ group: IdentityGroup; keep: string; retire: string; review: MergePreview } | null>(null);
-  async reviewMerge(group: IdentityGroup, keep: string, retire: string) {
-    this.pair.set(null);
-    this.mergeMessage.set('');
-    this.merging.set(true);
-    try {
-      const review = await this.api.post<MergePreview>('/quality/identities/preview', { keep, retire });
-      this.pair.set({ group, keep, retire, review });
-    } catch (e) { this.mergeMessage.set((e as Error).message); }
-    finally { this.merging.set(false); }
-  }
-  async confirmMerge() {
-    const p = this.pair();
-    if (!p || !p.review.token || this.merging()) return;
-    this.merging.set(true);
-    try {
-      const result = await this.api.post<MergePreview>('/quality/identities/merge',
-        { keep: p.keep, retire: p.retire, token: p.review.token });
-      this.mergeMessage.set(result.applied ? `Fusion enregistrée. Fiche conservée · ${p.keep}` : result.error ?? 'Fusion refusée.');
-      this.pair.set(null);
-      if (result.applied) this.refresh();
-    } catch (e) { this.mergeMessage.set((e as Error).message); }
-    finally { this.merging.set(false); }
-  }
+  panel = viewChild(IdentityMergePanel);
+  canMerge = computed(() => this.session.can('administrateur') && !this.session.statique()
+    && !this.session.apercu() && !this.session.business() && !this.api.etat);
   identities = signal<IdentityGroup[] | null>(null);
   identityError = signal(false);
   identitySearch = signal('');
@@ -310,7 +261,7 @@ export class QualityPage {
 
   constructor() { this.refresh(); }
 
-  private refresh() {
+  refresh() {
     void this.loadIdentities();
     this.api.get('/quality/conformity').then((c) => this.conformity.set(c));
     this.api.get('/catalogue/qualite').then((c) => this.catalogue.set(c));

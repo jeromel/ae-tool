@@ -17,7 +17,7 @@ public static class SourcesApiTests
     private static (HttpStatusCode Status, string Body) Send(ApiTests.Server server, HttpMethod method, string path, string? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
-        if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, path.Contains("/preview") || path.Contains("/run") ? "text/plain" : "application/json");
+        if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, path.Contains("/sources/") && (path.Contains("/preview") || path.Contains("/run")) ? "text/plain" : "application/json");
         var response = server.Client.SendAsync(request).GetAwaiter().GetResult();
         return (response.StatusCode, response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
     }
@@ -58,6 +58,130 @@ public static class SourcesApiTests
     public static void Run()
     {
         Console.WriteLine("API des sources externes");
+        Test("Fusion multisource sans alias : choix explicites, traçabilité, annulation et réimport", () =>
+        {
+            using var server = ServerWithModel();
+            var profile = FileProfile(TypeOf(server, "id-srv"), TypeOf(server, "id-itsm"));
+            const string keep = "id-srv", retire = "id-parc-mat", project = "id-prj1";
+            string CsvRow(string name) => $"id;nom;categorie;serie\nMAT;{name};Serveur;SER-01\n";
+            void Source(string source, string name, string? target)
+            {
+                var path = "/api/sources/" + source;
+                Ok(server, HttpMethod.Put, path, profile);
+                Ok(server, HttpMethod.Post, path + "/run", CsvRow(name));
+                Ok(server, HttpMethod.Post, path + "/apply", JsonSerializer.Serialize(new
+                {
+                    decisions = new[] { new { externalId = "MAT", action = target == null ? "creer" : "lier", objectId = target } }
+                }));
+            }
+            Source("parc", "Unité centrale", null);
+            Source("inventaire", "Autre libellé", retire);
+            Source("exploitation", "SRV-APP-01", keep);
+            void Impact(string id, string nature, string comment) =>
+                Ok(server, HttpMethod.Put, $"/api/projects/{project}/impacts/{id}", JsonSerializer.Serialize(new { nature, comment }));
+            Impact(keep, "Évolution", "Conserver le service");
+            Impact(retire, "Retrait", "Changer le matériel");
+            JsonElement Post(string action, object data) =>
+                Ok(server, HttpMethod.Post, "/api/quality/identities/" + action, JsonSerializer.Serialize(data));
+            JsonElement Preview() => Post("preview", new { keep, retire });
+            var before = Objects(server).GetRawText();
+            var preview = Preview();
+            True(preview.GetProperty("token").GetString() != null, preview.GetProperty("error").GetString() ?? "aperçu");
+            True(preview.GetProperty("differentNames").GetBoolean(), "sans alias");
+            Equal(1, preview.GetProperty("impactConflicts").GetArrayLength(), "un choix requis");
+            Equal(keep, Post("candidates", new { query = "SRV-APP" }).GetProperty("items")[0].GetProperty("id").GetString());
+            Equal(retire, Post("candidates", new { query = "MAT", keep }).GetProperty("items")[0].GetProperty("id").GetString());
+            var token = preview.GetProperty("token").GetString();
+            var impactChoices = new Dictionary<string, string> { [project] = retire };
+            bool Apply(bool confirmDifferentNames, Dictionary<string, string>? choices) =>
+                Post("merge", new { keep, retire, token, confirmDifferentNames, impactChoices = choices }).GetProperty("applied").GetBoolean();
+            True(!Apply(false, impactChoices), "accord explicite sur les noms");
+            True(!Apply(true, null), "arbitrage obligatoire");
+            True(!Apply(true, new() { [project] = "intrus" }), "choix invalide");
+            True(!Apply(true, new() { [project] = keep, ["autre"] = retire }), "choix en trop");
+            Equal(before, Objects(server).GetRawText(), "aucune écriture");
+            True(Post("distinct", new { keep, retire, token }).GetProperty("applied").GetBoolean(), "maintien distinct");
+            Equal(before, Objects(server).GetRawText(), "aucune fiche modifiée");
+            True(!Apply(true, impactChoices), "maintien distinct rend l’aperçu caduc");
+            token = Preview().GetProperty("token").GetString();
+            True(Preview().GetProperty("previouslyDistinct").GetBoolean(), "décision antérieure signalée");
+            Impact(keep, "Évolution", "Service maintenu");
+            True(!Apply(true, impactChoices), "commentaire de la fiche conservée modifié");
+            token = Preview().GetProperty("token").GetString();
+            True(Apply(true, impactChoices), "arbitrage puis fusion");
+            True(!Apply(true, impactChoices), "rejeu refusé");
+            var exported = server.GetJson("/api/export/json");
+            var impact = exported.GetProperty("Impacts").EnumerateArray().Single(i =>
+                i.GetProperty("ProjectId").GetString() == project && i.GetProperty("ObjectId").GetString() == keep);
+            Equal("Retrait", impact.GetProperty("Nature").GetString());
+            var comment = impact.GetProperty("Comment").GetString()!;
+            True(comment.Contains("Service maintenu") && comment.Contains("Changer le matériel"), "deux commentaires");
+            True(exported.GetProperty("Journal").EnumerateArray().Any(e =>
+                e.GetProperty("Action").GetString() == "Impacts arbitrés" && e.GetProperty("TargetId").GetString() == project), "journal");
+            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Post, "/api/plan/annulation", "{}").Status, "annulation");
+            Equal(before, Objects(server).GetRawText(), "deux fiches et références restaurées");
+            token = Preview().GetProperty("token").GetString();
+            True(Apply(true, impactChoices), "nouvelle confirmation");
+            Ok(server, HttpMethod.Post, "/api/import/archimate", Fixtures.Model());
+            foreach (var source in new[] { "parc", "inventaire", "exploitation" })
+            {
+                var report = Ok(server, HttpMethod.Post, $"/api/sources/{source}/run", CsvRow("Nom modifié"));
+                Equal(keep, report.GetProperty("lines")[0].GetProperty("objectId").GetString(), "réimport lié par instance");
+            }
+            var objects = Objects(server);
+            Equal(3, objects.GetProperty(keep).GetProperty("ExternalRefs").EnumerateObject().Count());
+            True(objects.GetProperty(retire).GetProperty("Archived").GetBoolean(), "ancienne fiche archivée");
+            var fields = server.GetJson($"/api/objects/{keep}/origins").GetProperty("fields");
+            True(fields.GetArrayLength() >= 2 && fields.EnumerateArray().All(f => f.GetProperty("values").GetArrayLength() == 3), "trois observations par champ");
+        });
+
+        Test("Fusion multisource : collisions, autorités, observations et vues d’origine", () =>
+        {
+            var repo = Imported(out _);
+            var keep = repo.Objects["id-srv"];
+            var retire = new ArchObject { Id = "id-externe", Source = "parc", Name = keep.Name, TypeKey = keep.TypeKey };
+            repo.Objects[retire.Id] = retire;
+            keep.ExternalRefs["site"] = "01";
+            retire.ExternalRefs["parc"] = "01";
+            FieldOrigin Observation(string source) => new()
+            {
+                Authority = source,
+                Values = new() { [source] = new(source, source, "01", "nom", keep.Name, "IT/Hôtes", "v1", DateTime.UtcNow, true, "brut") },
+            };
+            var a = Observation("site");
+            var b = Observation("parc");
+            repo.FieldOrigins[keep.Id] = new() { [FieldOrigin.Name] = a };
+            repo.FieldOrigins[retire.Id] = new() { [FieldOrigin.Name] = b };
+            MergeReview Preview() => IdentityMerge.Review(repo, keep.Id, retire.Id);
+            MergeReview Apply(string token) => IdentityMerge.Review(repo, keep.Id, retire.Id, token, "admin",
+                impactChoices: new() { ["id-prj1"] = keep.Id });
+            True(Preview().Error != null, "autorités différentes");
+            b.Authority = null;
+            retire.ExternalRefs["site"] = "02";
+            True(Preview().Error != null, "deux identifiants pour une instance");
+            retire.ExternalRefs.Remove("site");
+            repo.Objects["id-cap"].ExternalRefs["parc"] = "01";
+            True(Preview().Error != null, "référence attribuée à une troisième fiche");
+            repo.Objects["id-cap"].ExternalRefs.Remove("parc");
+            var first = new ProjectImpact { ProjectId = "id-prj1", ObjectId = keep.Id, Nature = "Évolution",
+                Origin = "vue", DiagramIds = ["vue-1", "vue-2"] };
+            repo.Impacts.Add(first);
+            repo.Impacts.Add(new ProjectImpact { ProjectId = first.ProjectId, ObjectId = retire.Id,
+                Nature = "Retrait", DiagramIds = ["vue-2", "vue-3"], Comment = "Mémoire" });
+            var token = Preview().Token!;
+            a.Values["site"] = a.Values["site"] with { Version = "v2" };
+            True(Apply(token).Error != null && !retire.Archived, "aperçu périmé par la provenance conservée");
+            True(Apply(Preview().Token!).Applied, "arbitrage côté fiche conservée");
+            var origin = repo.FieldOrigins[keep.Id][FieldOrigin.Name];
+            Equal("site", origin.Authority, "autorité conservée");
+            Equal(a.Values["site"], origin.Values["site"], "version conservée");
+            Equal(b.Values["parc"], origin.Values["parc"], "observation transférée");
+            Equal("Évolution", first.Nature, "qualification de la fiche conservée");
+            Equal("Mémoire", first.Comment, "commentaire de l’autre fiche");
+            Equal("vue-1,vue-2,vue-3", string.Join(",", first.DiagramIds), "union des vues");
+            Equal("saisie", first.Origin, "arbitrage explicite");
+        });
+
         Test("Fusion projet : aperçu sans mutation, arbitrages, redirection et projection", () =>
         {
             var repo = Imported(out _);
@@ -89,7 +213,9 @@ public static class SourcesApiTests
             True(Run().Error != null, "boucle refusée");
             planned.TargetId = "id-report";
             repo.Impacts.Add(new ProjectImpact { ProjectId = "projet", ObjectId = a.Id });
-            True(Run().Error != null, "deux impacts à arbitrer");
+            var pending = Run();
+            Equal(1, pending.ImpactConflicts!.Length, "deux impacts à arbitrer");
+            True(Run(pending.Token).Error != null && !b.Archived, "aucun choix implicite");
             repo.Impacts.RemoveAt(repo.Impacts.Count - 1);
             edit.NewName = "Serveur migré";
             True(Run(preview.Token).Error != null && !b.Archived, "aperçu périmé");
