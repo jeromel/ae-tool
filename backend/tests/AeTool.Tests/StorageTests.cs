@@ -524,6 +524,30 @@ public static class StorageTests
             Equal("Validé", ws.Read((repo, _) => repo.Objects["o1"].ValidationStatus), "migration des statuts appliquée à la restauration");
         });
 
+        Test("restauration refusée pour un schéma futur, sans modifier le disque ni le journal", () =>
+        {
+            using var d = new Dir();
+            var ws = d.Workspace(new Clock());
+            AddObject(ws, "o1", "A");
+            var info = ws.Backup("manuelle", "ann");
+            AddObject(ws, "o2", "B");
+            var path = Path.Combine(d.Backups, info.Name);
+            JsonNode root;
+            using (var gz = new GZipStream(File.OpenRead(path), CompressionMode.Decompress)) root = JsonNode.Parse(gz)!;
+            root["SchemaVersion"] = Repository.CurrentSchemaVersion + 1;
+            using (var gz = new GZipStream(File.Create(path), CompressionMode.Compress)) JsonSerializer.Serialize(gz, root);
+            var journal = File.ReadAllBytes(d.Journal);
+            var graph = File.ReadAllBytes(d.Repository);
+            var refused = false;
+            try { ws.Restore(info.Name, "adm"); }
+            catch (ReadOnlyRepositoryException) { refused = true; }
+            True(refused, "version future refusée");
+            True(ws.Read((repo, _) => repo.Objects.ContainsKey("o2")), "état courant maintenu");
+            True(graph.SequenceEqual(File.ReadAllBytes(d.Repository)), "graphe inchangé");
+            True(journal.SequenceEqual(File.ReadAllBytes(d.Journal)), "journal inchangé");
+            True(!d.BackupNames().Any(n => n.Contains("-avant-restauration")), "aucune écriture de précaution");
+        });
+
         Test("sauvegarde illisible : la restauration échoue et rien n'est modifié", () =>
         {
             using var d = new Dir();

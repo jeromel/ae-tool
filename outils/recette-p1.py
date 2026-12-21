@@ -42,7 +42,7 @@ def verify(p, base):
     hit(goal)
     hit("2027-Outil de gestion des services IT en SaaS")
     hit("Objectif et impacts")
-    check(goal,"10 tickets tests sur 10 reçus et confirmés")
+    check(goal, "10 tickets tests sur 10 reçus et confirmés", "DSI · Décider de la mise en service")
     save("direction-objectif")
     hit("Choix et calendrier")
     check("01/03/2027","30/09/2027","Fin de la migration")
@@ -71,7 +71,7 @@ def verify(p, base):
     check("3 applications sont exposées")
     hit("Voir les 63 applications")
     click("DICT Express")
-    check("HTTPS · internet · usagers","astreinte DPT")
+    check("HTTPS · internet · usagers", "astreinte DPT et le RSSI via le centre de services")
     save("rssi-exposition")
     hit("Analyser l'impact")
     proc="Traitement d'une déclaration de travaux"

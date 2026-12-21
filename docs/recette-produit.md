@@ -40,7 +40,7 @@ Sur une **copie jetable locale** en mode ouvert, charger dans cet ordre le XML H
 
 | Parcours | Résultat observé |
 |---|---|
-| Direction | Continuité des incidents → PRJ-ITSM → objectif de dix accusés sur dix → relais interne en mars puis cible de septembre à confirmer. Le comité doit décider du démarrage. |
+| Direction | Continuité des incidents → PRJ-ITSM → objectif de dix accusés sur dix → relais interne en mars puis cible de septembre à confirmer. La DSI doit décider de la mise en service. |
 | Métier | Calculer les factures → Facture → Factures émises → circulation. Direction clientèle est responsable. Un accès seul ne prouve aucun sens de flux. |
 | RSSI | DICT Express est exposé en HTTPS. La fiche désigne l’astreinte DPT et le RSSI. L’impact mène au traitement des déclarations de travaux. Le rôle métier lié au processus ne vaut pas consigne d’alerte. |
 | Exploitation | VM-FACT-01 → VM-FACT-02. ONDINE et flux vers VM-FIN-01 sur TCP 1433, avec distinction des ports inconnus. |
@@ -54,4 +54,37 @@ Les adaptateurs HTTP appellent les cas d’usage de `Application/Projects` et `A
 
 ## P2 — Livraison
 
-- [ ] Rejouer la suite complète, vérifier sauvegarde et restauration, documenter les limites de la version.
+- [x] Rejouer la suite complète sur données fictives. Sous Linux, 733 tests backend, 254 tests frontend et sept scripts Chromium réussis. Les 28 tests de vues et tableaux de bord ont été rejoués après renforcement des assertions sur le ZIP.
+- [x] Vérifier la [sauvegarde et la restauration](exploitation.md#3-restaurer), puis relire l’état enregistré.
+- [x] Documenter les limites de la version et les vérifications sur poste restant à effectuer.
+
+### Rejouer la qualification
+
+Depuis la racine avec les dépendances installées, compiler l’interface et exécuter les tests sans filtre.
+
+```sh
+(cd frontend && npm run test:unit && npm run build)
+dotnet run --project backend/tests/AeTool.Tests -c Release
+```
+
+Le contrôle des sources et les exemples supposent une sortie .NET sous le dépôt. Une copie des binaires dans un dossier temporaire extérieur ne suffit pas pour ces tests.
+
+Les scripts Chromium `recette-impact.py` et `recette-pilotage.py` utilisent des réponses simulées. Les autres scripts dans `outils/` utilisent des serveurs locaux jetables. Employer une copie Hydréane pour la navigation, les écoutes, la qualification et le P1, et une instance vide distincte pour `recette-session-archi.py`.
+
+### Contrôles de reprise
+
+| Situation | Résultat attendu et vérifié |
+|---|---|
+| Archive standard téléchargée par un administrateur | Réouverture depuis un dossier vide sur le même hôte. L’objet et son historique reviennent à la date de la copie. |
+| Lecteur, contributeur, valideur | Refus HTTP 403 pour la liste, la création, le téléchargement et la restauration. |
+| Retour terrain suivi d’une correction puis d’une restauration | Nom et adresse IP sauvegardés retrouvés après relecture du disque. Les deux constats restent au journal. La saisie périmée est refusée et le serveur réel reste intact. |
+| Archive illisible ou schéma futur | Refus de la restauration. Le référentiel courant reste disponible. |
+| Pilote protégé | Sur le même hôte, vérification de la réouverture, de la restauration, de la rotation et des refus en cas de clé incorrecte ou d’altération. |
+
+### Limites de livraison
+
+- Le rapport `fouille.txt` localise les correspondances à relire sans recopier la valeur ou l’origine retirée. Le contrôle automatique ne dispense pas de relire les textes libres avant diffusion.
+- Écart à arbitrer par le responsable produit au regard de la [décision 026 §4](decisions/026-essai-agregation-par-scripts-et-sites-statiques.md). Le détail des valeurs ignorées reste en mémoire pendant le contrôle. Seuls le nombre et les emplacements sont fournis au destinataire pour éviter d’identifier une fiche hors périmètre. Aucun second rapport nominatif n’est enregistré.
+- Les essais utilisent les exemples et des données synthétiques. Les contrôles facultatifs sur un export Archi réel ou un ancien référentiel d’entreprise ne sont pas inclus.
+- La compilation Windows native, le secours sur un second poste et les mesures sur le matériel cible restent à confirmer. Le [pilote de stockage protégé](stockage-protege.md) reste réservé aux données fictives.
+- Une archive du référentiel ne sauvegarde ni les comptes, ni les profils de sources, ni les clés. Les exports destinés à des tiers nécessitent leurs propres mesures de protection.

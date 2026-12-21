@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace AeTool.Core;
 
@@ -119,8 +120,25 @@ public sealed class LeakSearch
     private readonly LeakTargets _targets;
     private readonly List<(string Needle, string Value, string Origin)> _names;
 
-    public LeakSearch(LeakTargets targets)
+    // Seuls les libellés livrés, inchangés et présents dans le périmètre exporté sont publics.
+    private readonly Dictionary<(string Layer, string Type), string> _typeLabels = new();
+    private readonly Dictionary<string, string> _objectLabels = new();
+
+    public LeakSearch(LeakTargets targets, Repository? visible = null)
     {
+        if (visible is not null)
+        {
+            var shipped = Metamodel.Default();
+            var publicTypes = visible.Metamodel.ObjectTypes
+                .Where(t => !t.Archived && shipped.Type(t.Key)?.Label == t.Label && BuiltInSubtypes.Value.Contains(t.Label))
+                .ToDictionary(t => t.Key);
+            foreach (var o in visible.ActiveObjects)
+            {
+                if (!publicTypes.TryGetValue(o.TypeKey, out var type)) continue;
+                _typeLabels[(type.LayerKey, type.Key)] = type.Label;
+                _objectLabels[o.Id] = type.Label;
+            }
+        }
         _targets = targets;
         // Chaque nom est cherché tel quel et sous sa forme d'adresse (« objets/VM%20FACT » dans un lien).
         _names = targets.Names.SelectMany(kv => new[] { (kv.Key, kv.Key, kv.Value), (Uri.EscapeDataString(kv.Key), kv.Key, kv.Value) })
@@ -140,24 +158,54 @@ public sealed class LeakSearch
             else if (text.Contains(value, StringComparison.Ordinal)) Ignored.Add(new(value, origin, file, "dans un texte"));
     }
 
-    private void Walk(string file, JsonElement e, string path)
+    private bool PublicLabel(string file, string path, JsonElement parent, string value, string? context)
+    {
+        if (parent.ValueKind != JsonValueKind.Object || !BuiltInSubtypes.Value.Contains(value)) return false;
+        string Key(string field) => parent.TryGetProperty(field, out var key) && key.ValueKind == JsonValueKind.String
+            ? key.GetString()! : "";
+        bool Matches(string id) => id.Length > 0 && _objectLabels.GetValueOrDefault(id) == value;
+        if (file == "data/existant/summary.js")
+            return Regex.IsMatch(path, @"^\$\.layers\[[0-9]+\]\.types\[[0-9]+\]\.label\z")
+                && context is not null && _typeLabels.GetValueOrDefault((context, Key("key"))) == value;
+        if (file == "data/existant/spaces~2Fflows.js")
+            return Regex.IsMatch(path, @"^\$\[[0-9]+\]\.(source|target)Type\z")
+                && Matches(Key(path.EndsWith(".sourceType", StringComparison.Ordinal) ? "sourceId" : "targetId"));
+        if (file.StartsWith("data/existant/objects~2F", StringComparison.Ordinal))
+            return Regex.IsMatch(path, @"^\$\.(brief|(incoming|outgoing)\[[0-9]+\]\.other)\.typeLabel\z") && Matches(Key("id"));
+        if (file.StartsWith("data/existant/chaines~2Fimpact~2F", StringComparison.Ordinal))
+            return path == "$.object.typeLabel" && Matches(Key("id"));
+        if (!file.StartsWith("data/existant/parcours~2F", StringComparison.Ordinal)) return false;
+        if (path == "$.focus.typeLabel") return Matches(Key("id"));
+        return context is not null && path == $"$.symbols.{context}.typeLabel" && Matches(context);
+    }
+
+    private void Walk(string file, JsonElement e, string path, JsonElement parent = default, string? context = null)
     {
         switch (e.ValueKind)
         {
             case JsonValueKind.Object:
-                foreach (var p in e.EnumerateObject()) { String(file, p.Name, path + " (clé)"); Walk(file, p.Value, path + "." + p.Name); }
+                foreach (var p in e.EnumerateObject())
+                {
+                    String(file, p.Name, path + " (clé)");
+                    // Conserver la clé JSON brute. Un identifiant de symbole peut lui-même contenir un point.
+                    var next = path == "$.symbols" ? p.Name : context;
+                    if (p.Name == "types" && file == "data/existant/summary.js"
+                        && e.TryGetProperty("key", out var layer) && layer.ValueKind == JsonValueKind.String)
+                        next = layer.GetString();
+                    Walk(file, p.Value, path + "." + p.Name, e, next);
+                }
                 break;
             case JsonValueKind.Array:
                 var i = 0;
-                foreach (var item in e.EnumerateArray()) Walk(file, item, $"{path}[{i++}]");
+                foreach (var item in e.EnumerateArray()) Walk(file, item, $"{path}[{i++}]", context: context);
                 break;
             case JsonValueKind.String:
-                String(file, e.GetString() ?? "", path);
+                String(file, e.GetString() ?? "", path, parent, context);
                 break;
         }
     }
 
-    private void String(string file, string s, string path)
+    private void String(string file, string s, string path, JsonElement parent = default, string? context = null)
     {
         if (s.Length == 0) return;
         foreach (var (needle, value, origin) in _names)
@@ -167,6 +215,8 @@ public sealed class LeakSearch
             if (s == value && file == "data/existant/metamodel.js" && BuiltInSubtypes.Value.Contains(value)
                 && System.Text.RegularExpressions.Regex.IsMatch(path, @"^\$\.(objectTypes\[[0-9]+\]\.label|transcoding\.elements\[[0-9]+\]\.whenValue)$"))
                 Ignored.Add(new(value, origin, file, path + " (sous-type livré)"));
+            else if (s == value && PublicLabel(file, path, parent, value, context))
+                Ignored.Add(new(value, origin, file, path + " (libellé du type visible)"));
             else if (s.Trim() == value) Leaks.Add(new(value, origin, file, path));
             else if (s.Contains(value, StringComparison.Ordinal)) Ignored.Add(new(value, origin, file, path));
         }

@@ -48,6 +48,27 @@ public static class FieldReturnTests
             Equal(1, history.GetArrayLength());
             Equal("Prévu", history[0].GetProperty("changes")[0].GetProperty("before").GetString());
             Equal("vera", history[0].GetProperty("user").GetString());
+
+            // La restauration doit retrouver la projection sauvegardée sans effacer les constats ultérieurs.
+            var backup = rig.Admin.Post("/api/admin/backups");
+            Equal(HttpStatusCode.OK, backup.StatusCode);
+            var file = WorkflowApiTests.Client.Json(backup).GetProperty("name").GetString();
+            var restore = $"/api/admin/backups/{file}/restore";
+            var later = input with { Version = updated.GetProperty("version").GetString(), Name = "Après copie", Value = "192.0.2.10" };
+            Equal(HttpStatusCode.NoContent, rig.Validator.Post(url, later).StatusCode);
+            Equal(HttpStatusCode.Forbidden, rig.Validator.Post(restore).StatusCode);
+            Equal("Après copie", rig.Validator.GetJson(url).GetProperty("name").GetString());
+            Equal(HttpStatusCode.OK, rig.Admin.Post(restore).StatusCode);
+            var restored = rig.Validator.GetJson(url);
+            Equal("Constaté", restored.GetProperty("name").GetString());
+            Equal("192.0.2.9", restored.GetProperty("fields")[0].GetProperty("value").GetString());
+            Equal(2, restored.GetProperty("history").GetArrayLength(), "les deux constats restent au journal");
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post(url, later).StatusCode, "un écran antérieur à la restauration doit être rechargé");
+            var disk = new JsonFileStore(Path.Combine(rig.Server.DataDirectory, "referentiel.json")).Load();
+            Equal("Constaté", Projection.Build(disk, "s", "e").Repo.Objects["env"].Name);
+            True(!disk.Objects.ContainsKey("env") && !disk.Objects[original.Id].Archived, "le remplacement reste projeté");
+            True(disk.Journal.Any(j => j.Action == "Sauvegarde restaurée"), "restauration tracée");
+
             step.Status = "Livrée";
             True(FieldReturns.Read(repo, "s", "e", "c") == null, "étape livrée fermée");
         });

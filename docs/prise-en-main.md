@@ -379,6 +379,9 @@ choix de solution et les échéances se consultent dans le pilotage du projet. L
 « Sauvegarder maintenant » à la demande, restauration en deux clics, elle-même réversible.
 **Administration › Journal** : tout ce qui a été fait, par qui, avec l'avant et l'après.
 
+Une restauration rend au scénario ses valeurs sauvegardées. Les événements plus récents restent au journal.
+Pour vérifier une reprise ou protéger aussi les comptes et les sources, consulter le [guide d’exploitation](exploitation.md#3-restaurer).
+
 ## 8. Où trouver quoi
 
 | Je veux | Où |

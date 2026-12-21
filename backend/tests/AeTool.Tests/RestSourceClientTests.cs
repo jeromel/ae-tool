@@ -235,7 +235,11 @@ public static class RestSourceClientTests
             foreach (var ip in new[] { "127.0.0.1", "169.254.169.254", "::1", "::ffff:127.0.0.1", "0.0.0.0", "fe80::1", "255.255.255.255", "224.0.0.1" })
             {
                 var address = IPAddress.Parse(ip);
-                var client = new RestSourceClient(new HttpClient(destinations.CreateHandler((_, _) => Task.FromResult(new[] { address }))), destinations)
+                // Le résolveur fictif doit recevoir le nom testé, même sur un poste avec proxy.
+                using var handler = destinations.CreateHandler((_, _) => Task.FromResult(new[] { address }));
+                handler.UseProxy = false;
+                using var http = new HttpClient(handler);
+                var client = new RestSourceClient(http, destinations)
                 { MinInterval = TimeSpan.Zero };
                 var settings = Settings($"https://cmdb.example:{port}");
                 var message = Failure(() => client.ProbeAsync(settings, "secret", default));

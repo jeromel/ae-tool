@@ -109,7 +109,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
         finally { ScopeContext.View = null; }
         source = ws.ReadCurrent((repo, _) => repo);
         viewpointOnly = ReadScope.Project(source, vp.Filter(null) with { ForFile = true });
-        var search = new LeakSearch(LeakTargets.Of(source, viewpointOnly));
+        var search = new LeakSearch(LeakTargets.Of(source, viewpointOnly), viewRepo);
 
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         var routes = 0;
@@ -213,8 +213,9 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
     private static string Report(LeakSearch search, string title, DateTime at)
     {
         var sb = new StringBuilder($"Fouille de l'export « {title} », {at:dd/MM/yyyy HH:mm}\n\nAucune fuite.\n");
-        sb.Append($"\nValeurs retirées trouvées à l'intérieur d'un texte gardé ({search.Ignored.Count}) : ignorées (026, point 4), à relire.\n");
-        foreach (var i in search.Ignored) sb.Append($"- « {i.Value} » ({i.Origin}) : {i.File}, {i.Field}\n");
+        sb.Append($"\nCorrespondances dans les textes et libellés autorisés ({search.Ignored.Count}) : ignorées (026, point 4), à relire.\n");
+        // Le rapport quitte le poste. La provenance peut nommer une fiche hors périmètre.
+        foreach (var i in search.Ignored) sb.Append($"- {i.File}, {i.Field}\n");
         return sb.ToString();
     }
 

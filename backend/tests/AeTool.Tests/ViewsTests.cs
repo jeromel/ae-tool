@@ -59,6 +59,40 @@ public static class ViewsTests
             Equal(1, names.Leaks.Count, "nom toujours contrôlé");
         });
 
+        Test("Fouille : seul le libellé livré du bon objet visible est admis dans les champs de type", () =>
+        {
+            var visible = new Repository();
+            var rule = visible.Metamodel.Transcoding.Elements.First(e => e.WhenProperty == CatalogueModel.Subtype);
+            var label = rule.WhenValue!;
+            visible.Objects["a"] = new ArchObject { Id = "a", TypeKey = rule.TypeKey, Name = "Visible" };
+            visible.Objects["a.b"] = new ArchObject { Id = "a.b", TypeKey = rule.TypeKey, Name = "Visible aussi" };
+            var targets = new LeakTargets();
+            targets.Values[label] = "origine retirée";
+            var scan = new LeakSearch(targets, visible);
+            const string file = "data/existant/objects~2Fa.js";
+            JsonElement Brief(string id) => JsonSerializer.SerializeToElement(new { brief = new { id, typeLabel = label } });
+            scan.Json(file, Brief("a"));
+            Equal(1, scan.Ignored.Count);
+            scan.Json("data/existant/parcours~2Fa.js", JsonSerializer.SerializeToElement(new
+            {
+                symbols = new Dictionary<string, object> { ["a.b"] = new { typeLabel = label } }
+            }));
+            Equal(2, scan.Ignored.Count);
+            scan.Json("data/existant/summary.js", JsonSerializer.SerializeToElement(new
+            {
+                layers = new[] { new { key = "autre-couche", types = new[] { new { key = rule.TypeKey, label } } } }
+            }));
+            Equal(1, scan.Leaks.Count, "couche incohérente refusée");
+            scan.Json(file, Brief("hors-vue"));
+            scan.Json(file, JsonSerializer.SerializeToElement(new { brief = new { id = "a", documentation = label } }));
+            scan.Json("data/existant/autre.js", Brief("a"));
+            Equal(4, scan.Leaks.Count);
+            targets.Names[label] = "nom retiré";
+            var names = new LeakSearch(targets, visible);
+            names.Json(file, Brief("a"));
+            Equal(1, names.Leaks.Count);
+        });
+
         Console.WriteLine("Points de vue et périmètre « responsable » (029 lot 3)");
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable, contrôles ignorés)"); return; }
@@ -216,14 +250,18 @@ public static class ViewsTests
             True(error.Contains("« VM-FACT-01 »") && error.Contains("objects~2F"), error);
         });
 
-        Test("export : une valeur marquée retirée, prise dans un texte gardé, n'est pas une fuite ; elle est listée au rapport (026 point 4)", () =>
+        Test("export : une valeur marquée retirée, prise dans un texte gardé, n'est pas une fuite ; son emplacement est listé sans provenance privée", () =>
         {
             using var rig = new WorkflowApiTests.Rig(path =>
             {
                 var repo = Bench(dir);
                 CreationPlan.AddAlias(repo.Objects["org-fa"], "DAF", repo.Metamodel);
                 Id(repo, "TRESO", out var treso);
-                repo.Objects[treso].Properties.Add(new PropertyValue { Key = "product.version", Value = "Noyau 6.14" });
+                repo.Objects["hors-perimetre"] = new ArchObject
+                {
+                    Id = "hors-perimetre", Name = "PROVENANCE-PRIVEE-TEST", TypeKey = repo.Objects[treso].TypeKey,
+                    Properties = { new PropertyValue { Key = "product.version", Value = "Noyau 6.14" } },
+                };
                 repo.Objects[treso].Documentation = "Passée sous Noyau 6.14 en 2026.";
                 new JsonFileStore(path).Save(repo);
             }, webroot);
@@ -232,7 +270,13 @@ public static class ViewsTests
             using var zip = new System.IO.Compression.ZipArchive(r.Content.ReadAsStream());
             using var report = new StreamReader(zip.GetEntry("fouille.txt")!.Open());
             var text = report.ReadToEnd();
-            True(text.Contains("« Noyau 6.14 » (product.version de TRESO)"), text);
+            True(text.Contains("data/existant/objects") && text.Contains(".documentation")
+                && !text.Contains("Noyau 6.14") && !text.Contains("product.version"), text);
+            foreach (var entry in zip.Entries)
+            {
+                using var content = new StreamReader(entry.Open());
+                True(!content.ReadToEnd().Contains("PROVENANCE-PRIVEE-TEST"), "provenance divulguée dans " + entry.FullName);
+            }
         });
 
         Test("export : une route du manifeste fermée à la vue fait échouer l'export ; elle n'est pas sautée en silence", () =>

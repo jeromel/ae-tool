@@ -333,11 +333,32 @@ public static class WorkflowApiTests
             rig.Contributor.Put($"/api/objects/{id}", new { name = "Version 2" });
             rig.NewObject("Autre");
             Equal(true, rig.Admin.GetJson("/api/admin/backups").EnumerateArray().Any(b => b.GetProperty("name").GetString() == name), "dans la liste");
+            foreach (var client in new[] { rig.Reader, rig.Contributor, rig.Validator })
+            {
+                Equal(HttpStatusCode.Forbidden, Code(client.Get("/api/admin/backups/" + name)), "téléchargement réservé");
+                Equal(HttpStatusCode.Forbidden, Code(client.Post($"/api/admin/backups/{name}/restore")), "restauration réservée");
+            }
             var download = rig.Admin.Get("/api/admin/backups/" + name);
             Equal(HttpStatusCode.OK, download.StatusCode, "téléchargement");
             var bytes = download.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
             Equal((byte)0x1f, bytes[0], "signature gzip, octet 1");
             Equal((byte)0x8b, bytes[1], "signature gzip, octet 2");
+            // Repartir du téléchargement seul, sans le référentiel ni le journal du serveur.
+            var target = Directory.CreateTempSubdirectory("ae-reprise-");
+            try
+            {
+                var store = new AeTool.Api.Storage.JsonFileStore(Path.Combine(target.FullName, "referentiel.json"));
+                var backups = target.CreateSubdirectory("sauvegardes");
+                File.WriteAllBytes(Path.Combine(backups.FullName, name), bytes);
+                var workspace = new AeTool.Api.Workspace(store, TimeProvider.System);
+                Equal(name, workspace.Restore(name, "secours")?.Name);
+                var reopened = store.Load();
+                Equal("Version 1", reopened.Objects[id].Name);
+                Equal(1, reopened.ActiveObjects.Count(), "aucune modification postérieure à la copie");
+                True(reopened.Journal.Any(j => j.TargetId == id), "historique de création récupéré");
+                Equal("Sauvegarde restaurée", reopened.Journal.Last().Action);
+            }
+            finally { target.Delete(true); }
             foreach (var bad in new[] { "..%2F..%2Freferentiel.json", "..%5Creferentiel.json", "referentiel.json", "inconnue.json.gz", "referentiel-20250101-000000-auto.json.gz" })
             {
                 Equal(HttpStatusCode.NotFound, Code(rig.Admin.Get("/api/admin/backups/" + bad)), "téléchargement de " + bad);
