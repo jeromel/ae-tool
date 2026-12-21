@@ -33,7 +33,7 @@ def verifier(texte):
     bilan = f"Produit · {produit} jalons vérifiés, {scores[:4].count(4)}/4 lots entièrement clos"
     if bilan not in texte or historique[-1][2:] != [produit, resume[4][1], resume[5][1]]:
         raise ValueError("Actualiser le bilan et le dernier point de contrôle.")
-    return f"R1 · {bilan} · Architecture {resume[4][1]} · Sécurité {resume[5][1]}"
+    return f"{bilan} · Architecture {resume[4][1]} · Sécurité {resume[5][1]}"
 
 
 if __name__ == "__main__":

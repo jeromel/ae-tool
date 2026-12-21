@@ -4,6 +4,8 @@
 
 Lire [le suivi versionné](docs/avancement.md) avant chaque bilan et livraison. Conserver les quatre lots, leurs identifiants, leurs critères et leurs dénominateurs. Seul un arbitrage explicite du propriétaire du produit permet de créer une nouvelle référence. Les campagnes techniques restent rattachées aux jalons existants.
 
+Dans les bilans courants, nommer le jalon en cours et rappeler les quatre lots produit. Garder le numéro de version du tableau dans la documentation. Les étapes internes à un jalon ne changent aucun dénominateur.
+
 À chaque livraison, consigner les preuves, les écarts et le prochain jalon. Ajouter un point daté ou identifié par commit à l’historique sans réécrire les précédents. Exécuter `python3 outils/verifier-avancement.py` et reprendre son bilan dans la réponse avec la variation depuis le dernier point, même si elle est nulle.
 
 ## Produit et méthode
