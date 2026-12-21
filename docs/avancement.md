@@ -13,7 +13,7 @@
 
 **Produit · 9/16 jalons vérifiés, 0/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
 
-**Jalon en cours · A2.** Poursuivre sur la fiche de détail du registre. Vérifier les droits, les liens et la restitution de l’historique.
+**Jalon en cours · A2.** Isoler la correction d’une décision. Vérifier le refus des versions périmées, la conservation de l’avant et de l’après et l’absence d’écriture sans changement.
 
 ## Règles de lecture
 
@@ -45,7 +45,7 @@ Les références aux tests backend renvoient au [projet de tests](../backend/tes
 | 4c | Emporter uniquement le périmètre projet, modifier hors ligne puis rapporter les changements | Partiel | Export en lecture et saisie locale disponibles. Démontrer un aller-retour modifiable isolé, sans exposer le reste du SI |
 | 4d | Examiner les écarts d’objets et de flux, valider le réalisé et publier dans l’existant avec historique | Partiel | FieldReturnTests vérifie nom et IP dans le scénario. Reste la publication contrôlée du réalisé |
 | A1 | Maintenir les dépendances orientées vers le domaine et démontrer une commande via un port transactionnel | Vérifié | [Tests des dépendances](../frontend/tests/architecture.test.ts) et commande ActDecision, 3d93575 |
-| A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés, isoler invariants, cas d’usage, stockage et HTTP | Partiel | [ADR 034](decisions/034-migration-modulaire.md). [Acter une décision](../backend/src/AeTool.Core/DecisionEnactment.cs) est isolé. La [liste du registre](../backend/src/AeTool.Application/Decisions/ListDecisions.cs) utilise un port de lecture. La fiche et les autres commandes historiques restent couplées au modèle du fichier. Contrôler chaque parcours et la compatibilité des fichiers |
+| A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés, isoler invariants, cas d’usage, stockage et HTTP | Partiel | [ADR 034](decisions/034-migration-modulaire.md). [Acter une décision](../backend/src/AeTool.Core/DecisionEnactment.cs) est isolé. La [liste du registre](../backend/src/AeTool.Application/Decisions/ListDecisions.cs) utilise un port de lecture. La [fiche](../backend/src/AeTool.Application/Decisions/GetDecision.cs) est détachée sous verrou. Les autres commandes historiques restent couplées au modèle du fichier. Contrôler chaque parcours et la compatibilité des fichiers |
 | A3 | Uniformiser la navigation et les composants Angular réutilisables des parcours, vérifier la lisibilité à 1920 × 1080 | Partiel | [Composants](../frontend/src/app/design-system) et P1. Vérifier la couverture des pages historiques et du portefeuille selon [035](decisions/035-referentiel-navigation.md) |
 | S1 | Protéger les fichiers internes, journal, annexes et sauvegardes et vérifier restauration et rotation sur données fictives | Vérifié | [Pilote local](stockage-protege.md) et StorageTests sous Linux |
 | S2 | Détecter la remise simultanée d’un ancien dossier et de son ancien trousseau | Partiel | 4033b6b refuse la substitution du fichier seul. Le retour simultané reste à traiter |
@@ -65,3 +65,4 @@ R1 fixe les identifiants, intitulés et résultats attendus. Pour changer le pé
 | 4033b6b | R1 initiale, aucun nouveau lot créé | 9/16 | 1/3 | 1/4 |
 | 0625d51 | A2 partiel · règle d’acte isolée, concurrence, droits et relecture vérifiés dans [DecisionTests](../backend/tests/AeTool.Tests/DecisionTests.cs). 735/735 tests backend sous Linux, .NET 10 | 9/16 | 1/3 | 1/4 |
 | 6f39123 | A2 partiel · consultation isolée, filtres combinés, compteurs, confidentialité et droits vérifiés. 737/737 tests backend et 255/255 tests interface sous Linux | 9/16 | 1/3 | 1/4 |
+| a38028b | A2 partiel · fiche, historique, filiation, droits et rejeu du formulaire. 28/28 tests backend ciblés et 255/255 tests interface sous Linux | 9/16 | 1/3 | 1/4 |
