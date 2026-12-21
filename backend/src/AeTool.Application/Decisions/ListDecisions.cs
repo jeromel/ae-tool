@@ -2,6 +2,15 @@ using AeTool.Core;
 
 namespace AeTool.Application.Decisions;
 
+/// <summary>Une seule lecture du registre entier, ordonnée et détachée du stockage.</summary>
+public interface IDecisionReader
+{
+    IReadOnlyList<DecisionCandidate> Read(DateOnly today, string? query, string? objectId);
+}
+
+public sealed record DecisionCandidate(ListDecisions.Line Line, IReadOnlyList<string> Questions,
+    bool MatchesText, bool MatchesObject);
+
 public static class ListDecisions
 {
     public sealed record Line(string Id, string Subject, string Choice, string Nature, string Status, string? Target, bool TargetToDefine,
@@ -9,25 +18,21 @@ public static class ListDecisions
 
     public sealed record Result(string Today, List<Line> Decisions, Dictionary<string, int> Counts);
 
-    // Les compteurs portent sur le registre entier, même lorsque la liste est filtrée.
-    public static Result? Execute(Repository repo, DateOnly today, string? q, string? question, string? objectId)
+    public static Result? Execute(IDecisionReader reader, DateOnly today, string? q, string? question, string? objectId)
     {
-        IEnumerable<ArchDecision> list = repo.Decisions.Values;
-        if (!string.IsNullOrWhiteSpace(objectId)) list = list.Where(d => d.Links.Contains(objectId));
-        if (!string.IsNullOrWhiteSpace(question))
+        if (string.IsNullOrWhiteSpace(question)) question = null;
+        var counts = DecisionRegister.Questions.All.ToDictionary(key => key, _ => 0);
+        if (question is not null && !counts.ContainsKey(question)) return null;
+
+        var lines = new List<Line>();
+        foreach (var candidate in reader.Read(today, q, objectId))
         {
-            if (!DecisionRegister.Questions.All.Contains(question)) return null;
-            list = list.Where(DecisionRegister.Question(question, today));
+            // Les compteurs restent globaux, même lorsque les filtres vident la liste.
+            foreach (var key in candidate.Questions) counts[key]++;
+            if (candidate.MatchesText && candidate.MatchesObject &&
+                (question is null || candidate.Questions.Contains(question)))
+                lines.Add(candidate.Line);
         }
-        if (!string.IsNullOrWhiteSpace(q)) list = list.Where(d => DecisionRegister.Matches(repo, d, q));
-        var lines = DecisionRegister.Ordered(list, today).Select(d => LineOf(d, today)).ToList();
-        return new Result(today.ToString("yyyy-MM-dd"), lines, Counts(repo, today));
+        return new Result(today.ToString("yyyy-MM-dd"), lines, counts);
     }
-
-    private static Line LineOf(ArchDecision d, DateOnly today) => new(d.Id, d.Subject, d.Choice, d.Nature, d.Status, d.Target, d.TargetToDefine,
-        d.FollowUp.ReviewDate?.ToString("yyyy-MM-dd"), d.FollowUp.WhenToReturn, d.Followed, DecisionRegister.ToConfirm(d), DecisionRegister.ToReview(d, today), d.Version);
-
-    /// <summary>Les compteurs des questions : un seul calcul avec la liste filtrée et « À traiter » (032 §2 point 6).</summary>
-    public static Dictionary<string, int> Counts(Repository repo, DateOnly today) =>
-        DecisionRegister.Questions.All.ToDictionary(k => k, k => repo.Decisions.Values.Count(DecisionRegister.Question(k, today)));
 }

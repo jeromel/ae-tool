@@ -15,7 +15,7 @@ Le registre 033 et l'analyse d'impact ont des besoins différents. Le premier pr
 | Connectors | Core |
 | Core | aucune |
 
-Le domaine historique et le format du fichier restent réunis dans Core. La requête ListDecisions prend encore le Repository existant. L'API conserve la lecture sous contrôle de Workspace et la traduction HTTP. La requête matérialise les lignes pendant la lecture. Les compteurs restent globaux et une question inconnue donne HTTP 400.
+Le domaine historique et le format du fichier restent réunis dans Core. La requête ListDecisions passe par le port IDecisionReader. L'API conserve la lecture sous contrôle de Workspace et la traduction HTTP. La requête matérialise les lignes pendant la lecture. Les compteurs restent globaux et une question inconnue donne HTTP 400.
 
 Dans Angular, la façade d'impact publie uniquement les résultats de la dernière sélection. Le chargement de la fiche, des relations et du métamodèle doit réussir avant l'affichage des chiffres. Une relance recharge les trois sources. Le composant de relance est générique. Les décisions de lecture restent dans impact-reading.ts.
 
@@ -75,4 +75,18 @@ l'historique de la décision. Le contrôle HTTP et le journal général conserve
 leurs contrats. Aucune migration de données. Le retour arrière sur refus métier
 ne garantit pas l'atomicité entre journal et fichier en cas de panne disque.
 
-La lecture ListDecisions et les autres commandes historiques restent à traiter.
+### Application au registre · consulter les décisions (R1, A2)
+
+Pour retrouver les décisions d’un objet, la route entre dans Workspace.ReadCurrent
+avant de valider la question. Un aperçu reste fermé, même si la question est
+inconnue. Une seule date de Paris est utilisée sous le verrou.
+
+DecisionReader applique le tri et les règles de recherche du domaine, y compris
+la recherche sur le nom des objets liés. Il fournit à ListDecisions des lignes
+détachées, les questions applicables et deux indicateurs de correspondance.
+Les liens, documents et commentaires restent hors du port. La réponse HTTP
+conserve uniquement les lignes sélectionnées, les compteurs globaux et la date.
+
+Ce choix trie le registre entier même pour une recherche sélective. Mesurer le
+coût sur un registre volumineux avant toute optimisation. La fiche de détail et
+les autres commandes historiques utilisent encore le modèle du fichier.

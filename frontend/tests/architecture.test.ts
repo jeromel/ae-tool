@@ -46,3 +46,10 @@ test('Les parcours projet, métier, impact et terrain restent indépendants des 
     if (source.startsWith('Core/')) assert.doesNotMatch(code, /AeTool\.Application\b/, source);
   }
 });
+
+test('Le registre consulte et acte les décisions sans manipuler le modèle de stockage', () => {
+  for (const source of ['Application/Decisions/ListDecisions', 'Application/Decisions/ActDecision', 'Core/DecisionEnactment']) {
+    const code = readFileSync(resolve('../backend/src/AeTool.' + source + '.cs'), 'utf8');
+    assert.doesNotMatch(code, /\b(Repository|ArchDecision|JsonFileStore|Workspace)\b|AeTool\.(Api|Connectors)\b|Microsoft\.AspNetCore|System\.Text\.Json/, source);
+  }
+});

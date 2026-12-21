@@ -28,7 +28,7 @@ public static class DecisionEndpoints
         api.MapGet("/decisions", (Workspace ws, string? q, string? question, string? objectId) => ws.ReadCurrent((repo, _) =>
         {
             var today = DecisionRegister.Today(ws.Clock);
-            var result = ListDecisions.Execute(repo, today, q, question, objectId);
+            var result = ListDecisions.Execute(new DecisionReader(repo), today, q, question, objectId);
             return result is null
                 ? Results.BadRequest(new { error = $"Question inconnue : {question}." })
                 : Results.Ok(result);

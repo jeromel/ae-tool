@@ -39,9 +39,29 @@ public static class DecisionTests
 
     private static string Snapshot(Repository r) => JsonSerializer.Serialize(r.Decisions) + "|" + r.Journal.Count;
 
+    private sealed class MemoryReader(params DecisionCandidate[] rows) : IDecisionReader
+    {
+        public IReadOnlyList<DecisionCandidate> Read(DateOnly today, string? query, string? objectId) => rows;
+    }
+
     public static void Run()
     {
         Console.WriteLine("Registre des décisions (033, lot 1a)");
+        Test("034 : la liste combine trois filtres et garde les compteurs globaux sans stockage", () =>
+        {
+            var line = new ListDecisions.Line("a", "Choix", "Solution", DecisionNatures.Target, DecisionStatuses.Reported,
+                null, false, null, null, false, true, false, 1);
+            const string confirm = DecisionRegister.Questions.ToConfirm;
+            var hit = new DecisionCandidate(line, [confirm], true, true);
+            var reader = new MemoryReader(hit, hit with { MatchesText = false }, hit with { MatchesObject = false },
+                new DecisionCandidate(line with { Id = "b", ToConfirm = false, Status = DecisionStatuses.Track }, [], true, true));
+            var result = ListDecisions.Execute(reader, Today, "choix", confirm, "objet")!;
+            Equal("a", result.Decisions.Single().Id, "intersection");
+            Equal(3, result.Counts[confirm], "toutes les décisions rapportées");
+            Equal(0, result.Counts[DecisionRegister.Questions.ToReview], "catégorie vide");
+            True(ListDecisions.Execute(new MemoryReader(), Today, null, "inconnue", null) is null, "question inconnue");
+        });
+
         Test("034 : acter sans fichier, API ni référentiel", () =>
         {
             var current = new DecisionToEnact(DecisionStatuses.Track, DecisionNatures.Target);
@@ -351,6 +371,30 @@ public static class DecisionTests
             statut = status, atteste = attest, jeton = token,
         };
 
+        Test("034 : liste filtrée par objet, nom lié et question, sans historique ni indicateurs internes", () =>
+        {
+            using var rig = Rig();
+            var client = rig.Contributor;
+            Equal(HttpStatusCode.BadRequest, client.Get("/api/decisions?question=inconnue").StatusCode, "question inconnue");
+            var id = J(client.Post("/api/decisions", Body())).GetProperty("id").GetString();
+            const string witness = "CommentairePrive034";
+            Equal(HttpStatusCode.OK, client.Post($"/api/decisions/{id}/signaler", new { version = 1, commentaire = witness }).StatusCode, "signalement");
+            True(J(client.Get($"/api/decisions/{id}")).ToString().Contains(witness), "témoin présent en fiche");
+            var filter = $"/api/decisions?question=a-confirmer&objectId={Csit}";
+            var found = J(client.Get(filter + "&q=centre%20de%20services%20it"));
+            var row = found.GetProperty("decisions").EnumerateArray().Single();
+            Equal(id, row.GetProperty("id").GetString(), "nom lié");
+            foreach (var key in new[] { "history", "links", "documents", "questions", "matchesText", "matchesObject" })
+                True(!row.TryGetProperty(key, out _), key);
+            True(!found.ToString().Contains(witness), "commentaire absent");
+            foreach (var path in new[] { filter + "&q=" + witness, $"/api/decisions?objectId={Hydrovision}", "/api/decisions?question=sans-pilote" })
+            {
+                var empty = J(client.Get(path));
+                Equal(0, empty.GetProperty("decisions").GetArrayLength(), path);
+                Equal(1, empty.GetProperty("counts").GetProperty("a-confirmer").GetInt32(), "compteur global");
+            }
+        });
+
         Test("rouge 033 : un lecteur reçoit 403 par identifiant, par recherche et par objectId", () =>
         {
             using var rig = Rig();
@@ -360,7 +404,7 @@ public static class DecisionTests
             var full = rig.Account("rene", AeTool.Api.Auth.Roles.Reader, ReadScope.All);
             foreach (var reader in new[] { rig.Reader, full })
             {
-                foreach (var path in new[] { $"/api/decisions/{id}", "/api/decisions?q=relais", $"/api/decisions?objectId={Csit}", "/api/decisions" })
+                foreach (var path in new[] { "/api/decisions?question=inconnue", $"/api/decisions/{id}", "/api/decisions?q=relais", $"/api/decisions?objectId={Csit}", "/api/decisions" })
                     Equal(HttpStatusCode.Forbidden, reader.Get(path).StatusCode, "lecteur : " + path);
                 Equal(HttpStatusCode.Forbidden, reader.Post("/api/decisions", Body()).StatusCode, "lecteur : consigner");
                 Equal(HttpStatusCode.Forbidden, reader.Post($"/api/decisions/{id}/acter", new { version = 1, atteste = true }).StatusCode, "lecteur : acter");
@@ -373,7 +417,7 @@ public static class DecisionTests
             var id = J(rig.Admin.Post("/api/decisions", Body())).GetProperty("id").GetString()!;
             True(!rig.Admin.Get($"/api/objects/{Csit}").Content.ReadAsStringAsync().GetAwaiter().GetResult().Contains(Subject), "la réponse d'un objet");
             Equal(HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "portefeuille" }).StatusCode, "aperçu");
-            foreach (var path in new[] { $"/api/decisions/{id}", "/api/decisions", $"/api/decisions?objectId={Csit}" })
+            foreach (var path in new[] { "/api/decisions?question=inconnue", $"/api/decisions/{id}", "/api/decisions", $"/api/decisions?objectId={Csit}" })
                 Equal(HttpStatusCode.Forbidden, rig.Admin.Get(path).StatusCode, "aperçu : " + path);
             Equal(HttpStatusCode.Forbidden, rig.Admin.Post("/api/decisions", Body()).StatusCode, "aperçu : consigner");
             Equal(HttpStatusCode.Forbidden, rig.Admin.Post($"/api/decisions/{id}/acter", new { version = 1, atteste = true }).StatusCode, "aperçu : acter");
