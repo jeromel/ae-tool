@@ -31,3 +31,18 @@ test('La qualification reste indépendante des adaptateurs et du stockage concre
     }
   }
 });
+
+test('Les parcours projet, métier, impact et terrain restent indépendants des adaptateurs', () => {
+  const sources = ['Analysis', 'DataLineage', 'HostedApplications', 'LineageView', 'ProjectPage',
+    'Spaces', 'StepGrid', 'Trajectories'].map(name => 'Core/' + name + '.cs');
+  for (const dir of ['Application/Projects', 'Application/Trajectories']) {
+    for (const file of readdirSync(resolve('../backend/src/AeTool.' + dir), {recursive: true})) {
+      if (file.endsWith('.cs')) sources.push(dir + '/' + file);
+    }
+  }
+  for (const source of sources) {
+    const code = readFileSync(resolve('../backend/src/AeTool.' + source), 'utf8');
+    assert.doesNotMatch(code, /AeTool\.(Api|Connectors)\b|Microsoft\.AspNetCore|\b(File|Directory|HttpClient)\s*\./, source);
+    if (source.startsWith('Core/')) assert.doesNotMatch(code, /AeTool\.Application\b/, source);
+  }
+});

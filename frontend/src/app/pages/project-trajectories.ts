@@ -5,15 +5,10 @@ import { ObjectSearch } from '../object-search';
 import { ProjectionState } from '../projection';
 import { Session } from '../session';
 import { changeSpoken, changeSymbol, stepSummary } from '../trajectory-reading';
+import { FieldReturn } from './field-return';
+import { DuplicateServer, ServerComparisonPanel } from '../features/trajectories/server-replacement';
+import type { Envisioned, Change, Scenario, Step } from '../features/trajectories/scenario';
 
-interface Envisioned { id: string; name: string; typeKey: string; typeLabel: string; }
-interface Change { id: string; op: string; target: string; label: string; issue: string | null; note: string | null; }
-interface Step { id: string; name: string; order: number; date: string | null; status: string; changes: Change[]; issues: any[]; }
-interface Scenario {
-  id: string; projectId: string; name: string; description: string | null; status: string;
-  start: { scenarioId: string; stepId: string; label: string } | null; envisioned: Envisioned[]; steps: Step[];
-  createdBy: string; updatedBy: string | null; updatedAt: string | null;
-}
 type Op = 'ajout-objet' | 'ajout-lien' | 'retrait' | 'modification' | 'remplacement';
 /** Un élément choisi dans un formulaire : objet du référentiel, objet envisagé, ou relation d'un objet. */
 interface Pick { id: string; name: string; }
@@ -26,7 +21,7 @@ interface Pick { id: string; name: string; }
  */
 @Component({
   selector: 'app-project-trajectories',
-  imports: [Sym, ObjectSearch],
+  imports: [Sym, ObjectSearch, FieldReturn, DuplicateServer, ServerComparisonPanel],
   styles: `
     .scenario { border: 1px solid var(--line, #d9e2e4); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
     .scenario header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -128,11 +123,28 @@ interface Pick { id: string; name: string; }
                     <li><span class="sym" aria-hidden="true">{{ symbol(c.op) }}</span><span class="sr">{{ spoken(c.op) }}</span> {{ c.label }}@if (c.note) { <span class="muted small"> — {{ c.note }}</span> }
                       @if (editing(s)) { <button type="button" class="x" title="Retirer ce changement" (click)="removeChange(s, st, c)">×</button> }
                       @if (c.issue) { <div class="issue"><span class="ico-warn" aria-hidden="true"></span>{{ c.issue }}</div> }
+                      @if (c.serverReplacement && !c.issue) {
+                        <button type="button" class="ghost" [attr.aria-expanded]="comparisonId() === c.id"
+                                (click)="comparisonId.set(comparisonId() === c.id ? null : c.id)">
+                          {{ comparisonId() === c.id ? 'Fermer la comparaison' : 'Comparer les serveurs' }}
+                        </button>
+                        @if (comparisonId() === c.id) {
+                          <app-server-comparison [scenario]="s" [stepId]="st.id" [changeId]="c.id" />
+                        }
+                      }
+                      @if (canReview(s, st, c)) {
+                        <app-field-return [scenarioId]="s.id" [stepId]="st.id" [changeId]="c.id" (saved)="reload()" />
+                      }
                     </li>
                   } @empty { <li class="muted small">Aucun changement : l'étape montre le même SI que la précédente.</li> }
                 </ul>
                 @if (editing(s) && form()?.stepId !== st.id) {
-                  <button type="button" class="ghost" style="margin-top: 6px" (click)="openForm(s, st)">+ Ajouter un changement</button>
+                  <div class="edit-actions">
+                    <button type="button" class="ghost" style="margin-top: 6px" (click)="openForm(s, st)">+ Ajouter un changement</button>
+                    @if (s.status === 'Brouillon' && st.status === 'Prévue') {
+                      <app-duplicate-server [scenario]="s" [stepId]="st.id" (saved)="duplicated($event, st.id)" />
+                    }
+                  </div>
                 }
                 @if (!editing(s)) {
                   <footer><a href="" (click)="view(s, st); $event.preventDefault()">Voir le SI à cette étape →</a></footer>
@@ -279,7 +291,20 @@ export class ProjectTrajectories {
   note = signal('');
 
   // Droit serveur : AccessRules.cs, écriture sous /api/projects et /api/scenarios → contributeur.
-  canEdit = computed(() => this.session.can('contributeur'));
+  canEdit = computed(() => !this.session.apercu() && this.session.can('contributeur'));
+  canReview(s: Scenario, step: Step, change: Change): boolean {
+    return this.canEdit() && this.session.can('valideur') && s.status === 'Brouillon' && step.status === 'Prévue'
+      && change.op === 'remplacement' && !change.issue && s.envisioned.some(o => o.id === change.replacementId);
+  }
+
+  comparisonId = signal<string | null>(null);
+
+  reload(): void { void this.load(this.projectId()); }
+
+  duplicated(scenario: Scenario, stepId: string): void {
+    this.replace(scenario);
+    this.comparisonId.set(scenario.steps.find(step => step.id === stepId)?.changes.at(-1)?.id ?? null);
+  }
 
   constructor() {
     effect(() => {

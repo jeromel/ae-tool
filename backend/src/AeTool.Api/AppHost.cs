@@ -90,6 +90,7 @@ public static class AppHost
         SpaceEndpoints.Map(api);
         ProjectEndpoints.Map(api);
         AeTool.Api.Endpoints.TrajectoryEndpoints.Map(api);
+        AeTool.Api.Endpoints.FieldReturnEndpoints.Map(api);
         PortfolioEndpoints.Map(api);
         ExchangeEndpoints.Map(api);
         QualificationEndpoints.Map(api);

@@ -1,3 +1,6 @@
+using System.Net;
+using AeTool.Api.Storage;
+using AeTool.Application.Trajectories;
 using AeTool.Core;
 using static AeTool.Tests.Harness;
 
@@ -120,6 +123,95 @@ public static class TrajectoryTests
             Equal(env, copy.Steps[1].Changes[1].ReplacementId);
             repo.Scenarios[copy.Id] = copy;
             Equal(Projection.Build(repo, s.Id, "etp-2").Marks.Count, Projection.Build(repo, copy.Id, copy.Steps[1].Id).Marks.Count, "même effet");
+        });
+
+        Test("une interface technique liée au serveur exige un choix explicite dans la projection", () =>
+        {
+            var (repo, scenario) = Setup();
+            var step = scenario.Steps[0];
+            var type = repo.Metamodel.ObjectTypes.First(t => repo.Metamodel.ConceptOf(t.Key) == "TechnologyInterface");
+            var address = repo.Objects["ip"] = new ArchObject { Id = "ip", Name = "Interface", TypeKey = type.Key };
+            address.Set("adresse-ip", "192.0.2.1");
+            repo.Relationships["attachment"] = new Relationship
+            {
+                Id = "attachment", SourceId = address.Id, TargetId = "id-srv", TypeKey = repo.Relationships["id-r4"].TypeKey,
+            };
+            var before = Canonical(repo);
+            string? Plan() => ServerReplacement.Plan(repo, scenario, step, "id-srv", "Bascule", "test", Id);
+            True(Plan() != null, "pas de transfert aveugle du lien");
+            Equal(1, scenario.Envisioned.Count);
+            step.Changes.Add(Change(ChangeOps.Remove, "attachment"));
+            Equal(null, Plan(), "retrait de l’interface planifié");
+            var projected = Projection.Build(repo, scenario.Id, step.Id);
+            True(projected.Repo.Relationships["attachment"].Archived, "aucun rattachement au remplaçant");
+            Equal(before, Canonical(repo), "lien conservé sur l’existant");
+        });
+
+        Test("duplication en brouillon : habilitations, identité neuve, applications, ports des flux, existant intact", () =>
+        {
+            var (repo, scenario) = Setup();
+            var server = repo.Objects["id-srv"];
+            server.Set("asset.code", "MAT-01");
+            server.Set("adresse-ip", "192.0.2.1");
+            server.ExternalRefs["cmdb"] = "EXT-01";
+            var portKey = repo.Metamodel.Settings.FlowPortKey = "destination-test";
+            repo.Metamodel.EnsureProperty(portKey).Infrastructure = true;
+            repo.Objects["id-report"].Set(repo.Metamodel.Settings.ListeningPortsKey, "443");
+            repo.Objects["peer"] = new ArchObject { Id = "peer", Name = "Pair", TypeKey = server.TypeKey };
+            repo.Relationships["direct"] = new Relationship
+            {
+                Id = "direct", TypeKey = RelKey(repo, "Flow"), SourceId = "peer", TargetId = server.Id,
+                Properties = { new PropertyValue { Key = portKey, Value = "TCP 8020" } }
+            };
+            scenario.Steps[0].Changes.Clear();
+            scenario.Steps[1].Status = "Livrée";
+            ArchObject.StampEntries(repo, DateTime.UtcNow);
+            using var rig = new WorkflowApiTests.Rig(path => new JsonFileStore(path).Save(repo));
+            var contributor = rig.Contributor;
+            var reader = rig.Account("lecteur-tout", AeTool.Api.Auth.Roles.Reader, "tout");
+            const string step = "/api/scenarios/scn-1/etapes/etp-1";
+            const string command = step + "/dupliquer-serveur";
+            var input = new { elementId = server.Id, name = "  Nouveau  " };
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Get(step + "/serveurs").StatusCode);
+            Equal(HttpStatusCode.NotFound, reader.Get(step + "/serveurs").StatusCode);
+            Equal(HttpStatusCode.Forbidden, reader.Post(command, input).StatusCode);
+            Equal(2, contributor.GetJson(step + "/serveurs").GetArrayLength());
+            Equal(HttpStatusCode.Conflict, contributor.Post(command.Replace("etp-1", "etp-2"), input).StatusCode);
+            Equal(HttpStatusCode.BadRequest, contributor.Post(command, new { elementId = "id-itsm", name = "X" }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, contributor.Post(command, new { elementId = server.Id, name = " " }).StatusCode);
+            foreach (var name in new[] { "Nom\ninterdit", new string('A', 161), server.Name })
+                Equal(HttpStatusCode.BadRequest, contributor.Post(command, new { elementId = server.Id, name }).StatusCode, $"nom refusé ({name.Length} caractères)");
+            var result = contributor.Post(command, input);
+            Equal(HttpStatusCode.OK, result.StatusCode);
+            var change = WorkflowApiTests.Client.Json(result).GetProperty("steps")[0].GetProperty("changes")[0];
+            True(change.GetProperty("serverReplacement").GetBoolean(), "comparaison disponible");
+            var url = $"{step}/changements/{change.GetProperty("id").GetString()}/serveur";
+            Equal(HttpStatusCode.NotFound, reader.Get(url).StatusCode);
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Get(url).StatusCode);
+            var comparison = contributor.GetJson(url);
+            foreach (var side in new[] { "before", "after" })
+            {
+                var state = comparison.GetProperty(side);
+                Equal(side == "before" ? server.Name : "Nouveau", state.GetProperty("name").GetString());
+                Equal("ITSM-SUITE", state.GetProperty("applications")[0].GetString());
+                var flows = state.GetProperty("flows").EnumerateArray().ToList();
+                Equal(2, flows.Count);
+                var direct = flows.Single(f => f.GetProperty("id").GetString() == "direct");
+                Equal(state.GetProperty("name").GetString(), direct.GetProperty("targetName").GetString());
+                Equal("TCP 8020", direct.GetProperty("destinationPort").GetString());
+                True(!flows.Single(f => f.GetProperty("id").GetString() == "id-r3").GetRawText().Contains("443"), "écoute distincte du port du flux");
+            }
+            Equal(1, contributor.GetJson(step + "/serveurs").GetArrayLength(), "original retiré de la sélection");
+            Equal(HttpStatusCode.BadRequest, contributor.Post(command, input).StatusCode, "double saisie refusée");
+            Equal(HttpStatusCode.OK, contributor.Put("/api/scenarios/scn-1", new { status = ScenarioStatus.Proposed }).StatusCode);
+            Equal(HttpStatusCode.Conflict, contributor.Post(command, new { elementId = "peer", name = "Nouveau 2" }).StatusCode);
+            var saved = new JsonFileStore(Path.Combine(rig.Server.DataDirectory, "referentiel.json")).Load();
+            Equal(Canonical(repo), Canonical(saved), "objets et relations inchangés après relecture");
+            var planned = saved.Scenarios[scenario.Id].Envisioned.Values.Single(o => o.Name == "Nouveau");
+            Equal(server.TypeKey, planned.TypeKey);
+            True(planned.Id != server.Id && planned.ExternalRefs.Count == 0 && planned.Properties.Count == 0, "aucun identifiant ni propriété transféré");
+            Equal(1, saved.Scenarios[scenario.Id].Steps[0].Changes.Count);
+            Equal(2, saved.Scenarios[scenario.Id].Envisioned.Count, "aucun objet orphelin créé lors des refus");
         });
 
         Test("habilitations : un contributeur saisit un scénario, un lecteur ne fait que lire", () =>

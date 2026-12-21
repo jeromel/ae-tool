@@ -64,6 +64,7 @@ Domain("MetamodelInsight", () => MetamodelInsightTests.Run());
 Domain("Drawio", () => DrawioTests.Run());
 Domain("Layout", () => LayoutTests.Run());
 Domain("Trajectory", () => TrajectoryTests.Run());
+Domain("FieldReturn", () => FieldReturnTests.Run());
 Domain("Catalogue", () => CatalogueTests.Run());
 Domain("ExampleDataset", () => ExampleDatasetTests.Run());
 Domain("RealFile", () => RealFileTests.Run(args));

@@ -1442,7 +1442,7 @@
     </element>
     <element identifier="id-1d3bbe6f614153069e52b2337c2fa86a" xsi:type="ApplicationComponent">
       <name xml:lang="fr">DICT Express</name>
-      <documentation xml:lang="fr">Réponse aux déclarations de projet de travaux et d'intention de commencement de travaux.</documentation>
+      <documentation xml:lang="fr">Réponse aux déclarations de projet de travaux et d'intention de commencement de travaux. En cas d’incident, prévenir l’astreinte DPT et le RSSI via le centre de services.</documentation>
       <properties>
         <property propertyDefinitionRef="propid-7">
           <value xml:lang="fr">Active</value>
@@ -2233,6 +2233,9 @@
     <element identifier="id-4ac2378da3f3552a83c9151698d769f9" xsi:type="DataObject">
       <name xml:lang="fr">Factures émises</name>
       <properties>
+        <property propertyDefinitionRef="propid-data-owner">
+          <value xml:lang="fr">Direction clientèle</value>
+        </property>
         <property propertyDefinitionRef="propid-5">
           <value xml:lang="fr">ONDINE</value>
         </property>
@@ -10775,6 +10778,12 @@ Notes du développeur | \\srv-fichiers\dsi\GEST-DROITS\notes-developpeur.docx</v
     </propertyDefinition>
     <propertyDefinition identifier="propid-49" type="string">
       <name xml:lang="fr">flow.destination-port</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-data-owner" type="string">
+      <name xml:lang="fr">data.owner</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-ip" type="string">
+      <name xml:lang="fr">adresse-ip</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

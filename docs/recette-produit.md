@@ -25,14 +25,32 @@ Avant correction, le chargement du serveur CMDB MAT-01 puis de l’objet Archi i
 
 Preuves reproductibles dans les tests [du connecteur](../backend/tests/AeTool.Tests/ArchiPendingTests.cs), [de l’API](../backend/tests/AeTool.Tests/SourcesApiTests.cs) et [des décisions côté interface](../frontend/tests/archi-identity.test.ts). Parcours également joué dans Chromium sur une base isolée. Aucun test sur une CMDB de production.
 
-## P1 — Parcours Hydréane à vérifier en 1920 × 1080
+## P1 — Parcours Hydréane vérifiés en 1920 × 1080
 
-- [ ] Direction et chef de projet — partir d’un objectif, comparer les options et identifier la décision attendue.
-- [ ] Métier — suivre une donnée du processus aux applications et retrouver son responsable.
-- [ ] RSSI — partir d’un service exposé et retrouver les processus concernés et les personnes à prévenir.
-- [ ] Exploitation — dupliquer un serveur dans un scénario, contrôler les applications et les ports sur les flux.
-- [ ] Architecte — réconcilier le retour terrain, vérifier les écarts et retrouver l’historique.
-- [ ] Architecture backend — vérifier les dépendances entre domaine, cas d’usage et adaptateurs sur ces parcours.
+- [x] Direction et chef de projet — partir d’un objectif, comparer les options et identifier la décision attendue.
+- [x] Métier — suivre une donnée du processus aux applications et retrouver son responsable.
+- [x] RSSI — partir d’un service exposé et retrouver les processus concernés et les personnes à prévenir.
+- [x] Exploitation — dupliquer un serveur dans un scénario, contrôler les applications et les ports sur les flux.
+- [x] Architecte — réconcilier le retour terrain, vérifier les écarts et retrouver l’historique.
+- [x] Architecture backend — vérifier les dépendances entre domaine, cas d’usage et adaptateurs sur ces parcours.
+
+### Rejouer les parcours
+
+Sur une **copie jetable locale** en mode ouvert, charger dans cet ordre le XML Hydréane, le catalogue des données et flux puis les trajectoires PRJ-ITSM. Avec Playwright Python et Chromium installés, exécuter `python3 outils/recette-p1.py http://127.0.0.1:5080 --copie-jetable`. Adapter le port. Le script ajoute un brouillon et une écriture au journal. La variable facultative `CAPTURES` désigne un dossier existant réservé aux données fictives.
+
+| Parcours | Résultat observé |
+|---|---|
+| Direction | Continuité des incidents → PRJ-ITSM → objectif de dix accusés sur dix → relais interne en mars puis cible de septembre à confirmer. Le comité doit décider du démarrage. |
+| Métier | Calculer les factures → Facture → Factures émises → circulation. Direction clientèle est responsable. Un accès seul ne prouve aucun sens de flux. |
+| RSSI | DICT Express est exposé en HTTPS. La fiche désigne l’astreinte DPT et le RSSI. L’impact mène au traitement des déclarations de travaux. Le rôle métier lié au processus ne vaut pas consigne d’alerte. |
+| Exploitation | VM-FACT-01 → VM-FACT-02. ONDINE et flux vers VM-FIN-01 sur TCP 1433, avec distinction des ports inconnus. |
+| Architecte | Correction du nom et ajout de 192.0.2.9 sur la projection, puis relecture de l’historique après rafraîchissement. |
+
+Les profils de navigation en mode ouvert ne prouvent aucun droit. Les tests API en authentification locale vérifient les rôles, le refus des constats périmés et les champs protégés. La qualification P0 reste nécessaire avant tout usage sensible.
+
+### Dépendances contrôlées
+
+Les adaptateurs HTTP appellent les cas d’usage de `Application/Projects` et `Application/Trajectories` pour la vision, le remplacement et le retour. Le domaine calcule la projection et les liens. Les endpoints de lecture existants utilisent aussi directement ProjectPage, StepGrid, LineageReader, SpaceReader et Analyzer dans Core. La séparation reste partielle, notamment pour la sérialisation JSON des modèles. Les contrôles de `frontend/tests/architecture.test.ts` vérifient les références internes et recherchent les dépendances techniques interdites dans les parcours concernés.
 
 ## P2 — Livraison
 

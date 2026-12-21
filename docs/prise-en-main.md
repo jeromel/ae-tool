@@ -363,8 +363,15 @@ Sur la fiche d'un projet, la section **Trajectoires** décrit comment le SI évo
 Le SI projeté est en lecture seule : rien de ce qu'on y voit ne modifie le référentiel. Quand l'existant a bougé
 depuis la saisie d'un changement (une propriété déjà modifiée, un objet déjà retiré), le changement est signalé sous
 l'étape au lieu d'être appliqué en silence. Un lecteur ne voit que les scénarios proposés, pas les brouillons. Les
-dates, la comparaison des scénarios, la décision du comité et la bascule vers l'existant viennent dans les incréments
-suivants (voir la spécification EV-03).
+choix de solution et les échéances se consultent dans le pilotage du projet. La bascule vers l’existant reste distincte.
+
+### Préparer une bascule et enregistrer le constat
+
+1. Dans **Trajectoires**, créez un scénario puis cliquez sur **Modifier**. Sur une étape prévue du brouillon, choisissez **Dupliquer un serveur** et donnez au remplaçant un nom distinct.
+2. **Prévoir le remplacement** transfère les liens dans la projection et y retire l’ancien serveur. Pour une coexistence, ajoutez plutôt un objet et ses liens. Le nouveau serveur reçoit une identité neuve. Vérifiez séparément ses propriétés, son code matériel et son adressage. Si une interface technique est liée, traitez d’abord ce lien dans le scénario.
+3. **Comparer les serveurs** montre les applications et les flux de l’existant et de l’étape entière. Un port absent reste inconnu, même si une écoute est déclarée.
+4. Comme valideur, cliquez sur **Examiner le retour terrain**. Vérifiez le nom. La propriété texte d’infrastructure `adresse-ip` est proposée si le métamodèle l’autorise et si elle est modifiable. Utilisez **Appliquer les écarts au scénario** ou confirmez la conformité. En cas de conflit, rouvrez la comparaison.
+5. Le constat daté apparaît dans l’historique du remplacement (50 derniers retours) et le journal. Les corrections s’ajoutent au plan. Cette saisie manuelle ne publie rien dans le SI existant et ne synchronise aucune CMDB.
 
 ## 7. Se protéger d'une erreur
 

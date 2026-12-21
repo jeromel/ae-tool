@@ -1,3 +1,4 @@
+using AeTool.Application.Trajectories;
 using System.Security.Claims;
 using AeTool.Core;
 using static AeTool.Api.Http;
@@ -9,6 +10,7 @@ namespace AeTool.Api.Endpoints;
 public sealed record ScenarioInput(string? Name, string? Description, string? Status, string? StartScenarioId, string? StartStepId, string? Motif = null);
 public sealed record StepInput(string? Name, DateOnly? Date, bool? ClearDate, string? Description, int? Order, StepRef? After = null, bool? ClearAfter = null);
 public sealed record EnvisionedInput(string? Name, string? TypeKey, string? Documentation, List<PropertyValue>? Properties);
+public sealed record DuplicateServerInput(string? ElementId, string? Name);
 public sealed record ChangeInput(string? Op, string? Target, string? ElementId, string? ReplacementId, PlannedRelation? Relation,
     string? NewName, List<PropertyValue>? Set, string? Note, EnvisionedInput? NewObject);
 
@@ -193,6 +195,36 @@ public static class TrajectoryEndpoints
             return null;
         }, "Objet envisagé supprimé"));
 
+        api.MapGet("/scenarios/{id}/etapes/{stepId}/serveurs", (Workspace ws, HttpRequest req, string id, string stepId) =>
+            ws.ReadCurrent<IResult>((repo, _) =>
+            {
+                if (!repo.Scenarios.TryGetValue(id, out var s) || !CanSee(s, req) || s.Status != ScenarioStatus.Draft
+                    || s.Steps.FirstOrDefault(x => x.Id == stepId && x.Status == "Prévue") is not { } step)
+                    return Results.NotFound(new { error = "Étape en brouillon introuvable ou inaccessible." });
+                return Results.Ok(ServerReplacement.Choices(repo, s, step));
+            }));
+
+        api.MapPost("/scenarios/{id}/etapes/{stepId}/dupliquer-serveur", (Workspace ws, HttpRequest req, string id, string stepId,
+            DuplicateServerInput input) => Edit(ws, req, id, (repo, s) =>
+        {
+            var step = s.Steps.FirstOrDefault(x => x.Id == stepId);
+            if (step is null) return Results.NotFound();
+            if (s.Status != ScenarioStatus.Draft || step.Status != "Prévue")
+                return Results.Conflict(new { error = "Choisissez une étape prévue dans un brouillon." });
+            var error = ServerReplacement.Plan(repo, s, step, input.ElementId, input.Name, User(req), NewId);
+            return error is null ? null : Bad(error);
+        }, "Remplacement de serveur prévu"));
+
+        api.MapGet("/scenarios/{id}/etapes/{stepId}/changements/{changeId}/serveur",
+            (Workspace ws, HttpRequest req, string id, string stepId, string changeId) => ws.ReadCurrent<IResult>((repo, _) =>
+            {
+                if (!repo.Scenarios.TryGetValue(id, out var s) || !CanSee(s, req)
+                    || s.Steps.FirstOrDefault(x => x.Id == stepId) is not { } step
+                    || ServerReplacement.Compare(repo, s, step, changeId) is not { } comparison)
+                    return Results.NotFound(new { error = "Remplacement introuvable, inaccessible ou sans effet à cette étape." });
+                return Results.Ok(comparison);
+            }));
+
         api.MapPost("/scenarios/{id}/etapes/{stepId}/changements", (Workspace ws, HttpRequest req, string id, string stepId, ChangeInput input) => Edit(ws, req, id, (repo, s) =>
         {
             var step = s.Steps.FirstOrDefault(x => x.Id == stepId);
@@ -373,6 +405,7 @@ public static class TrajectoryEndpoints
                     x.Id, x.Name, x.Order, x.Date, x.Status, x.Description, x.After,
                     EffectiveDate = Milestones.DateOf(repo, x).Date, AfterLabel = Milestones.DateOf(repo, x).AfterLabel,
                     Changes = x.Changes.Select(c => new { c.Id, c.Op, c.Target, Label = Label(c), c.ElementId, c.ReplacementId, c.Note,
+                                                           ServerReplacement = x.Status == "Prévue" && ServerReplacement.CanCompare(repo, s, c),
                                                            Issue = issues.FirstOrDefault(i => i.ChangeId == c.Id)?.Message }),
                     Issues = issues,
                 };

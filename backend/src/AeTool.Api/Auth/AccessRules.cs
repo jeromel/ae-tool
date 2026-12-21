@@ -30,6 +30,7 @@ public static class AccessRules
         // L'export JSON contient tout l'état du référentiel, journal compris.
         if (read && p == "/api/export/json") return Roles.Administrator;
         // Le journal dit qui a fait quoi : il se consulte à partir du rôle valideur.
+        if (IsUnder(p, "/api/retours-terrain")) return Roles.Validator;
         if (read && IsUnder(p, "/api/journal")) return Roles.Validator;
         // Page « À traiter » : pour qui peut modifier (032 §2 point 1).
         if (read && (IsUnder(p, "/api/a-traiter") || p == "/api/a-traiter.csv")) return Roles.Contributor;
