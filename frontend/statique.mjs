@@ -6,8 +6,9 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const browser = new URL('./dist/frontend/browser/', import.meta.url).pathname;
+const browser = fileURLToPath(new URL('./dist/frontend/browser/', import.meta.url));
 const out = join(browser, 'statique');
 mkdirSync(out, { recursive: true });
 const main = readdirSync(browser).find((f) => /^main-.*\.js$/.test(f));
