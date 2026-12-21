@@ -1,0 +1,65 @@
+# AE Tool · Avancement de la version
+
+**Référence R1 · quatre lots produit, deux exigences transversales.** Point de départ du code [4033b6b](https://github.com/jeromel/ae-tool/commit/4033b6b). Les quatre intitulés viennent du [cahier des charges](couverture-cahier-des-charges.md#où-en-sont-les-lots). Les jalons ci-dessous sont une reconstruction de suivi à partir des demandes, des décisions et des livraisons. Ils ne constituent pas une nouvelle commande.
+
+| Périmètre | Jalons vérifiés | Prochaine preuve attendue |
+|---|---:|---|
+| 1 · Référentiel | 2/4 | Rejouer les filtres enregistrés et les exports |
+| 2 · CMDB et projets | 3/4 | Vérifier les connecteurs et l’avis d’architecture |
+| 3 · Modélisation | 2/4 | Vérifier l’édition et le paramétrage des représentations |
+| 4 · Trajectoires | 2/4 | Démontrer un aller-retour terrain limité au projet |
+| A · Architecture initiale | 1/3 | Isoler les règles métier du format de stockage |
+| S · Sécurité ajoutée | 1/4 | Tester le retour simultané des données et des clés |
+
+**Produit · 9/16 jalons vérifiés, 0/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
+
+**Prochain point de contrôle · A2.** Sur le registre des décisions, démontrer qu’une modification des règles métier ne nécessite plus de modifier la représentation historique du fichier. Garder les tests de relecture et de concurrence.
+
+## Règles de lecture
+
+- **Vérifié** signifie que le résultat défini est démontré sur le périmètre indiqué. **Partiel** indique un résultat déjà utilisable avec un écart connu. **À vérifier** signale une preuve manquante. Seul « Vérifié » compte.
+- Un lot ferme quand tous ses jalons sont vérifiés. La clôture de la version exige aussi A et S et le traitement des écarts du cahier des charges. Une dérogation doit être explicite et tracée. [ET-04](decisions/011-stockage-fichier-generalisation.md) conserve son statut de dérogation.
+- [P0, P1 et P2](recette-produit.md) sont des campagnes de recette. Une campagne réussie ne clôt pas toutes les exigences du produit. Le suivi R1 regroupe les résultats principaux et renvoie au cahier pour le détail de chaque exigence. Les mentions historiques « non fait » demandent une vérification sur le code actuel.
+- Un défaut rouvrant un jalon fait baisser son compteur. Découper une tâche, ajouter des tests ou améliorer une performance ne crée aucun jalon. Aucune échéance ni estimation en jours n’est déduite des compteurs.
+
+## Critères de fin R1
+
+Les références aux tests backend renvoient au [projet de tests](../backend/tests/AeTool.Tests). Les parcours renvoient aux [recettes Chromium](../outils) sur données fictives. Les preuves ci-dessous proviennent des livraisons antérieures. Le pointage initial n’est pas une nouvelle exécution des suites.
+
+| ID | Résultat attendu | État | Preuve disponible ou écart restant |
+|---|---|---|---|
+| 1a | Retrouver la même fiche après réimport Archi et CMDB, sans fusion silencieuse | Vérifié | [P0](recette-produit.md#p0--une-seule-fiche-par-serveur), homonymes, identifiants, conflits et rejeu |
+| 1b | Suivre une donnée du processus aux applications et au responsable, retrouver un contact depuis un service exposé | Vérifié | [Recette P1](../outils/recette-p1.py), parcours métier et RSSI |
+| 1c | Retrouver un filtre enregistré et exporter la sélection en CSV et Excel | À vérifier | EF-03 et EF-04, vérifier les deux formats et la persistance du filtre sur la version actuelle |
+| 1d | Suivre la complétude et la fraîcheur par type et propriétaire | Partiel | EF-53, vérifier les ventilations par responsable et les dates manquantes |
+| 2a | Réutiliser un profil de transcodage CMDB et arbitrer les conflits par champ avec provenance | Vérifié | 6f77d15 et 5f1a631, tests Tabular et Origins |
+| 2b | Relier un concept générique à un groupe CMDB et préparer un CSV ponctuel par sélection ou projet | Vérifié | 2882465 et 2d3129f, tests Group et [export CSV](../frontend/tests/cmdb-export.test.ts). Acceptation externe en S4 |
+| 2c | Partir d’un objectif projet, comparer les options, impacts et dépendances et identifier la décision attendue | Vérifié | ProjectPageTests et parcours direction de P1 |
+| 2d | Vérifier le cycle opérationnel CMDB et projets, synchronisation planifiée, API projet et avis d’architecture | À vérifier | EF-20 et EF-24, distinguer la recette du client générique du raccordement réel. Confirmer les interfaces attendues avec le responsable produit |
+| 3a | Qualifier progressivement un modèle Archi, reprendre une session et réconcilier le retour XML | Vérifié | [Session Archi](../outils/recette-session-archi.py), 0c02343 et 2fd26ac |
+| 3b | Qualifier draw.io et BPMN, rapprocher formes, séquences et conditions au retour | Vérifié | [Qualification](../outils/recette-qualification.py), 82f261d et 0ca218e |
+| 3c | Paramétrer les types et leurs représentations, distinguer application, base, donnée et ports sur les vues concernées | Partiel | e8e71f6 et [écoutes](../outils/recette-ecoutes.py). Démontrer un type personnalisé de bout en bout |
+| 3d | Vérifier les opérations d’édition graphique et d’export d’image du cahier initial | À vérifier | EF-60, 62, 65, 66, 67 et EV-02. Arbitrer si l’aller-retour externe remplace certaines opérations intégrées |
+| 4a | Comparer des étapes et variantes, remplacer un serveur et vérifier les applications et flux sans modifier l’existant | Vérifié | TrajectoryTests et P1, remplacement avec retrait dans la projection |
+| 4b | Consigner une décision, la réexaminer et retrouver son historique | Vérifié | [Registre](decisions/033-registre-des-decisions.md) et DecisionTests, concurrence et historique |
+| 4c | Emporter uniquement le périmètre projet, modifier hors ligne puis rapporter les changements | Partiel | Export en lecture et saisie locale disponibles. Démontrer un aller-retour modifiable isolé, sans exposer le reste du SI |
+| 4d | Examiner les écarts d’objets et de flux, valider le réalisé et publier dans l’existant avec historique | Partiel | FieldReturnTests vérifie nom et IP dans le scénario. Reste la publication contrôlée du réalisé |
+| A1 | Maintenir les dépendances orientées vers le domaine et démontrer une commande via un port transactionnel | Vérifié | [Tests des dépendances](../frontend/tests/architecture.test.ts) et commande ActDecision, 3d93575 |
+| A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés, isoler invariants, cas d’usage, stockage et HTTP | Partiel | [ADR 034](decisions/034-migration-modulaire.md). Core partage encore domaine et format JSON. Contrôler chaque parcours et la compatibilité des fichiers |
+| A3 | Uniformiser la navigation et les composants Angular réutilisables des parcours, vérifier la lisibilité à 1920 × 1080 | Partiel | [Composants](../frontend/src/app/design-system) et P1. Vérifier la couverture des pages historiques et du portefeuille selon [035](decisions/035-referentiel-navigation.md) |
+| S1 | Protéger les fichiers internes, journal, annexes et sauvegardes et vérifier restauration et rotation sur données fictives | Vérifié | [Pilote local](stockage-protege.md) et StorageTests sous Linux |
+| S2 | Détecter la remise simultanée d’un ancien dossier et de son ancien trousseau | Partiel | 4033b6b refuse la substitution du fichier seul. Le retour simultané reste à traiter |
+| S3 | Qualifier Windows sur le poste témoin et reprendre après rotation sur un second poste avec comptes et droits | Partiel | Banc Linux et reprise locale vérifiés. Windows, seuils et second poste à éprouver |
+| S4 | Vérifier avec les outils tiers les échanges autorisés et l’absence de données hors périmètre | Partiel | Tests internes et ZIP contrôlés. Restent les essais réels prévus par [038](decisions/038-confidentialite-poste.md) et l’arbitrage sur le rapport de fouille |
+
+## Gestion des changements
+
+Depuis la racine, contrôler les critères et les compteurs avec `python3 outils/verifier-avancement.py` ou `py -3 outils/verifier-avancement.py` sous Windows.
+
+R1 fixe les identifiants, intitulés et résultats attendus. Pour changer le périmètre, présenter l’écart, son motif et l’effet sur le décompte au responsable produit. Après son accord explicite seulement, archiver la référence précédente avec ses compteurs, puis créer une nouvelle référence avec la correspondance des anciens et nouveaux jalons. Les demandes nouvelles restent hors décompte en attendant cette décision. Les propositions P3 à P8 n’ont aucun statut de lot engagé. Les besoins déjà exprimés, notamment le terrain et l’architecture, restent visibles ci-dessus.
+
+## Historique des points de contrôle
+
+| Référence du code | Mouvement | Produit | Architecture | Sécurité |
+|---|---|---|---|---|
+| 4033b6b | R1 initiale, aucun nouveau lot créé | 9/16 | 1/3 | 1/4 |

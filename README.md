@@ -1,5 +1,7 @@
 # Référentiel d'architecture d'entreprise
 
+> [Avancement actuel des quatre lots, architecture et sécurité](docs/avancement.md)
+
 **[Parcours par acteur et principes des écrans](docs/parcours-produit.md)**
 
 Retrouver une application, comprendre ses dépendances et préparer un arbitrage depuis un même référentiel.

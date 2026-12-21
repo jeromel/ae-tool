@@ -1,5 +1,7 @@
 # Recette produit
 
+> Les campagnes de recette P0, P1 et P2 alimentent le [suivi des quatre lots](avancement.md). Elles ne changent pas leur nombre.
+
 Une case cochée correspond à une vérification effectuée. Les cas ouverts restent à démontrer.
 
 ## P0 — Stockage protégé sur poste

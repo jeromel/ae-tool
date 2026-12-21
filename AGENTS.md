@@ -1,5 +1,11 @@
 # Travailler sur AE Tool
 
+## Suivi stable des livraisons
+
+Lire [le suivi versionné](docs/avancement.md) avant chaque bilan et livraison. Conserver les quatre lots, leurs identifiants, leurs critères et leurs dénominateurs. Seul un arbitrage explicite du propriétaire du produit permet de créer une nouvelle référence. Les campagnes techniques restent rattachées aux jalons existants.
+
+À chaque livraison, consigner les preuves, les écarts et le prochain jalon. Ajouter un point daté ou identifié par commit à l’historique sans réécrire les précédents. Exécuter `python3 outils/verifier-avancement.py` et reprendre son bilan dans la réponse avec la variation depuis le dernier point, même si elle est nulle.
+
 ## Produit et méthode
 
 Commencer par une question réelle de comité, d'exploitation ou de métier. Préciser qui décide, sur quel périmètre et avec quelles données. Donner une réponse utilisable même si le référentiel est partiel. Distinguer une absence de lien connu, un accès limité et une erreur. Les relations du graphe indiquent des dépendances possibles.

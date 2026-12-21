@@ -1,5 +1,7 @@
 # Couverture du cahier des charges
 
+> État historique en version 0.15.0. Consulter le [tableau d’avancement actuel](avancement.md).
+
 État de la version 0.15.0 face à chaque exigence du cahier des charges (révision du 13 novembre 2026).
 **Couvert** : fait et vérifié par un test ou par la recette dans un navigateur. **Partiel** : une partie manque, elle est nommée.
 **Non fait** : rien n'existe. **À la DSI** : ne relève pas du code.
