@@ -663,6 +663,7 @@ export class DrawioImportPage {
 
   /** « Tout importer » : ses cas à décider s'ouvrent ici, sur le fichier de la source (029 §5). */
   tout = input<string>();
+  reprise = input<string>();
   private readonly fromImportAll = effect(() => {
     const index = this.tout();
     if (index !== undefined && /^\d+$/.test(index)) void this.fromSource(index);
@@ -670,7 +671,7 @@ export class DrawioImportPage {
 
   private async fromSource(index: string): Promise<void> {
     try {
-      await this.analyseFile(await this.api.file('/import/tout/fichier/' + index));
+      await this.analyseFile(await this.api.file('/import/tout/fichier/' + index + '?reprise=' + encodeURIComponent(this.reprise() ?? '')));
     } catch (e) {
       this.error.set((e as Error).message);
     }

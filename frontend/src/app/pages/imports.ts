@@ -59,6 +59,9 @@ import { Api } from '../api';
               <div class="decide">
                 <b>{{ s.toDecideTotal }} cas à décider</b>
                 @if (decideLink(s); as link) { <a class="btn" [routerLink]="link.path" [queryParams]="link.query">Ouvrir les cas à décider</a> }
+                @else if (s.nature === 'catalogue' || s.nature === 'drawio') {
+                  <span class="muted">Relancez « Tout importer » pour reprendre ce compte rendu.</span>
+                }
                 <ul class="small">
                   @for (d of s.toDecide.slice(0, 8); track $index) { <li>@if (s.nature !== 'drawio') { <b>{{ d.ref }}</b> } {{ d.label }} <span class="muted">· {{ d.reason }}</span></li> }
                   @if (s.toDecideTotal > 8) { <li class="muted">… et {{ s.toDecideTotal - 8 }} autre(s).</li> }
@@ -201,8 +204,9 @@ export class ImportsPage {
 
   /** Où se décident les cas : l'écran d'import du catalogue ou de draw.io, sur le fichier de la ligne ; la page d'une source externe. */
   decideLink(s: any): { path: string[]; query: Record<string, string> } | null {
-    if (s.nature === 'catalogue') return { path: ['/import-catalogue'], query: { tout: String(s.index) } };
-    if (s.nature === 'drawio') return { path: ['/import-drawio'], query: { tout: String(s.index) } };
+    if ((s.nature === 'catalogue' || s.nature === 'drawio') && !s.resumeToken) return null;
+    if (s.nature === 'catalogue') return { path: ['/import-catalogue'], query: { tout: String(s.index), reprise: s.resumeToken } };
+    if (s.nature === 'drawio') return { path: ['/import-drawio'], query: { tout: String(s.index), reprise: s.resumeToken } };
     if (s.nature === 'source' && s.sourceKey) return { path: ['/sources', s.sourceKey], query: {} };
     return null;
   }

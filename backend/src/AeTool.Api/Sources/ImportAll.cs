@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using System.Security.Cryptography;
 using System.Text.Json;
 using AeTool.Api.Endpoints;
 using AeTool.Api.Storage;
@@ -28,6 +29,10 @@ public sealed record ImportAllSection(int Index, string Nature, string Label, st
 {
     /// <summary>Clé de la source externe, pour mener à sa page.</summary>
     public string? SourceKey { get; init; }
+    /// <summary>Empreinte des octets analysés, pour ne rouvrir que cette version depuis le compte rendu.</summary>
+    public string? FileHash { get; init; }
+    /// <summary>Identifie cette ligne de ce lot, même si deux lots relisent les mêmes fichiers.</summary>
+    public string? ResumeToken { get; init; }
 }
 
 public sealed record ImportAllRun(DateTime At, string User, List<ImportAllSection> Sections, string? Stopped);
@@ -57,6 +62,7 @@ public sealed class ImportAll
     private List<ImportAllEntry> _entries;
     private readonly string _dataDir;
     private readonly string _lastPath;
+    private volatile ImportAllRun? _last;
     private readonly string? _root;
 
     /// <summary>
@@ -73,7 +79,7 @@ public sealed class ImportAll
         [Trajectories] = new[] { ".json" }, [Decisions] = new[] { ".json" },
     };
 
-    public ImportAllRun? Last { get; private set; }
+    public ImportAllRun? Last => _last;
 
     public ImportAll(DataPaths paths, Workspace ws, SourceStore sources, SourceService service, IConfiguration config)
     {
@@ -82,8 +88,8 @@ public sealed class ImportAll
         _dataDir = Real(paths.Directory);
         // Le dernier compte rendu survit au redémarrage (revue de Colbert, 10/12). Illisible : on repart sans, le journal garde chaque import.
         _lastPath = paths.File("import-dernier.json");
-        try { Last = File.Exists(_lastPath) ? JsonSerializer.Deserialize<ImportAllRun>(_files.Text(_lastPath), Json) : null; }
-        catch (Exception x) when (!_files.Protected && x is JsonException or IOException or NotSupportedException) { Last = null; }
+        try { _last = File.Exists(_lastPath) ? JsonSerializer.Deserialize<ImportAllRun>(_files.Text(_lastPath), Json) : null; }
+        catch (Exception x) when (!_files.Protected && x is JsonException or IOException or NotSupportedException) { _last = null; }
         _root = config[RootSetting] is { Length: > 0 } root ? Real(root) : null;
         _ws = ws; _sources = sources; _service = service;
         _entries = File.Exists(_path) ? JsonSerializer.Deserialize<List<ImportAllEntry>>(_files.Text(_path), Json) ?? new() : new();
@@ -119,8 +125,8 @@ public sealed class ImportAll
         }
         lock (_gate)
         {
+            _files.Write(_path, JsonSerializer.SerializeToUtf8Bytes(clean, Json));
             _entries = clean;
-            _files.Write(_path, JsonSerializer.SerializeToUtf8Bytes(_entries, Json));
         }
         return null;
     }
@@ -178,14 +184,30 @@ public sealed class ImportAll
     }
 
     /// <summary>Le fichier d'une ligne, pour rouvrir ses cas « à décider » dans l'écran d'import de sa nature.</summary>
-    public (byte[]? Bytes, string Name, string? Error) ReadFile(int index)
+    public (byte[]? Bytes, string Name, string? Error, bool Stale) ReadFile(int index, string? resumeToken)
     {
-        var entries = List();
-        if (index < 0 || index >= entries.Count || entries[index].Path.Length == 0) return (null, "", "Ligne inconnue, ou sans fichier.");
-        var path = entries[index].Path;
-        var (bytes, error) = Read(entries[index].Nature, path);
-        return (bytes, System.IO.Path.GetFileName(path), error);
+        const string stale = "La source ne correspond plus au compte rendu. Relancez « Tout importer » avant de reprendre les décisions.";
+        // Les anciens comptes rendus restent consultables. Leur reprise exige une nouvelle analyse.
+        if (string.IsNullOrEmpty(resumeToken)) return (null, "", stale, true);
+
+        ImportAllEntry? entry;
+        string hash;
+        lock (_gate)
+        {
+            var section = _last?.Sections.FirstOrDefault(s => s.Index == index);
+            entry = _entries.ElementAtOrDefault(index);
+            if (section is null || section.ResumeToken != resumeToken || section.FileHash is null ||
+                entry is not { Included: true, Path.Length: > 0 } || section.Nature != entry.Nature ||
+                section.Path != entry.Path || section.SourceKey != entry.SourceKey)
+                return (null, "", stale, true);
+            hash = section.FileHash;
+        }
+        var (bytes, error) = Read(entry.Nature, entry.Path);
+        if (bytes != null && Hash(bytes) != hash) return (null, "", stale, true);
+        return (bytes, System.IO.Path.GetFileName(entry.Path), error, false);
     }
+
+    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
     private (byte[]? Bytes, string? Error) Read(string nature, string path)
     {
@@ -221,12 +243,12 @@ public sealed class ImportAll
                 var label = e.Nature == Source ? $"{NatureLabel(Source)} : {_sources.Get(e.SourceKey!)?.Label ?? e.SourceKey}" : NatureLabel(e.Nature);
                 if (stopped is not null) { sections.Add(new(i, e.Nature, label, e.Path, NotRun, null, null, null, new(), 0) { SourceKey = e.SourceKey }); continue; }
                 var section = await RunOne(i, e, label, user, ct) with { SourceKey = e.SourceKey };
-                sections.Add(section);
+                sections.Add(section.FileHash == null ? section : section with { ResumeToken = Guid.NewGuid().ToString("N") });
                 if (section.Status == Blocked) stopped = $"{label} ({System.IO.Path.GetFileName(e.Path)}) : {section.Error}";
             }
             var run = new ImportAllRun(DateTime.UtcNow, user, sections, stopped);
-            Last = run;
             _files.Write(_lastPath, JsonSerializer.SerializeToUtf8Bytes(run, Json));
+            lock (_gate) _last = run;
             return run;
         }
         finally { _running.Release(); }
@@ -269,7 +291,8 @@ public sealed class ImportAll
                     // Ce qui reste à décider se relit après l'import, comme l'écran du catalogue le montrera.
                     if (Rejected(report) is null)
                         doubtful = _ws.Read((repo, _) => CatalogueImporter.Analyse(new MemoryStream(bytes!), name, repo)).Items.Where(Doubtful).ToList();
-                    return Done(report, doubtful.Select(x => new ToDecide(x.Code, x.Detail is null ? x.Label : $"{x.Label} ({x.Detail})", x.Reason)).ToList());
+                    return Done(report, doubtful.Select(x => new ToDecide(x.Code, x.Detail is null ? x.Label : $"{x.Label} ({x.Detail})", x.Reason)).ToList())
+                        with { FileHash = Hash(bytes!) };
                 }
                 case Trajectories:
                     return Done(_ws.Import(repo => TrajectoryImporter.Import(new MemoryStream(bytes!), repo, user), BackupReasons.TrajectoryImport), new());
@@ -277,13 +300,19 @@ public sealed class ImportAll
                     return Done(_ws.Import(repo => DecisionImporter.Import(new MemoryStream(bytes!), repo, user), BackupReasons.DecisionImport), new());
                 case Drawio:
                 {
-                    // Une forme douteuse se décide une fois (EV-05 R3) : importée en dessin, elle ne serait plus redemandée. Un
-                    // dessin qui en a n'est donc pas importé ; il attend sur son écran, et la suite continue.
-                    var analysis = _ws.Read((repo, _) => DrawioImporter.Analyse(new MemoryStream(bytes!), name, repo));
-                    var undecided = analysis.Items.Where(Undecided).Select(x => new ToDecide(x.Key, $"{x.Label} (page « {x.Page} »)", x.Reason)).ToList();
-                    undecided.AddRange(analysis.Withdrawals.Select(w => new ToDecide(w.Token, w.Label, w.Blocked ?? "Retrait à examiner dans le dessin")));
-                    if (undecided.Count > 0) return new(i, e.Nature, label, e.Path, Pending, null, null, null, undecided.Take(MaxListed).ToList(), undecided.Count);
-                    return Done(_ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes!), name, repo, user, null), BackupReasons.DrawioImport), new());
+                    // Garder le verrou du référentiel jusqu'à l'import pour qu'une autre écriture ne crée pas de
+                    // question de version entre l'analyse et l'application. Toute question suspend le dessin entier.
+                    var section = _ws.ReadCurrent((repo, _) =>
+                    {
+                        var analysis = DrawioImporter.Analyse(new MemoryStream(bytes!), name, repo);
+                        var undecided = analysis.Versions.Select(v => new ToDecide(v.PageId, $"Page « {v.PageName} »",
+                            $"Nouvelle version de « {(v.PreviousFile.Length > 0 ? v.PreviousFile : v.ViewName)} » ou dessin distinct ?")).ToList();
+                        undecided.AddRange(analysis.Items.Where(Undecided).Select(x => new ToDecide(x.Key, $"{x.Label} (page « {x.Page} »)", x.Reason)));
+                        undecided.AddRange(analysis.Withdrawals.Select(w => new ToDecide(w.Token, w.Label, w.Blocked ?? "Retrait à examiner dans le dessin")));
+                        if (undecided.Count > 0) return new ImportAllSection(i, e.Nature, label, e.Path, Pending, null, null, null, undecided.Take(MaxListed).ToList(), undecided.Count);
+                        return Done(_ws.Import(r => DrawioImporter.Apply(new MemoryStream(bytes!), name, r, user, null), BackupReasons.DrawioImport), new());
+                    });
+                    return section with { FileHash = Hash(bytes!) };
                 }
                 default:
                 {

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using static AeTool.Tests.Harness;
 
 namespace AeTool.Tests;
@@ -13,7 +14,7 @@ public static class ImportAllTests
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null) request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
-        var response = server.Client.SendAsync(request).GetAwaiter().GetResult();
+        using var response = server.Client.SendAsync(request).GetAwaiter().GetResult();
         return (response.StatusCode, response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
     }
 
@@ -36,6 +37,12 @@ public static class ImportAllTests
     private static string Statuses(JsonElement run) =>
         string.Join(",", run.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("status").GetString()));
 
+    private static string Resume(JsonElement run, int index = 0)
+    {
+        var section = run.GetProperty("sections").EnumerateArray().Single(s => s.GetProperty("index").GetInt32() == index);
+        return $"/api/import/tout/fichier/{index}?reprise=" + section.GetProperty("resumeToken").GetString();
+    }
+
     private static int Objects(ApiTests.Server server) => server.GetJson("/api/export/json").GetProperty("Objects").EnumerateObject().Count();
 
     private static string Diff(string a, string b)
@@ -55,6 +62,85 @@ public static class ImportAllTests
     public static void Run()
     {
         Console.WriteLine("Tout importer");
+        const string drawing = """
+            <mxfile><diagram id="plan" name="Échanges"><mxGraphModel><root>
+              <mxCell id="0"/><mxCell id="1" parent="0"/>
+              <mxCell id="a" value="Portail" style="shape=mxgraph.archimate3.application;appType=comp;" vertex="1" parent="1"><mxGeometry width="120" height="55" as="geometry"/></mxCell>
+              <mxCell id="b" value="Facturation" style="shape=mxgraph.archimate3.application;appType=comp;" vertex="1" parent="1"><mxGeometry x="240" width="120" height="55" as="geometry"/></mxCell>
+              <mxCell id="ab" value="Commandes" style="endArrow=block;dashed=1;" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>
+            </root></mxGraphModel></diagram></mxfile>
+            """;
+
+        Test("tout importer : la reprise refuse une ligne déplacée et un dessin remplacé au même chemin", () =>
+        {
+            using var server = new ApiTests.Server();
+            var outside = Outside();
+            var pending = Path.Combine(outside, "rectangle.drawio");
+            var other = Path.Combine(outside, "composants.drawio");
+            var rectangle = drawing.Replace("shape=mxgraph.archimate3.application;appType=comp;", "rounded=0;");
+            File.WriteAllText(pending, rectangle);
+            File.WriteAllText(other, drawing);
+            Configure(server, Entry("drawio", pending), Entry("drawio", other));
+            var run = Run(server);
+            Equal("à décider,importé", Statuses(run), "le dessin suivant est importé");
+            var url = Resume(run);
+            Equal(rectangle, Send(server, HttpMethod.Get, url).Body, "le dessin du compte rendu");
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "lien sans rapport");
+            Configure(server, Entry("drawio", other), Entry("drawio", pending));
+            Equal(pending, server.GetJson("/api/import/tout").GetProperty("sections")[0].GetProperty("path").GetString(), "compte rendu conservé");
+            var moved = Send(server, HttpMethod.Get, url);
+            Equal(HttpStatusCode.Conflict, moved.Status, "ligne déplacée");
+            True(moved.Body.Contains("Relancez"), "indication de reprise");
+            Configure(server, Entry("drawio", pending), Entry("drawio", other));
+            File.WriteAllText(pending, rectangle.Replace("Portail", "Accueil"));
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, url).Status, "contenu différent de même taille");
+            Configure(server, Entry("drawio", other), Entry("drawio", pending));
+            var latest = Run(server);
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, url).Status, "ancien onglet après permutation et nouveau lot");
+            Equal(drawing, Send(server, HttpMethod.Get, Resume(latest)).Body, "version du nouveau lot");
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, Resume(latest).Replace("/fichier/0", "/fichier/1")).Status, "jeton d’une autre ligne");
+            var replay = Run(server);
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, Resume(latest)).Status, "ancien jeton après rejeu sans changer la source");
+            using var response = server.Client.GetAsync(Resume(replay)).GetAwaiter().GetResult();
+            Equal(HttpStatusCode.OK, response.StatusCode, "jeton du rejeu");
+            True(response.Headers.CacheControl?.NoStore == true, "la reprise repasse par le serveur à chaque ouverture");
+            var otherNature = Path.Combine(outside, "autre.xml");
+            File.WriteAllText(otherNature, drawing);
+            Configure(server, Entry("archi", otherNature));
+            Run(server);
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "ancien lien sans jeton vers une autre nature");
+        });
+
+        Test("tout importer : une version suggérée reste à décider sans modifier la vue ni ses liens", () =>
+        {
+            using var server = new ApiTests.Server();
+            var outside = Outside();
+            var original = Path.Combine(outside, "original.drawio");
+            var copy = Path.Combine(outside, "copie.drawio");
+            File.WriteAllText(original, drawing);
+            File.Copy(original, copy);
+            Configure(server, Entry("drawio", original));
+            Equal("importé", Statuses(Run(server)), "version initiale");
+            Configure(server, Entry("drawio", copy));
+            var before = server.GetJson("/api/export/json");
+            Equal(1, before.GetProperty("Relationships").EnumerateObject().Count(), "relation initiale");
+            var input = new { name = Path.GetFileName(copy), content = Convert.ToBase64String(File.ReadAllBytes(copy)) };
+            var analysis = Send(server, HttpMethod.Post, "/api/import/drawio/analyse/choix", input);
+            True(JsonDocument.Parse(analysis.Body).RootElement.GetProperty("versions")[0].GetProperty("suggested").GetBoolean(), "même dessin suggéré en interactif");
+            var run = Run(server);
+            Equal("à décider", Statuses(run), "aucune confirmation automatique");
+            var section = run.GetProperty("sections")[0];
+            Equal(JsonValueKind.Null, section.GetProperty("report").ValueKind, "aucun import");
+            var question = section.GetProperty("toDecide")[0];
+            Equal("plan", question.GetProperty("ref").GetString(), "page concernée");
+            True(question.GetProperty("reason").GetString()!.Contains("original.drawio"), "version précédente identifiée");
+            Equal("à décider", Statuses(Run(server)), "question maintenue au rejeu");
+            var after = server.GetJson("/api/export/json");
+            foreach (var key in new[] { "Objects", "Relationships", "Diagrams" })
+                True(before.GetProperty(key).GetRawText() == after.GetProperty(key).GetRawText(), key + " inchangés");
+            Equal(1, server.GetJson("/api/import/reports").GetArrayLength(), "seul le premier dessin est importé");
+        });
+
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable, contrôles ignorés)"); return; }
         string F(string name) => Path.Combine(dir, name);
@@ -176,13 +262,30 @@ public static class ImportAllTests
             Configure(server, Entry("archi", F("hydreane-referentiel.xml")), Entry("catalogue", F("hydreane-catalogue-donnees-flux.xlsx")));
             var run = Run(server);
             var s = server.Services;
-            var again = new AeTool.Api.Sources.ImportAll(s.GetRequiredService<AeTool.Api.DataPaths>(), s.GetRequiredService<AeTool.Api.Workspace>(),
+            var paths = s.GetRequiredService<AeTool.Api.DataPaths>();
+            AeTool.Api.Sources.ImportAll Reopen() => new(paths, s.GetRequiredService<AeTool.Api.Workspace>(),
                 s.GetRequiredService<AeTool.Api.Sources.SourceStore>(), s.GetRequiredService<AeTool.Api.Sources.SourceService>(),
                 s.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>());
+            var again = Reopen();
             True(again.Last is not null, "compte rendu relu");
             Equal(Statuses(run), string.Join(",", again.Last!.Sections.Select(x => x.Status)), "statuts relus");
             Equal(run.GetProperty("sections")[1].GetProperty("toDecideTotal").GetInt32(), again.Last.Sections[1].ToDecideTotal, "cas à décider relus");
             Equal(run.GetProperty("sections")[0].GetProperty("report").GetRawText().Length > 10, again.Last.Sections[0].Report is not null, "rapport relu");
+            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, Resume(run, 1)).Status, "reprise du catalogue");
+            Equal(run.GetProperty("sections")[1].GetProperty("resumeToken").GetString(), again.Last.Sections[1].ResumeToken, "jeton du catalogue relu");
+            True(again.ReadFile(1, again.Last.Sections[1].ResumeToken).Bytes is not null, "reprise après redémarrage");
+
+            var reportPath = paths.File("import-dernier.json");
+            var legacy = JsonNode.Parse(paths.Files.Text(reportPath))!;
+            foreach (var section in legacy["sections"]!.AsArray())
+            {
+                section!.AsObject().Remove("fileHash");
+                section.AsObject().Remove("resumeToken");
+            }
+            paths.Files.Write(reportPath, Encoding.UTF8.GetBytes(legacy.ToJsonString()));
+            var legacyRun = Reopen();
+            True(legacyRun.Last is not null, "ancien compte rendu consultable");
+            True(legacyRun.ReadFile(1, null).Stale, "ancien compte rendu à relancer avant reprise");
         });
 
         Test("tout importer : arrêt à la première erreur bloquante, ce qui précède est gardé, la suite n'est pas lancée", () =>
@@ -221,8 +324,8 @@ public static class ImportAllTests
             True(list.GetProperty("entries")[0].GetProperty("exists").GetBoolean(), "le fichier est trouvé");
             Equal(7, list.GetProperty("natures").GetArrayLength(), "natures (031 : trajectoires ; 033 : décisions)");
             Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, "/api/import/tout").Status, "aucune source incluse");
-            Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, "/api/import/tout/fichier/7").Status, "ligne inconnue");
-            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "fichier d'une ligne");
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, "/api/import/tout/fichier/7").Status, "ligne inconnue sans jeton");
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "ligne exclue du lot");
         });
 
         Test("tout importer : jamais un fichier du dossier de données, même par un lien, ni d'une autre sorte que la nature", () =>
@@ -244,15 +347,20 @@ public static class ImportAllTests
         Test("tout importer : un lien repointé vers le dossier de données après l'enregistrement n'est pas lu", () =>
         {
             using var server = new ApiTests.Server();
-            File.Copy(F("hydreane-referentiel.xml"), Path.Combine(server.DataDirectory, "hydreane-referentiel.xml"));
+            const string name = "dessin.drawio";
+            var outside = Outside();
+            File.WriteAllText(Path.Combine(outside, name), drawing);
+            File.WriteAllText(Path.Combine(server.DataDirectory, name), drawing);
             var link = Path.Combine(Outside(), "lien");
-            Directory.CreateSymbolicLink(link, dir);
-            Configure(server, Entry("archi", Path.Combine(link, "hydreane-referentiel.xml")));
-            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, "/api/import/tout/fichier/0").Status, "lien vers les exemples : lu");
+            Directory.CreateSymbolicLink(link, outside);
+            Configure(server, Entry("drawio", Path.Combine(link, name)));
+            var resume = Resume(Run(server));
+            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, resume).Status, "lien extérieur au dossier de données");
             Directory.Delete(link);
             Directory.CreateSymbolicLink(link, server.DataDirectory);
-            var (status, text) = Send(server, HttpMethod.Get, "/api/import/tout/fichier/0");
-            True(status != HttpStatusCode.OK && text.Contains("refusé"), $"lien repointé : {status} {text}");
+            var (status, text) = Send(server, HttpMethod.Get, resume);
+            Equal(HttpStatusCode.NotFound, status, $"lien repointé : {text}");
+            True(text.Contains("refusé"), text);
             var run = Run(server);
             Equal("bloqué", Statuses(run), "le lancement s'arrête aussi");
         });
