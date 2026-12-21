@@ -60,3 +60,19 @@ AppHost assemble les adaptateurs. Les routes contrôlent la requête et traduise
 Le stockage des sessions est indépendant du schéma du référentiel. La version détecte les écritures concurrentes et ne constitue pas un historique des versions. Comme le reste du stockage local, cette implémentation suppose un seul processus écrivain. La simulation et l’intégration utilisent la même politique. Une intégration relit l’état courant, les conflits éventuels restent hors du lot créé. Le journal de l’import et le référentiel suivent les garanties habituelles du stockage, dont une écriture du journal avant le fichier principal.
 
 Ce pilote ne migre pas les anciens imports ni les autres services du monolithe. Le port de lecture retourne des données matérialisées et la politique métier reste indépendante du format XML. La lecture en mémoire et la copie du référentiel sous verrou privilégient la cohérence. Mesurer ce coût avant de relever les limites.
+
+### Application au registre · acter un arbitrage (R1, A2)
+
+Le valideur atteste un arbitrage sur une version précise. Le port
+`IDecisionWriter.Enact` reçoit l'identifiant, la version, l'auteur et la demande.
+L'application ne manipule plus le référentiel sérialisé pour cette commande.
+Sous le verrou de Workspace, le registre contrôle la version et fournit seulement
+le statut et la nature à la règle de domaine. La création déjà actée partage
+l'attestation et la règle de suivi en conservant son historique initial.
+
+Le registre applique le résultat au fichier existant. Le commentaire reste dans
+l'historique de la décision. Le contrôle HTTP et le journal général conservent
+leurs contrats. Aucune migration de données. Le retour arrière sur refus métier
+ne garantit pas l'atomicité entre journal et fichier en cas de panne disque.
+
+La lecture ListDecisions et les autres commandes historiques restent à traiter.

@@ -124,7 +124,7 @@ public static class DecisionRegister
 {
     public const string TargetToDefineLabel = "Cible à définir";
     public const string Unset = "Non renseigné";
-    public const string Attestation = "J'atteste que cet arbitrage a eu lieu";
+    public const string Attestation = DecisionEnactment.Attestation;
     public const string Kind = "décision";
     private static readonly TimeZoneInfo Paris = FindParis();
 
@@ -159,11 +159,10 @@ public static class DecisionRegister
         if (Clean(token) is { } t && repo.Decisions.Values.FirstOrDefault(d => d.CreationToken == t) is { } already) return already;
         if (status is not (DecisionStatuses.Track or DecisionStatuses.Reported or DecisionStatuses.Enacted))
             throw new DecisionRefusedException("Une décision se consigne comme piste, rapportée ou actée.");
-        if (status == DecisionStatuses.Enacted && !attested)
-            throw new DecisionRefusedException($"Acter demande l'attestation : « {Attestation} ».", "attestation");
+        if (status == DecisionStatuses.Enacted) DecisionEnactment.RequireAttestation(attested);
         var d = new ArchDecision { Id = "dec-" + Guid.NewGuid().ToString("N")[..12], Status = status, CreatedBy = user, CreatedAt = now, CreationToken = Clean(token) };
         Apply(repo, d, input, creating: true);
-        if (status == DecisionStatuses.Enacted) Enact(d);
+        if (status == DecisionStatuses.Enacted) Enact(d, DecisionEnactment.AtCreation(d.Nature));
         d.UpdatedBy = user; d.UpdatedAt = now;
         d.History.Add(new DecisionEvent { At = now, User = user, Action = DecisionActions.Created, Comment = status == DecisionStatuses.Enacted ? Attestation : null });
         repo.Decisions[d.Id] = d;
@@ -279,22 +278,21 @@ public static class DecisionRegister
         return d;
     }
 
-    private static void Enact(ArchDecision d)
+    private static void Enact(ArchDecision d, DecisionEnactment change)
     {
         d.Status = DecisionStatuses.Enacted;
-        // Acter ouvre le suivi d'une transitoire ; pour les autres natures, il est facultatif (§3 règle 3).
-        if (d.Nature == DecisionNatures.Transitional) { d.FollowUp.Open = true; d.FollowUp.ClosingJustification = null; }
+        if (change.OpenFollowUp) d.FollowUp.Open = true;
+        if (change.ClearClosure) d.FollowUp.ClosingJustification = null;
     }
 
-    /// <summary>Acter : consigner un arbitrage qui a eu lieu, attesté (§3 règle 3). Valideur.</summary>
-    public static ArchDecision Act(Repository repo, ArchDecision d, bool attested, bool openFollowUp, string user, DateTime now, string? comment)
+    public static ArchDecision Act(Repository repo, ArchDecision d, bool attested, bool openFollowUp, string user, DateTime now, string? comment) =>
+        Act(repo, d, new EnactmentRequest(attested, openFollowUp, comment), user, now);
+
+    public static ArchDecision Act(Repository repo, ArchDecision d, EnactmentRequest request, string user, DateTime now)
     {
-        if (d.Status is not (DecisionStatuses.Track or DecisionStatuses.Reported))
-            throw new DecisionRefusedException("Seule une piste ou une décision rapportée s'acte.");
-        if (!attested) throw new DecisionRefusedException($"Acter demande l'attestation : « {Attestation} ».", "attestation");
-        Enact(d);
-        if (openFollowUp) d.FollowUp.Open = true;
-        Done(repo, d, user, now, DecisionActions.Enacted, Clean(comment) is { } c ? $"{Attestation}. {c}" : Attestation);
+        var change = request.Decide(new DecisionToEnact(d.Status, d.Nature));
+        Enact(d, change);
+        Done(repo, d, user, now, DecisionActions.Enacted, change.HistoryComment);
         return d;
     }
 

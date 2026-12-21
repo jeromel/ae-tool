@@ -342,6 +342,15 @@ public sealed class Workspace : IDecisionWriter, IQualificationWriter
         }
     }
 
+    ActDecision.Result? IDecisionWriter.Enact(string id, int version, string user, EnactmentRequest request) =>
+        WriteDecision(repo =>
+        {
+            var current = DecisionRegister.Find(repo, id, version);
+            if (current is null) return null;
+            var acted = DecisionRegister.Act(repo, current, request, user, _clock.GetUtcNow().UtcDateTime);
+            return new ActDecision.Result(acted.Id, acted.Version, acted.Status);
+        });
+
     /// <summary>
     /// Une écriture du registre des décisions (033 §3 règles 7 et 8) : tout ou rien. Si la commande échoue en route, l'état
     /// d'avant est rendu et rien n'est enregistré ; si elle rend null (décision introuvable), rien n'est enregistré non plus.

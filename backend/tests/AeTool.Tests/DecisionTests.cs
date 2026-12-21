@@ -42,6 +42,19 @@ public static class DecisionTests
     public static void Run()
     {
         Console.WriteLine("Registre des décisions (033, lot 1a)");
+        Test("034 : acter sans fichier, API ni référentiel", () =>
+        {
+            var current = new DecisionToEnact(DecisionStatuses.Track, DecisionNatures.Target);
+            var request = new EnactmentRequest(true, false, "  motif  ");
+            var target = request.Decide(current);
+            True(!target.OpenFollowUp && !target.ClearClosure, "suivi facultatif");
+            Equal(DecisionEnactment.Attestation + ". motif", target.HistoryComment, "motif privé");
+            var temporary = request.Decide(current with { Nature = DecisionNatures.Transitional });
+            True(temporary.OpenFollowUp && temporary.ClearClosure, "réouverture obligatoire");
+            True(new EnactmentRequest(true, true, null).Decide(current).OpenFollowUp, "suivi demandé");
+            Refused(() => request.Decide(current with { Status = DecisionStatuses.Enacted }), null, "déjà actée");
+            Refused(() => new EnactmentRequest(false, true, null).Decide(current), "attestation", "sans attestation");
+        });
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
 
@@ -78,6 +91,9 @@ public static class DecisionTests
                 Equal(before + 1, ws.ReadCurrent((r, _) => r.Journal.Count), "une entrée de journal");
                 var saved = store.Load().Decisions[d.Id];
                 Equal(DecisionStatuses.Enacted, saved.Status, "statut enregistré");
+                Equal(d.Subject, saved.Subject, "sujet préservé");
+                True(saved.Links.SequenceEqual(d.Links), "liens préservés");
+                Equal(d.History.Count + 1, saved.History.Count, "un seul événement ajouté");
                 Equal(first ? "anne" : "vera", saved.UpdatedBy, "auteur enregistré");
             }
             finally { temp.Delete(true); }
@@ -347,6 +363,7 @@ public static class DecisionTests
                 foreach (var path in new[] { $"/api/decisions/{id}", "/api/decisions?q=relais", $"/api/decisions?objectId={Csit}", "/api/decisions" })
                     Equal(HttpStatusCode.Forbidden, reader.Get(path).StatusCode, "lecteur : " + path);
                 Equal(HttpStatusCode.Forbidden, reader.Post("/api/decisions", Body()).StatusCode, "lecteur : consigner");
+                Equal(HttpStatusCode.Forbidden, reader.Post($"/api/decisions/{id}/acter", new { version = 1, atteste = true }).StatusCode, "lecteur : acter");
             }
         });
 
@@ -359,6 +376,7 @@ public static class DecisionTests
             foreach (var path in new[] { $"/api/decisions/{id}", "/api/decisions", $"/api/decisions?objectId={Csit}" })
                 Equal(HttpStatusCode.Forbidden, rig.Admin.Get(path).StatusCode, "aperçu : " + path);
             Equal(HttpStatusCode.Forbidden, rig.Admin.Post("/api/decisions", Body()).StatusCode, "aperçu : consigner");
+            Equal(HttpStatusCode.Forbidden, rig.Admin.Post($"/api/decisions/{id}/acter", new { version = 1, atteste = true }).StatusCode, "aperçu : acter");
             Equal(HttpStatusCode.NoContent, rig.Admin.Send(HttpMethod.Delete, "/api/apercu").StatusCode, "quitter");
             var r = rig.Admin.Post("/api/apercu/export", new { pointDeVue = "projet", projet = "id-hyd-prj-itsm" });
             Equal(HttpStatusCode.OK, r.StatusCode, r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
@@ -380,7 +398,14 @@ public static class DecisionTests
             Equal(HttpStatusCode.Forbidden, rig.Contributor.Post($"/api/decisions/{id}/acter", new { version = 2, atteste = true }).StatusCode, "contributeur : acter");
             Equal(HttpStatusCode.Forbidden, rig.Contributor.Post("/api/decisions", Body("actee", true)).StatusCode, "contributeur : enregistrer et acter");
             Equal(HttpStatusCode.OK, rig.Contributor.Post($"/api/decisions/{id}/signaler", new { version = 2 }).StatusCode, "contributeur : signaler");
-            var acted = rig.Validator.Post($"/api/decisions/{id}/acter", new { version = 3, atteste = true });
+            var path = $"/api/decisions/{id}/acter";
+            Equal(HttpStatusCode.BadRequest, rig.Validator.Post(path + "?etat=s:e", new { version = 3, atteste = true }).StatusCode, "acte projeté");
+            Equal(HttpStatusCode.BadRequest, rig.Validator.Post(path, new { version = 3 }).StatusCode, "sans attestation");
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post(path, new { version = 2, atteste = true }).StatusCode, "acte périmé");
+            const string witness = "Motif-prive-034";
+            var acted = rig.Validator.Post(path, new { version = 3, atteste = true, commentaire = witness });
+            True(!J(acted).ToString().Contains(witness), "réponse sans commentaire");
+            True(J(rig.Validator.Get($"/api/decisions/{id}")).ToString().Contains(witness), "historique du registre");
             Equal(HttpStatusCode.OK, acted.StatusCode, acted.Content.ReadAsStringAsync().GetAwaiter().GetResult());
             var refused = rig.Validator.Post($"/api/decisions/{id}/maintenir", new { version = 4, motif = "" });
             Equal(HttpStatusCode.BadRequest, refused.StatusCode, "règle refusée");
@@ -393,7 +418,7 @@ public static class DecisionTests
             var worklist = rig.Contributor.Get("/api/a-traiter").Content.ReadAsStringAsync().GetAwaiter().GetResult();
             True(worklist.Contains("decisions-a-confirmer") && worklist.Contains("decisions-a-reexaminer"), "À traiter");
             var journal = rig.Validator.Get("/api/journal").Content.ReadAsStringAsync().GetAwaiter().GetResult();
-            True(journal.Contains(id) && !journal.Contains(Subject), "journal sans texte libre");
+            True(journal.Contains(id) && !journal.Contains(Subject) && !journal.Contains(witness), "journal sans texte libre");
         });
 
         Test("rouge 033 : un schéma 16 s'ouvre en lecture seule ; toute écriture refusée, la lecture et la sauvegarde complète permises", () =>
