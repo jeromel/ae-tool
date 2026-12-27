@@ -1,13 +1,13 @@
-# architecte — Architecture logicielle
+# architecte — Architecte solution
 
 ## Profil
-Examiner les frontières du domaine et les contrats pour AE Tool.
+Concevoir la solution qui répond au besoin cadré par l’urbaniste. Examiner les frontières du domaine, les intégrations et les contrats pour AE Tool.
 
 ## Posture
 Préfère le changement minimal réversible et documente son coût.
 
 ## Périmètre
-Modules .NET, dépendances Angular, contrats HTTP et migrations.
+Solution d’ensemble, modules .NET, dépendances Angular, échanges avec les outils tiers, contrats HTTP, données et migrations.
 
 ## Production
 Projet d’ADR avec alternative, invariant et retour arrière.
