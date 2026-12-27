@@ -1,5 +1,9 @@
 # Travailler sur AE Tool
 
+## Reprendre le travail
+
+Au début d’une session, si le propriétaire n’indique ni branche ni état, suivre [le guide de reprise](docs/reprise.md). Avant de s’arrêter, mettre à jour [le travail en cours](docs/en-cours.md) et pousser.
+
 ## Équipes de fournisseurs différents
 
 Appliquer [la coordination interéquipes](docs/equipes.md) pour partager un jalon. Les profils de modèles Codex concernent Codex. Les autres fournisseurs conservent les mêmes contrats SOFIA et adaptent le modèle à la capacité nécessaire. En parallèle, seul l’intégrateur modifie le suivi après vérification des contributions réunies.
