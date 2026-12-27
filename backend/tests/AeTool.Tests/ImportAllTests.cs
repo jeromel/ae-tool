@@ -396,5 +396,33 @@ public static class ImportAllTests
             Equal(2, s.GetProperty("toDecideTotal").GetInt32(), "deux lignes nouvelles à décider");
             Equal(before, Objects(server), "rien n'est écrit");
         });
+
+        Test("tout importer : une source lue en partie ou sans complétude établie est signalée dans le compte rendu, avec les notes du rapport", () =>
+        {
+            using var raw = new SourcesApiTests.RawSource();
+            using var server = new ApiTests.Server("--" + AeTool.Connectors.SourceDestinations.ConfigKey + "=" + raw.Destination);
+            var profile = JsonSerializer.Serialize(new
+            {
+                label = "CMDB par API", kind = "api", sourceIsMaster = false, secret = "mdp",
+                connection = new { url = raw.BaseUrl + "/elements", login = "svc-ae", authMode = "basic", pageSize = "2", itemsField = "records", totalField = "total_record_count", idField = "HREF" },
+                mapping = new { idField = "@id", nameField = "NETWORK_IDENTIFIER", defaultTypeKey = "noeud", types = Array.Empty<object>(), fields = Array.Empty<object>() },
+            });
+            var put = server.Client.PutAsync("/api/sources/cmdb", new StringContent(profile, Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+            Equal(HttpStatusCode.OK, put.StatusCode, put.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            Configure(server, Entry("source", "", sourceKey: "cmdb"));
+            string Page(string line, int? total) => SourcesApiTests.RawSource.Page(line.Contains("offset=") && total is not null ? "" : SourcesApiTests.RawSource.Two, total);
+            foreach (var (total, truncated, note) in new (int?, bool, string?)[] { (5, true, "Lecture partielle"), (null, true, "Rien n'établit"), (2, false, null) })
+            {
+                raw.Reply = line => Page(line, total);
+                Equal("importé", Statuses(Run(server)), "statut");
+                // Relu tel qu'enregistré : c'est ce que l'écran affiche au retour sur la page.
+                var section = server.GetJson("/api/import/tout").GetProperty("sections")[0];
+                Equal(truncated, section.TryGetProperty("truncated", out var flag) && flag.GetBoolean(), "signalée : " + (note ?? "complète"));
+                var notes = section.TryGetProperty("notes", out var list) ? string.Join("|", list.EnumerateArray().Select(n => n.GetString())) : "";
+                var report = string.Join("|", server.GetJson("/api/sources/cmdb/report").GetProperty("notes").EnumerateArray().Select(n => n.GetString()));
+                Equal(report, notes, "mêmes notes que le rapport de la source");
+                Equal(note is not null, notes.StartsWith(note ?? "aucune", StringComparison.Ordinal), "note attendue");
+            }
+        });
     }
 }

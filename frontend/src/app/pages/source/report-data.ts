@@ -14,3 +14,8 @@ export function reportChanged(e: unknown): boolean {
 export function decisionsOutdated(decidedOn: string | null, shown: string, pending: Pending[], acceptAll: boolean): boolean {
   return decidedOn !== shown && (pending.length > 0 || acceptAll);
 }
+
+/** Alerte en tête du rapprochement. Tant que le rapport affiché est périmé, elle propose de le relire, même si l'erreur a été effacée. */
+export function reportAlert(error: string, stale: boolean): { text: string; reread: boolean } | null {
+  return error || stale ? { text: error || 'Le rapport affiché n\'est plus le dernier : relisez-le avant de décider.', reread: stale } : null;
+}

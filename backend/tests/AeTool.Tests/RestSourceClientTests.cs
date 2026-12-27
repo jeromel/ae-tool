@@ -83,6 +83,10 @@ public static class RestSourceClientTests
         return Enumerable.Range(1, count).Skip(int.Parse(query["offset"] ?? "0")).Take(int.Parse(query["max_rows"]!)).Select(i => Record(i, "T" + i));
     }
 
+    private static string[] Records(params int[] ids) => ids.Select(i => Record(i, "T" + i)).ToArray();
+
+    private static int Offset(HttpRequestMessage request) => int.Parse(System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query)["offset"] ?? "0");
+
     private static RestSourceClient Client(FakeHandler handler) =>
         new(new HttpClient(handler), TestDestinations) { MinInterval = TimeSpan.Zero, CallTimeout = TimeSpan.FromSeconds(30) };
 
@@ -248,6 +252,61 @@ public static class RestSourceClientTests
                 : Json($$"""{ "@next": "https://x/y?offset=2", "records": [ {{Record(1, "A")}}, {{Record(2, "B")}} ] }"""));
             var read = Wait(Client(omitted).FetchAsync(settings, "mdp", 1000, default));
             True(read.Rows.Count == 4 && !read.Truncated && omitted.Requests.Count == 2, "lien omis sur la dernière page");
+        });
+
+        Test("pages qui se chevauchent, total annoncé : une ligne déjà lue ne compte pas ; vérifiée au-delà du total, jamais dite complète à tort", () =>
+        {
+            // Au-delà du total, la source rend une page vide, la dernière page, ou refuse le décalage.
+            foreach (var (what, beyond) in new (string, Func<HttpResponseMessage>)[]
+            {
+                ("page vide", () => Json(PageJson(Array.Empty<string>(), 6))),
+                ("dernière page répétée", () => Json(PageJson(Records(4, 5), 6))),
+                ("décalage refusé", () => Json("{}", HttpStatusCode.BadRequest)),
+            })
+            {
+                var handler = new FakeHandler(r => Offset(r) switch { 0 => Json(PageJson(Records(1, 2), 6)), 2 => Json(PageJson(Records(2, 3), 6)), 4 => Json(PageJson(Records(4, 5), 6)), _ => beyond() });
+                var table = Wait(Client(handler).FetchAsync(Settings(), "mdp", 1000, default));
+                True(table.Truncated, what + " : disparus non fiables");
+                Equal(RestSourceClient.Unproven, table.Issues.Single().Code, what + " : anomalie");
+                Equal("0,2,4,6", string.Join(",", handler.Requests.Select(Offset)), what + " : décalages demandés");
+                Equal("1,2,3,4,5", string.Join(",", table.Rows.Select(r => r["@id"]).Distinct()), what + " : lignes gardées");
+            }
+            var early = new FakeHandler(r => Json(PageJson(Offset(r) switch { 0 => Records(1, 2), 2 => Records(2, 3), _ => Records() }, 6)));
+            Equal("lecture-incomplete", Wait(Client(early).FetchAsync(Settings(), "mdp", 1000, default)).Issues.Single().Code, "arrêt avant le total");
+            var recovered = new FakeHandler(r => Json(PageJson(Offset(r) switch { 0 => Records(1, 2), 2 => Records(2, 3), 4 => Records(4, 5), _ => Records(6) }, 6)));
+            var whole = Wait(Client(recovered).FetchAsync(Settings(), "mdp", 1000, default));
+            True(!whole.Truncated && whole.Issues.Count == 0 && whole.Rows.Any(r => r["@id"] == "6"), "les 6 lignes annoncées ont été lues : complète");
+        });
+
+        Test("pages qui se chevauchent sans total, par décalage ou par lien : complétude déclarée non établie", () =>
+        {
+            foreach (var linked in new[] { false, true })
+            {
+                var settings = Settings();
+                settings.Remove("totalField");
+                if (!linked) settings.Remove("nextField");
+                string? Next(int offset) => linked && offset < 4 ? $"https://x/y?offset={offset + 2}" : null;
+                var handler = new FakeHandler(r => Json(PageJson(Offset(r) switch { 0 => Records(1, 2), 2 => Records(2, 3), _ => Records(4) }, 0, Next(Offset(r)))));
+                var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
+                Equal(3, handler.Requests.Count, "appels");
+                True(table.Truncated, "disparus non fiables");
+                Equal(RestSourceClient.Unproven, table.Issues.Single().Code, "anomalie");
+            }
+        });
+
+        Test("identifiants en double dans une même page : liste complète, ni alerte ni appel de plus", () =>
+        {
+            foreach (var total in new[] { true, false })
+            {
+                var settings = Settings();
+                settings.Remove("nextField");
+                if (!total) settings.Remove("totalField");
+                var handler = new FakeHandler(r => Json(PageJson(Offset(r) == 0 ? Records(1, 1) : Records(2), 3)));
+                var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
+                Equal(3, table.Rows.Count, "lignes gardées, l'anomalie identifiant-duplique reste possible");
+                Equal(2, handler.Requests.Count, "appels");
+                True(!table.Truncated && table.Issues.Count == 0, "complète, sans alerte");
+            }
         });
 
         Test("aplatissement : colonnes pointées, liens imbriqués ignorés, @id tiré du champ identifiant", () =>

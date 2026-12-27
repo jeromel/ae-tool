@@ -20,3 +20,19 @@ export function groupOverwrites(list: Overwrite[]): OverwriteGroup[] {
   }
   return [...groups.values()];
 }
+
+/** Ce que le compte rendu de « Tout importer » dit d'une ligne. Les champs de lecture manquent aux comptes rendus plus anciens. */
+export interface ImportAllSection { status: string; truncated?: boolean; notes?: string[] | null; }
+
+const TONES: Record<string, string> = { 'importé': 'ok', 'bloqué': 'bad', 'non lancé': 'info', 'à décider': 'warn' };
+
+/** Une source lue en partie, ou sans complétude établie, ne se présente pas comme simplement importée. */
+export function sectionReading(s: ImportAllSection): { status: string; tone: string; notes: string[]; nothing: string } {
+  const partial = !!s.truncated;
+  return {
+    status: partial ? `${s.status}, lecture à vérifier` : s.status,
+    tone: partial ? 'warn' : (TONES[s.status] ?? ''),
+    notes: s.notes ?? [],
+    nothing: partial ? 'Rien à décider dans les lignes lues.' : 'Rien à décider.',
+  };
+}

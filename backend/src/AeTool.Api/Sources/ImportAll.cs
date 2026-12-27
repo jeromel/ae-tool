@@ -33,6 +33,10 @@ public sealed record ImportAllSection(int Index, string Nature, string Label, st
     public string? FileHash { get; init; }
     /// <summary>Identifie cette ligne de ce lot, même si deux lots relisent les mêmes fichiers.</summary>
     public string? ResumeToken { get; init; }
+    /// <summary>Source externe lue en partie, ou sans que rien n'établisse qu'elle l'a été en entier.</summary>
+    public bool Truncated { get; init; }
+    /// <summary>Notes du rapport de la source externe, telles que sa page les montre.</summary>
+    public List<string> Notes { get; init; } = new();
 }
 
 public sealed record ImportAllRun(DateTime At, string User, List<ImportAllSection> Sections, string? Stopped);
@@ -320,7 +324,8 @@ public sealed class ImportAll
                     var run = await _service.RunAsync(profile!, bytes is null ? null : new MemoryStream(bytes), bytes is null ? null : name, user, ct);
                     var counts = run.Report.Counts;
                     var open = run.Report.Lines.Where(l => l.Status is "proposé" or "nouveau" or "ambigu").ToList();
-                    return new(i, e.Nature, label, e.Path, Imported, null, null, counts, open.Take(MaxListed).Select(l => new ToDecide(l.ExternalId, l.Name, l.Status)).ToList(), open.Count);
+                    return new(i, e.Nature, label, e.Path, Imported, null, null, counts, open.Take(MaxListed).Select(l => new ToDecide(l.ExternalId, l.Name, l.Status)).ToList(), open.Count)
+                        { Truncated = run.Truncated, Notes = run.Report.Notes };
                 }
             }
         }

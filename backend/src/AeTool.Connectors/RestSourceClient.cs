@@ -106,7 +106,8 @@ public sealed partial class RestSourceClient
     /// <summary>
     /// Lit les enregistrements de la ressource, page après page, et les aplatit en lignes.
     /// S'arrête à maxRecords ou à MaxPages ; la table est alors marquée tronquée. Elle l'est aussi quand la source rend moins
-    /// de lignes qu'annoncé, ou quand rien n'établit que tout a été lu (<see cref="Unproven"/>).
+    /// de lignes qu'annoncé, ou quand rien n'établit que tout a été lu (<see cref="Unproven"/>) : ni total ni suite, ou lignes
+    /// déjà lues revenues dans une autre page. Un identifiant en double dans une même page n'est pas une répétition de page.
     /// </summary>
     public async Task<SourceTable> FetchAsync(IReadOnlyDictionary<string, string> connection, string? secret, int maxRecords, CancellationToken ct)
     {
@@ -117,34 +118,39 @@ public sealed partial class RestSourceClient
         var seenColumns = new HashSet<string>();
         var url = PageUrl(connection, size);
         var seenRows = new HashSet<string>();
-        var fetched = 0;
+        // Lignes reçues, répétitions comprises : c'est le décalage à demander. Les répétitions, elles, ne rapprochent pas du total.
+        var received = 0;
+        var repeated = 0;
         // Vrai dès que le lien de page suivante a été reconnu : son absence annonce alors la fin.
         var linked = false;
-        // Vrai si la page demandée n'a été annoncée ni par un total ni par un lien : on vérifie seulement s'il reste des lignes.
+        // Vrai si la page demandée n'a été annoncée ni par un lien ni par un total qui la contienne : on vérifie s'il reste des lignes.
         var unannounced = false;
 
         for (var pageNumber = 1; ; pageNumber++)
         {
             if (pageNumber > 1 && MinInterval > TimeSpan.Zero) await Task.Delay(MinInterval, ct);
             var page = await GetPageAsync(url, connection, secret, ct, unannounced);
-            if (page is null) { MarkUnproven(table); break; }
+            if (page is null) { MarkGap(table, received, repeated); break; }
             // Au-delà de la fin, certaines API annoncent zéro : une page vide ne remplace pas le total déjà lu.
             if (page.Rows.Count > 0 || table.Total is null) table.Total = page.Total ?? table.Total;
             linked |= page.LinkKnown;
             if (page.Rows.Count == 0)
             {
-                if (page.NextOffset is null && !(fetched < table.Total)) break;
-                table.Truncated = true;
-                table.Issues.Add(new SourceIssue("avertissement", "lecture-incomplete", fetched < table.Total
-                    ? $"La source annonce {table.Total} ligne(s) mais n'en a renvoyé que {fetched}."
-                    : "La source annonce une suite mais a renvoyé une page vide."));
+                if (received - repeated < table.Total) MarkGap(table, received, repeated);
+                else if (page.NextOffset is not null)
+                {
+                    table.Truncated = true;
+                    table.Issues.Add(new SourceIssue("avertissement", "lecture-incomplete", "La source annonce une suite mais a renvoyé une page vide."));
+                }
                 break;
             }
             // API sans lien de page suivante : on retente avec le décalage ; si elle l'ignore, elle renvoie des lignes déjà lues.
-            var added = page.Rows.Count(r => seenRows.Add(r.GetValueOrDefault(IdColumn) ?? JsonSerializer.Serialize(r)));
-            if (pageNumber > 1 && page.NextOffset is null && added == 0)
+            var keys = page.Rows.Select(r => r.GetValueOrDefault(IdColumn) ?? JsonSerializer.Serialize(r)).ToList();
+            var again = keys.Count(seenRows.Contains);
+            seenRows.UnionWith(keys);
+            if (page.NextOffset is null && again == page.Rows.Count)
             {
-                if (table.Total is null) { MarkUnproven(table); break; }
+                if (table.Total is null || repeated > 0) { MarkGap(table, received, repeated); break; }
                 table.Truncated = true;
                 table.Issues.Add(new SourceIssue("avertissement", "pagination-non-prise-en-charge",
                     $"Cette API ne tient pas compte du décalage : seules les {table.Rows.Count} premières lignes ont été lues."));
@@ -156,13 +162,14 @@ public sealed partial class RestSourceClient
                 table.Rows.Add(row);
                 foreach (var key in row.Keys) if (seenColumns.Add(key)) columns.Add(key);
             }
-            fetched += page.Rows.Count;
+            received += page.Rows.Count;
+            repeated += again;
 
             // Ni total ni lien reconnu : une page pleine peut en cacher une autre, une page courte est la dernière.
-            var more = page.NextOffset is not null || (table.Total is { } t ? fetched < t : !linked && page.Rows.Count >= size);
+            var more = page.NextOffset is not null || (table.Total is { } t ? received - repeated < t : !linked && page.Rows.Count >= size);
             if (table.Rows.Count >= maxRecords)
             {
-                table.Truncated = more || table.Rows.Count < fetched;
+                table.Truncated = more || table.Rows.Count < received;
                 break;
             }
             if (!more) break;
@@ -172,18 +179,25 @@ public sealed partial class RestSourceClient
                 table.Issues.Add(new SourceIssue("avertissement", "limite-pages", $"Lecture arrêtée après {MaxPages} pages."));
                 break;
             }
-            unannounced = page.NextOffset is null && table.Total is null;
-            url = PageUrl(connection, size, page.NextOffset ?? fetched);
+            unannounced = page.NextOffset is null && !(received < table.Total);
+            url = PageUrl(connection, size, page.NextOffset ?? received);
         }
+        // Lu jusqu'au bout, mais les pages se chevauchent et aucun total ne permet de vérifier que rien n'a été sauté.
+        if (repeated > 0 && table.Total is null && !table.Truncated) MarkGap(table, received, repeated);
         table.Columns = columns;
         return table;
     }
 
-    private static void MarkUnproven(SourceTable table)
+    /// <summary>Lecture partielle si la source a rendu moins de lignes qu'annoncé ; sinon, complétude non établie.</summary>
+    private static void MarkGap(SourceTable table, int received, int repeated)
     {
+        var partial = received < table.Total;
         table.Truncated = true;
-        table.Issues.Add(new SourceIssue("avertissement", Unproven,
-            $"La source n'annonce ni total ni page suivante et ne permet pas de lire au-delà des {table.Rows.Count} premières lignes : il en reste peut-être. Réglez le champ du total ou celui de la page suivante."));
+        table.Issues.Add(new SourceIssue("avertissement", partial ? "lecture-incomplete" : Unproven, repeated > 0
+            ? (table.Total is { } total ? $"La source annonce {total} ligne(s)" : "La source n'annonce pas de total")
+                + $" : {received} reçue(s), dont {repeated} déjà lue(s) dans une page précédente. Il en manque peut-être. Si la source le permet, demandez un tri par identifiant dans les paramètres de la requête."
+            : partial ? $"La source annonce {table.Total} ligne(s) mais n'en a renvoyé que {received}."
+            : $"La source n'annonce ni total ni page suivante et ne permet pas de lire au-delà des {received} premières lignes : il en reste peut-être. Réglez le champ du total ou celui de la page suivante."));
     }
 
     private void Check(IReadOnlyDictionary<string, string> connection, string? secret)

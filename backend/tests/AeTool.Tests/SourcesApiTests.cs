@@ -600,6 +600,9 @@ public static class SourcesApiTests
             var unproven = Read(_ => RawSource.Page(RawSource.Two, null));
             True(unproven.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Rien n'établit") && n.GetString()!.Contains("disparus")), "note : complétude non établie");
             True(!unproven.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Lecture partielle")), "une seule note");
+            // Quatre lignes annoncées et reçues, dont la 502 deux fois : il en manque une.
+            var overlap = Read(line => RawSource.Page(line.Contains("offset=4") ? "" : line.Contains("offset=2") ? RawSource.Two.Replace("501", "503") : RawSource.Two, 4));
+            True(overlap.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Rien n'établit")), "note : pages qui se chevauchent");
         });
 
         Test("réponse interrompue : 502 sans détail, rapport précédent gardé ; « Tout importer » marque la source bloquée et rend son compte rendu", () =>
@@ -701,6 +704,35 @@ public static class SourcesApiTests
             Equal(seen, Token(second.GetJson("/api/sources/cmdb/report")), "même identifiant de rapport");
             Equal(2, ApplySeen(second, "/api/sources/cmdb", "{\"acceptProposals\":true}").GetProperty("result").GetProperty("linked").GetInt32(), "décisions appliquées après redémarrage");
             Equal(true, Ok(second, HttpMethod.Post, "/api/sources/cmdb-api/test").GetProperty("ok").GetBoolean(), "secret déchiffré par le nouveau processus");
+        });
+
+        Test("rapport enregistré avant les identifiants : le même identifiant à chaque redémarrage, sans écriture, et il permet d'appliquer", () =>
+        {
+            using var first = ServerWithModel();
+            foreach (var key in new[] { "cmdb", "parc" })
+            {
+                Ok(first, HttpMethod.Put, "/api/sources/" + key, FileProfile(TypeOf(first, "id-srv"), TypeOf(first, "id-itsm")));
+                Ok(first, HttpMethod.Post, $"/api/sources/{key}/run", Csv);
+                var saved = Path.Combine(first.DataDirectory, $"rapprochement-{key}.json");
+                var legacy = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(saved))!.AsObject();
+                True(legacy.Remove("token"), "identifiant enregistré");
+                File.WriteAllText(saved, legacy.ToJsonString());
+            }
+            var file = Path.Combine(first.DataDirectory, "rapprochement-cmdb.json");
+            var before = File.ReadAllBytes(file);
+            ApiTests.Server Restart() => new("--DataPath", Path.Combine(first.DataDirectory, "referentiel.json"));
+            string? seen;
+            using (var second = Restart())
+            {
+                seen = Token(second.GetJson("/api/sources/cmdb/report"));
+                True(seen is { Length: > 0 } && seen != Token(second.GetJson("/api/sources/parc/report")), "un identifiant par rapport");
+            }
+            using var third = Restart();
+            Equal(seen, Token(third.GetJson("/api/sources/cmdb/report")), "même identifiant après redémarrage");
+            True(before.SequenceEqual(File.ReadAllBytes(file)), "aucune écriture à la lecture");
+            var applied = Ok(third, HttpMethod.Post, "/api/sources/cmdb/apply", JsonSerializer.Serialize(new { reportToken = seen, acceptProposals = true }));
+            Equal(2, applied.GetProperty("result").GetProperty("linked").GetInt32(), "rapport vu avant le redémarrage : appliqué");
+            True(Token(applied.GetProperty("report")) is { Length: > 0 } next && next != seen, "nouveau rapport, nouvel identifiant");
         });
 
         Test("SEC-01 point 1 : hôte hors des destinations permises refusé à l'enregistrement, et à l'appel quand la liste a rétréci", () =>

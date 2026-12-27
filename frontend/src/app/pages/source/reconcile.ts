@@ -3,7 +3,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../api';
 import { ACTION_LABELS, Candidate, Line, Pending, Report, SourceState } from './model';
-import { applyRequest, reportChanged } from './report-data';
+import { applyRequest, reportAlert, reportChanged } from './report-data';
 
 type View = 'lié' | 'proposé' | 'nouveau' | 'ambigu' | 'ignoré' | 'invalide' | 'disparus' | 'sans-lien';
 interface ApplyResult { linked: number; created: number; updated: number; ignored: number; unlinked: number; messages: string[]; changed: boolean; }
@@ -37,9 +37,9 @@ function plain(text: string | null | undefined): string {
           <button type="button" [disabled]="running() || (p.kind === 'fichier' && !state.file())" (click)="run()">Lancer le rapprochement</button>
           @if (running()) { <span class="muted">Lecture et comparaison en cours…</span> }
         </div>
-        @if (error()) {
-          <div class="error" role="alert">{{ error() }}
-            @if (stale()) { <button type="button" class="ghost" (click)="reread()">Relire le rapport</button> }
+        @if (alert(); as a) {
+          <div class="error" role="alert">{{ a.text }}
+            @if (a.reread) { <button type="button" class="ghost" [disabled]="running()" (click)="reread()">Relire le rapport</button> }
           </div>
         }
         @if (dropped()) { <div class="note warn-note small" role="status">Le rapport a changé : les décisions en attente portaient sur le précédent et ont été retirées. Rien n'a été appliqué.</div> }
@@ -341,6 +341,7 @@ export class ReconcileTab {
   error = signal('');
   /** Le serveur a refusé d'appliquer : le rapport affiché n'est plus le dernier. */
   stale = signal(false);
+  alert = computed(() => reportAlert(this.error(), this.stale()));
   /** Des décisions en attente ont été retirées : elles portaient sur un autre rapport. */
   dropped = signal(false);
   bilan = signal<ApplyResult | null>(null);

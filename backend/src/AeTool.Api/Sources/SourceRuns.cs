@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using AeTool.Core;
 using AeTool.Api.Storage;
@@ -9,9 +10,9 @@ public sealed class SavedRun
 {
     /// <summary>
     /// Identifiant du rapport, renvoyé à l'application des décisions : elle ne porte que sur le rapport vu. Un rapport enregistré
-    /// avant cette règle en reçoit un au chargement.
+    /// avant cette règle prend l'empreinte de son fichier : la même à chaque redémarrage, sans rien écrire.
     /// </summary>
-    public string Token { get; set; } = Guid.NewGuid().ToString("N");
+    public string Token { get; set; } = "";
     public string? MappingVersion { get; set; }
     public ReconciliationReport Report { get; set; } = new();
     public List<SourceRecord> Records { get; set; } = new();
@@ -43,17 +44,24 @@ public sealed class SourceRuns
             if (_cache.TryGetValue(key, out var run)) return run;
             var path = PathOf(key);
             if (!File.Exists(path)) return null;
-            using var stream = _paths.Files.Read(path);
-            var loaded = JsonSerializer.Deserialize<SavedRun>(stream, Json);
-            if (loaded is not null) _cache[key] = loaded;
-            return loaded;
+            SavedRun? loaded;
+            using (var stream = _paths.Files.Read(path)) loaded = JsonSerializer.Deserialize<SavedRun>(stream, Json);
+            if (loaded is null) return null;
+            if (string.IsNullOrEmpty(loaded.Token))
+            {
+                using var stream = _paths.Files.Read(path);
+                loaded.Token = Convert.ToHexString(SHA256.HashData(stream));
+            }
+            return _cache[key] = loaded;
         }
     }
 
+    /// <summary>Enregistre un nouveau rapport, avec un identifiant neuf.</summary>
     public void Put(string key, SavedRun run)
     {
         lock (_gate)
         {
+            run.Token = Guid.NewGuid().ToString("N");
             _paths.Files.Write(PathOf(key), JsonSerializer.SerializeToUtf8Bytes(run, Json));
             _cache[key] = run;
         }

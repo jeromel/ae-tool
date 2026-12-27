@@ -6,7 +6,7 @@ import { Archi } from '../features/qualification/archi';
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { groupOverwrites, overwritesTitle } from '../import-report';
+import { groupOverwrites, overwritesTitle, sectionReading } from '../import-report';
 import { Api } from '../api';
 
 @Component({
@@ -30,11 +30,14 @@ import { Api } from '../api';
         <h2>Compte rendu de « Tout importer » <span class="muted small">· {{ run.at | date: 'dd/MM/yyyy HH:mm' }}, {{ run.user }}</span></h2>
         @if (run.stopped) { <div class="error" role="alert"><b>Arrêté :</b> {{ run.stopped }}. Ce qui précède est importé ; la suite n'a pas été lancée.</div> }
         @for (s of run.sections; track s.index) {
+          @let reading = sectionReading(s);
           <section class="part">
             <h3>{{ s.index + 1 }}. {{ s.label }}
-              <span class="chip" [class.ok]="s.status === 'importé'" [class.bad]="s.status === 'bloqué'" [class.info]="s.status === 'non lancé'" [class.warn]="s.status === 'à décider'">{{ s.status }}</span></h3>
+              <span class="chip" [class.ok]="reading.tone === 'ok'" [class.bad]="reading.tone === 'bad'" [class.info]="reading.tone === 'info'" [class.warn]="reading.tone === 'warn'">{{ reading.status }}</span></h3>
             @if (s.path) { <div class="muted small path">{{ s.path }}</div> }
             @if (s.error) { <div class="error">{{ s.error }}</div> }
+            @for (n of reading.notes; track $index) { <div class="note small" [class.warn-note]="s.truncated">{{ n }}</div> }
+            @if (s.truncated && decideLink(s); as link) { <p class="small" style="margin: 4px 0"><a [routerLink]="link.path" [queryParams]="link.query">Ouvrir le rapport de la source</a> pour voir pourquoi.</p> }
             @if (s.status === 'à décider') { <p class="small" style="margin: 4px 0">Dessin non importé : ses formes douteuses se décident d'abord, une fois, sur son écran. La suite a continué.</p> }
             @if (s.report; as r) {
               @if (entries(r.counts).length) {
@@ -67,7 +70,7 @@ import { Api } from '../api';
                   @if (s.toDecideTotal > 8) { <li class="muted">… et {{ s.toDecideTotal - 8 }} autre(s).</li> }
                 </ul>
               </div>
-            } @else if (s.status === 'importé') { <p class="small muted">Rien à décider.</p> }
+            } @else if (s.status === 'importé') { <p class="small muted">{{ reading.nothing }}</p> }
           </section>
         }
       </div>
@@ -175,6 +178,7 @@ import { Api } from '../api';
     .part h3 { margin: 0 0 4px; display: flex; gap: 8px; align-items: center; }
     .path { overflow-wrap: anywhere; margin-bottom: 6px; }
     .counts { max-width: 760px; margin: 6px 0; }
+    .warn-note { background: var(--warn-soft); color: var(--warn); }
     .decide { margin-top: 8px; }
     .decide .btn { margin-left: 10px; }
     .decide ul { margin: 6px 0 0; }
@@ -186,6 +190,7 @@ export class ImportsPage {
   reports = signal<any[]>([]);
   readonly overwritesTitle = overwritesTitle;
   readonly groupOverwrites = groupOverwrites;
+  readonly sectionReading = sectionReading;
   journal = signal<any[]>([]);
   busy = signal(false);
   readonly returnBusy = signal(false);
@@ -207,7 +212,7 @@ export class ImportsPage {
     if ((s.nature === 'catalogue' || s.nature === 'drawio') && !s.resumeToken) return null;
     if (s.nature === 'catalogue') return { path: ['/import-catalogue'], query: { tout: String(s.index), reprise: s.resumeToken } };
     if (s.nature === 'drawio') return { path: ['/import-drawio'], query: { tout: String(s.index), reprise: s.resumeToken } };
-    if (s.nature === 'source' && s.sourceKey) return { path: ['/sources', s.sourceKey], query: {} };
+    if (s.nature === 'source' && s.sourceKey) return { path: ['/sources', s.sourceKey], query: { onglet: 'rapprochement' } };
     return null;
   }
 

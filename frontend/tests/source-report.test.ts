@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyRequest, decisionsOutdated, reportChanged } from '../src/app/pages/source/report-data.ts';
+import { applyRequest, decisionsOutdated, reportAlert, reportChanged } from '../src/app/pages/source/report-data.ts';
 
 const decision = { externalId: '1', name: 'SRV', action: 'lier' as const, objectId: 'id-srv', objectName: 'SRV', status: 'ambigu' };
 
@@ -20,4 +20,13 @@ test('Les décisions prises sur un autre rapport ne passent pas au nouveau', () 
   assert.equal(decisionsOutdated('a', 'b', [], true), true);
   assert.equal(decisionsOutdated('a', 'b', [], false), false);
   assert.equal(decisionsOutdated('a', 'a', [decision], true), false);
+});
+
+test('Après un refus, « Relire le rapport » reste proposé même si le message est effacé, par exemple en choisissant un fichier', () => {
+  assert.deepEqual(reportAlert('Le rapprochement a changé.', true), { text: 'Le rapprochement a changé.', reread: true });
+  const kept = reportAlert('', true);
+  assert.equal(kept?.reread, true);
+  assert.ok(kept?.text);
+  assert.deepEqual(reportAlert('Source injoignable.', false), { text: 'Source injoignable.', reread: false });
+  assert.equal(reportAlert('', false), null);
 });
