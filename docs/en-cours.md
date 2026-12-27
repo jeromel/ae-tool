@@ -15,11 +15,12 @@ Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalo
 | Réponse interrompue ou total mal formé, message clair | Livré |
 | Application liée au rapport affiché, sinon 409 | Livré |
 | Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
-| Avis d'architecture, EF-24, et comparaison planifiée | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) acceptée. Construction annoncée sur la branche Claude, absente des commits repris jusqu’à 48639c2 |
+| Comparaison planifiée | Service, onglet Planification et accès depuis À traiter livrés en simulation |
+| Avis d'architecture, EF-24 | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) acceptée. Construction annoncée sur la branche Claude, absente des commits repris jusqu’à 48639c2 |
 
-Dernière vérification sur Linux au commit 8045a68. Compilation Release .NET 10, 103/103 tests ciblés (RestSourceClient, SourcesApi, Storage, ComparisonSchedule) et recette projets par API avec redémarrage. La suite complète reste à rejouer après intégration.
+Dernière vérification sur Linux au commit e7c07d9. Compilation Release .NET 10, 145/145 tests ciblés (RestSourceClient, SourcesApi, Storage, ComparisonSchedule, AccessRules, OpenApi, Scope), 269/269 tests interface, compilation Angular et recette Chromium à 1920 × 1080 avec redémarrage. La suite serveur complète reste à rejouer après intégration.
 
-Planification éteinte par défaut. Première échéance à J+1 ou J+7 après activation, un seul rattrapage, reprise des erreurs passagères le lendemain et suspension après trois échecs. Refus ou configuration invalide suspendent immédiatement le compte. L’état séparé suit le transfert et la rotation des clés. Aucun service ne lance encore les comparaisons.
+Planification éteinte par défaut. Première échéance à J+1 ou J+7 après activation, un seul rattrapage, reprise des erreurs passagères le lendemain et suspension après trois échecs. Refus ou configuration invalide suspendent immédiatement le compte. L’état séparé suit le transfert et la rotation des clés. Le serveur actif vérifie les échéances chaque minute et traite une source à la fois (30 minutes, 200 Mio). Avec Bearer, faute d’identité vérifiable, la suspension est commune aux jetons de la même origine. Une lecture vide ou incomplète préserve le dernier rapport valable. Un rapport automatique expire après 90 jours sans confirmation. Les rapports manuels sont exclus de cette expiration. Seul un utilisateur applique les écarts.
 
 Vérification antérieure sur Linux, code de Claude repris à `48639c2` et recette Codex `aa6bf02`. Suite serveur .NET 10 réussie (780/780), interface (269/269), compilation Angular et regroupement statique réussis. Contre-vérification indépendante du parcours projet avant ajout du redémarrage, puis vérification du redémarrage par la coordination.
 
@@ -34,15 +35,16 @@ python3 outils/recette-2d-projets.py
 
 La recette lance une API AE Tool temporaire et un service de projets fictif en boucle locale. Elle vérifie la comparaison sans écriture, la création, le rejeu sans doublon et le refus HTTP 409 d’un rapport remplacé. La liste et le dossier affichent le même identifiant et le statut attendu. Après redémarrage de l’API, le projet est conservé et la comparaison ne montre aucun écart. Aucun compte de production requis. Ce test ne couvre ni Planner ni Gouti.
 
+Avec l’interface compilée, Playwright Python et Chromium installés, ajouter `--interface` à la commande Python pour vérifier l’activation au clavier, le retour depuis « À traiter » et la désactivation.
+
 ## Prochaine action
 
-1. Sources, décision 039, P2 : brancher le service de comparaison sans application automatique. Dériver une clé opaque par origine et compte sans persister de secret. Garder le rapport valable si la lecture est vide ou incomplète. Préserver son identifiant si son contenu ne change pas.
-2. Registre et avis : import des décisions, puis lots L1 et L2.
-3. Ensuite, écrans L3 et P3, décision du comité L4, contre-vérification et suite complète.
+1. Reprendre les avis d’architecture EF-24 selon la décision 039. Livrer ensemble le registre et les avis (L1 et L2), avec import des décisions et droits d’accès.
+2. Terminer les écrans et la décision du comité, puis effectuer la contre-vérification et rejouer la suite complète.
 
 ## Fichiers réservés
 
-Relais du 2026-12-27 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre P2 ou les avis.
+Relais du 2026-12-27 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les avis.
 
 Intégrateur : à désigner par le propriétaire.
 
