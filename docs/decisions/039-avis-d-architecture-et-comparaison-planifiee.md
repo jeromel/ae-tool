@@ -1,6 +1,6 @@
 # 039 — Avis d'architecture et comparaison planifiée
 
-**État : Proposée** le 27/12/2026. Rien n'est construit. Les arbitrages en fin de page reviennent au propriétaire du produit (PO). Cadrage urbaniste, puis avis architecte et securite rendus séparément.
+**État : Acceptée** par le propriétaire du produit (PO) le 27/12/2026, avec les arbitrages en fin de page. Construction commencée. Cadrage urbaniste, puis avis architecte et securite rendus séparément.
 
 ## Contexte
 
@@ -61,7 +61,7 @@ Le client générique est prouvé par simulation avec le type projet. Planner de
 |---|---|---|
 | Finalité et données minimales | Éclairer un comité. Textes saisis et empreintes, aucune copie du SI | Signaler les écarts. Dernier rapport par source et état du passage |
 | Lecteurs | Contributeur et au-dessus | Administrateur |
-| Copies et durées | Référentiel et ses sauvegardes, impressions à la charge du porteur | Dossier de données, durée à arbitrer |
+| Copies et durées | Référentiel et ses sauvegardes, impressions à la charge du porteur | Dossier de données, 90 jours |
 | Responsable | Valideur nommé | Administrateur, un responsable par source |
 | Risque résiduel | Impression diffusée, provenance déclarée sans preuve | Compte de source aux droits réduits, faux disparus dans le rapport |
 | Coût sur poste | Calcul de l'empreinte à la lecture de l'avis, à mesurer | Une lecture par semaine, plafonnée |
@@ -76,13 +76,14 @@ Les essais d'interopérabilité et de poste de la 038 restent dus avant toute do
 - Trois échéances manquées donnent une lecture. Un refus d'accès arrête la planification. Référentiel identique après un passage.
 - « Échec », « source vide » et « aucun écart » sont trois messages différents.
 
-## Arbitrages du PO
+## Arbitrages du PO, rendus le 27/12/2026
 
-| Question | Recommandation |
+| Question | Décision |
 |---|---|
-| L'avis est préparé par une personne ou un agent, et toujours rendu par une personne ? | Oui |
+| Qui prépare et qui rend l'avis ? | Une personne ou un agent prépare, une personne rend toujours l'avis |
 | La même personne peut-elle préparer et rendre ? | Oui, avec mention visible |
 | Le lecteur voit-il l'avis ? | Non pour commencer |
-| Le schéma 16 rend inouvrables les dossiers du pilote de [stockage protégé](../stockage-protege.md), réservé aux données fictives ? | L'accepter et le documenter |
-| Rythme de la comparaison, plafonds par passage, conservation des rapports ? | Hebdomadaire, 200 Mo et 30 minutes, 90 jours |
-| Clore 2d sur l'avis, la comparaison et la simulation des projets, raccordements réels suivis à part ? | Oui |
+| Schéma 16 et dossiers du pilote de [stockage protégé](../stockage-protege.md) | Rupture acceptée et à documenter, ce pilote est réservé aux données fictives |
+| Comparaison planifiée | Hebdomadaire conseillée, éteinte au départ, 200 Mo et 30 minutes par passage, rapports gardés 90 jours |
+| Source qui plafonne ses pages sans annoncer de total | Un appel de vérification de plus par lecture |
+| Raccordements réels de Planner et Gouti | Suivis à part, après 2d |

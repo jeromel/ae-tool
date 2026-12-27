@@ -14,28 +14,27 @@ Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalo
 | Réponse interrompue ou total mal formé, message clair | Livré |
 | Application liée au rapport affiché, sinon 409 | Livré |
 | Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
-| Avis d'architecture, EF-24, et comparaison planifiée | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) proposée, rien de construit |
+| Avis d'architecture, EF-24, et comparaison planifiée | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) acceptée, construction commencée |
 
 Derniers tests sur les corrections, Linux et .NET 10 : 775/775 serveur, 266/266 interface. Contre-vérification par un agent qualite distinct du dev, livraison acceptée avec réserve sur la lecture incomplète.
 
 ## Prochaine action
 
-1. Lecture avec des lignes répétées entre pages : `fetched` compte les répétitions dans `RestSourceClient.cs`, la lecture passe pour complète.
-2. « Tout importer » n'indique pas qu'une source a été lue en partie (`ImportAll.cs`).
-3. Page plafonnée par la source sous la taille demandée, sans total ni lien : passe pour complète. Arbitrage ci-dessous.
-4. Après un 409 sur une source fichier, choisir un fichier masque « Relire le rapport » (`reconcile.ts`).
+1. Sources : page plafonnée, puis lots P1 et P2 de la décision 039.
+2. Registre et avis : import des décisions, puis lots L1 et L2.
+3. Ensuite, écrans L3 et P3, décision du comité L4, test automatisé des projets par API, contre-vérification et suite complète.
 
 ## Fichiers réservés
 
-Équipe Claude, sur la branche qui porte cette note, le 2026-12-27, pour les quatre points ci-dessus : `RestSourceClient.cs`, `ImportAll.cs`, `frontend/src/app/pages/source/`, l'écran de « Tout importer » et leurs tests. Les autres fichiers sont libres.
+Équipe Claude, sur la branche qui porte cette note, le 2026-12-27.
 
-Un point de sécurité instruit pendant ce lot est corrigé par la connexion directe.
+- Sources : `RestSourceClient.cs`, `backend/src/AeTool.Api/Sources/`, `backend/src/AeTool.Application/Sources/`, `StorageTransfer.cs`, `frontend/src/app/pages/source/`.
+- Avis : `Decisions.cs`, `DecisionImporter.cs`, `Model.cs`, `Upgrade.cs`, `IdentityMerge.cs`, `Workspace.cs`, `AccessRules.cs`, `ScopeContext.cs`, `AppHost.cs`, `DecisionEndpoints.cs`, les nouveaux fichiers `Opinion*`, `project-header.ts`, `app.routes.ts`.
+- Les tests associés. Les autres fichiers sont libres.
 
 Intégrateur : à désigner par le propriétaire.
 
 ## Arbitrages attendus du propriétaire
 
-1. Page plafonnée : un appel de plus par lecture pour vérifier la fin (recommandé) ou limite documentée.
-2. Questions en fin de [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md). Le lot P1 n'en dépend pas.
-3. Raccordement réel de l'outil de projet : accès et authentification.
-4. Registre des décisions sans écran : le noter ou non comme écart de 4b.
+1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
+2. Registre des décisions sans écran : le noter ou non comme écart de 4b.
