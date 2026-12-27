@@ -91,3 +91,12 @@ Les scripts Chromium `recette-impact.py` et `recette-pilotage.py` utilisent des 
 - Les essais utilisent les exemples et des données synthétiques. Les contrôles facultatifs sur un export Archi réel ou un ancien référentiel d’entreprise ne sont pas inclus.
 - La compilation Windows native, le secours sur un second poste et les mesures sur le matériel cible restent à confirmer. Le [pilote de stockage protégé](stockage-protege.md) reste réservé aux données fictives.
 - Une archive du référentiel ne sauvegarde ni les comptes, ni les profils de sources, ni les clés. Les exports destinés à des tiers nécessitent leurs propres mesures de protection.
+
+## 1c — Retrouver une sélection et l’exporter
+
+Dans **Référentiel → Tous les objets**, choisir une couche, un type, un état de validation ou rechercher un nom ou une valeur. **Enregistrer le filtre** télécharge un fichier JSON que l’on peut renommer. **Ouvrir un filtre** relit ces quatre critères et interroge le référentiel actuel avec les droits de la session. Le fichier ne contient aucun résultat. Il reste lisible en clair et la recherche peut être sensible. Conserver les fichiers dans un emplacement protégé et les supprimer après usage.
+
+Un lecteur autorisé à voir tout le référentiel peut exporter les résultats de l’existant en CSV ou en Excel. La sélection comprend tous les objets répondant aux critères au moment du téléchargement, même au-delà des 300 lignes affichées. Sans critère, le fichier couvre tous les objets actifs. Les colonnes de propriétés proviennent uniquement des objets retenus. Les cellules Excel sont du texte pour conserver notamment les zéros initiaux. Le CSV neutralise les valeurs susceptibles d’être interprétées comme des formules.
+
+- [x] Sur une copie locale Hydréane en mode ouvert, lancer `python3 outils/recette-exports.py http://127.0.0.1:5080` avec Chromium, Playwright et openpyxl. Comparer les identifiants des deux fichiers à la liste complète puis aux résultats après réouverture du filtre. Refuser un fichier incompatible sans changer la sélection.
+- [x] Sous authentification locale, contrôler les réponses 401 sans session et 403 en accès métier, puis les seuls en-têtes fixes sur une sélection vide en lecture complète. Voir `ScopeTests` et `XlsxWriterTests`.

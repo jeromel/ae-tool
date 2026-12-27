@@ -40,6 +40,7 @@ Domain("Drawing", () => DrawingTests.Run());
 Domain("Scoring", () => ScoringTests.Run());
 Domain("Import", () => ImportTests.Run());
 Domain("Export", () => ExportTests.Run());
+Domain("XlsxWriter", () => XlsxWriterTests.Run());
 Domain("ArchiPending", () => ArchiPendingTests.Run());
 Domain("Analysis", () => AnalysisTests.Run());
 Domain("Urba", () => UrbaTests.Run());

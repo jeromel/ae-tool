@@ -13,16 +13,7 @@ public static class ObjectEndpoints
     {
         api.MapGet("/objects", (Workspace ws, string? type, string? layer, string? q, string? status, int? limit) => ws.Read((repo, _) =>
         {
-            var query = repo.ActiveObjects;
-            if (!string.IsNullOrEmpty(type)) query = query.Where(o => o.TypeKey == type);
-            if (!string.IsNullOrEmpty(layer)) query = query.Where(o => repo.Metamodel.LayerOf(o.TypeKey) == layer);
-            if (!string.IsNullOrEmpty(status)) query = query.Where(o => o.ValidationStatus == status);
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                var needle = UrbaImporter.Normalize(q);
-                query = query.Where(o => UrbaImporter.Normalize(o.Name).Contains(needle)
-                                         || o.Properties.Any(p => p.Value is not null && UrbaImporter.Normalize(p.Value).Contains(needle)));
-            }
+            var query = ObjectSelection.Filter(repo, type, layer, q, status);
             var all = query.OrderBy(o => o.Name).ToList();
             return new { Total = all.Count, Items = all.Take(limit ?? 300).Select(o => Dto.Brief(repo, o)) };
         }));

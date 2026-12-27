@@ -166,17 +166,28 @@ public static class ExchangeEndpoints
         api.MapGet("/export/json", (Workspace ws) => ws.Read((repo, _) =>
             Results.File(JsonSerializer.SerializeToUtf8Bytes(repo), "application/json", "referentiel-complet.json")));
 
-        api.MapGet("/export/objects.csv", (Workspace ws) => ws.Read((repo, _) =>
-        {
-            static string Csv(string? v) => CsvCell.Escape(v);
-            var keys = repo.ActiveObjects.SelectMany(o => o.Properties.Select(p => p.Key)).Distinct().OrderBy(k => k).ToList();
-            var sb = new StringBuilder();
-            sb.AppendLine(string.Join(";", new[] { "id", "type", "couche", "nom", "source", "statut" }.Concat(keys).Select(Csv)));
-            foreach (var o in repo.ActiveObjects.OrderBy(o => o.TypeKey).ThenBy(o => o.Name))
-                sb.AppendLine(string.Join(";", new[] { o.Id, o.TypeKey, repo.Metamodel.LayerOf(o.TypeKey), o.Name, o.Source, o.ValidationStatus }
-                    .Concat(keys.Select(k => o.Get(k))).Select(Csv)));
-            // BOM UTF-8 pour une ouverture directe dans Excel.
-            return Results.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", "objets.csv");
-        }));
+        api.MapGet("/export/objects.csv", (Workspace ws, HttpResponse response, string? type, string? layer, string? q, string? status) =>
+            Export(ws, response, type, layer, q, status, excel: false));
+        api.MapGet("/export/objects.xlsx", (Workspace ws, HttpResponse response, string? type, string? layer, string? q, string? status) =>
+            Export(ws, response, type, layer, q, status, excel: true));
     }
+
+    private static IResult Export(Workspace ws, HttpResponse response, string? type, string? layer, string? q, string? status, bool excel) =>
+        ws.Read<IResult>((repo, _) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            var rows = ObjectSelection.Rows(ObjectSelection.Filter(repo, type, layer, q, status), repo);
+            if (excel)
+            {
+                try
+                {
+                    return Results.File(XlsxWriter.Write(rows),
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "objets.xlsx");
+                }
+                catch (InvalidDataException e) { return Results.BadRequest(new { error = e.Message }); }
+            }
+            var sb = new StringBuilder();
+            foreach (var row in rows) sb.AppendLine(CsvCell.Line(row));
+            return Results.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", "objets.csv");
+        });
 }
