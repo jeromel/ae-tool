@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace AeTool.Core;
 
 /// <summary>Statuts d'un scénario. L'incrément 1 n'utilise que brouillon et proposé ; la décision du comité vient ensuite.</summary>
@@ -55,6 +52,15 @@ public sealed class Scenario
     public DateTime CreatedAt { get; set; }
     public string? UpdatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }
+
+    // Les chaînes et valeurs sont immuables. Détacher chaque collection et chaque référence modifiable.
+    internal Scenario Copy()
+    {
+        var copy = (Scenario)MemberwiseClone();
+        copy.Steps = Steps.Select(step => step.Copy()).ToList();
+        copy.Envisioned = Envisioned.ToDictionary(kv => kv.Key, kv => kv.Value.Copy());
+        return copy;
+    }
 }
 
 /// <summary>Un état du SI à atteindre, décrit par ses changements par rapport à l'étape précédente.</summary>
@@ -71,6 +77,14 @@ public sealed class TrajectoryStep
     /// <summary>031 §2 : le jalon a lieu après une étape d'un autre projet ; sa date se lit alors sur celle-ci.</summary>
     public StepRef? After { get; set; }
     public List<TrajectoryChange> Changes { get; set; } = new();
+
+    internal TrajectoryStep Copy()
+    {
+        var copy = (TrajectoryStep)MemberwiseClone();
+        copy.After = After?.Copy();
+        copy.Changes = Changes.Select(change => change.Copy()).ToList();
+        return copy;
+    }
 }
 
 /// <summary>Une étape d'un scénario, désignée par les deux identifiants.</summary>
@@ -78,6 +92,8 @@ public sealed class StepRef
 {
     public string ScenarioId { get; set; } = "";
     public string StepId { get; set; } = "";
+
+    internal StepRef Copy() => (StepRef)MemberwiseClone();
 }
 
 /// <summary>
@@ -101,6 +117,15 @@ public sealed class TrajectoryChange
     public string? BeforeName { get; set; }
     public List<PropertyValue>? Before { get; set; }
     public string? Note { get; set; }
+
+    internal TrajectoryChange Copy()
+    {
+        var copy = (TrajectoryChange)MemberwiseClone();
+        copy.Relation = Relation?.Copy();
+        copy.Set = Set?.Select(p => p.Copy()).ToList();
+        copy.Before = Before?.Select(p => p.Copy()).ToList();
+        return copy;
+    }
 }
 
 /// <summary>
@@ -115,6 +140,13 @@ public sealed class PlannedRelation
     public string TargetId { get; set; } = "";
     public string? Name { get; set; }
     public List<PropertyValue> Properties { get; set; } = new();
+
+    internal PlannedRelation Copy()
+    {
+        var copy = (PlannedRelation)MemberwiseClone();
+        copy.Properties = Properties.Select(p => p.Copy()).ToList();
+        return copy;
+    }
 }
 
 public sealed record ProjectionIssue(string Severity, string Code, string Message, string? StepId, string? ChangeId);
@@ -138,8 +170,6 @@ public sealed class Projected
 /// </summary>
 public static class Projection
 {
-    private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-
     public static Projected Build(Repository repo, string scenarioId, string stepId)
     {
         if (!repo.Scenarios.TryGetValue(scenarioId, out var scenario)) throw new KeyNotFoundException("Scénario introuvable.");
@@ -199,7 +229,7 @@ public static class Projection
     /// <summary>Copie d'un scénario avec de nouveaux identifiants (scénario, étapes, changements, objets envisagés).</summary>
     public static Scenario CloneScenario(Scenario s, Func<string, string> newId)
     {
-        var copy = Clone(s);
+        var copy = s.Copy();
         copy.Id = newId("scn");
         var ids = copy.Envisioned.Keys.ToDictionary(k => k, _ => newId("env"));
         string? Map(string? id) => id is not null && ids.TryGetValue(id, out var n) ? n : id;
@@ -217,8 +247,6 @@ public static class Projection
         }
         return copy;
     }
-
-    internal static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Json), Json)!;
 
     private sealed class Applier(Repository baseRepo, Repository p, Dictionary<string, string> marks, List<ProjectionIssue> issues,
                                  Dictionary<string, ArchObject> envisioned)
@@ -240,14 +268,14 @@ public static class Projection
         private ArchObject? EditableObject(string id)
         {
             if (!p.Objects.TryGetValue(id, out var o)) return null;
-            if (ReferenceEquals(o, baseRepo.Objects.GetValueOrDefault(id))) p.Objects[id] = o = Clone(o);
+            if (ReferenceEquals(o, baseRepo.Objects.GetValueOrDefault(id))) p.Objects[id] = o = o.Copy();
             return o;
         }
 
         private Relationship? EditableRelation(string id)
         {
             if (!p.Relationships.TryGetValue(id, out var r)) return null;
-            if (ReferenceEquals(r, baseRepo.Relationships.GetValueOrDefault(id))) p.Relationships[id] = r = Clone(r);
+            if (ReferenceEquals(r, baseRepo.Relationships.GetValueOrDefault(id))) p.Relationships[id] = r = r.Copy();
             return r;
         }
 
@@ -259,7 +287,7 @@ public static class Projection
         {
             if (p.Objects.TryGetValue(id, out var existing)) return !existing.Archived;
             if (!envisioned.TryGetValue(id, out var e)) return false;
-            var o = Clone(e);
+            var o = e.Copy();
             o.Archived = false;
             p.Objects[id] = o;
             Mark(id, ProjectionMarks.Added);

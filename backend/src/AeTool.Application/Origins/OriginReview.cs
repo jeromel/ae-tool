@@ -4,12 +4,12 @@ using System.Text.Json;
 namespace AeTool.Application.Origins;
 
 public sealed record OriginField(string Key, string Label, string? Current, string? Authority, bool Conflict,
-    string Token, List<FieldObservation> Values);
+    string Token, IReadOnlyList<FieldObservation> Values);
 public sealed record OriginChoice(string Key, string? Authority, string Token);
 
 public static class OriginReview
 {
-    public static List<OriginField> Read(Repository repo, ArchObject obj)
+    public static IReadOnlyList<OriginField> Read(Repository repo, ArchObject obj)
     {
         if (!repo.FieldOrigins.TryGetValue(obj.Id, out var fields)) return [];
         return fields.Select(pair =>
@@ -19,8 +19,8 @@ public static class OriginReview
             var current = FieldOrigin.Current(obj, key);
             var observations = field.Values.Values.OrderBy(v => v.Source, StringComparer.Ordinal).ToList();
             var token = StableIds.Of("origin", obj.Id, key, current, field.Authority, JsonSerializer.Serialize(observations));
-            return new OriginField(key, label, current, field.Authority, field.Conflict, token, observations);
-        }).OrderByDescending(f => f.Conflict).ThenBy(f => f.Label, Text.Order).ToList();
+            return new OriginField(key, label, current, field.Authority, field.Conflict, token, observations.AsReadOnly());
+        }).OrderByDescending(f => f.Conflict).ThenBy(f => f.Label, Text.Order).ToList().AsReadOnly();
     }
 
     public static bool Decide(Repository repo, ArchObject obj, OriginChoice choice, string user)

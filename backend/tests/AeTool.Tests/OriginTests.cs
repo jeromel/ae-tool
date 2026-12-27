@@ -69,6 +69,22 @@ public static class OriginTests
             Import(repo, csv, new() { Decisions = [new() { Action = DecisionAction.Unlink, ExternalId = "INV-401" }] });
             True(!Current().Conflict && !OriginReview.Decide(repo, obj, new(Field, "inventaire", Current().Token), "admin"), "source déliée");
         });
+        Test("Origines : une lecture conserve les observations même après une nouvelle importation", () =>
+        {
+            var repo = Demo(dir);
+            var obj = repo.Objects[Id];
+            var snapshot = OriginReview.Read(repo, obj).Single(f => f.Key == Field);
+            var before = snapshot.Values.Single(v => v.Source == "inventaire");
+            Equal("DAF", before.Value);
+
+            Import(repo, csv.Replace(";DAF", ";Achats"), new());
+            var after = OriginReview.Read(repo, obj).Single(f => f.Key == Field);
+            Equal("DAF", snapshot.Values.Single(v => v.Source == "inventaire").Value);
+            Equal("Achats", after.Values.Single(v => v.Source == "inventaire").Value);
+            True(snapshot.Token != after.Token, "le jeton reflète la nouvelle observation");
+            True(snapshot.Values is not IList<FieldObservation> { IsReadOnly: false }, "observations en lecture seule");
+            True(!OriginReview.Decide(repo, obj, new(Field, "inventaire", snapshot.Token), "admin"), "ancienne observation refusée");
+        });
         Test("Origines : une identité ambiguë ne modifie aucune des fiches", () =>
         {
             var repo = Demo(dir);

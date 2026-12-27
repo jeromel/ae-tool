@@ -1,8 +1,10 @@
 using System.Net;
-using System.Text.Json;
 using AeTool.Core;
 
 namespace AeTool.Application.Projects;
+
+public delegate string FieldVersion(string scenario, string step, string change, Scenario plan,
+    ArchObject target, PropertyValue[] fields, JournalEntry? last);
 
 public record DeploymentObservation(string? Version, string? Name, string? Key, string? Value);
 public record FieldReview(string Version, string Name, PropertyValue[] Fields, JournalEntry[] History);
@@ -13,7 +15,7 @@ public static class FieldReturns
     private const string Address = "adresse-ip";
     private const string Action = "Retour terrain";
 
-    public static FieldReview? Read(Repository repo, string scenario, string step, string change)
+    public static FieldReview? Read(FieldVersion versionOf, Repository repo, string scenario, string step, string change)
     {
         if (!repo.Scenarios.TryGetValue(scenario, out var s) || s.Status != ScenarioStatus.Draft) return null;
         var stage = s.Steps.FirstOrDefault(x => x.Id == step && x.Status == "Prévue");
@@ -29,15 +31,15 @@ public static class FieldReturns
             ? [new() { Key = Address, Value = target.Properties.FirstOrDefault(x => x.Key == Address)?.Value }] : [];
         var history = repo.Journal.Where(j => j.Action == Action && j.TargetKind == "scenario" && j.TargetId == scenario
             && j.Detail == Reference(step, change, id)).Reverse().Take(50).ToArray();
-        var version = StableIds.Of("terrain", scenario, step, change, JsonSerializer.Serialize(new { s, target, fields, last = history.FirstOrDefault() }));
+        var version = versionOf(scenario, step, change, s, target, fields, history.FirstOrDefault());
         return new(version, target.Name, fields, history);
     }
 
     private static string Reference(string step, string change, string id) => $"Étape {step} · remplacement {change} · cible {id}";
 
-    public static string? Apply(Repository repo, string scenario, string step, string change, DeploymentObservation input, string user)
+    public static string? Apply(FieldVersion versionOf, Repository repo, string scenario, string step, string change, DeploymentObservation input, string user)
     {
-        var review = Read(repo, scenario, step, change);
+        var review = Read(versionOf, repo, scenario, step, change);
         if (review == null || input.Version != review.Version) return "Le scénario a changé ou n’est plus disponible. Rouvrez le retour.";
         var name = input.Name?.Trim();
         if (string.IsNullOrEmpty(name) || name.Length > 160 || name.Any(char.IsControl)) return "Nom du remplaçant invalide.";

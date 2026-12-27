@@ -154,9 +154,9 @@ public static class DecisionRegister
     /// piste » une piste, « Enregistrer et acter… » une décision actée, avec l'attestation. Un jeton déjà vu rend la décision
     /// qu'il a créée, sans en créer une seconde (§5).
     /// </summary>
-    public static ArchDecision Create(Repository repo, DecisionInput input, string status, bool attested, string user, DateTime now, string? token)
+    public static ArchDecision Create(IDecisionBook repo, DecisionInput input, string status, bool attested, string user, DateTime now, string? token)
     {
-        if (Clean(token) is { } t && repo.Decisions.Values.FirstOrDefault(d => d.CreationToken == t) is { } already) return already;
+        if (Clean(token) is { } t && repo.ByToken(t) is { } already) return already;
         if (status is not (DecisionStatuses.Track or DecisionStatuses.Reported or DecisionStatuses.Enacted))
             throw new DecisionRefusedException("Une décision se consigne comme piste, rapportée ou actée.");
         if (status == DecisionStatuses.Enacted) DecisionEnactment.RequireAttestation(attested);
@@ -165,7 +165,7 @@ public static class DecisionRegister
         if (status == DecisionStatuses.Enacted) Enact(d, DecisionEnactment.AtCreation(d.Nature));
         d.UpdatedBy = user; d.UpdatedAt = now;
         d.History.Add(new DecisionEvent { At = now, User = user, Action = DecisionActions.Created, Comment = status == DecisionStatuses.Enacted ? Attestation : null });
-        repo.Decisions[d.Id] = d;
+        repo.AddDecision(d);
         Journal(repo, user, now, d.Id, DecisionActions.Created);
         if (status == DecisionStatuses.Enacted) Journal(repo, user, now, d.Id, DecisionActions.Enacted);
         return d;
@@ -175,7 +175,7 @@ public static class DecisionRegister
     /// Pose les champs transmis et vérifie la décision entière, avant toute écriture dans le référentiel : une saisie refusée
     /// ne laisse rien. Renvoie l'avant et l'après de chaque champ changé.
     /// </summary>
-    private static List<FieldChange> Apply(Repository repo, ArchDecision d, DecisionInput i, bool creating)
+    private static List<FieldChange> Apply(IDecisionBook repo, ArchDecision d, DecisionInput i, bool creating)
     {
         // On travaille sur une copie : la décision n'est touchée qu'une fois tout vérifié.
         var subject = i.Subject is null ? d.Subject : Clean(i.Subject) ?? "";
@@ -196,7 +196,7 @@ public static class DecisionRegister
         var decidedOn = i.DecidedOn is null ? d.DecidedOn : Day(i.DecidedOn, "decidedOn", "Date de la décision");
         var reviewDate = i.ReviewDate is null ? d.FollowUp.ReviewDate : Day(i.ReviewDate, "reviewDate", "Date de revue");
         var links = i.Links is null ? d.Links : i.Links.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct().ToList();
-        if (i.Links is not null && links.FirstOrDefault(id => !repo.Objects.ContainsKey(id)) is { } unknown)
+        if (i.Links is not null && links.FirstOrDefault(id => !repo.HasObject(id)) is { } unknown)
             throw new DecisionRefusedException($"Objet inconnu : {unknown}.", "links");
         string? documents = d.Documents;
         if (i.Documents is not null)
@@ -237,14 +237,14 @@ public static class DecisionRegister
     // ------------------------------------------------------------ Les actions
 
     /// <summary>La décision à la version lue ; sinon 404 (null) ou 409, sans rien écrire.</summary>
-    public static ArchDecision? Find(Repository repo, string id, int version)
+    public static ArchDecision? Find(IDecisionBook repo, string id, int version)
     {
-        if (!repo.Decisions.TryGetValue(id, out var d)) return null;
+        if (repo.ById(id) is not { } d) return null;
         if (d.Version != version) throw new DecisionConflictException(d.Version);
         return d;
     }
 
-    private static void Done(Repository repo, ArchDecision d, string user, DateTime now, string action, string? comment = null, List<FieldChange>? changes = null)
+    private static void Done(IDecisionBook repo, ArchDecision d, string user, DateTime now, string action, string? comment = null, List<FieldChange>? changes = null)
     {
         d.Version++;
         d.UpdatedBy = user; d.UpdatedAt = now;
@@ -256,11 +256,11 @@ public static class DecisionRegister
     /// Le journal général : une ligne par action, avec la nature « décision », l'identifiant et l'action, sans aucun texte
     /// libre (033 §4 point 5) : ni sujet, ni choix, ni commentaire.
     /// </summary>
-    private static void Journal(Repository repo, string user, DateTime now, string id, string action) =>
-        repo.Journal.Add(new JournalEntry { At = now, User = user, Action = "Décision " + action, TargetKind = Kind, TargetId = id });
+    private static void Journal(IDecisionBook repo, string user, DateTime now, string id, string action) =>
+        repo.RecordAction(id, action, user, now);
 
     /// <summary>Corriger une erreur matérielle, avec l'avant et l'après (§3 règle 9). Contributeur.</summary>
-    public static ArchDecision Correct(Repository repo, ArchDecision d, DecisionInput input, string user, DateTime now, string? comment)
+    public static ArchDecision Correct(IDecisionBook repo, ArchDecision d, DecisionInput input, string user, DateTime now, string? comment)
     {
         if (!DecisionStatuses.IsLive(d.Status)) throw new DecisionRefusedException($"Une décision {d.Status} ne se corrige plus.");
         var changes = Apply(repo, d, input, creating: false);
@@ -269,7 +269,7 @@ public static class DecisionRegister
     }
 
     /// <summary>Signaler « à réexaminer ». Contributeur.</summary>
-    public static ArchDecision Flag(Repository repo, ArchDecision d, string user, DateTime now, string? comment)
+    public static ArchDecision Flag(IDecisionBook repo, ArchDecision d, string user, DateTime now, string? comment)
     {
         if (!DecisionStatuses.IsLive(d.Status)) throw new DecisionRefusedException($"Une décision {d.Status} ne se réexamine plus.");
         if (d.Flagged) return d;
@@ -285,10 +285,10 @@ public static class DecisionRegister
         if (change.ClearClosure) d.FollowUp.ClosingJustification = null;
     }
 
-    public static ArchDecision Act(Repository repo, ArchDecision d, bool attested, bool openFollowUp, string user, DateTime now, string? comment) =>
+    public static ArchDecision Act(IDecisionBook repo, ArchDecision d, bool attested, bool openFollowUp, string user, DateTime now, string? comment) =>
         Act(repo, d, new EnactmentRequest(attested, openFollowUp, comment), user, now);
 
-    public static ArchDecision Act(Repository repo, ArchDecision d, EnactmentRequest request, string user, DateTime now)
+    public static ArchDecision Act(IDecisionBook repo, ArchDecision d, EnactmentRequest request, string user, DateTime now)
     {
         var change = request.Decide(new DecisionToEnact(d.Status, d.Nature));
         Enact(d, change);
@@ -300,7 +300,7 @@ public static class DecisionRegister
     /// Maintenir : décider à nouveau, avec un motif et un nouveau repère, une date future ou un événement (§3 règle 5).
     /// Sans date, la décision reste dans « Sans date de revue ». Valideur.
     /// </summary>
-    public static ArchDecision Maintain(Repository repo, ArchDecision d, string? motive, string? reviewDate, string? whenToReturn, DateOnly today, string user, DateTime now)
+    public static ArchDecision Maintain(IDecisionBook repo, ArchDecision d, string? motive, string? reviewDate, string? whenToReturn, DateOnly today, string user, DateTime now)
     {
         if (!d.Followed) throw new DecisionRefusedException("Seule une décision au suivi ouvert se maintient.");
         if (Clean(motive) is not { } m) throw new DecisionRefusedException("Maintenir demande un motif.", "motive");
@@ -319,7 +319,7 @@ public static class DecisionRegister
     }
 
     /// <summary>Clôturer le suivi, avec une justification ou un lien vers la preuve (§3 règle 6). Valideur.</summary>
-    public static ArchDecision Close(Repository repo, ArchDecision d, string? justification, string user, DateTime now)
+    public static ArchDecision Close(IDecisionBook repo, ArchDecision d, string? justification, string user, DateTime now)
     {
         if (!d.Followed) throw new DecisionRefusedException("Le suivi n'est pas ouvert.");
         if (Clean(justification) is not { } j) throw new DecisionRefusedException("Clore le suivi demande une justification ou un lien vers la preuve.", "justification");
@@ -354,10 +354,10 @@ public static class DecisionRegister
     /// Remplacer (§3 règle 7) : le successeur est une décision actée, différente, et le remplacement ne forme pas de cycle. Le
     /// suivi ouvert est repris par le successeur ou clos, dans la même transaction : tout est vérifié avant d'écrire. Valideur.
     /// </summary>
-    public static ArchDecision Replace(Repository repo, ArchDecision d, string? successorId, string? motive, FollowUpFate? fate, string user, DateTime now)
+    public static ArchDecision Replace(IDecisionBook repo, ArchDecision d, string? successorId, string? motive, FollowUpFate? fate, string user, DateTime now)
     {
         if (d.Status != DecisionStatuses.Enacted) throw new DecisionRefusedException("Seule une décision actée se remplace.");
-        if (Clean(successorId) is not { } sid || !repo.Decisions.TryGetValue(sid, out var s))
+        if (Clean(successorId) is not { } sid || repo.ById(sid) is not { } s)
             throw new DecisionRefusedException("Désignez la décision qui la remplace.", "successor");
         if (s.Id == d.Id) throw new DecisionRefusedException("Une décision ne se remplace pas par elle-même.", "successor");
         if (s.Status != DecisionStatuses.Enacted) throw new DecisionRefusedException("La décision qui remplace doit être actée.", "successor");
@@ -366,7 +366,8 @@ public static class DecisionRegister
         for (var x = s; x.SuccessorId is { } next && seen.Add(x.Id); )
         {
             if (next == d.Id) throw new DecisionRefusedException("Ce remplacement formerait un cycle.", "successor");
-            if (!repo.Decisions.TryGetValue(next, out x!)) break;
+            if (repo.ById(next) is not { } following) break;
+            x = following;
         }
         CheckFate(d, fate, s);
         // Tout est vérifié : on écrit.
@@ -390,7 +391,7 @@ public static class DecisionRegister
     }
 
     /// <summary>Annuler, avec un motif ; le suivi ouvert est clos dans la même transaction (§3 règle 8). Valideur.</summary>
-    public static ArchDecision Cancel(Repository repo, ArchDecision d, string? motive, FollowUpFate? fate, string user, DateTime now)
+    public static ArchDecision Cancel(IDecisionBook repo, ArchDecision d, string? motive, FollowUpFate? fate, string user, DateTime now)
     {
         if (!DecisionStatuses.IsLive(d.Status)) throw new DecisionRefusedException($"Une décision {d.Status} ne s'annule plus.");
         if (Clean(motive) is not { } m) throw new DecisionRefusedException("Annuler demande un motif.", "motive");

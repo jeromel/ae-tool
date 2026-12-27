@@ -21,7 +21,7 @@ Dans Angular, la façade d'impact publie uniquement les résultats de la derniè
 
 Les tests dans frontend/tests/architecture.test.ts contrôlent les références directes classiques des projets internes et les imports relatifs du design system. Ils ne couvrent pas les alias, références MSBuild indirectes ou dépendances par réflexion.
 
-## Lots suivants
+## Étapes de migration prévues à l’origine
 
 1. Extraire une commande du registre, par exemple acter. Définir un port d'écriture atomique implémenté par Workspace. Conserver la vérification de version, le journal et les refus d'accès. Tester deux modifications concurrentes.
 2. Isoler les invariants de décision et la traduction du format historique. Tester chargement, sauvegarde et relecture d'un fichier existant avant toute évolution de schéma.
@@ -101,5 +101,33 @@ Les décisions liées fournissent uniquement leur identifiant et leur sujet.
 Le GET /api/decisions/{id} omet désormais decision.creationToken. Cette valeur
 technique reste dans le fichier pour que le rejeu du formulaire retrouve la
 décision créée. Les clients externes doivent conserver leur propre jeton de
-création. Aucun changement de schéma. Les autres commandes historiques
-restent à isoler, en particulier la correction d’une décision.
+création. Aucun changement de schéma. Les commandes historiques
+sont décrites ci-dessous.
+
+### Vérification d’A2 sur les parcours engagés
+
+La séparation se vérifie par les responsabilités et les dépendances. Le graphe
+en mémoire reste commun aux parcours qui le consultent. Le fichier existant
+reste lisible sans migration. Aucune nouvelle exigence de déploiement.
+
+| Parcours | Règle et cas d’usage | Adaptation et preuve |
+|---|---|---|
+| Registre | DecisionRegister vérifie les transitions via IDecisionBook. ChangeDecision coordonne création, correction, signalement, maintien, clôture, remplacement et annulation. | Workspace et DecisionBook isolent les écritures. DecisionTests vérifie concurrence, rejeux, corrections, historique et reprise sur incident. |
+| Projet et portefeuille | PlanningRules contrôle nature, criticité et preuves. PlanningCommands applique et journalise les changements. | ProjectEndpoints et PortfolioEndpoints traduisent les résultats. ProjectPageTests exerce les refus sans serveur. |
+| Trajectoires | TrajectoryChangePolicy prépare les changements. ScenarioEdits contrôle les modifications et ServerReplacement porte la règle de duplication. | TrajectoryTests vérifie les copies profondes, les liens hérités et la relecture après trois demandes refusées. |
+| Retour terrain | FieldReturns compare les versions et vérifie les champs modifiables. | FieldVersions conserve le calcul historique du jeton côté infrastructure. FieldReturnTests vérifie le refus du rejeu. |
+| Groupes et origines | DynamicGroups valide les règles, GroupMembership contrôle le périmètre et détache les règles. OriginReview fournit les observations en lecture seule. | GroupTests et OriginTests vérifient les refus et la stabilité des résultats après modification. |
+| Qualification, catalogue et impact | BatchPolicy, LineageReader, Analyzer et ProjectPage travaillent sur les données en mémoire. | Le contrôle des vues et la persistance restent dans les adaptateurs. QualificationTests, CatalogueTests, AnalysisTests et ProjectPageTests couvrent ces parcours. |
+
+Les commandes du registre utilisent une copie des décisions consultées. Une
+correction identique, un second signalement ou un jeton rejoué rendent la
+réponse précédente sans sauvegarde. En cas de panne du fichier principal, la
+décision en mémoire reprend sa version précédente. Le stockage JSON conserve
+la trace déjà écrite dans le journal séparé pour que l’action suivante soit
+enregistrée au bon rang. Une telle trace indique une tentative. Pour connaître
+l’état effectif, consulter la version et l’historique de la décision.
+
+Les contrôles de dépendances complètent les tests fonctionnels. Ils ne prouvent
+pas une séparation physique de toutes les classes du monolithe. Lors de l’ajout
+d’une propriété mutable aux scénarios, objets ou relations, adapter aussi la
+copie profonde et son test.

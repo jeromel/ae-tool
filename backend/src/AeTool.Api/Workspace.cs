@@ -51,7 +51,7 @@ public static class BackupReasons
 }
 
 /// <summary>État partagé de l'application : un référentiel en mémoire, protégé par un verrou, sauvegardé après chaque écriture.</summary>
-public sealed class Workspace : IDecisionWriter, IQualificationWriter
+public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualificationWriter
 {
     private readonly IRepositoryStore _store;
     private readonly TimeProvider _clock;
@@ -346,13 +346,47 @@ public sealed class Workspace : IDecisionWriter, IQualificationWriter
     }
 
     ActDecision.Result? IDecisionWriter.Enact(string id, int version, string user, EnactmentRequest request) =>
-        WriteDecision(repo =>
+        CommitDecision((book, clock) =>
         {
-            var current = DecisionRegister.Find(repo, id, version);
+            var current = DecisionRegister.Find(book, id, version);
             if (current is null) return null;
-            var acted = DecisionRegister.Act(repo, current, request, user, _clock.GetUtcNow().UtcDateTime);
+            var acted = DecisionRegister.Act(book, current, request, user, clock.GetUtcNow().UtcDateTime);
             return new ActDecision.Result(acted.Id, acted.Version, acted.Status);
         });
+
+    ActDecision.Result? IDecisionTransaction.Commit(Func<IDecisionBook, TimeProvider, ActDecision.Result?> apply) =>
+        CommitDecision(apply);
+
+    private ActDecision.Result? CommitDecision(Func<IDecisionBook, TimeProvider, ActDecision.Result?> apply)
+    {
+        lock (_gate)
+        {
+            RefuseIfReadOnly();
+            // Seul le registre est modifiable. Préserver ensemble la décision et son éventuel successeur.
+            var book = new DecisionBook(_repo);
+            var result = apply(book, _clock);
+            if (result is null || book.Actions.Count == 0) return result;
+            DailyBackup();
+            var previous = _repo.Decisions;
+            var journalCount = _repo.Journal.Count;
+            _repo.Decisions = book.Decisions;
+            _repo.Journal.AddRange(book.Actions);
+            try { _store.Save(_repo); }
+            catch
+            {
+                _repo.Decisions = previous;
+                // Une trace déjà ajoutée au fichier séparé doit garder sa place au prochain enregistrement.
+                var keep = Math.Clamp(_store.PersistedJournalCount, journalCount, _repo.Journal.Count);
+                _repo.Journal.RemoveRange(keep, _repo.Journal.Count - keep);
+                throw;
+            }
+            _writes++;
+            _analyzer = null;
+            _projections.Clear();
+            _scoped.Clear();
+            return result;
+        }
+    }
 
     /// <summary>
     /// Une écriture du registre des décisions (033 §3 règles 7 et 8) : tout ou rien. Si la commande échoue en route, l'état

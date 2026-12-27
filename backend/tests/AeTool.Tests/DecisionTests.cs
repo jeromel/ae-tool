@@ -44,9 +44,84 @@ public static class DecisionTests
         public IReadOnlyList<DecisionCandidate> Read(DateOnly today, string? query, string? objectId) => rows;
     }
 
+    private sealed class CountingStore(Repository repo) : IRepositoryStore
+    {
+        public int Saves, BackupsMade;
+        public Repository Load() => repo;
+        public List<BackupInfo> Backups() => [];
+        public BackupInfo Backup(Repository repository, string reason, DateTime now)
+        {
+            BackupsMade++;
+            return new("test", reason, now, 0);
+        }
+        public void Save(Repository repository)
+        {
+            Saves++;
+            throw new IOException("échec simulé");
+        }
+        public void SaveJournal(Repository repository) => throw new NotSupportedException();
+        public string? BackupPath(string? name) => throw new NotSupportedException();
+        public Repository ReadBackup(string path) => throw new NotSupportedException();
+    }
+
     public static void Run()
     {
         Console.WriteLine("Registre des décisions (033, lot 1a)");
+        Test("A2 : les rejeux ne déclenchent aucune écriture et un échec de sauvegarde laisse la version initiale en mémoire", () =>
+        {
+            var repo = new Repository();
+            var input = new DecisionInput("Choix", "Solution", DecisionNatures.Target);
+            var d = DecisionRegister.Create(repo, input, DecisionStatuses.Reported, false, "paul", Now, "rejeu");
+            DecisionRegister.Flag(repo, d, "paul", Now, null);
+            var before = Snapshot(repo);
+            var store = new CountingStore(repo);
+            var ws = new AeTool.Api.Workspace(store, TimeProvider.System);
+            Equal(d.Id, ChangeDecision.Create(ws, input, d.Status, false, "paul", "rejeu").Id, "jeton rejoué");
+            foreach (var request in new ChangeDecision.Change[] { new ChangeDecision.Flag(null), new ChangeDecision.Correct(input, null) })
+                Equal(d.Version, ChangeDecision.Execute(ws, d.Id, d.Version, "paul", request)!.Version, "version inchangée");
+            Equal(0, store.BackupsMade, "aucune sauvegarde quotidienne");
+            Equal(0, store.Saves, "aucune écriture");
+            try
+            {
+                ChangeDecision.Execute(ws, d.Id, d.Version, "paul", new ChangeDecision.Correct(new(Motive: "Correction"), null));
+                throw new Exception("erreur de stockage attendue");
+            }
+            catch (IOException) { }
+            Equal(1, store.Saves, "unique tentative");
+            Equal(before, ws.ReadCurrent((current, _) => Snapshot(current)), "état restauré");
+        });
+
+        Test("A2 : après une panne entre journal et fichier, la prochaine action reste tracée", () =>
+        {
+            var temp = Directory.CreateTempSubdirectory();
+            try
+            {
+                var path = Path.Combine(temp.FullName, "repo.json");
+                var store = new JsonFileStore(path);
+                var repo = new Repository();
+                var d = DecisionRegister.Create(repo, new("Choix", "Solution", DecisionNatures.Target),
+                    DecisionStatuses.Reported, false, "paul", Now, null);
+                store.Save(repo);
+                var ws = new AeTool.Api.Workspace(store, TimeProvider.System);
+                Directory.CreateDirectory(path + ".tmp");
+                try
+                {
+                    ChangeDecision.Execute(ws, d.Id, d.Version, "alice", new ChangeDecision.Correct(new(Motive: "Refus"), null));
+                    throw new Exception("panne attendue");
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                Directory.Delete(path + ".tmp");
+                Equal(d.Version, ws.ReadDecisionSheet(d.Id, false)!.Decision.Version, "version restaurée");
+                ChangeDecision.Execute(ws, d.Id, d.Version, "bob", new ChangeDecision.Flag(null));
+                var saved = new JsonFileStore(path).Load();
+                True(saved.Decisions[d.Id].Flagged && saved.Decisions[d.Id].Motive == null, "seul le signalement a abouti");
+                Equal(1, saved.Journal.Count(j => j.User == "alice"), "trace de la tentative");
+                Equal(1, saved.Journal.Count(j => j.User == "bob"), "trace de la reprise");
+                Equal(saved.Journal.Count, ws.ReadCurrent((r, _) => r.Journal.Count), "journal cohérent");
+            }
+            finally { temp.Delete(true); }
+        });
+
         Test("034 : la liste combine trois filtres et garde les compteurs globaux sans stockage", () =>
         {
             var line = new ListDecisions.Line("a", "Choix", "Solution", DecisionNatures.Target, DecisionStatuses.Reported,
@@ -517,6 +592,128 @@ public static class DecisionTests
             True(worklist.Contains("decisions-a-confirmer") && worklist.Contains("decisions-a-reexaminer"), "À traiter");
             var journal = rig.Validator.Get("/api/journal").Content.ReadAsStringAsync().GetAwaiter().GetResult();
             True(journal.Contains(id) && !journal.Contains(Subject) && !journal.Contains(witness), "journal sans texte libre");
+        });
+
+        Test("A2 : une correction vide ou identique ne réécrit ni la décision ni le fichier", () =>
+        {
+            using var rig = Rig();
+            var client = rig.Contributor;
+            var id = J(client.Post("/api/decisions", Body())).GetProperty("id").GetString();
+            var path = $"/api/decisions/{id}";
+            var before = client.GetJson(path).GetRawText();
+            var journal = rig.Validator.GetJson("/api/journal").GetRawText();
+            var file = Path.Combine(rig.Server.DataDirectory, "referentiel.json");
+            File.SetLastWriteTimeUtc(file, Now.AddYears(-1));
+            var lastWrite = File.GetLastWriteTimeUtc(file);
+
+            foreach (var decision in new object[] { new { }, new { subject = "  " + Subject + "  " } })
+            {
+                using var corrected = client.Put(path, new { version = 1, decision, commentaire = "Sans changement" });
+                Equal(HttpStatusCode.OK, corrected.StatusCode, "correction sans changement");
+                Equal(1, J(corrected).GetProperty("version").GetInt32(), "version conservée");
+                Equal(before, client.GetJson(path).GetRawText(), "fiche et historique conservés");
+                Equal(journal, rig.Validator.GetJson("/api/journal").GetRawText(), "journal conservé");
+                Equal(lastWrite, File.GetLastWriteTimeUtc(file), "fichier sans réécriture");
+            }
+        });
+
+        Test("A2 : la correction garde l'avant et l'après, une version périmée ou un document invalide ne change rien", () =>
+        {
+            using var rig = Rig();
+            var client = rig.Contributor;
+            var id = J(client.Post("/api/decisions", Body())).GetProperty("id").GetString();
+            var path = $"/api/decisions/{id}";
+            const string correctedSubject = "Sujet corrigé";
+            const string comment = "Erreur de transcription";
+            using var corrected = client.Put(path, new { version = 1, decision = new { subject = correctedSubject }, commentaire = comment });
+            Equal(HttpStatusCode.OK, corrected.StatusCode, "correction acceptée");
+            Equal(2, J(corrected).GetProperty("version").GetInt32(), "version corrigée");
+            var sheet = client.GetJson(path);
+            var decision = sheet.GetProperty("decision");
+            Equal(correctedSubject, decision.GetProperty("subject").GetString(), "sujet corrigé");
+            var history = decision.GetProperty("history");
+            Equal(2, history.GetArrayLength(), "consignation et correction");
+            var entry = history[1];
+            Equal(DecisionActions.Corrected, entry.GetProperty("action").GetString(), "action");
+            Equal("paul", entry.GetProperty("user").GetString(), "auteur");
+            Equal(comment, entry.GetProperty("comment").GetString(), "commentaire");
+            var change = entry.GetProperty("changes").EnumerateArray().Single();
+            Equal("sujet", change.GetProperty("field").GetString(), "champ corrigé");
+            Equal(Subject, change.GetProperty("before").GetString(), "avant");
+            Equal(correctedSubject, change.GetProperty("after").GetString(), "après");
+
+            var journal = rig.Validator.GetJson("/api/journal");
+            var line = journal.GetProperty("items").EnumerateArray().Single(item =>
+                item.GetProperty("targetId").GetString() == id && item.GetProperty("action").GetString() == "Décision " + DecisionActions.Corrected);
+            Equal(DecisionRegister.Kind, line.GetProperty("targetKind").GetString(), "nature de l'entrée");
+            True(!line.GetRawText().Contains(comment) && !line.GetRawText().Contains(Subject) &&
+                JsonValueKind.Null == line.GetProperty("changes").ValueKind, "aucune valeur corrigée dans le journal");
+            var invalid = new { subject = "Sujet refusé", documents = "javascript:alert(1)" };
+            using var stale = client.Put(path, new { version = 1, decision = invalid });
+            Equal(HttpStatusCode.Conflict, stale.StatusCode, "version vérifiée avant le document");
+            Equal(2, J(stale).GetProperty("version").GetInt32(), "version courante");
+            using var refused = client.Put(path, new { version = 2, decision = invalid });
+            Equal(HttpStatusCode.BadRequest, refused.StatusCode, "document refusé après les autres champs");
+            Equal("documents", J(refused).GetProperty("field").GetString(), "champ invalide");
+            Equal(sheet.GetRawText(), client.GetJson(path).GetRawText(), "aucune mutation de la fiche");
+            Equal(journal.GetRawText(), rig.Validator.GetJson("/api/journal").GetRawText(), "aucune mutation du journal");
+        });
+
+        Test("A2 : maintenir, clore, remplacer et annuler conservent les effets et l'atomicité du suivi", () =>
+        {
+            using var rig = Rig();
+            var client = rig.Validator;
+            var id = J(client.Post("/api/decisions", Body("actee", true))).GetProperty("id").GetString();
+            var successorId = J(client.Post("/api/decisions", Body("actee", true))).GetProperty("id").GetString();
+            var path = $"/api/decisions/{id}";
+            var successorPath = $"/api/decisions/{successorId}";
+            void Action(string route, object body, int version)
+            {
+                using var response = client.Post(route, body);
+                Equal(HttpStatusCode.OK, response.StatusCode, route);
+                Equal(version, J(response).GetProperty("version").GetInt32(), route + " : version");
+            }
+
+            Action(path + "/signaler", new { version = 1 }, 2);
+            Action(path + "/maintenir", new { version = 2, motif = "Encore nécessaire", quandYRevenir = "Fin de migration" }, 3);
+            var before = client.GetJson(path);
+            True(!before.GetProperty("decision").GetProperty("flagged").GetBoolean(), "le maintien lève le signalement");
+            var successorBefore = client.GetJson(successorPath);
+            var journal = client.GetJson("/api/journal").GetRawText();
+            using var refusedReplacement = client.Post(path + "/remplacer", new { version = 3, successeur = successorId, suivi = "reprendre" });
+            Equal(HttpStatusCode.BadRequest, refusedReplacement.StatusCode, "successeur au suivi déjà ouvert");
+            Equal("followUp", J(refusedReplacement).GetProperty("field").GetString(), "sort du suivi refusé");
+            Equal(before.GetRawText(), client.GetJson(path).GetRawText(), "décision initiale intacte");
+            Equal(successorBefore.GetRawText(), client.GetJson(successorPath).GetRawText(), "successeur intact");
+            Equal(journal, client.GetJson("/api/journal").GetRawText(), "aucune trace de remplacement refusé");
+
+            Action(successorPath + "/clore", new { version = 1, justification = "Premier suivi terminé" }, 2);
+            Action(path + "/remplacer", new { version = 3, successeur = successorId, suivi = "reprendre" }, 4);
+            var replaced = client.GetJson(path).GetProperty("decision");
+            Equal(DecisionStatuses.Replaced, replaced.GetProperty("status").GetString(), "décision remplacée");
+            Equal(successorId, replaced.GetProperty("successorId").GetString(), "successeur enregistré");
+            True(!replaced.GetProperty("followUp").GetProperty("open").GetBoolean(), "suivi initial fermé");
+            var takenOver = client.GetJson(successorPath);
+            var successor = takenOver.GetProperty("decision");
+            Equal(3, successor.GetProperty("version").GetInt32(), "successeur versionné dans la même action");
+            var followUp = successor.GetProperty("followUp");
+            True(followUp.GetProperty("open").GetBoolean(), "suivi repris");
+            Equal("Fin de migration", followUp.GetProperty("whenToReturn").GetString(), "repère transféré");
+            Equal(DecisionActions.TookOver, successor.GetProperty("history").EnumerateArray().Last().GetProperty("action").GetString(), "reprise historisée");
+
+            journal = client.GetJson("/api/journal").GetRawText();
+            using var refusedCancellation = client.Post(successorPath + "/annuler", new { version = 3, motif = "Fin", suivi = "clore" });
+            Equal(HttpStatusCode.BadRequest, refusedCancellation.StatusCode, "annulation sans justification de clôture");
+            Equal("justification", J(refusedCancellation).GetProperty("field").GetString(), "justification demandée");
+            Equal(takenOver.GetRawText(), client.GetJson(successorPath).GetRawText(), "suivi conservé après le refus");
+            Equal(journal, client.GetJson("/api/journal").GetRawText(), "aucune trace d'annulation refusée");
+            Action(successorPath + "/annuler", new { version = 3, motif = "Fin", suivi = "clore", justification = "Service arrêté" }, 4);
+            var cancelled = client.GetJson(successorPath).GetProperty("decision");
+            Equal(DecisionStatuses.Cancelled, cancelled.GetProperty("status").GetString(), "décision annulée");
+            followUp = cancelled.GetProperty("followUp");
+            True(!followUp.GetProperty("open").GetBoolean(), "suivi clos avec l'annulation");
+            Equal("Service arrêté", followUp.GetProperty("closingJustification").GetString(), "justification conservée");
+            Equal(DecisionActions.Cancelled, cancelled.GetProperty("history").EnumerateArray().Last().GetProperty("action").GetString(), "annulation historisée");
         });
 
         Test("rouge 033 : un schéma 16 s'ouvre en lecture seule ; toute écriture refusée, la lecture et la sauvegarde complète permises", () =>

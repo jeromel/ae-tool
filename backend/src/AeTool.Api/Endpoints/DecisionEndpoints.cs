@@ -50,57 +50,40 @@ public static class DecisionEndpoints
             // « Enregistrer et acter… » n'est offert qu'à qui peut acter (033 §4).
             if (status == DecisionStatuses.Enacted && !IsValidator(req)) return Results.Json(new { error = "Acter est réservé au valideur." }, statusCode: 403);
             ScopeClosedException.ThrowIfBusiness();
-            var d = ws.Write(repo => DecisionRegister.Create(repo, input.Decision ?? new DecisionInput(), status, input.Atteste, User(req), Now(ws), input.Jeton));
-            return Results.Ok(new { d.Id, d.Version, d.Status });
+            return Results.Ok(ChangeDecision.Create(ws, input.Decision ?? new DecisionInput(), status,
+                input.Atteste, User(req), input.Jeton));
         }));
 
         api.MapPut("/decisions/{id}", (Workspace ws, string id, DecisionCorrectInput input, HttpRequest req) => Guarded(req, () =>
-            Act(ws, id, input.Version, (repo, d) => DecisionRegister.Correct(repo, d, input.Decision ?? new DecisionInput(), User(req), Now(ws), input.Commentaire))));
+        {
+            ScopeClosedException.ThrowIfBusiness();
+            var change = new ChangeDecision.Correct(input.Decision ?? new DecisionInput(), input.Commentaire);
+            return Response(ChangeDecision.Execute(ws, id, input.Version, User(req), change));
+        }));
 
         api.MapPost("/decisions/{id}/{action}", (Workspace ws, string id, string action, DecisionActionInput input, HttpRequest req) => Guarded(req, () =>
         {
+            ScopeClosedException.ThrowIfBusiness();
             var user = User(req);
             if (action == "acter")
+                return Response(ActDecision.Execute(ws, id, input.Version, input.Atteste, input.OuvrirSuivi, user, input.Commentaire));
+            ChangeDecision.Change change = action switch
             {
-                ScopeClosedException.ThrowIfBusiness();
-                var result = ActDecision.Execute(ws, id, input.Version, input.Atteste, input.OuvrirSuivi, user, input.Commentaire);
-                return result is null ? Results.NotFound() : Results.Ok(result);
-            }
-            var today = DecisionRegister.Today(ws.Clock);
-            FollowUpFate? Fate() => input.Suivi switch
-            {
-                "reprendre" => new FollowUpFate(true, null),
-                "clore" => new FollowUpFate(false, input.Justification),
-                null or "" => null,
-                _ => throw new DecisionRefusedException("Suivi : reprendre ou clore.", "followUp"),
-            };
-            Func<Repository, ArchDecision, ArchDecision> command = action switch
-            {
-                "signaler" => (repo, d) => DecisionRegister.Flag(repo, d, user, Now(ws), input.Commentaire),
-                "maintenir" => (repo, d) => DecisionRegister.Maintain(repo, d, input.Motif, input.DateDeRevue, input.QuandYRevenir, today, user, Now(ws)),
-                "clore" => (repo, d) => DecisionRegister.Close(repo, d, input.Justification, user, Now(ws)),
-                "remplacer" => (repo, d) => DecisionRegister.Replace(repo, d, input.Successeur, input.Motif, Fate(), user, Now(ws)),
-                "annuler" => (repo, d) => DecisionRegister.Cancel(repo, d, input.Motif, Fate(), user, Now(ws)),
+                "signaler" => new ChangeDecision.Flag(input.Commentaire),
+                "maintenir" => new ChangeDecision.Maintain(input.Motif, input.DateDeRevue, input.QuandYRevenir),
+                "clore" => new ChangeDecision.Close(input.Justification),
+                "remplacer" => new ChangeDecision.Replace(input.Successeur, input.Motif, input.Suivi, input.Justification),
+                "annuler" => new ChangeDecision.Cancel(input.Motif, input.Suivi, input.Justification),
                 _ => throw new DecisionRefusedException($"Action inconnue : {action}."),
             };
-            return Act(ws, id, input.Version, command);
+            return Response(ChangeDecision.Execute(ws, id, input.Version, user, change));
         }));
     }
 
-    private static DateTime Now(Workspace ws) => ws.Clock.GetUtcNow().UtcDateTime;
+    private static IResult Response(ActDecision.Result? result) =>
+        result is null ? Results.NotFound() : Results.Ok(result);
 
     private static bool IsValidator(HttpRequest req) => Auth.Roles.AtLeast(req.HttpContext.User.FindFirstValue(ClaimTypes.Role), Auth.Roles.Validator);
-
-    /// <summary>
-    /// Une écriture sur une décision, en une transaction : la version est vérifiée, puis la règle ; un refus ne laisse rien
-    /// (la copie de l'état d'avant est rendue si la commande échoue en route).
-    /// </summary>
-    private static IResult Act(Workspace ws, string id, int version, Func<Repository, ArchDecision, ArchDecision> command)
-    {
-        ScopeClosedException.ThrowIfBusiness();
-        var d = ws.WriteDecision(repo => DecisionRegister.Find(repo, id, version) is { } found ? command(repo, found) : null);
-        return d is null ? Results.NotFound() : Results.Ok(new { d.Id, d.Version, d.Status });
-    }
 
     /// <summary>
     /// Les refus du registre : 400 sur un état projeté (les écritures portent sur l'existant, 033 §4 point 6), 400 avec le

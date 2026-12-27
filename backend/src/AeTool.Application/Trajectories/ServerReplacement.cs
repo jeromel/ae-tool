@@ -22,25 +22,28 @@ public static class ServerReplacement
             .OrderBy(o => o.Name, Text.Order).Select(o => new ServerChoice(o.Id, o.Name)).ToArray();
     }
 
-    public static string? Plan(Repository repo, Scenario scenario, TrajectoryStep step, string? elementId, string? name,
+    public static bool CanPlan(Scenario scenario, TrajectoryStep step) =>
+        scenario.Status == ScenarioStatus.Draft && step.Status == "Prévue";
+
+    public static ScenarioRefusal? Plan(Repository repo, Scenario scenario, TrajectoryStep step, string? elementId, string? name,
                                string user, Func<string, string> newId)
     {
-        if (scenario.Status != ScenarioStatus.Draft || step.Status != "Prévue") return "Choisissez une étape prévue dans un brouillon.";
+        if (!CanPlan(scenario, step)) return ScenarioRefusal.Conflict("Choisissez une étape prévue dans un brouillon.");
         if (elementId is null || !repo.Objects.TryGetValue(elementId, out var original) || !IsServer(repo.Metamodel, original))
-            return "Choisissez un serveur actif de l’existant.";
+            return ScenarioRefusal.Invalid("Choisissez un serveur actif de l’existant.");
         if (string.IsNullOrWhiteSpace(name) || name.Length > 160 || name.Any(char.IsControl))
-            return "Indiquez un nom de 160 caractères maximum, sans caractère de contrôle.";
+            return ScenarioRefusal.Invalid("Indiquez un nom de 160 caractères maximum, sans caractère de contrôle.");
         if (string.Equals(original.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase))
-            return "Donnez au nouveau serveur un nom différent de celui d’origine.";
+            return ScenarioRefusal.Invalid("Donnez au nouveau serveur un nom différent de celui d’origine.");
 
         var projected = Projection.Build(repo, scenario.Id, step.Id).Repo;
-        if (projected.Objects[elementId].Archived) return "Ce serveur est déjà retiré à cette étape.";
+        if (projected.Objects[elementId].Archived) return ScenarioRefusal.Invalid("Ce serveur est déjà retiré à cette étape.");
         // ADR 023 : une adresse peut être un objet lié. Le remplacement reporterait aussi ce lien.
         foreach (var link in projected.ActiveRelationships.Where(r => r.SourceId == elementId || r.TargetId == elementId))
         {
             var other = link.SourceId == elementId ? link.TargetId : link.SourceId;
             if (projected.Objects.TryGetValue(other, out var obj) && repo.Metamodel.ConceptOf(obj.TypeKey) == "TechnologyInterface")
-                return "Vérifiez l’adressage et prévoyez le retrait du lien vers l’interface technique avant la duplication.";
+                return ScenarioRefusal.Invalid("Vérifiez l’adressage et prévoyez le retrait du lien vers l’interface technique avant la duplication.");
         }
 
         // L'identité externe, les propriétés (IP, code matériel…), la documentation et les validations restent sur l'original.

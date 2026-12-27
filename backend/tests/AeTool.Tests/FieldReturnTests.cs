@@ -24,7 +24,7 @@ public static class FieldReturnTests
             step.Changes.Add(new() { Id = "c", Op = ChangeOps.Replace, ElementId = original.Id, ReplacementId = "env" });
             var def = repo.Metamodel.EnsureProperty("adresse-ip");
             def.Source = "cmdb";
-            Equal(0, FieldReturns.Read(repo, "s", "e", "c")!.Fields.Length);
+            Equal(0, FieldReturns.Read(AeTool.Api.Storage.FieldVersions.Compute, repo, "s", "e", "c")!.Fields.Length);
             def.Source = "saisie";
             def.AppliesTo.Clear();
             def.Infrastructure = true;
@@ -70,7 +70,7 @@ public static class FieldReturnTests
             True(disk.Journal.Any(j => j.Action == "Sauvegarde restaurée"), "restauration tracée");
 
             step.Status = "Livrée";
-            True(FieldReturns.Read(repo, "s", "e", "c") == null, "étape livrée fermée");
+            True(FieldReturns.Read(AeTool.Api.Storage.FieldVersions.Compute, repo, "s", "e", "c") == null, "étape livrée fermée");
         });
     }
 }

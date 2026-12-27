@@ -34,8 +34,8 @@ test('La qualification reste indépendante des adaptateurs et du stockage concre
 
 test('Les parcours projet, métier, impact et terrain restent indépendants des adaptateurs', () => {
   const sources = ['Analysis', 'DataLineage', 'HostedApplications', 'LineageView', 'ProjectPage',
-    'Spaces', 'StepGrid', 'Trajectories'].map(name => 'Core/' + name + '.cs');
-  for (const dir of ['Application/Projects', 'Application/Trajectories']) {
+    'Spaces', 'StepGrid', 'Trajectories', 'TrajectoryChangePolicy', 'PlanningRules', 'Decisions', 'IDecisionBook'].map(name => 'Core/' + name + '.cs');
+  for (const dir of ['Application/Projects', 'Application/Trajectories', 'Application/Groups', 'Application/Origins', 'Application/Sources']) {
     for (const file of readdirSync(resolve('../backend/src/AeTool.' + dir), {recursive: true})) {
       if (file.endsWith('.cs')) sources.push(dir + '/' + file);
     }
@@ -47,9 +47,26 @@ test('Les parcours projet, métier, impact et terrain restent indépendants des 
   }
 });
 
-test('Le registre consulte et acte les décisions sans manipuler le modèle de stockage', () => {
-  for (const source of ['Application/Decisions/GetDecision', 'Application/Decisions/ListDecisions', 'Application/Decisions/ActDecision', 'Core/DecisionEnactment']) {
+test('Le registre consulte et modifie les décisions sans manipuler le modèle de stockage', () => {
+  for (const source of ['Application/Decisions/ChangeDecision', 'Application/Decisions/GetDecision', 'Application/Decisions/ListDecisions', 'Application/Decisions/ActDecision', 'Core/DecisionEnactment']) {
     const code = readFileSync(resolve('../backend/src/AeTool.' + source + '.cs'), 'utf8');
     assert.doesNotMatch(code, /\b(Repository|ArchDecision|JsonFileStore|Workspace)\b|AeTool\.(Api|Connectors)\b|Microsoft\.AspNetCore|System\.Text\.Json/, source);
+  }
+});
+
+test('Les règles des commandes restent hors des routes HTTP et des adaptateurs JSON', () => {
+  for (const [endpoint, forbidden] of Object.entries({
+    Decision: /DecisionRegister\.(Correct|Create|Maintain|Flag|Close|Cancel|Replace|Act|Find)\b|\bArchDecision\b/,
+    Group: /DynamicGroups\.(Validate|Evaluate)|repo\.DynamicGroups/,
+    Portfolio: /ChangeSet\.Between|ScoringEngine\.Complete|input\.Evidences/,
+    Project: /repo\.Impacts\.Add|ImpactNature\.All\.Contains/,
+    Trajectory: /BuildChange\(|repo\.Log\(|\.Changes\.(Add|RemoveAll)\(/,
+  })) {
+    const file = resolve('../backend/src/AeTool.Api/Endpoints/' + endpoint + 'Endpoints.cs');
+    assert.doesNotMatch(readFileSync(file, 'utf8'), forbidden, endpoint);
+  }
+  for (const path of ['Core/Trajectories', 'Core/TrajectoryChangePolicy', 'Core/PlanningRules',
+    'Application/Projects/FieldReturns', 'Application/Projects/PlanningCommands', 'Application/Trajectories/ScenarioEdits']) {
+    assert.doesNotMatch(readFileSync(resolve('../backend/src/AeTool.' + path + '.cs'), 'utf8'), /JsonSerializer\b/, path);
   }
 });

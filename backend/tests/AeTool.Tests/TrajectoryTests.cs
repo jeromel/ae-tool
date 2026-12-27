@@ -125,6 +125,119 @@ public static class TrajectoryTests
             Equal(Projection.Build(repo, s.Id, "etp-2").Marks.Count, Projection.Build(repo, copy.Id, copy.Steps[1].Id).Marks.Count, "même effet");
         });
 
+        Test("une copie et une projection détachent aussi les données imbriquées des éléments modifiés", () =>
+        {
+            var (repo, scenario) = Setup();
+            var original = scenario.Envisioned["env-portail"];
+            original.VisualOverride = new Visual { Fill = "#ffffff" };
+            original.ExternalRefs["source"] = "code";
+            original.Set("éditeur", "A");
+            var first = scenario.Steps[0];
+            first.After = new StepRef { ScenarioId = "autre", StepId = "jalon" };
+            first.Changes[1].Relation!.Properties.Add(new PropertyValue { Key = "flux", Value = "A" });
+            first.Changes[2].Before = [new PropertyValue { Key = "version", Value = "1" }];
+            repo.Relationships["id-r1"].Properties.Add(new PropertyValue { Key = "usage", Value = "initial" });
+            var before = System.Text.Json.JsonSerializer.Serialize(scenario);
+            var copy = Projection.CloneScenario(scenario, Id);
+            var step = copy.Steps[0];
+            step.After!.StepId = "modifié";
+            step.Changes[1].Relation!.Properties[0].Value = "B";
+            step.Changes[2].Before![0].Value = "B";
+            step.Changes[2].Set![0].Value = "B";
+            var projected = Projection.Build(repo, scenario.Id, "etp-2").Repo;
+            foreach (var obj in new[] { copy.Envisioned.Values.Single(), projected.Objects[original.Id] })
+            {
+                Equal("#ffffff", obj.VisualOverride!.Fill);
+                Equal("code", obj.ExternalRefs["source"]);
+                obj.VisualOverride.Fill = "#000000";
+                obj.ExternalRefs.Clear();
+                obj.Set("éditeur", "B");
+            }
+            projected.Relationships["id-r1"].Properties.Last().Value = "modifié";
+            Equal("initial", repo.Relationships["id-r1"].Properties.Last().Value);
+            Equal(before, System.Text.Json.JsonSerializer.Serialize(scenario));
+        });
+
+        Test("la saisie conserve les valeurs d'avant et un refus ne laisse ni changement ni objet orphelin", () =>
+        {
+            var (repo, scenario) = Setup();
+            var step = scenario.Steps[0];
+            var original = repo.Objects["id-report"];
+            original.Set("version", "1.0");
+            ScenarioRefusal? Add(ChangeInput input) => ScenarioEdits.AddChange(repo, scenario, step, input, "test", Id);
+            var edit = new ChangeInput(ChangeOps.Modify, null, original.Id, null, null, "  Rapport  ",
+                [new PropertyValue { Key = " version ", Value = "3.0" }], "Prévision", null);
+            Equal(null, Add(edit));
+            var change = step.Changes.Last();
+            Equal(original.Name, change.BeforeName);
+            Equal("Rapport", change.NewName);
+            Equal("version", change.Before!.Single().Key);
+            Equal("1.0", change.Before!.Single().Value);
+            Equal("3.0", change.Set!.Single().Value);
+            Equal("1.0", original.Get("version"));
+            var replace = edit with { Op = ChangeOps.Replace, NewObject = new("   ", original.TypeKey, null, null) };
+            Equal("Donnez un nom à l'objet envisagé.", Add(replace)?.Message);
+            Equal(1, scenario.Envisioned.Count);
+            Equal(4, step.Changes.Count);
+            Equal(null, Add(replace with { NewObject = new("  Cible  ", original.TypeKey, null, null) }));
+            Equal("Cible", scenario.Envisioned[step.Changes.Last().ReplacementId!].Name);
+        });
+
+        Test("A2 : un statut, une dépendance ou un type refusé laisse le scénario intact après relecture", () =>
+        {
+            var (repo, scenario) = Setup();
+            string file = "";
+            using var rig = new WorkflowApiTests.Rig(path =>
+            {
+                file = path;
+                new JsonFileStore(path).Save(repo);
+            });
+            var before = new JsonFileStore(file).Load();
+            const string url = "/api/scenarios/scn-1";
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Put(url, new { name = "Autre", status = "invalide" }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Put(url + "/etapes/etp-1", new
+            {
+                name = "Autre", after = new { scenarioId = "inconnu", stepId = "absent" }
+            }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Put(url + "/envisages/env-portail",
+                new { name = "Autre", typeKey = "inconnu" }).StatusCode);
+            var saved = new JsonFileStore(file).Load();
+            Equal(System.Text.Json.JsonSerializer.Serialize(before.Scenarios[scenario.Id]),
+                System.Text.Json.JsonSerializer.Serialize(saved.Scenarios[scenario.Id]), "aucun changement partiel");
+            Equal(before.Journal.Count, saved.Journal.Count, "aucune trace de modification");
+        });
+
+        Test("une variante peut relier un objet envisagé au flux hérité, seuls les changements acceptés sont journalisés", () =>
+        {
+            var (repo, parent) = Setup();
+            var flow = parent.Steps[0].Changes[1];
+            var variant = new Scenario
+            {
+                Id = "variante", ProjectId = parent.ProjectId, Name = "Alternative",
+                StartScenarioId = parent.Id, StartStepId = parent.Steps[0].Id,
+                Steps = { new TrajectoryStep { Id = "suite", Name = "Suite", Order = 1 } },
+            };
+            repo.Scenarios.Add(variant.Id, variant);
+            using var rig = new WorkflowApiTests.Rig(path => new JsonFileStore(path).Save(repo));
+            const string url = "/api/scenarios/variante/etapes/suite/changements";
+            object Link(string sourceId) => new
+            {
+                op = ChangeOps.Add, target = "relation",
+                relation = new { typeKey = flow.Relation!.TypeKey, sourceId, targetId = "env-portail" },
+            };
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Post(url, Link(flow.Id)).StatusCode);
+            Equal(HttpStatusCode.NotFound, rig.Contributor.Post(url.Replace("suite", "inconnue"), Link(flow.Id)).StatusCode);
+            var invalid = rig.Contributor.Post(url, Link("env-portail"));
+            Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            Equal("Une relation relie deux éléments différents.", WorkflowApiTests.Client.Json(invalid).GetProperty("error").GetString());
+            var accepted = rig.Contributor.Post(url, Link(flow.Id));
+            Equal(HttpStatusCode.OK, accepted.StatusCode);
+            Equal("relation", WorkflowApiTests.Client.Json(accepted).GetProperty("steps")[0].GetProperty("changes")[0].GetProperty("target").GetString());
+            var saved = new JsonFileStore(Path.Combine(rig.Server.DataDirectory, "referentiel.json")).Load();
+            Equal(flow.Id, saved.Scenarios[variant.Id].Steps.Single().Changes.Single().Relation!.SourceId);
+            Equal(1, saved.Journal.Count(j => j.TargetId == variant.Id && j.Action == "Changement ajouté"));
+        });
+
         Test("une interface technique liée au serveur exige un choix explicite dans la projection", () =>
         {
             var (repo, scenario) = Setup();
@@ -137,7 +250,7 @@ public static class TrajectoryTests
                 Id = "attachment", SourceId = address.Id, TargetId = "id-srv", TypeKey = repo.Relationships["id-r4"].TypeKey,
             };
             var before = Canonical(repo);
-            string? Plan() => ServerReplacement.Plan(repo, scenario, step, "id-srv", "Bascule", "test", Id);
+            ScenarioRefusal? Plan() => ServerReplacement.Plan(repo, scenario, step, "id-srv", "Bascule", "test", Id);
             True(Plan() != null, "pas de transfert aveugle du lien");
             Equal(1, scenario.Envisioned.Count);
             step.Changes.Add(Change(ChangeOps.Remove, "attachment"));

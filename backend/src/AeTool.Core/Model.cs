@@ -10,6 +10,8 @@ public sealed class PropertyValue
 {
     public string Key { get; set; } = "";
     public string? Value { get; set; }
+
+    internal PropertyValue Copy() => (PropertyValue)MemberwiseClone();
 }
 
 /// <summary>Apparence d'un élément : portée par le type, redéfinissable pour un objet précis.</summary>
@@ -22,6 +24,8 @@ public sealed class Visual
     public string? Icon { get; set; }       // clé du pictogramme (application, acteur, noeud…) ; vide = celui du type
     /// <summary>Gabarit du rendu soigné : carte | rond | zone. Vide = gabarit par défaut du type.</summary>
     public string? Template { get; set; }
+
+    internal Visual Copy() => (Visual)MemberwiseClone();
 }
 
 public sealed class ArchObject
@@ -77,6 +81,15 @@ public sealed class ArchObject
         if (existing is null) Properties.Add(new PropertyValue { Key = key, Value = value });
         else existing.Value = value;
     }
+
+    internal ArchObject Copy()
+    {
+        var copy = (ArchObject)MemberwiseClone();
+        copy.Properties = Properties.Select(p => p.Copy()).ToList();
+        copy.VisualOverride = VisualOverride?.Copy();
+        copy.ExternalRefs = new(ExternalRefs, ExternalRefs.Comparer);
+        return copy;
+    }
 }
 
 public sealed class Relationship
@@ -98,6 +111,13 @@ public sealed class Relationship
     public string? ArchimateType { get; set; }
     /// <summary>D'où vient le type, comme pour un objet : null = la matrice.</summary>
     public string? TypeOrigin { get; set; }
+
+    internal Relationship Copy()
+    {
+        var copy = (Relationship)MemberwiseClone();
+        copy.Properties = Properties.Select(p => p.Copy()).ToList();
+        return copy;
+    }
 }
 
 /// <summary>
@@ -280,8 +300,16 @@ public sealed class JournalEntry
 }
 
 /// <summary>Tout l'état de l'outil. Sérialisable en un seul fichier JSON (réversibilité, exigence ED-01).</summary>
-public sealed class Repository
+public sealed class Repository : IDecisionBook
 {
+    ArchDecision? IDecisionBook.ById(string id) => Decisions.GetValueOrDefault(id);
+    ArchDecision? IDecisionBook.ByToken(string token) => Decisions.Values.FirstOrDefault(d => d.CreationToken == token);
+    bool IDecisionBook.HasObject(string id) => Objects.ContainsKey(id);
+    void IDecisionBook.AddDecision(ArchDecision decision) => Decisions.Add(decision.Id, decision);
+    void IDecisionBook.RecordAction(string id, string action, string user, DateTime at) =>
+        Journal.Add(new JournalEntry { At = at, User = user, Action = "Décision " + action, TargetKind = DecisionRegister.Kind, TargetId = id });
+
+
     public const int CurrentSchemaVersion = 15;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>

@@ -1,3 +1,4 @@
+using AeTool.Application.Projects;
 using AeTool.Application.Sources;
 using AeTool.Connectors;
 using AeTool.Core;
@@ -13,6 +14,31 @@ public static class ProjectPageTests
     public static void Run()
     {
         Console.WriteLine("Vue projet (031a)");
+        Test("A2 : les impacts et la notation se qualifient sans HTTP, sans mutation après refus", () =>
+        {
+            var repo = Imported(out _, Fixtures.Model(withLegacy: true));
+            repo.Objects["id-proj"] = new ArchObject { Id = "id-proj", TypeKey = "projet", Name = "Migration" };
+            var before = repo.Journal.Count;
+            var count = repo.Impacts.Count;
+            var rejected = PlanningCommands.Qualify(repo, "id-proj", "id-srv", "inconnue", null, "alice");
+            True(rejected.Error != null && rejected.Value is null, "nature refusée");
+            Equal(count, repo.Impacts.Count, "aucun impact créé");
+            var invalid = new Assessment { Cm = 5 };
+            True(PlanningCommands.Rate(repo, "id-srv", invalid, "alice").Error != null, "criticité refusée");
+            invalid.Cm = 3;
+            invalid.Evidences = [new Evidence { Value = "0,5" }, new Evidence { Value = "2" }];
+            True(PlanningCommands.Rate(repo, "id-srv", invalid, "alice").Error != null, "preuve refusée");
+            Equal("0,5", invalid.Evidences[0].Value, "aucune normalisation partielle");
+            Equal(before, repo.Journal.Count, "aucun journal après refus");
+            var result = PlanningCommands.Qualify(repo, "id-proj", "id-srv", "Évolution", "Migration", "alice");
+            Equal("Évolution", result.Value!.Nature, "qualification");
+            Equal(before + 1, repo.Journal.Count, "une seule trace");
+            PlanningCommands.Qualify(repo, "id-proj", "id-srv", "Évolution", "Migration", "alice");
+            Equal(before + 1, repo.Journal.Count, "aucune trace en double");
+            invalid.Evidences.RemoveAt(1);
+            True(PlanningCommands.Rate(repo, "id-srv", invalid, "alice").Value != null, "notation acceptée");
+            Equal("0.5", invalid.Evidences[0].Value, "décimale normalisée");
+        });
         Test("Vision projet : liens visibles dans les deux sens, sans doublons ni objets archivés", () =>
         {
             var repo = new Repository();
