@@ -4,16 +4,16 @@
 
 | Périmètre | Jalons vérifiés | Prochaine preuve attendue |
 |---|---:|---|
-| 1 · Référentiel | 3/4 | Vérifier la complétude et la fraîcheur par type et propriétaire |
+| 1 · Référentiel | 4/4 | Maintenir les quatre parcours en non-régression |
 | 2 · CMDB et projets | 3/4 | Vérifier les connecteurs et l’avis d’architecture |
 | 3 · Modélisation | 2/4 | Vérifier l’édition et le paramétrage des représentations |
 | 4 · Trajectoires | 2/4 | Démontrer un aller-retour terrain limité au projet |
 | A · Architecture initiale | 3/3 | Maintenir les tests de navigation à chaque livraison |
 | S · Sécurité ajoutée | 1/4 | Tester le retour simultané des données et des clés |
 
-**Produit · 10/16 jalons vérifiés, 0/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
+**Produit · 11/16 jalons vérifiés, 1/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
 
-**Prochain jalon · 1d.** Vérifier la complétude et la fraîcheur par type et propriétaire, y compris les dates manquantes.
+**Prochain jalon · 2d.** Distinguer les tests reproductibles des connecteurs et la validation sur les interfaces réelles.
 
 ## Règles de lecture
 
@@ -31,7 +31,7 @@ Les références aux tests backend renvoient au [projet de tests](../backend/tes
 | 1a | Retrouver la même fiche après réimport Archi et CMDB, sans fusion silencieuse | Vérifié | [P0](recette-produit.md#p0--une-seule-fiche-par-serveur), homonymes, identifiants, conflits et rejeu |
 | 1b | Suivre une donnée du processus aux applications et au responsable, retrouver un contact depuis un service exposé | Vérifié | [Recette P1](../outils/recette-p1.py), parcours métier et RSSI |
 | 1c | Retrouver un filtre enregistré et exporter la sélection en CSV et Excel | Vérifié | [Recette Chromium](../outils/recette-exports.py) sur Hydréane. Filtre JSON rouvert, 652 objets puis 30 résultats identiques en CSV et XLSX. EF-03 reste partielle pour le choix d’un attribut arbitraire. |
-| 1d | Suivre la complétude et la fraîcheur par type et propriétaire | Partiel | EF-53, vérifier les ventilations par responsable et les dates manquantes |
+| 1d | Suivre la complétude et la fraîcheur par type et propriétaire | Vérifié | [Recette Chromium](../outils/recette-qualite.py), [règles de calcul](recette-produit.md#1d--répartir-les-fiches-à-revoir) et QualityCoverageTests. Dates absentes et futures isolées. |
 | 2a | Réutiliser un profil de transcodage CMDB et arbitrer les conflits par champ avec provenance | Vérifié | 6f77d15 et 5f1a631, tests Tabular et Origins |
 | 2b | Relier un concept générique à un groupe CMDB et préparer un CSV ponctuel par sélection ou projet | Vérifié | 2882465 et 2d3129f, tests Group et [export CSV](../frontend/tests/cmdb-export.test.ts). Acceptation externe en S4 |
 | 2c | Partir d’un objectif projet, comparer les options, impacts et dépendances et identifier la décision attendue | Vérifié | ProjectPageTests et parcours direction de P1 |
@@ -69,3 +69,4 @@ R1 fixe les identifiants, intitulés et résultats attendus. Pour changer le pé
 | c9257b8 | A2 vérifié sur les parcours engagés. Suite générale 750/750 avant les dernières corrections de reprise et de refus de scénario. Sur le code final, 182/182 tests backend ciblés et 256/256 tests interface sous Linux. Périmètre produit inchangé. | 9/16 | 2/3 | 1/4 |
 | 77ac902 | A3 vérifié. Compilation Angular et regroupement statique réussis, 259/259 tests interface sous Linux et deux parcours Chromium. | 9/16 | 3/3 | 1/4 |
 | c1dbde9 | 1c vérifié. 261/261 tests interface, 58/58 tests backend ciblés sous Linux. Fichiers XLSX relus avec openpyxl, sans essai dans Excel bureautique. | 10/16 | 3/3 | 1/4 |
+| 20b39e5 | 1d vérifié. 652 fiches réconciliées sur quatre regroupements dans Chromium, 263/263 tests interface et 63/63 tests backend ciblés sous Linux. | 11/16 | 3/3 | 1/4 |
