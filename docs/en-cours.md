@@ -10,14 +10,18 @@ Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalo
 |---|---|
 | Import, rejeu, modification et conflit entre sources par API | Fonctionne |
 | Projets par le client générique, avec le type `projet` | [Recette automatisée](../outils/recette-2d-projets.py) sur API fictive, y compris après redémarrage |
-| Lecture incomplète signalée, disparus dits non fiables | Livré, répétitions entre pages comprises. Page plafonnée à vérifier sur la branche Claude. Une ligne supprimée chez la source entre deux pages reste un faux disparu sans trace |
+| Lecture incomplète signalée, disparus dits non fiables | Livré, répétitions entre pages comprises. Page plafonnée traitée en bfc9a7a. Sans total ni lien reconnu, une page courte ne prouve plus la fin. Une ligne supprimée chez la source entre deux pages reste un faux disparu sans trace |
 | « Tout importer » signale une source à vérifier | Livré |
 | Réponse interrompue ou total mal formé, message clair | Livré |
 | Application liée au rapport affiché, sinon 409 | Livré |
 | Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
 | Avis d'architecture, EF-24, et comparaison planifiée | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) acceptée. Construction annoncée sur la branche Claude, absente des commits repris jusqu’à 48639c2 |
 
-Dernière vérification sur Linux, code de Claude repris à `48639c2` et recette Codex `aa6bf02`. Suite serveur .NET 10 réussie (780/780), interface (269/269), compilation Angular et regroupement statique réussis. Contre-vérification indépendante du parcours projet avant ajout du redémarrage, puis vérification du redémarrage par la coordination.
+Dernière vérification sur Linux au commit 8045a68. Compilation Release .NET 10, 103/103 tests ciblés (RestSourceClient, SourcesApi, Storage, ComparisonSchedule) et recette projets par API avec redémarrage. La suite complète reste à rejouer après intégration.
+
+Planification éteinte par défaut. Première échéance à J+1 ou J+7 après activation, un seul rattrapage, reprise des erreurs passagères le lendemain et suspension après trois échecs. Refus ou configuration invalide suspendent immédiatement le compte. L’état séparé suit le transfert et la rotation des clés. Aucun service ne lance encore les comparaisons.
+
+Vérification antérieure sur Linux, code de Claude repris à `48639c2` et recette Codex `aa6bf02`. Suite serveur .NET 10 réussie (780/780), interface (269/269), compilation Angular et regroupement statique réussis. Contre-vérification indépendante du parcours projet avant ajout du redémarrage, puis vérification du redémarrage par la coordination.
 
 ## Preuve reproductible des projets par API
 
@@ -32,19 +36,13 @@ La recette lance une API AE Tool temporaire et un service de projets fictif en b
 
 ## Prochaine action
 
-1. Sources : page plafonnée, puis lots P1 et P2 de la décision 039.
+1. Sources, décision 039, P2 : brancher le service de comparaison sans application automatique. Dériver une clé opaque par origine et compte sans persister de secret. Garder le rapport valable si la lecture est vide ou incomplète. Préserver son identifiant si son contenu ne change pas.
 2. Registre et avis : import des décisions, puis lots L1 et L2.
 3. Ensuite, écrans L3 et P3, décision du comité L4, contre-vérification et suite complète.
 
 ## Fichiers réservés
 
-Équipe Claude, sur `claude/funny-hopper-bqy9qr`, le 2026-12-27.
-
-- Sources : `RestSourceClient.cs`, `backend/src/AeTool.Api/Sources/`, `backend/src/AeTool.Application/Sources/`, `StorageTransfer.cs`, `frontend/src/app/pages/source/`.
-- Avis : `Decisions.cs`, `DecisionImporter.cs`, `Model.cs`, `Upgrade.cs`, `IdentityMerge.cs`, `Workspace.cs`, `AccessRules.cs`, `ScopeContext.cs`, `AppHost.cs`, `DecisionEndpoints.cs`, les nouveaux fichiers `Opinion*`, `project-header.ts`, `app.routes.ts`.
-- Les tests associés. Les autres fichiers sont libres.
-
-Équipe Codex sur `codex/architecture-pilote` le 2026-12-27. Recette indépendante livrée et fichiers libérés. La branche inclut les commits de Claude jusqu’à `48639c2`. Vérifier les deux branches avant la prochaine reprise.
+Relais du 2026-12-27 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre P2 ou les avis.
 
 Intégrateur : à désigner par le propriétaire.
 
