@@ -1,5 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { PageHeading } from '../design-system/molecules/page-heading';
+import { injectReturnFocus } from '../return-focus';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { frDay } from '../access-model';
@@ -29,18 +31,17 @@ const GROUPS = [
  * l'infrastructure (403 au serveur).
  */
 @Component({
-  imports: [RouterLink],
+  imports: [PageHeading, RouterLink],
   template: `
     <p class="small"><a routerLink="/infrastructure">Infrastructure</a> › Accès à distance</p>
-    <h1>Accès à distance</h1>
-    <p class="lead">Les adresses joignables seulement depuis le réseau interne, et leur publication dans l'accès privé : la liste de travail pour le configurer.</p>
+    <app-page-heading heading="Accès à distance">Identifiez les adresses internes à publier dans l’accès privé et ouvrez la fiche de l’application concernée.</app-page-heading>
     <p class="muted small">Diffusion restreinte : cette liste décrit le périmètre de sécurité.</p>
     @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
     @if (notice()) { <div class="note" role="status">{{ notice() }}</div> }
 
     <div class="segmented" role="group" aria-label="Accès à distance">
       @for (g of groups; track g.key) {
-        <button type="button" [attr.aria-pressed]="group() === g.key" (click)="group.set(g.key)">{{ g.label }} ({{ count(g.key) }})</button>
+        <button type="button" [attr.aria-pressed]="group() === g.key" (click)="choose(g.key)">{{ g.label }} ({{ count(g.key) }})</button>
       }
     </div>
 
@@ -51,7 +52,7 @@ const GROUPS = [
           <tbody>
             @for (r of shown(); track r.pointId) {
               <tr>
-                <td><a [routerLink]="['/objets', r.applicationId]">{{ r.application }}</a></td>
+                <td><a [attr.data-application]="r.applicationId" [routerLink]="['/objets', r.applicationId]">{{ r.application }}</a></td>
                 <td>{{ r.address }}</td><td>{{ r.protocol }}</td><td>{{ r.port }}</td><td>{{ r.for || '—' }}</td>
                 <td [class.warn]="r.group === 'a-publier'">{{ r.state }}@if (r.solution && r.group === 'publies') { · {{ r.solution }} }</td>
                 <td>{{ r.verifiedOn ? day(r.verifiedOn) : '' }}</td>
@@ -97,10 +98,16 @@ const GROUPS = [
 })
 export class RemoteAccessPage {
   private api = inject(Api);
+  private restoreFocus = injectReturnFocus();
   private session = inject(Session);
   readonly groups = GROUPS;
   rows = signal<RemoteRow[]>([]);
-  group = signal('a-publier');
+  private router = inject(Router);
+  groupe = input<string>();
+  group = computed(() => GROUPS.find(g => g.key === this.groupe())?.key ?? 'a-publier');
+  choose(groupe: string): void {
+    this.router.navigate([], {queryParams: {groupe}, queryParamsHandling: 'merge', replaceUrl: true});
+  }
   shown = computed(() => this.rows().filter((r) => r.group === this.group()));
   error = signal('');
   notice = signal('');
@@ -118,7 +125,7 @@ export class RemoteAccessPage {
   problems(r: ImportReport): ImportLine[] { return r.lines.filter((l) => l.state === 'à décider' || l.state === 'refusée'); }
 
   async load(): Promise<void> {
-    try { this.rows.set(await this.api.get<RemoteRow[]>('/acces/distance')); } catch (e) { this.error.set((e as Error).message); }
+    try { this.rows.set(await this.api.get<RemoteRow[]>('/acces/distance')); this.restoreFocus({objets: 'data-application'}); } catch (e) { this.error.set((e as Error).message); }
   }
 
   async publish(r: RemoteRow): Promise<void> {

@@ -12,3 +12,16 @@ test('La liste filtrée revient sans boucle après une fiche puis une analyse', 
   assert.deepEqual(advance(trail, fiche), [list, fiche]);
   assert.deepEqual(advance(trail, visit('/connexion', '/connexion')), []);
 });
+
+test('Le retour conserve la sélection et nomme chaque page historique', () => {
+  for (const [path, query, label] of [
+    ['/journal', '', 'Journal'],
+    ['/donnees-personnelles', '?question=sans-owner', 'Données personnelles et sensibles'],
+    ['/infrastructure/acces-a-distance', '?groupe=frontiere', 'Accès à distance'],
+    ['/portefeuille', '?tri=nom&criteres=1', 'Portefeuille'],
+  ]) {
+    const origin = visit(path, path + query);
+    assert.equal(origin.label, label);
+    assert.equal(origin.url, path + query);
+  }
+});

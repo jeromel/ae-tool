@@ -1,3 +1,4 @@
+import { PageHeading } from '../design-system/molecules/page-heading';
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -8,10 +9,11 @@ const PAGE = 50;
 
 /** Journal des modifications : qui, quand, quoi, avec l'avant et l'après. Filtrable et paginé. */
 @Component({
-  imports: [DatePipe, RouterLink, FieldChanges],
+  imports: [PageHeading, DatePipe, RouterLink, FieldChanges],
   template: `
-    <h1>Journal</h1>
-    <p class="lead">Toutes les actions enregistrées, de la plus récente à la plus ancienne. Cliquez sur une ligne pour voir l'avant et l'après.</p>
+    <app-page-heading heading="Journal" [summary]="loaded() && !error() ? total() + (total() === 1 ? ' entrée' : ' entrées') : ''">
+      Consultez les actions les plus récentes et dépliez une ligne pour comparer les valeurs avant et après modification.
+    </app-page-heading>
     @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
     <div class="card flush">
       <form class="tools" (submit)="apply($event)">
@@ -29,7 +31,7 @@ const PAGE = 50;
         <button type="submit">Filtrer</button>
         <button type="button" class="ghost" (click)="reset()">Réinitialiser</button>
       </form>
-      <div class="scroll tall">
+      <div class="scroll tall" style="--above: 320px">
         <table>
           <tr><th></th><th>Date</th><th>Auteur</th><th>Nature</th><th>Action</th><th>Cible</th></tr>
           @for (e of items(); track $index) {

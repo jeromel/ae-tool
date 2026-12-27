@@ -6,7 +6,9 @@ export function visit(path: string, url: string, subject?: string): Visit {
   const labels: Record<string, string> = {
     '': 'Accueil', referentiel: 'Tous les objets', objets: id === 'nouveau' ? 'Nouvel objet' : 'Fiche',
     projets: sub === 'pilotage' ? (new URLSearchParams(url.split('?')[1]).get('vue') === 'etude' ? 'Choix et calendrier' : 'Objectif et impacts') : sub === 'page' ? 'Architecture par jalon' : id ? 'Dossier projet' : 'Projets',
-    applications: 'Applications', flux: 'Flux', donnees: 'Données', infrastructure: 'Infrastructure',
+    'donnees-personnelles': 'Données personnelles et sensibles',
+    journal: 'Journal',
+    applications: 'Applications', flux: 'Flux', donnees: 'Données', infrastructure: id === 'acces-a-distance' ? 'Accès à distance' : 'Infrastructure',
     chaines: 'Chaînes et processus', processus: sub ? 'Couloirs' : 'Processus', parcours: 'Parcours',
     impact: 'Analyse d’impact', vues: 'Cartographies', capacites: 'Capacités', tableaux: 'Tableaux de bord',
     portefeuille: id ? 'Évaluation' : 'Portefeuille', matrices: 'Matrices', qualite: 'Qualité',
