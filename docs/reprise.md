@@ -20,7 +20,7 @@ while read -r b; do
 done
 ```
 
-Sur un clone partiel (`git rev-parse --is-shallow-repository` répond `true`), lancer d'abord `git fetch --unshallow`.
+Sur un clone superficiel (`git rev-parse --is-shallow-repository` répond `true`), lancer d'abord `git fetch --unshallow`.
 
 Choisir ainsi :
 
@@ -49,7 +49,7 @@ Ne pas travailler directement sur la branche trouvée : elle peut appartenir à 
 
 - Comparer la note d'état aux commits postérieurs : `git log -1 --format=%h -- docs/en-cours.md`, puis `git log --oneline HASH..HEAD`. Si du travail a suivi, la note est peut-être périmée.
 - Une correction dite « en cours » est peut-être déjà faite, ou jamais poussée. Chercher dans le code et les tests.
-- Lancer les contrôles et les tests indiqués dans `AGENTS.md` pour connaître l'état de départ. Un échec déjà présent se signale avant toute modification.
+- Lancer les contrôles et les tests indiqués dans `AGENTS.md` pour connaître l'état de départ. Un échec déjà présent se signale avant toute modification. Lancer d'abord `npm ci` dans `frontend`, sinon des tests échouent faute de dépendances. Côté serveur, adapter `--domaine` au jalon : ce sont les noms des classes de `backend/tests/AeTool.Tests`, sans « Tests ».
 - Ce qui n'est pas poussé est invisible : conversations, échanges locaux de `sofia/shared/`, commits restés sur un poste. Demander au propriétaire seulement ce qui manque vraiment.
 
 ## 4. Choisir la suite
@@ -57,7 +57,7 @@ Ne pas travailler directement sur la branche trouvée : elle peut appartenir à 
 1. Terminer ce qui est commencé et n'est réservé par personne.
 2. Sinon, prendre le prochain jalon du suivi.
 3. Si un arbitrage du propriétaire bloque, avancer sur ce qui n'en dépend pas et poser la question avec une recommandation.
-4. En cas de doute sur une réservation, commencer par une revue en lecture seule.
+4. Une réservation vaut si elle nomme une équipe, une branche et une date. Sans commit sur cette branche depuis deux jours, la considérer comme probablement abandonnée et demander au propriétaire de la libérer. En attendant, travailler hors de ces fichiers ou en lecture seule.
 
 Avant la première modification, annoncer en quelques lignes : branche retenue et pourquoi, jalon en cours, ce qui est vérifié ou seulement déclaré, prochaine action et fichiers concernés, questions ouvertes.
 
@@ -69,8 +69,8 @@ Les contrats sont dans `sofia/<rôle>/AGENTS.md` et le routage dans [sofia/sofia
 
 Avant de s'arrêter, même au milieu d'une tâche :
 
-1. Réécrire `docs/en-cours.md` : fait, commencé, prochaine action, fichiers réservés ou libérés, arbitrages attendus, derniers résultats de tests.
-2. Laisser `docs/avancement.md` à l'intégrateur désigné, qui ne change un jalon que sur preuve.
+1. Réécrire `docs/en-cours.md` : fait, commencé, prochaine action, fichiers réservés (équipe, branche, date) ou libérés, arbitrages attendus, derniers résultats de tests.
+2. Laisser `docs/avancement.md` à l'intégrateur nommé dans `docs/en-cours.md`, qui ne change un jalon que sur preuve. Si personne n'est nommé, demander au propriétaire.
 3. Pousser. Un travail non terminé se pousse aussi, avec un message de commit qui le dit.
 4. Le dépôt est public : aucun secret, aucune donnée réelle, aucun détail de faille non corrigée. Transmettre ces éléments au propriétaire directement.
 

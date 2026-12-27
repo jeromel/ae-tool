@@ -16,11 +16,13 @@ Constaté en simulation sur données fictives, révision de départ accda42. Auc
 | Synchronisation planifiée | Absente, décision d'architecture requise (urbaniste puis securite) |
 | Avis d'architecture, EF-24 | Absent, décision d'architecture requise |
 
-Un point de sécurité est instruit à part et transmis au propriétaire hors du dépôt public.
+Un point de sécurité est instruit à part et transmis au propriétaire hors du dépôt public. Lui demander cet avis avant de modifier les connecteurs.
+
+Intégrateur : à désigner par le propriétaire.
 
 ## Fichiers réservés
 
-Pendant les corrections : `backend/src/AeTool.Api/Sources/`, `SourceEndpoints.cs`, `RestSourceClient.cs`, `Reconciliation.cs`, `frontend/src/app/pages/source/` et leurs tests.
+Réservés par l'équipe Claude, sur la branche qui porte cette note, le 2026-12-27, jusqu'à la livraison des trois corrections. Le travail a commencé et n'est pas encore poussé : `backend/src/AeTool.Api/Sources/`, `SourceEndpoints.cs`, `RestSourceClient.cs`, `Reconciliation.cs`, `frontend/src/app/pages/source/` et leurs tests.
 
 ## Arbitrages attendus du propriétaire
 

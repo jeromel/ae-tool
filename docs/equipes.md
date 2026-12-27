@@ -4,10 +4,10 @@ Le [suivi](avancement.md) est la référence commune. Chaque équipe peut utilis
 
 ## Démarrer depuis un dépôt à jour
 
-Dans un clone dédié à l’équipe, récupérer la branche d’intégration puis ouvrir une branche de travail. Exemple pour une contre-vérification de 2d avec Git et Python 3.11 ou plus récent. Sous Windows, remplacer `python3` par `py -3.11` si nécessaire.
+Dans un clone dédié à l’équipe, trouver la branche d’intégration avec [le guide de reprise](reprise.md), puis la récupérer et ouvrir une branche de travail. Exemple pour une contre-vérification de 2d avec Git et Python 3.11 ou plus récent. Sous Windows, remplacer `python3` par `py -3.11` si nécessaire.
 
 ```sh
-git fetch origin codex/architecture-pilote
+git fetch origin BRANCHE_INTEGRATION
 git switch -c equipe-b/2d-recette FETCH_HEAD
 python3 outils/mission.py
 python3 outils/mission.py 2d --mode recette
