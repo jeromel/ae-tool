@@ -120,9 +120,16 @@ public static class SourceEndpoints
             if (request.Decisions.Any(d => !DecisionAction.All.Contains(d.Action)))
                 return Results.BadRequest(new { error = "Action de décision inconnue : lier, creer, ignorer ou delier." });
             if (request.Decisions.Count > 100_000) return Results.BadRequest(new { error = "Trop de décisions dans une même requête." });
-            return service.Apply(key, request, User(req)) is { } applied
-                ? Results.Ok(new { result = applied.Result, report = ReportView(applied.Run, null, null, null) })
-                : Results.NotFound(new { error = "Source inconnue ou aucun rapprochement lancé : lancez d'abord un rapprochement." });
+            // Sans identifiant, rien ne dit quel rapport a été vu : une page ouverte avant cette règle doit être rechargée.
+            if (string.IsNullOrEmpty(request.ReportToken))
+                return Results.BadRequest(new { error = "Rapport non précisé : rechargez la page et relisez le rapport avant d'appliquer." });
+            try
+            {
+                return service.Apply(key, request, User(req)) is { } applied
+                    ? Results.Ok(new { result = applied.Result, report = ReportView(applied.Run, null, null, null) })
+                    : Results.NotFound(new { error = "Source inconnue ou aucun rapprochement lancé : lancez d'abord un rapprochement." });
+            }
+            catch (ReportChangedException e) { return Results.Conflict(new { error = e.Message }); }
         });
     }
 
@@ -147,7 +154,7 @@ public static class SourceEndpoints
         var lines = status is null ? r.Lines : r.Lines.Where(l => l.Status == status).ToList();
         return new
         {
-            profileKey = r.ProfileKey, at = r.At, sourceName = run.SourceName, rowsRead = run.RowsRead, sourceTotal = run.SourceTotal, truncated = run.Truncated,
+            token = run.Token, profileKey = r.ProfileKey, at = r.At, sourceName = run.SourceName, rowsRead = run.RowsRead, sourceTotal = run.SourceTotal, truncated = run.Truncated,
             counts = r.Counts, linesTotal = lines.Count, lines = lines.Skip(Math.Max(0, skip ?? 0)).Take(Math.Clamp(take ?? DefaultTake, 1, MaxTake)),
             missing = r.Missing, unlinkedCount = r.UnlinkedCount, unlinked = r.Unlinked, issues = r.Issues, notes = r.Notes,
         };

@@ -7,6 +7,11 @@ namespace AeTool.Api.Sources;
 /// <summary>Dernier rapprochement d'une source : le rapport et les enregistrements lus, pour pouvoir appliquer des décisions plus tard.</summary>
 public sealed class SavedRun
 {
+    /// <summary>
+    /// Identifiant du rapport, renvoyé à l'application des décisions : elle ne porte que sur le rapport vu. Un rapport enregistré
+    /// avant cette règle en reçoit un au chargement.
+    /// </summary>
+    public string Token { get; set; } = Guid.NewGuid().ToString("N");
     public string? MappingVersion { get; set; }
     public ReconciliationReport Report { get; set; } = new();
     public List<SourceRecord> Records { get; set; } = new();

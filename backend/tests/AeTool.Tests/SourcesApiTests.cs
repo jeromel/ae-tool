@@ -29,6 +29,17 @@ public static class SourcesApiTests
         return JsonDocument.Parse(text).RootElement;
     }
 
+    /// <summary>Identifiant du rapport affiché, que l'application renvoie.</summary>
+    private static string? Token(JsonElement report) => report.TryGetProperty("token", out var token) ? token.GetString() : null;
+
+    /// <summary>Applique des décisions au rapport affiché, comme l'interface : son identifiant est ajouté au corps.</summary>
+    private static JsonElement ApplySeen(ApiTests.Server server, string source, string body)
+    {
+        var request = System.Text.Json.Nodes.JsonNode.Parse(body)!;
+        request["reportToken"] = Token(server.GetJson(source + "/report?take=1"));
+        return Ok(server, HttpMethod.Post, source + "/apply", request.ToJsonString());
+    }
+
     /// <summary>Destinations permises des tests (décision 019) ; <paramref name="extra"/> s'y ajoute, par exemple le faux CMDB.</summary>
     private static ApiTests.Server ServerWithModel(params string[] extra)
     {
@@ -69,7 +80,7 @@ public static class SourcesApiTests
                 var path = "/api/sources/" + source;
                 Ok(server, HttpMethod.Put, path, profile);
                 Ok(server, HttpMethod.Post, path + "/run", CsvRow(name));
-                Ok(server, HttpMethod.Post, path + "/apply", JsonSerializer.Serialize(new
+                ApplySeen(server, path, JsonSerializer.Serialize(new
                 {
                     decisions = new[] { new { externalId = "MAT", action = target == null ? "creer" : "lier", objectId = target } }
                 }));
@@ -287,7 +298,7 @@ public static class SourcesApiTests
             void ReadCsv() => Ok(server, HttpMethod.Post, path + "/run?name=parc.csv",
                 "id;nom;categorie;serie\nMAT-01;SRV-APP-01;Serveur;SER-01\n");
             ReadCsv();
-            Ok(server, HttpMethod.Post, path + "/apply", JsonSerializer.Serialize(new
+            ApplySeen(server, path, JsonSerializer.Serialize(new
             {
                 decisions = new[] { new { externalId = "MAT-01", action = "creer" } }
             }));
@@ -365,7 +376,7 @@ public static class SourcesApiTests
             Ok(server, HttpMethod.Put, path, JsonSerializer.Serialize(new { label = "Parc", mapping }));
             const string input = "id;nom;categorie;site\n0;Poste 0;IT/Matériel/Serveur;Paris/Siège";
             Ok(server, HttpMethod.Post, path + "/run?name=parc.csv", input);
-            var apply = Ok(server, HttpMethod.Post, path + "/apply", "{\"decisions\":[{\"externalId\":\"0\",\"action\":\"creer\"}]}");
+            var apply = ApplySeen(server, path, "{\"decisions\":[{\"externalId\":\"0\",\"action\":\"creer\"}]}");
             Equal(0, apply.GetProperty("report").GetProperty("lines")[0].GetProperty("differences").GetArrayLength(), "comparaison après transformation");
             var field = server.GetJson("/api/objects/id-parc-0/origins").GetProperty("fields").EnumerateArray()
                 .Single(x => x.GetProperty("key").GetString() == "parc.site");
@@ -397,7 +408,7 @@ public static class SourcesApiTests
             True(run.GetProperty("issues").EnumerateArray().Any(i => i.GetProperty("code").GetString() == "identifiant-duplique"), "doublon signalé");
             Equal("export.csv", run.GetProperty("sourceName").GetString(), "nom du fichier");
 
-            var apply = Ok(server, HttpMethod.Post, "/api/sources/cmdb-test/apply",
+            var apply = ApplySeen(server, "/api/sources/cmdb-test",
                 "{\"acceptProposals\":true,\"decisions\":[{\"externalId\":\"3\",\"action\":\"creer\"}]}");
             var result = apply.GetProperty("result");
             Equal(2, result.GetProperty("linked").GetInt32(), "liés");
@@ -413,7 +424,7 @@ public static class SourcesApiTests
             var again = Ok(server, HttpMethod.Post, "/api/sources/cmdb-test/run", Csv);
             Equal(3, again.GetProperty("counts").GetProperty("lié").GetInt32(), "rejeu : lignes liées");
             True(again.GetProperty("lines").EnumerateArray().All(l => l.GetProperty("differences").GetArrayLength() == 0), "rejeu : aucun écart");
-            var replay = Ok(server, HttpMethod.Post, "/api/sources/cmdb-test/apply", "{\"acceptProposals\":true}").GetProperty("result");
+            var replay = ApplySeen(server, "/api/sources/cmdb-test", "{\"acceptProposals\":true}").GetProperty("result");
             Equal(0, replay.GetProperty("linked").GetInt32() + replay.GetProperty("created").GetInt32() + replay.GetProperty("updated").GetInt32(), "rejeu : rien à faire");
             Equal(Objects(server).EnumerateObject().Count(), objects.EnumerateObject().Count(), "rejeu : aucun doublon");
             True(Ok(server, HttpMethod.Get, "/api/sources/cmdb-test").GetProperty("lastRunAt").ValueKind == JsonValueKind.String, "date du dernier rapprochement renseignée");
@@ -442,7 +453,7 @@ public static class SourcesApiTests
             Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Put, "/api/sources/cmdb", withoutType).Status, "nature sans type");
             Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Put, "/api/sources/Mauvaise%20Cle", FileProfile(node, node)).Status, "clé invalide");
             Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, "/api/sources/absente").Status, "source inconnue");
-            Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Post, "/api/sources/absente/apply", "{}").Status, "application sans rapprochement");
+            Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Post, "/api/sources/absente/apply", "{\"reportToken\":\"x\"}").Status, "application sans rapprochement");
             Ok(server, HttpMethod.Put, "/api/sources/cmdb", FileProfile(node, node));
             Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, "/api/sources/cmdb/apply", "{\"decisions\":[{\"externalId\":\"1\",\"action\":\"supprimer\"}]}").Status, "action inconnue");
             Equal(HttpStatusCode.BadGateway, Send(server, HttpMethod.Post, "/api/sources/cmdb/run", "").Status, "run sans fichier");
@@ -556,7 +567,7 @@ public static class SourcesApiTests
             var run = Ok(server, HttpMethod.Post, "/api/sources/cmdb-api/run");
             Equal(1, run.GetProperty("counts").GetProperty("proposé").GetInt32(), "proposé");
             Equal(1, run.GetProperty("counts").GetProperty("nouveau").GetInt32(), "nouveau");
-            Ok(server, HttpMethod.Post, "/api/sources/cmdb-api/apply", "{\"acceptProposals\":true,\"decisions\":[{\"externalId\":\"502\",\"action\":\"creer\"}]}");
+            ApplySeen(server, "/api/sources/cmdb-api", "{\"acceptProposals\":true,\"decisions\":[{\"externalId\":\"502\",\"action\":\"creer\"}]}");
             Equal("Europe/Spain/Madrid", Objects(server).GetProperty("id-srv").GetProperty("Properties").EnumerateArray()
                 .Single(p => p.GetProperty("Key").GetString() == "cmdb:localisation").GetProperty("Value").GetString(), "localisation reprise");
             True(fake.OnlyGet, "l'outil n'a émis que des GET");
@@ -570,6 +581,109 @@ public static class SourcesApiTests
             True(text.Contains("Identifiants refusés") && !text.Contains("mauvais"), "message sans secret");
         });
 
+        Test("lecture incomplète ou complétude non établie : le rapport le dit et ne présente pas les disparus comme fiables", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            var node = TypeOf(server, "id-srv");
+            const string path = "/api/sources/cmdb-api";
+            Ok(server, HttpMethod.Put, path, ProfileJson(node, raw.BaseUrl, "mdp").Replace("\"100\"", "\"2\""));
+            JsonElement Read(Func<string, string> reply)
+            {
+                raw.Reply = reply;
+                var report = Ok(server, HttpMethod.Post, path + "/run");
+                True(report.GetProperty("truncated").GetBoolean(), "signalée incomplète");
+                return report;
+            }
+            var partial = Read(line => RawSource.Page(line.Contains("offset=") ? "" : RawSource.Two, 5));
+            True(partial.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Lecture partielle") && n.GetString()!.Contains("disparus")), "note : lecture partielle");
+            var unproven = Read(_ => RawSource.Page(RawSource.Two, null));
+            True(unproven.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Rien n'établit") && n.GetString()!.Contains("disparus")), "note : complétude non établie");
+            True(!unproven.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Lecture partielle")), "une seule note");
+        });
+
+        Test("réponse interrompue : 502 sans détail, rapport précédent gardé ; « Tout importer » marque la source bloquée et rend son compte rendu", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string path = "/api/sources/cmdb-api";
+            Ok(server, HttpMethod.Put, path, ProfileJson(TypeOf(server, "id-srv"), raw.BaseUrl, "mdp"));
+            Ok(server, HttpMethod.Post, path + "/run");
+            var before = Send(server, HttpMethod.Get, path + "/report").Body;
+            foreach (var (what, reply) in new[]
+            {
+                ("flux interrompu", RawSource.Page(RawSource.Two, 2, missing: 60)),
+                ("total booléen", RawSource.Page(RawSource.Two, 2).Replace("\"total_record_count\": 2", "\"total_record_count\": true").Replace("Content-Length: ", "X-Longueur: ")),
+            })
+            {
+                raw.Reply = _ => reply;
+                foreach (var route in new[] { "/run", "/preview" })
+                {
+                    var (status, text) = Send(server, HttpMethod.Post, path + route);
+                    Equal(HttpStatusCode.BadGateway, status, what + " " + route);
+                    True(JsonDocument.Parse(text).RootElement.GetProperty("error").GetString()!.Contains("source") && !text.Contains("Exception") && !text.Contains("bytes"), text);
+                }
+                Equal(before, Send(server, HttpMethod.Get, path + "/report").Body, what + " : rapport précédent gardé");
+                Equal(HttpStatusCode.NoContent, Send(server, HttpMethod.Put, "/api/import/tout/sources",
+                    "[{\"nature\":\"source\",\"path\":\"\",\"included\":true,\"sourceKey\":\"cmdb-api\"}]").Status, "liste de Tout importer");
+                var run = Ok(server, HttpMethod.Post, "/api/import/tout");
+                Equal("bloqué", run.GetProperty("sections")[0].GetProperty("status").GetString(), what + " : source bloquée");
+                True(!run.GetRawText().Contains("Exception"), "compte rendu sans détail technique");
+            }
+        });
+
+        Test("application : elle porte sur le rapport vu, sinon 409 et rien n'est écrit ; sans identifiant du rapport, 400", () =>
+        {
+            using var server = ServerWithModel();
+            const string path = "/api/sources/cmdb";
+            Ok(server, HttpMethod.Put, path, FileProfile(TypeOf(server, "id-srv"), TypeOf(server, "id-itsm")));
+            string Body(string? token) => JsonSerializer.Serialize(new { acceptProposals = true, reportToken = token });
+            Ok(server, HttpMethod.Post, path + "/run?name=vu.csv", "id;nom;categorie;serie\n1;SRV-APP-01;Serveur;S-001\n");
+            var seen = Token(Ok(server, HttpMethod.Get, path + "/report?status=lié"));
+            // Un autre utilisateur relit la source : une proposition de plus, jamais affichée au premier.
+            var other = Ok(server, HttpMethod.Post, path + "/run?name=autre.csv", Csv);
+            var before = Objects(server).GetRawText();
+            var (status, text) = Send(server, HttpMethod.Post, path + "/apply", Body(seen));
+            Equal(HttpStatusCode.Conflict, status, "rapport remplacé");
+            True(seen is { Length: > 0 } && seen != Token(other), "chaque rapport a son identifiant");
+            Equal(AeTool.Api.Sources.SourceService.ReportChanged, JsonDocument.Parse(text).RootElement.GetProperty("error").GetString(), "message");
+            foreach (var body in new[] { Body(null), Body(""), "{\"acceptProposals\":true}" })
+                Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, path + "/apply", body).Status, "sans identifiant : " + body);
+            Equal(before, Objects(server).GetRawText(), "rien n'est écrit");
+            var applied = Ok(server, HttpMethod.Post, path + "/apply", Body(Token(other)));
+            Equal(2, applied.GetProperty("result").GetProperty("linked").GetInt32(), "rapport vu : appliqué");
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Post, path + "/apply", Body(Token(other))).Status, "rejeu de l'ancien rapport");
+            Ok(server, HttpMethod.Post, path + "/apply", Body(Token(applied.GetProperty("report"))));
+        });
+
+        Test("lecture et application croisées : l'application n'attend pas la source, la lecture tient compte des décisions prises entre-temps", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string path = "/api/sources/cmdb-api";
+            Ok(server, HttpMethod.Put, path, ProfileJson(TypeOf(server, "id-srv"), raw.BaseUrl, "mdp"));
+            var first = Ok(server, HttpMethod.Post, path + "/run");
+            using var asked = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            raw.Reply = _ => { asked.Set(); release.Wait(20_000); return RawSource.Page(RawSource.Two, 2); };
+            var reading = Task.Run(() => Ok(server, HttpMethod.Post, path + "/run"));
+            string? between;
+            try
+            {
+                True(asked.Wait(20_000), "la source est appelée");
+                var applying = Task.Run(() => Ok(server, HttpMethod.Post, path + "/apply", JsonSerializer.Serialize(new
+                {
+                    reportToken = Token(first), decisions = new[] { new { externalId = "502", action = "ignorer" } },
+                })));
+                True(applying.Wait(10_000), "l'application n'attend pas la lecture en cours");
+                between = Token(applying.Result.GetProperty("report"));
+            }
+            finally { release.Set(); }
+            var last = reading.GetAwaiter().GetResult();
+            Equal("ignoré", last.GetProperty("lines").EnumerateArray().Single(l => l.GetProperty("externalId").GetString() == "502").GetProperty("status").GetString(), "décision prise pendant la lecture");
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Post, path + "/apply", JsonSerializer.Serialize(new { reportToken = between, acceptProposals = true })).Status, "la lecture achevée a remplacé le rapport");
+        });
+
         Test("reprise après redémarrage : profils, secret et dernier rapport relus depuis le dossier de données", () =>
         {
             using var fake = new FakeCmdb("svc-ae", "mot-de-passe-cmdb");
@@ -578,13 +692,14 @@ public static class SourcesApiTests
             Ok(first, HttpMethod.Put, "/api/sources/cmdb-api", ProfileJson(node, fake.BaseUrl, "mot-de-passe-cmdb"));
             Ok(first, HttpMethod.Post, "/api/sources/cmdb-api/run");
             Ok(first, HttpMethod.Put, "/api/sources/cmdb", FileProfile(node, TypeOf(first, "id-itsm")));
-            Ok(first, HttpMethod.Post, "/api/sources/cmdb/run", Csv);
+            var seen = Token(Ok(first, HttpMethod.Post, "/api/sources/cmdb/run", Csv));
 
             using var second = new ApiTests.Server("--DataPath", Path.Combine(first.DataDirectory, "referentiel.json"),
                 "--" + AeTool.Connectors.SourceDestinations.ConfigKey + "=" + fake.Destination);
             Equal(2, Ok(second, HttpMethod.Get, "/api/sources").GetArrayLength(), "profils relus");
             Equal(2, Ok(second, HttpMethod.Get, "/api/sources/cmdb/report").GetProperty("counts").GetProperty("proposé").GetInt32(), "rapport relu");
-            Equal(2, Ok(second, HttpMethod.Post, "/api/sources/cmdb/apply", "{\"acceptProposals\":true}").GetProperty("result").GetProperty("linked").GetInt32(), "décisions appliquées après redémarrage");
+            Equal(seen, Token(second.GetJson("/api/sources/cmdb/report")), "même identifiant de rapport");
+            Equal(2, ApplySeen(second, "/api/sources/cmdb", "{\"acceptProposals\":true}").GetProperty("result").GetProperty("linked").GetInt32(), "décisions appliquées après redémarrage");
             Equal(true, Ok(second, HttpMethod.Post, "/api/sources/cmdb-api/test").GetProperty("ok").GetBoolean(), "secret déchiffré par le nouveau processus");
         });
 
@@ -617,7 +732,7 @@ public static class SourcesApiTests
             using var server = ServerWithModel();
             Ok(server, HttpMethod.Put, "/api/sources/cmdb", FileProfile(TypeOf(server, "id-srv"), TypeOf(server, "id-itsm")));
             Ok(server, HttpMethod.Post, "/api/sources/cmdb/run", Csv);
-            Ok(server, HttpMethod.Post, "/api/sources/cmdb/apply", "{\"acceptProposals\":true}");
+            ApplySeen(server, "/api/sources/cmdb", "{\"acceptProposals\":true}");
             Equal(HttpStatusCode.NoContent, Send(server, HttpMethod.Delete, "/api/sources/cmdb").Status, "suppression");
             Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, "/api/sources/cmdb").Status, "profil retiré");
             Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, "/api/sources/cmdb/report").Status, "rapport retiré");
@@ -642,6 +757,49 @@ public static class SourcesApiTests
         },
         ["secret"] = secret,
     }.Where(p => p.Key != "secret" || p.Value is not null).ToDictionary(p => p.Key, p => p.Value));
+
+    /// <summary>Source locale qui rend une réponse HTTP brute, choisie d'après la requête : flux interrompu, lecture retenue.</summary>
+    internal sealed class RawSource : IDisposable
+    {
+        private static string Record(int id, string name) => $$"""{ "HREF": "x/{{id}}", "NETWORK_IDENTIFIER": "{{name}}", "SERIAL_NUMBER": "SN{{id}}" }""";
+        public static readonly string Two = Record(501, "SRV-APP-01") + "," + Record(502, "SRV-EV-NOUVEAU");
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        /// <summary>Première ligne de la requête → réponse complète.</summary>
+        public volatile Func<string, string> Reply = _ => Page(Two, 2);
+        public string Destination { get; }
+        public string BaseUrl => "http://" + Destination;
+
+        public RawSource()
+        {
+            _listener.Start();
+            Destination = $"localhost:{((IPEndPoint)_listener.LocalEndpoint).Port}";
+            _ = Task.Run(async () =>
+            {
+                try { while (true) { var client = await _listener.AcceptTcpClientAsync(); _ = Task.Run(() => Serve(client)); } }
+                catch (Exception e) when (e is SocketException or ObjectDisposedException or InvalidOperationException) { }
+            });
+        }
+
+        private void Serve(TcpClient client)
+        {
+            using (client)
+            {
+                using var reader = new StreamReader(client.GetStream(), Encoding.ASCII, leaveOpen: true);
+                var request = reader.ReadLine() ?? "";
+                while (reader.ReadLine() is { Length: > 0 }) { }
+                client.GetStream().Write(Encoding.UTF8.GetBytes(Reply(request)));
+            }
+        }
+
+        /// <summary>Page JSON ; <paramref name="missing"/> octets annoncés n'arrivent jamais.</summary>
+        public static string Page(string records, int? total, int missing = 0)
+        {
+            var body = "{ " + (total is null ? "" : $"\"total_record_count\": {total}, ") + $"\"records\": [ {records} ] }}";
+            return $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(body) + missing}\r\nConnection: close\r\n\r\n{body}";
+        }
+
+        public void Dispose() => _listener.Stop();
+    }
 
     /// <summary>Fausse CMDB locale (HttpListener) : vérifie l'authentification Basic et sert deux éléments de configuration.</summary>
     private sealed class FakeCmdb : IDisposable

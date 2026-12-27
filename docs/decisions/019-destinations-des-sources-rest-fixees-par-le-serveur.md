@@ -30,6 +30,9 @@ Le client REST (`Connectors/RestSourceClient.cs`) est réservé aux administrate
    privés (`10/8`, `172.16/12`, `192.168/16`, `fc00::/7`) sont permis, puisque la CMDB est interne : c'est la liste
    blanche qui les autorise, hôte par hôte. Seule exception : `localhost` listé explicitement, pour les essais
    (HTTP n'est alors accepté que vers lui, comme aujourd'hui).
+   **Précision du 27/12/2026 (accord du PO)** : la connexion est directe, le proxy sortant du serveur est ignoré. À
+   travers un proxy, le contrôle ne verrait que l'adresse du proxy. Une source joignable seulement par un proxy n'est
+   donc pas prise en charge ; en ouvrir une demanderait une décision séparée.
 3. **Le secret est lié à l'origine** (schéma, hôte, port). Si l'origine d'une source change, le secret enregistré est
    effacé à l'enregistrement, sauf s'il est ressaisi dans la même demande. La réponse le dit (contrôle d'usage S4).
    Un changement de chemin sur la même origine garde le secret.

@@ -169,6 +169,10 @@ diffusion sont toujours refusées, même pour un hôte listé. Les réseaux priv
 les ouvre, hôte par hôte. Seule exception : `localhost`, s'il est listé, pour les essais. Un hôte refusé donne « Cette
 adresse n'est pas autorisée sur ce serveur… », sans jamais l'adresse IP résolue.
 
+Les sources REST sont jointes **en direct** : le proxy sortant du serveur (`HTTPS_PROXY`, proxy Windows) est ignoré pour
+elles. Le serveur doit donc pouvoir ouvrir la connexion vers l'hôte de la source ; une source joignable seulement par un
+proxy n'est pas prise en charge. Si l'adresse d'un proxy figure dans `Sources:Destinations`, retirez-la.
+
 Si l'adresse d'une source change d'hôte, de port ou de schéma, le mot de passe ou le jeton enregistré est effacé : il
 est à ressaisir.
 

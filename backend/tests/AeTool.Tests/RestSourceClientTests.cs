@@ -36,6 +36,13 @@ public static class RestSourceClientTests
         public override void Write(byte[] b, int o, int c) => throw new NotSupportedException();
     }
 
+    /// <summary>Flux coupé : <c>head</c> arrive, puis la lecture échoue.</summary>
+    private sealed class CutStream(string head, Exception cut) : MemoryStream(Encoding.UTF8.GetBytes(head))
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) =>
+            await base.ReadAsync(buffer, ct) is var n and > 0 ? n : throw cut;
+    }
+
     private sealed class FakeHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _reply;
@@ -69,6 +76,13 @@ public static class RestSourceClientTests
     private static string PageJson(IEnumerable<string> records, int total, string? next = null) =>
         $$"""{ "HREF": "x", "record_count": "{{records.Count()}}", "total_record_count": "{{total}}", {{(next is null ? "" : $"\"@next\": \"{next}\",")}} "records": [ {{string.Join(",", records)}} ] }""";
 
+    /// <summary>Lignes 1 à <paramref name="count"/> servies selon la taille de page et le décalage demandés.</summary>
+    private static IEnumerable<string> Slice(HttpRequestMessage request, int count)
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+        return Enumerable.Range(1, count).Skip(int.Parse(query["offset"] ?? "0")).Take(int.Parse(query["max_rows"]!)).Select(i => Record(i, "T" + i));
+    }
+
     private static RestSourceClient Client(FakeHandler handler) =>
         new(new HttpClient(handler), TestDestinations) { MinInterval = TimeSpan.Zero, CallTimeout = TimeSpan.FromSeconds(30) };
 
@@ -77,6 +91,15 @@ public static class RestSourceClientTests
     private static bool Throws<TException>(Action action) where TException : Exception
     {
         try { action(); return false; } catch (TException) { return true; }
+    }
+
+    /// <summary>Joue <paramref name="body"/> avec un proxy par défaut du processus, puis rétablit celui d'avant.</summary>
+    private static void WithDefaultProxy(string url, Action body)
+    {
+        var before = HttpClient.DefaultProxy;
+        HttpClient.DefaultProxy = new WebProxy(url);
+        try { body(); }
+        finally { HttpClient.DefaultProxy = before; }
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -134,6 +157,99 @@ public static class RestSourceClientTests
             True(table.Issues.Any(i => i.Code == "pagination-non-prise-en-charge"), "anomalie");
         });
 
+        Test("page vide avant le total annoncé : lecture partielle, avec sa note", () =>
+        {
+            // La page vide répète le total, l'omet, ou annonce zéro : le total de la première page fait foi.
+            foreach (var empty in new[] { PageJson(Array.Empty<string>(), 5), """{ "records": [] }""", PageJson(Array.Empty<string>(), 0) })
+            {
+                var handler = new FakeHandler(r => r.RequestUri!.Query.Contains("offset=2") ? Json(empty) : Json(PageJson(new[] { Record(1, "A"), Record(2, "B") }, 5)));
+                var table = Wait(Client(handler).FetchAsync(Settings(), "mdp", 1000, default));
+                Equal(2, table.Rows.Count, "lignes");
+                Equal(5L, table.Total, "total annoncé");
+                True(table.Truncated, "partielle : " + empty);
+                Equal("lecture-incomplete", table.Issues.Single().Code, "anomalie");
+                Equal(2, handler.Requests.Count, "appels");
+            }
+            var linked = new FakeHandler(_ => Json("""{ "@next": "https://x/y?offset=2", "records": [] }"""));
+            True(Wait(Client(linked).FetchAsync(Settings(), "mdp", 1000, default)).Truncated, "page vide qui annonce une suite");
+            var none = new FakeHandler(_ => Json(PageJson(Array.Empty<string>(), 0)));
+            True(!Wait(Client(none).FetchAsync(Settings(), "mdp", 1000, default)).Truncated, "source réellement vide : complète");
+        });
+
+        Test("API qui ignore le décalage, total multiple de la page : ni doublon, ni lecture dite complète", () =>
+        {
+            var handler = new FakeHandler(_ => Json(PageJson(new[] { Record(1, "A"), Record(2, "B") }, 4)));
+            var table = Wait(Client(handler).FetchAsync(Settings(), "mdp", 1000, default));
+            Equal("1,2", string.Join(",", table.Rows.Select(r => r["@id"])), "lignes sans doublon");
+            True(table.Truncated, "partielle");
+        });
+
+        Test("sans total ni lien suivant, ou total mal nommé : une page pleine fait lire la suite par décalage", () =>
+        {
+            foreach (var totalField in new[] { null, "meta.total" })
+                foreach (var count in new[] { 5, 4 })
+                {
+                    var settings = Settings();
+                    settings.Remove("nextField");
+                    if (totalField is null) settings.Remove("totalField"); else settings["totalField"] = totalField;
+                    var handler = new FakeHandler(r => Json(PageJson(Slice(r, count), count)));
+                    var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
+                    Equal(count, table.Rows.Count, "lignes");
+                    True(!table.Truncated && table.Issues.Count == 0, "complète, sans alerte");
+                    Equal(3, handler.Requests.Count, "la page courte ou vide termine la lecture");
+                }
+        });
+
+        Test("sans total ni lien suivant, décalage ignoré ou refusé : pas de boucle ni de doublon, complétude déclarée non établie", () =>
+        {
+            var settings = new Dictionary<string, string> { ["url"] = "https://cmdb.example/elements", ["authMode"] = "bearer", ["idField"] = "id", ["pageSize"] = "2" };
+            foreach (var (what, body, rows) in new[]
+            {
+                ("page pleine", """[ { "id": 1 }, { "id": 2 } ]""", 2),
+                ("plus de lignes que demandé", """[ { "id": 1 }, { "id": 2 }, { "id": 3 } ]""", 3),
+                ("sans identifiant", """[ { "nom": "A" }, { "nom": "B" } ]""", 2),
+            })
+            {
+                var handler = new FakeHandler(_ => Json(body));
+                var table = Wait(Client(handler).FetchAsync(settings, "jeton", 1000, default));
+                Equal(rows, table.Rows.Count, what + " : lignes sans doublon");
+                Equal(2, handler.Requests.Count, what + " : appels");
+                True(table.Truncated, what + " : disparus non fiables");
+                Equal(RestSourceClient.Unproven, table.Issues.Single().Code, what + " : anomalie");
+            }
+            var unordered = 0;
+            var shuffled = new FakeHandler(_ => Json(unordered++ % 2 == 0 ? """[ { "id": 1 }, { "id": 2 } ]""" : """[ { "id": 2 }, { "id": 1 } ]"""));
+            Equal(2, Wait(Client(shuffled).FetchAsync(settings, "jeton", 1000, default)).Rows.Count, "ordre instable : lignes sans doublon");
+            var strict = new FakeHandler(r => r.RequestUri!.Query.Contains("offset=") ? Json("{}", HttpStatusCode.BadRequest) : Json("""[ { "id": 1 }, { "id": 2 } ]"""));
+            var kept = Wait(Client(strict).FetchAsync(settings, "jeton", 1000, default));
+            True(kept.Rows.Count == 2 && kept.Truncated && kept.Issues.Single().Code == RestSourceClient.Unproven, "paramètre de décalage refusé : première page gardée");
+            var broken = new FakeHandler(r => r.RequestUri!.Query.Contains("offset=") ? Json("{}", HttpStatusCode.InternalServerError) : Json("""[ { "id": 1 }, { "id": 2 } ]"""));
+            Failure(() => Client(broken).FetchAsync(settings, "jeton", 1000, default));
+        });
+
+        Test("sans total : liste courte, ou lien suivant reconnu et vide, lue en un appel sans alerte", () =>
+        {
+            var settings = Settings();
+            settings.Remove("totalField");
+            foreach (var body in new[]
+            {
+                $$"""{ "records": [ {{Record(1, "A")}} ] }""",
+                $$"""{ "@next": null, "records": [ {{Record(1, "A")}}, {{Record(2, "B")}} ] }""",
+            })
+            {
+                var handler = new FakeHandler(_ => Json(body));
+                var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
+                Equal(1, handler.Requests.Count, "appels");
+                True(!table.Truncated && table.Issues.Count == 0, "complète, sans alerte");
+            }
+            // Les API qui omettent le lien sur la dernière page : il a déjà été vu, son absence termine la lecture.
+            var omitted = new FakeHandler(r => r.RequestUri!.Query.Contains("offset=2")
+                ? Json($$"""{ "records": [ {{Record(3, "C")}}, {{Record(4, "D")}} ] }""")
+                : Json($$"""{ "@next": "https://x/y?offset=2", "records": [ {{Record(1, "A")}}, {{Record(2, "B")}} ] }"""));
+            var read = Wait(Client(omitted).FetchAsync(settings, "mdp", 1000, default));
+            True(read.Rows.Count == 4 && !read.Truncated && omitted.Requests.Count == 2, "lien omis sur la dernière page");
+        });
+
         Test("aplatissement : colonnes pointées, liens imbriqués ignorés, @id tiré du champ identifiant", () =>
         {
             var handler = new FakeHandler(_ => Json(PageJson(new[] { Record(9478, "PHOEBE_4") }, 1)));
@@ -180,6 +296,32 @@ public static class RestSourceClientTests
             True(Message(HttpStatusCode.OK, "{\"autre\": 1}").Contains("liste d'éléments introuvable"), "réponse sans le champ des éléments");
             var down = Failure(() => Client(new FakeHandler(_ => throw new HttpRequestException("tls: certificat rejeté"))).FetchAsync(Settings(), "mdp", 10, default));
             True(down.Contains("injoignable") && !down.Contains("certificat"), "injoignable sans détail technique");
+        });
+
+        Test("réponse interrompue pendant la lecture du corps : message dédié, sans détail technique", () =>
+        {
+            foreach (var cut in new Exception[] { new HttpIOException(HttpRequestError.ResponseEnded, "60 additional bytes expected"), new IOException("Connection reset by peer") })
+            {
+                var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new CutStream("{\"records\":[", cut)) });
+                foreach (var call in new Func<Task>[] { () => Client(handler).FetchAsync(Settings(), "mdp", 10, default), () => Client(handler).ProbeAsync(Settings(), "mdp", default) })
+                    Equal(RestSourceClient.Interrupted, Failure(call), cut.GetType().Name);
+            }
+        });
+
+        Test("total mal formé : réponse déclarée illisible ; total absent, nul ou sans nombre : non annoncé", () =>
+        {
+            string Body(string total) => $$"""{ "total_record_count": {{total}}, "records": [ {{Record(1, "A")}} ] }""";
+            foreach (var total in new[] { "true", "false", "{ \"value\": 5 }", "[5]" })
+            {
+                var message = Failure(() => Client(new FakeHandler(_ => Json(Body(total)))).FetchAsync(Settings(), "mdp", 10, default));
+                Equal("Réponse de la source illisible : total non reconnu.", message, total);
+            }
+            Equal("Réponse de la source illisible.", Failure(() => Client(new FakeHandler(_ => Json("""{ "records": [ { "ASSET_TAG": "\ud800" } ] }"""))).FetchAsync(Settings(), "mdp", 10, default)), "texte invalide");
+            foreach (var total in new[] { "null", "\"inconnu\"", "-1" })
+            {
+                var table = Wait(Client(new FakeHandler(_ => Json(Body(total)))).FetchAsync(Settings(), "mdp", 10, default));
+                True(table.Total is null && table.Rows.Count == 1, total + " : total non annoncé");
+            }
         });
 
         Test("SEC-01 point 3 : une page de plus de 20 Mo est refusée, Content-Length annoncé, absent ou mensonger ; 1 Mo passe", () =>
@@ -235,9 +377,7 @@ public static class RestSourceClientTests
             foreach (var ip in new[] { "127.0.0.1", "169.254.169.254", "::1", "::ffff:127.0.0.1", "0.0.0.0", "fe80::1", "255.255.255.255", "224.0.0.1" })
             {
                 var address = IPAddress.Parse(ip);
-                // Le résolveur fictif doit recevoir le nom testé, même sur un poste avec proxy.
                 using var handler = destinations.CreateHandler((_, _) => Task.FromResult(new[] { address }));
-                handler.UseProxy = false;
                 using var http = new HttpClient(handler);
                 var client = new RestSourceClient(http, destinations)
                 { MinInterval = TimeSpan.Zero };
@@ -250,6 +390,40 @@ public static class RestSourceClientTests
             listener.Stop();
             Equal(SourceDestinations.ForbiddenNetwork, Failure(() => Task.FromResult(destinations.Reachable("cmdb.example", 443,
                 new[] { IPAddress.Loopback, IPAddress.Parse("169.254.169.254") }))), "aucune adresse permise : refus");
+        });
+
+        Test("019 point 2 : les sources REST sont jointes en direct, le proxy du serveur n'est jamais utilisé, listé ou non", () =>
+        {
+            using var direct = TestDestinations.CreateHandler();
+            Equal(false, direct.UseProxy, "gestionnaire sans proxy");
+        });
+
+        Test("019 point 2 : proxy du serveur listé, nom résolu vers 127.0.0.1 : refus, proxy jamais contacté", () =>
+        {
+            var contacts = 0;
+            using var proxy = new SourcesApiTests.RawSource { Reply = _ => { Interlocked.Increment(ref contacts); return "HTTP/1.1 502 x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"; } };
+            WithDefaultProxy(proxy.BaseUrl, () =>
+            {
+                var destinations = new SourceDestinations(new[] { "cmdb.example", proxy.Destination });
+                using var http = new HttpClient(destinations.CreateHandler((_, _) => Task.FromResult(new[] { IPAddress.Loopback })));
+                var message = Failure(() => new RestSourceClient(http, destinations).ProbeAsync(Settings(), "secret", default));
+                Equal(0, contacts, "requêtes reçues par le proxy");
+                Equal(SourceDestinations.ForbiddenNetwork, message, "refus S5 bis");
+            });
+        });
+
+        Test("019 point 2 : proxy du serveur non listé : une source permise est lue en direct", () =>
+        {
+            var contacts = 0;
+            using var proxy = new SourcesApiTests.RawSource { Reply = _ => { Interlocked.Increment(ref contacts); return SourcesApiTests.RawSource.Page("", 0); } };
+            using var source = new SourcesApiTests.RawSource();
+            WithDefaultProxy(proxy.BaseUrl, () =>
+            {
+                var destinations = new SourceDestinations(new[] { source.Destination });
+                using var http = new HttpClient(destinations.CreateHandler());
+                Equal(2, Wait(new RestSourceClient(http, destinations).FetchAsync(Settings(source.BaseUrl), "secret", 10, default)).Rows.Count, "lignes lues");
+                Equal(0, contacts, "requêtes reçues par le proxy");
+            });
         });
 
         Test("SEC-01 point 1 : réseau privé permis pour un hôte listé ; la boucle locale seulement pour localhost listé ; seules les adresses permises sont jointes", () =>

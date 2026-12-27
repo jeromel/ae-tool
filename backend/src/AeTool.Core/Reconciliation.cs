@@ -103,7 +103,7 @@ public sealed class SourceTable
     public List<SourceIssue> Issues { get; set; } = new();
     /// <summary>Nombre total de lignes chez la source quand elle l'annonce.</summary>
     public long? Total { get; set; }
-    /// <summary>Vrai si la lecture s'est arrêtée avant la fin (limite atteinte) : les objets « disparus » ne sont alors pas fiables.</summary>
+    /// <summary>Vrai si la lecture s'est arrêtée avant la fin, ou si rien n'établit qu'elle est complète : les objets « disparus » ne sont alors pas fiables.</summary>
     public bool Truncated { get; set; }
 }
 
@@ -224,6 +224,8 @@ public sealed class Decision
 
 public sealed class ApplyRequest
 {
+    /// <summary>Identifiant du rapport sur lequel les décisions ont été prises.</summary>
+    public string? ReportToken { get; set; }
     public List<Decision> Decisions { get; set; } = new();
     /// <summary>Lie toutes les lignes « proposé » qui n'ont pas reçu de décision.</summary>
     public bool AcceptProposals { get; set; }

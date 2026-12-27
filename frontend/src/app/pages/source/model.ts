@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Api } from '../../api';
 
 import { toDraft, toPayload, simulationInput, type Mapping, type Simulation } from './mapping-data';
+import { decisionsOutdated } from './report-data';
 export { toDraft, toPayload, type TypeRow, type FieldRow, type Mapping } from './mapping-data';
 
 export interface Profile {
@@ -23,6 +24,8 @@ export interface Line {
   objectId: string | null; objectName: string | null; candidates: Candidate[]; differences: Difference[]; message: string | null;
 }
 export interface Report {
+  /** Identifiant du rapport, renvoyé à « Appliquer ». */
+  token: string;
   at: string; sourceName: string | null; rowsRead: number; sourceTotal: number | null; truncated: boolean;
   counts: Record<string, number>; linesTotal: number; lines: Line[];
   missing: { id: string; name: string; typeKey: string; externalId: string }[];
@@ -56,6 +59,8 @@ export class SourceState {
   readonly file = signal<File | null>(null);
   readonly pending = signal<Pending[]>([]);
   readonly acceptAll = signal(false);
+  /** Rapport sur lequel portent les décisions en attente : elles survivent à un changement d'onglet, pas à un autre rapport. */
+  private decidedOn: string | null = null;
 
   readonly typeLabel = computed(() => {
     const labels = new Map(this.types().map((t) => [t.key, t.label]));
@@ -146,6 +151,14 @@ export class SourceState {
 
   undecide(externalId: string): void {
     this.pending.update((all) => all.filter((x) => x.externalId !== externalId));
+  }
+
+  /** À l'affichage d'un rapport : retire les décisions prises sur un autre, et dit s'il y en avait. */
+  adoptReport(token: string): boolean {
+    const outdated = decisionsOutdated(this.decidedOn, token, this.pending(), this.acceptAll());
+    if (outdated) this.clearDecisions();
+    this.decidedOn = token;
+    return outdated;
   }
 
   clearDecisions(): void {

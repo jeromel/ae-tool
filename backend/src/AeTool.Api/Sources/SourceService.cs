@@ -32,10 +32,14 @@ public static class SourceServices
     }
 }
 
+/// <summary>Le rapport vu par l'utilisateur n'est plus le dernier : rien n'a été appliqué.</summary>
+public sealed class ReportChangedException() : Exception(SourceService.ReportChanged);
+
 /// <summary>Orchestration : lire la source, rapprocher, appliquer. La source n'est jamais modifiée.</summary>
 public sealed class SourceService
 {
     public const int MaxRecords = 100_000;
+    public const string ReportChanged = "Le rapprochement a changé depuis votre lecture : rien n'a été appliqué. Relisez le rapport avant de décider.";
     private readonly Workspace _ws;
     private readonly SourceStore _store;
     private readonly SourceRuns _runs;
@@ -68,18 +72,29 @@ public sealed class SourceService
     {
         var table = await ReadAsync(profile, file, fileName, MaxRecords, ct);
         var set = SourceRecords.From(table.Rows, profile.Mapping);
-        var report = _ws.Read((repo, _) => Reconciler.Compare(repo, profile, set.Records));
-        report.Issues = table.Issues.Concat(set.Issues).ToList();
-        if (table.Truncated) report.Notes.Add("Lecture partielle de la source : la liste des objets disparus n'est pas fiable.");
-        var run = new SavedRun { MappingVersion = FieldOrigin.Version(profile), Report = report, Records = set.Records, SourceName = fileName, RowsRead = table.Rows.Count, SourceTotal = table.Total, Truncated = table.Truncated };
-        _runs.Put(profile.Key, run);
-        profile.LastRunAt = DateTime.UtcNow;
-        profile.LastRunBy = user;
-        lock (_applyGate) Persist(profile);
-        return run;
+        // La source est lue hors du verrou. La comparaison et le dépôt du rapport y entrent : ils ne croisent pas une application.
+        lock (_applyGate)
+        {
+            // Des lignes ont pu être ignorées ou rétablies pendant la lecture.
+            if (_store.Get(profile.Key) is { } current) profile.IgnoredIds = current.IgnoredIds;
+            var report = _ws.Read((repo, _) => Reconciler.Compare(repo, profile, set.Records));
+            report.Issues = table.Issues.Concat(set.Issues).ToList();
+            if (table.Truncated)
+                report.Notes.Add((table.Issues.Any(i => i.Code == RestSourceClient.Unproven) ? "Rien n'établit que la source a été lue en entier" : "Lecture partielle de la source")
+                    + " : la liste des objets disparus n'est pas fiable.");
+            var run = new SavedRun { MappingVersion = FieldOrigin.Version(profile), Report = report, Records = set.Records, SourceName = fileName, RowsRead = table.Rows.Count, SourceTotal = table.Total, Truncated = table.Truncated };
+            _runs.Put(profile.Key, run);
+            profile.LastRunAt = DateTime.UtcNow;
+            profile.LastRunBy = user;
+            Persist(profile);
+            return run;
+        }
     }
 
-    /// <summary>Applique les décisions au référentiel (écriture), garde le profil à jour, puis recalcule le rapport.</summary>
+    /// <summary>
+    /// Applique les décisions au référentiel (écriture), garde le profil à jour, puis recalcule le rapport, qui change d'identifiant.
+    /// Lève <see cref="ReportChangedException"/> si les décisions ne portent pas sur le dernier rapport.
+    /// </summary>
     public (ApplyResult Result, SavedRun Run)? Apply(string key, ApplyRequest request, string user)
     {
         lock (_applyGate)
@@ -89,6 +104,7 @@ public sealed class SourceService
             if (profile is null || run is null) return null;
             // Une lecture achevée après une modification du profil ne peut pas appliquer les nouvelles règles.
             if (run.MappingVersion != null && run.MappingVersion != FieldOrigin.Version(profile)) return null;
+            if (run.Token != request.ReportToken) throw new ReportChangedException();
             var result = _ws.Write(repo => Reconciler.Apply(repo, profile, run.Report, run.Records, request, user));
             _store.Save(profile);
             var report = _ws.Read((repo, _) => Reconciler.Compare(repo, profile, run.Records));
