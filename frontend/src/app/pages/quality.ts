@@ -1,3 +1,4 @@
+import { CoveragePanel } from '../features/quality/coverage-panel';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
@@ -25,7 +26,7 @@ const CODE_LABELS: Record<string, string> = {
 
 /** Qualité du référentiel : ce qui manque pour que les espaces répondent, avec un lien vers chaque liste à traiter. */
 @Component({
-  imports: [RouterLink, IdentityMergePanel],
+  imports: [RouterLink, IdentityMergePanel, CoveragePanel],
   styles: `
     .review-grid > .card { min-width:0; overflow:auto }
     summary { cursor:pointer; font-weight:700; color:var(--accent) }
@@ -37,6 +38,7 @@ const CODE_LABELS: Record<string, string> = {
   template: `
     <h1>Qualité du référentiel</h1>
     <p class="lead">Vérifiez les données manquantes et leurs conséquences sur les analyses.</p>
+    @if (!session.statique() && !session.apercu()) { <ae-coverage /> }
     <details class="card">
       <summary>Doublons possibles · {{ identityError() ? 'Vérification indisponible' : identities()?.length ?? 'Vérification en cours…' }}</summary>
       @if (canMerge()) { <ae-identity-merge (merged)="refresh()" /> }
@@ -206,6 +208,7 @@ const CODE_LABELS: Record<string, string> = {
   `,
 })
 export class QualityPage {
+  private coverage = viewChild(CoveragePanel);
   private api = inject(Api);
   session = inject(Session);
   catalogue = signal<any>(null);
@@ -262,6 +265,7 @@ export class QualityPage {
   constructor() { this.refresh(); }
 
   refresh() {
+    void this.coverage()?.load();
     void this.loadIdentities();
     this.api.get('/quality/conformity').then((c) => this.conformity.set(c));
     this.api.get('/catalogue/qualite').then((c) => this.catalogue.set(c));
@@ -298,6 +302,7 @@ export class QualityPage {
       void this.loadIdentities();
       this.aliasMessage.set(`« ${text} » est désormais un autre nom de ${org.name}.`);
       await this.loadOwners();
+      void this.coverage()?.load();
     } catch (e) {
       this.aliasMessage.set((e as Error).message);
     } finally {
@@ -310,6 +315,7 @@ export class QualityPage {
     try {
       const r = await this.api.post<{ count: number; names: string[] }>('/catalogue/partages/reclasser', {});
       this.message.set(r.count ? `${r.count} nœud(s) reclassé(s) en partages de fichiers : ${r.names.join(', ')}. Le prochain export vers Archi porte la propriété asset.subtype.` : 'Aucun nœud à reclasser.');
+      void this.coverage()?.load();
       this.catalogue.set(await this.api.get('/catalogue/qualite'));
     } catch (e) {
       this.message.set((e as Error).message);

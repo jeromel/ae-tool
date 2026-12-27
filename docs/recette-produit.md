@@ -100,3 +100,13 @@ Un lecteur autorisé à voir tout le référentiel peut exporter les résultats 
 
 - [x] Sur une copie locale Hydréane en mode ouvert, lancer `python3 outils/recette-exports.py http://127.0.0.1:5080` avec Chromium, Playwright et openpyxl. Comparer les identifiants des deux fichiers à la liste complète puis aux résultats après réouverture du filtre. Refuser un fichier incompatible sans changer la sélection.
 - [x] Sous authentification locale, contrôler les réponses 401 sans session et 403 en accès métier, puis les seuls en-têtes fixes sur une sélection vide en lecture complète. Voir `ScopeTests` et `XlsxWriterTests`.
+
+## 1d — Répartir les fiches à revoir
+
+Dans **Qualité**, choisir un regroupement puis éventuellement un type. Ouvrir une ligne pour retrouver les fiches. Chaque fiche active visible compte une fois dans chaque regroupement. Le tableau interactif est disponible dans l’application hors aperçu et publication statique.
+
+- La documentation doit contenir du texte. La complétude des champs obligatoires se calcule sur les seules fiches ayant au moins un champ exigé par le métamodèle. Elle mesure la présence des valeurs. La conformité reste contrôlée séparément.
+- La fraîcheur mesure la part des revues des douze derniers mois, seuil inclus, parmi les revues datées au plus tard aujourd’hui. Les dates absentes et futures sont comptées séparément. Un tiret indique un dénominateur nul. Le rappel « À traiter » conserve sa propre règle sur la date d’entrée.
+- Le responsable applicatif et le propriétaire des données sont deux champs distincts. Pour le propriétaire métier, les organisations sont reconnues par nom ou alias et, pour les applications et processus, par affectation directe. Une contradiction ou une ambiguïté reste à clarifier. Un texte non résolu reste visible.
+
+Sur une copie locale Hydréane en mode ouvert, lancer `python3 outils/recette-qualite.py http://127.0.0.1:5080`. La recette compare chaque total à la liste, filtre un type et ouvre une fiche au clavier. Les cas limites sont dans QualityCoverageTests et coverage.test.ts.

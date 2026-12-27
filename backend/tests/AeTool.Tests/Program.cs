@@ -30,6 +30,7 @@ Domain("Views", () => ViewsTests.Run());
 Domain("DocumentLinks", () => DocumentLinksTests.Run());
 Domain("AccessPoints", () => AccessPointsTests.Run());
 Domain("Worklist", () => WorklistTests.Run());
+Domain("QualityCoverage", () => QualityCoverageTests.Run());
 Domain("Obsolescence", () => ObsolescenceTests.Run());
 Domain("Tableaux", () => DashboardTests.Run());
 Domain("VueProjet", () => ProjectPageTests.Run());

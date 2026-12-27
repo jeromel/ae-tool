@@ -39,6 +39,8 @@ public static class SummaryEndpoints
         }));
 
         api.MapGet("/quality", (Workspace ws) => ws.Read((_, an) => an.Quality()));
+        api.MapGet("/quality/coverage", (Workspace ws) => ws.Read((repo, _) =>
+            QualityCoverage.Of(repo, DateOnly.FromDateTime(DateTime.Today))));
         // Recherche manuelle et arbitrages réservés aux administrateurs (AccessRules, écritures sous /quality).
         api.MapPost("/quality/identities/candidates", (Workspace ws, IdentitySearch search) =>
             ws.Read((repo, an) => IdentityAudit.Candidates(repo, an, search.Query, search.Keep)));
