@@ -200,7 +200,7 @@ public static class RestSourceClientTests
                     var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
                     Equal(count, table.Rows.Count, "lignes");
                     True(!table.Truncated && table.Issues.Count == 0, "complète, sans alerte");
-                    Equal(3, handler.Requests.Count, "la page courte ou vide termine la lecture");
+                    Equal(count / 2 + count % 2 + 1, handler.Requests.Count, "une page vide confirme la fin");
                 }
         });
 
@@ -209,6 +209,7 @@ public static class RestSourceClientTests
             var settings = new Dictionary<string, string> { ["url"] = "https://cmdb.example/elements", ["authMode"] = "bearer", ["idField"] = "id", ["pageSize"] = "2" };
             foreach (var (what, body, rows) in new[]
             {
+                ("page courte", """[ { "id": 1 } ]""", 1),
                 ("page pleine", """[ { "id": 1 }, { "id": 2 } ]""", 2),
                 ("plus de lignes que demandé", """[ { "id": 1 }, { "id": 2 }, { "id": 3 } ]""", 3),
                 ("sans identifiant", """[ { "nom": "A" }, { "nom": "B" } ]""", 2),
@@ -231,13 +232,35 @@ public static class RestSourceClientTests
             Failure(() => Client(broken).FetchAsync(settings, "jeton", 1000, default));
         });
 
-        Test("sans total : liste courte, ou lien suivant reconnu et vide, lue en un appel sans alerte", () =>
+        Test("039 : sans total ni lien, déjouer un plafond inférieur à la page demandée", () =>
+        {
+            var settings = Settings();
+            settings.Remove("totalField");
+            settings["pageSize"] = "100";
+            var handler = new FakeHandler(r => Json(PageJson(Slice(r, 5).Take(2), 0)));
+            var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
+            Equal(5, table.Rows.Count, "les cinq lignes malgré le plafond de deux");
+            Equal(4, handler.Requests.Count, "trois pages puis une vérification vide");
+            True(!table.Truncated && table.Issues.Count == 0, "fin confirmée");
+            var refused = new FakeHandler(r => Offset(r) == 0 ? Json(PageJson(Records(1), 0)) : Json("{}", HttpStatusCode.BadRequest));
+            var partial = Wait(Client(refused).FetchAsync(settings, "mdp", 1000, default));
+            True(partial.Rows.Count == 1 && partial.Truncated && partial.Issues.Single().Code == RestSourceClient.Unproven,
+                "décalage refusé après une page courte : les disparus ne sont pas fiables");
+            foreach (var error in new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests, HttpStatusCode.InternalServerError })
+            {
+                var broken = new FakeHandler(r => Offset(r) == 0 ? Json(PageJson(Records(1), 0)) : Json("{}", error));
+                Failure(() => Client(broken).FetchAsync(settings, "mdp", 1000, default));
+                Equal(2, broken.Requests.Count, "une erreur ne vaut pas confirmation de fin");
+            }
+        });
+
+        Test("sans total : lien suivant reconnu et vide, fin en un appel", () =>
         {
             var settings = Settings();
             settings.Remove("totalField");
             foreach (var body in new[]
             {
-                $$"""{ "records": [ {{Record(1, "A")}} ] }""",
+                $$"""{ "@next": null, "records": [ {{Record(1, "A")}} ] }""",
                 $$"""{ "@next": null, "records": [ {{Record(1, "A")}}, {{Record(2, "B")}} ] }""",
             })
             {
@@ -286,9 +309,9 @@ public static class RestSourceClientTests
                 settings.Remove("totalField");
                 if (!linked) settings.Remove("nextField");
                 string? Next(int offset) => linked && offset < 4 ? $"https://x/y?offset={offset + 2}" : null;
-                var handler = new FakeHandler(r => Json(PageJson(Offset(r) switch { 0 => Records(1, 2), 2 => Records(2, 3), _ => Records(4) }, 0, Next(Offset(r)))));
+                var handler = new FakeHandler(r => Json(PageJson(Offset(r) switch { 0 => Records(1, 2), 2 => Records(2, 3), 4 => Records(4), _ => Array.Empty<string>() }, 0, Next(Offset(r)))));
                 var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
-                Equal(3, handler.Requests.Count, "appels");
+                Equal(linked ? 3 : 4, handler.Requests.Count, "appels");
                 True(table.Truncated, "disparus non fiables");
                 Equal(RestSourceClient.Unproven, table.Issues.Single().Code, "anomalie");
             }
@@ -301,10 +324,10 @@ public static class RestSourceClientTests
                 var settings = Settings();
                 settings.Remove("nextField");
                 if (!total) settings.Remove("totalField");
-                var handler = new FakeHandler(r => Json(PageJson(Offset(r) == 0 ? Records(1, 1) : Records(2), 3)));
+                var handler = new FakeHandler(r => Json(PageJson(Offset(r) switch { 0 => Records(1, 1), 2 => Records(2), _ => Array.Empty<string>() }, 3)));
                 var table = Wait(Client(handler).FetchAsync(settings, "mdp", 1000, default));
                 Equal(3, table.Rows.Count, "lignes gardées, l'anomalie identifiant-duplique reste possible");
-                Equal(2, handler.Requests.Count, "appels");
+                Equal(total ? 2 : 3, handler.Requests.Count, "appels");
                 True(!table.Truncated && table.Issues.Count == 0, "complète, sans alerte");
             }
         });

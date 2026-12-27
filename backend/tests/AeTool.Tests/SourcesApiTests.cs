@@ -597,6 +597,8 @@ public static class SourcesApiTests
             }
             var partial = Read(line => RawSource.Page(line.Contains("offset=") ? "" : RawSource.Two, 5));
             True(partial.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Lecture partielle") && n.GetString()!.Contains("disparus")), "note : lecture partielle");
+            var capped = Read(_ => RawSource.Page(RawSource.One, null));
+            True(capped.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.Contains("disparus")), "page courte répétée : disparus non fiables");
             var unproven = Read(_ => RawSource.Page(RawSource.Two, null));
             True(unproven.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Rien n'établit") && n.GetString()!.Contains("disparus")), "note : complétude non établie");
             True(!unproven.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Lecture partielle")), "une seule note");
@@ -794,7 +796,8 @@ public static class SourcesApiTests
     internal sealed class RawSource : IDisposable
     {
         private static string Record(int id, string name) => $$"""{ "HREF": "x/{{id}}", "NETWORK_IDENTIFIER": "{{name}}", "SERIAL_NUMBER": "SN{{id}}" }""";
-        public static readonly string Two = Record(501, "SRV-APP-01") + "," + Record(502, "SRV-EV-NOUVEAU");
+        public static readonly string One = Record(501, "SRV-APP-01");
+        public static readonly string Two = One + "," + Record(502, "SRV-EV-NOUVEAU");
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
         /// <summary>Première ligne de la requête → réponse complète.</summary>
         public volatile Func<string, string> Reply = _ => Page(Two, 2);

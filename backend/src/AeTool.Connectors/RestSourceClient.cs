@@ -165,8 +165,8 @@ public sealed partial class RestSourceClient
             received += page.Rows.Count;
             repeated += again;
 
-            // Ni total ni lien reconnu : une page pleine peut en cacher une autre, une page courte est la dernière.
-            var more = page.NextOffset is not null || (table.Total is { } t ? received - repeated < t : !linked && page.Rows.Count >= size);
+            // Sans total ni lien reconnu, même une page courte peut être plafonnée par le serveur (039).
+            var more = page.NextOffset is not null || (table.Total is { } t ? received - repeated < t : !linked);
             if (table.Rows.Count >= maxRecords)
             {
                 table.Truncated = more || table.Rows.Count < received;
