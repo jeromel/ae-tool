@@ -52,6 +52,7 @@ Domain("Tabular", () => TabularTests.Run());
 Domain("Decompression", () => DecompressionTests.Run());
 Domain("XmlLimits", () => XmlLimitsTests.Run());
 Domain("RestSourceClient", () => RestSourceClientTests.Run());
+Domain("ComparisonSchedule", () => ComparisonScheduleTests.Run());
 Domain("SourcesApi", () => SourcesApiTests.Run());
 Domain("ImportAll", () => ImportAllTests.Run());
 Domain("Hosting", () => HostingTests.Run());

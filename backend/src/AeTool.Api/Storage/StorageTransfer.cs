@@ -99,7 +99,7 @@ public static class StorageTransfer
     }
 
     private static bool IsAuxiliary(string name) =>
-        name is "utilisateurs.json" or "sources.json" or "import-sources.json" or "import-dernier.json"
+        name is "utilisateurs.json" or "sources.json" or AeTool.Api.Sources.ComparisonScheduleStore.FileName or "import-sources.json" or "import-dernier.json"
         || (name.EndsWith(".json", StringComparison.Ordinal) &&
             (name.StartsWith("rapprochement-", StringComparison.Ordinal) || name.StartsWith("qualifications/", StringComparison.Ordinal)))
         || (name.EndsWith(".xml.gz", StringComparison.Ordinal) &&

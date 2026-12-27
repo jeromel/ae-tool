@@ -1,3 +1,5 @@
+using AeTool.Api.Sources;
+using AeTool.Application.Sources;
 using Microsoft.Extensions.Configuration;
 using System.IO.Compression;
 using System.Text;
@@ -45,6 +47,20 @@ public static class StorageTests
     {
         Console.WriteLine("Stockage : journal séparé, écriture sûre, sauvegardes");
 
+        Test("039 : sans état aucune lecture, état inconnu jamais écrasé", () =>
+        {
+            using var dir = new Dir();
+            var paths = new DataPaths(dir.Repository);
+            var store = new ComparisonScheduleStore(paths);
+            var file = paths.File(ComparisonScheduleStore.FileName);
+            True(store.Read().Sources.IsEmpty && !File.Exists(file), "désactivé sans écriture");
+            const string unknown = """{"version":2,"sources":{},"suspensions":{}}""";
+            File.WriteAllText(file, unknown);
+            try { store.Update(_ => ComparisonScheduleState.Empty); throw new Exception("État ignoré"); }
+            catch (InvalidDataException) { }
+            Equal(unknown, File.ReadAllText(file));
+        });
+
         Test("Transfert hors ligne puis rotation : journal, comptes, historique, archives et source intacte", () =>
         {
             using var source = new Dir();
@@ -74,6 +90,10 @@ public static class StorageTests
                 return true;
             });
             File.WriteAllText(Path.Combine(source.Path, "sources.json"), """[{"profile":{"key":"parc"},"protectedSecret":"ancien","secretOrigin":"https://example.org"}]""");
+            var now = DateTimeOffset.UtcNow;
+            var schedules = new ComparisonScheduleStore(new DataPaths(source.Repository));
+            schedules.Update(s => ComparisonSchedule.Configure(s, "parc", SourceProfile.KindApi, "compte-fictif", ComparisonCadence.Daily, now));
+            schedules.Update(s => ComparisonSchedule.RecordOutcome(s, "parc", ComparisonOutcome.AccessDenied, now.AddDays(1)));
             var xml = new ArchiExportStore(new DataPaths(source.Repository)).Save("test", repo, "<model/>"u8.ToArray());
             standard.Backup(repo, "test", DateTime.UtcNow);
             standard.Backup(repo, "auto", DateTime.UtcNow);
@@ -92,6 +112,11 @@ public static class StorageTests
             var reader = new AeTool.Api.Auth.JsonUserStore(paths.File("utilisateurs.json"), paths.Files).All().Single(u => u.Id == "b");
             True(reader.Disabled && reader.ReadScope == "metier", "état et périmètre");
             True(!paths.Files.Text(paths.File("sources.json")).Contains("ancien"), "secret à ressaisir");
+            var schedule = new ComparisonScheduleStore(paths).Read();
+            Equal(ComparisonOutcome.AccessDenied, schedule.Suspensions["compte-fictif"]);
+            True(!ComparisonSchedule.DueSources(schedule, now.AddDays(20)).Any(), "arrêt conservé après rotation");
+            True(!Encoding.UTF8.GetString(File.ReadAllBytes(paths.File(ComparisonScheduleStore.FileName))).Contains("compte-fictif"),
+                "état protégé après transfert");
             True(store.Backups().All(b => store.ReadBackup(store.BackupPath(b.Name)!).Objects.Count == repo.Objects.Count), "archives relues");
             try { StorageTransfer.Run(first); throw new Exception("Écrasement de cible"); }
             catch (InvalidOperationException) { }

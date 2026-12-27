@@ -18,6 +18,7 @@ public static class SourceServices
         services.AddSingleton(destinations);
         // Le chiffrement des secrets s'appuie sur les clés de l'application (voir KeyStorage).
         services.AddSingleton<SourceStore>();
+        services.AddSingleton<ComparisonScheduleStore>();
         services.AddSingleton<SourceRuns>();
         // Pas de redirection suivie : les identifiants ne doivent jamais partir vers un autre serveur que celui configuré.
         // Chaque connexion passe par le contrôle de l'adresse jointe (ConnectCallback).
