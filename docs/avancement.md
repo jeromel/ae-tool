@@ -8,12 +8,12 @@
 | 2 · CMDB et projets | 3/4 | Vérifier les connecteurs et l’avis d’architecture |
 | 3 · Modélisation | 2/4 | Vérifier l’édition et le paramétrage des représentations |
 | 4 · Trajectoires | 2/4 | Démontrer un aller-retour terrain limité au projet |
-| A · Architecture initiale | 1/3 | Isoler les règles métier du format de stockage |
+| A · Architecture initiale | 2/3 | Contrôler la navigation et la lisibilité à 1 920 × 1 080 |
 | S · Sécurité ajoutée | 1/4 | Tester le retour simultané des données et des clés |
 
 **Produit · 9/16 jalons vérifiés, 0/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
 
-**Jalon en cours · A2.** Isoler la correction d’une décision. Vérifier le refus des versions périmées, la conservation de l’avant et de l’après et l’absence d’écriture sans changement.
+**Prochain jalon · A3.** Vérifier les parcours Angular sur les pages historiques et le portefeuille, notamment les retours de navigation et les informations visibles à 1 920 × 1 080.
 
 ## Règles de lecture
 
@@ -45,7 +45,7 @@ Les références aux tests backend renvoient au [projet de tests](../backend/tes
 | 4c | Emporter uniquement le périmètre projet, modifier hors ligne puis rapporter les changements | Partiel | Export en lecture et saisie locale disponibles. Démontrer un aller-retour modifiable isolé, sans exposer le reste du SI |
 | 4d | Examiner les écarts d’objets et de flux, valider le réalisé et publier dans l’existant avec historique | Partiel | FieldReturnTests vérifie nom et IP dans le scénario. Reste la publication contrôlée du réalisé |
 | A1 | Maintenir les dépendances orientées vers le domaine et démontrer une commande via un port transactionnel | Vérifié | [Tests des dépendances](../frontend/tests/architecture.test.ts) et commande ActDecision, 3d93575 |
-| A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés, isoler invariants, cas d’usage, stockage et HTTP | Partiel | [ADR 034](decisions/034-migration-modulaire.md). [Acter une décision](../backend/src/AeTool.Core/DecisionEnactment.cs) est isolé. La [liste du registre](../backend/src/AeTool.Application/Decisions/ListDecisions.cs) utilise un port de lecture. La [fiche](../backend/src/AeTool.Application/Decisions/GetDecision.cs) est détachée sous verrou. Les autres commandes historiques restent couplées au modèle du fichier. Contrôler chaque parcours et la compatibilité des fichiers |
+| A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés, isoler invariants, cas d’usage, stockage et HTTP | Vérifié | [Matrice des parcours et limites](decisions/034-migration-modulaire.md#vérification-da2-sur-les-parcours-engagés). [Registre](../backend/tests/AeTool.Tests/DecisionTests.cs), [trajectoires](../backend/tests/AeTool.Tests/TrajectoryTests.cs) et [frontières](../frontend/tests/architecture.test.ts). Compatibilité sans migration. |
 | A3 | Uniformiser la navigation et les composants Angular réutilisables des parcours, vérifier la lisibilité à 1920 × 1080 | Partiel | [Composants](../frontend/src/app/design-system) et P1. Vérifier la couverture des pages historiques et du portefeuille selon [035](decisions/035-referentiel-navigation.md) |
 | S1 | Protéger les fichiers internes, journal, annexes et sauvegardes et vérifier restauration et rotation sur données fictives | Vérifié | [Pilote local](stockage-protege.md) et StorageTests sous Linux |
 | S2 | Détecter la remise simultanée d’un ancien dossier et de son ancien trousseau | Partiel | 4033b6b refuse la substitution du fichier seul. Le retour simultané reste à traiter |
@@ -66,3 +66,4 @@ R1 fixe les identifiants, intitulés et résultats attendus. Pour changer le pé
 | 0625d51 | A2 partiel · règle d’acte isolée, concurrence, droits et relecture vérifiés dans [DecisionTests](../backend/tests/AeTool.Tests/DecisionTests.cs). 735/735 tests backend sous Linux, .NET 10 | 9/16 | 1/3 | 1/4 |
 | 6f39123 | A2 partiel · consultation isolée, filtres combinés, compteurs, confidentialité et droits vérifiés. 737/737 tests backend et 255/255 tests interface sous Linux | 9/16 | 1/3 | 1/4 |
 | a38028b | A2 partiel · fiche, historique, filiation, droits et rejeu du formulaire. 28/28 tests backend ciblés et 255/255 tests interface sous Linux | 9/16 | 1/3 | 1/4 |
+| c9257b8 | A2 vérifié sur les parcours engagés. Suite générale 750/750 avant les dernières corrections de reprise et de refus de scénario. Sur le code final, 182/182 tests backend ciblés et 256/256 tests interface sous Linux. Périmètre produit inchangé. | 9/16 | 2/3 | 1/4 |
