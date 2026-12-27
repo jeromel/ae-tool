@@ -108,10 +108,12 @@ public static class RestSourceClientTests
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
 
-    private static string Failure(Func<Task> call)
+    private static string Failure(Func<Task> call) => AccessFailure(call).Message;
+
+    private static SourceAccessException AccessFailure(Func<Task> call)
     {
         try { call().GetAwaiter().GetResult(); }
-        catch (SourceAccessException e) { return e.Message; }
+        catch (SourceAccessException e) { return e; }
         throw new Exception("une erreur d'accès à la source était attendue");
     }
 
@@ -565,11 +567,49 @@ public static class RestSourceClientTests
             Equal(0, handler.Requests.Count, "aucun appel émis");
         });
 
-        Test("secret absent : refus avant tout appel", () =>
+        Test("comparaison planifiée : les refus, les réglages et les pannes sont distingués", () =>
         {
             var handler = new FakeHandler(_ => Json("{}"));
-            Failure(() => Client(handler).FetchAsync(Settings(), "", 10, default));
-            Equal(0, handler.Requests.Count, "appels");
+            var client = Client(handler);
+            Equal(SourceFailure.InvalidSettings, AccessFailure(() => client.FetchAsync(Settings(), null, 10, default)).Failure, "secret absent");
+            Equal(SourceFailure.InvalidSettings, AccessFailure(() => client.FetchAsync(Settings("http://cmdb.example"), "mdp", 10, default)).Failure, "adresse invalide");
+            Equal(SourceFailure.AccessDenied, AccessFailure(() => client.FetchAsync(Settings("https://autre.example"), "mdp", 10, default)).Failure, "destination refusée");
+            Equal(0, handler.Requests.Count, "aucun appel émis");
+
+            foreach (var (status, expected) in new[]
+            {
+                (HttpStatusCode.Unauthorized, SourceFailure.AccessDenied), (HttpStatusCode.Forbidden, SourceFailure.AccessDenied),
+                (HttpStatusCode.NotFound, SourceFailure.InvalidSettings), (HttpStatusCode.TooManyRequests, SourceFailure.Transient),
+                (HttpStatusCode.RequestTimeout, SourceFailure.Transient), (HttpStatusCode.ServiceUnavailable, SourceFailure.Transient),
+            })
+            {
+                var failing = Client(new FakeHandler(_ => Json("{}", status)));
+                Equal(expected, AccessFailure(() => failing.FetchAsync(Settings(), "mdp", 10, default)).Failure, status.ToString());
+            }
+        });
+
+        Test("comparaison planifiée : le plafond d'octets est cumulé et vérifié avant de décoder la page", () =>
+        {
+            var first = PageJson(new[] { Record(1, "É") }, 2);
+            var second = PageJson(new[] { Record(2, "B") }, 2);
+            var exact = Encoding.UTF8.GetByteCount(first) + Encoding.UTF8.GetByteCount(second);
+            var valid = Client(new FakeHandler(r => Json(Offset(r) == 0 ? first : second)));
+            Equal(2, Wait(valid.FetchAsync(Settings(), "mdp", 10, default, maxBytes: exact)).Rows.Count, "le budget exact passe");
+
+            foreach (var announced in new long?[] { null, 1, Encoding.UTF8.GetByteCount(second) })
+            {
+                // Même taille en octets que la deuxième page valide, mais le décodage de cette page serait une erreur.
+                var handler = new FakeHandler(r =>
+                {
+                    if (Offset(r) == 0) return Json(first);
+                    var content = new StreamContent(new PaddingStream("x", Encoding.UTF8.GetByteCount(second) - 1, ""));
+                    content.Headers.ContentLength = announced;
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+                });
+                var failure = AccessFailure(() => Client(handler).FetchAsync(Settings(), "mdp", 10, default, maxBytes: exact - 1));
+                Equal(SourceFailure.Limit, failure.Failure, "budget cumulé dépassé");
+                Equal(2, handler.Requests.Count, "chacune des pages tient seule dans le budget");
+            }
         });
 
         Test("garde-fou : le nombre d'enregistrements est plafonné et la lecture déclarée tronquée", () =>

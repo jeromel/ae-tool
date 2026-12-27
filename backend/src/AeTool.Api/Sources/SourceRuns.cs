@@ -22,6 +22,8 @@ public sealed class SavedRun
     public int RowsRead { get; set; }
     public long? SourceTotal { get; set; }
     public bool Truncated { get; set; }
+    /// <summary>Dernière confirmation du rapport automatique. Absent sur les lectures manuelles.</summary>
+    public DateTimeOffset? ConfirmedAt { get; set; }
 }
 
 /// <summary>Dernier rapprochement de chaque source, en mémoire et dans rapprochement-&lt;clé&gt;.json (reprise après redémarrage).</summary>
@@ -32,7 +34,31 @@ public sealed class SourceRuns
     private readonly DataPaths _paths;
     private readonly Dictionary<string, SavedRun> _cache = new();
 
-    public SourceRuns(DataPaths paths) => _paths = paths;
+    // Comparer le contenu utile, sans l’heure du calcul ni le jeton du rapport.
+    internal static bool Equivalent(SavedRun a, SavedRun b)
+    {
+        static byte[] Digest(SavedRun run)
+        {
+            using var sha = SHA256.Create();
+            using var stream = new CryptoStream(Stream.Null, sha, CryptoStreamMode.Write);
+            var report = run.Report;
+            JsonSerializer.Serialize(stream, new {
+                run.MappingVersion, run.Records, run.SourceName, run.RowsRead, run.SourceTotal, run.Truncated,
+                report.ProfileKey, report.Counts, report.Lines, report.Missing, report.UnlinkedCount,
+                report.Unlinked, report.Issues, report.Notes
+            }, Json);
+            stream.FlushFinalBlock();
+            return sha.Hash!;
+        }
+        return Digest(a).AsSpan().SequenceEqual(Digest(b));
+    }
+
+    private readonly TimeProvider _clock;
+    public SourceRuns(DataPaths paths, TimeProvider? clock = null)
+    {
+        _paths = paths;
+        _clock = clock ?? TimeProvider.System;
+    }
 
     // La clé de source est contrainte par la validation du profil (minuscules, chiffres, tirets) : elle ne peut pas sortir du dossier.
     private string PathOf(string key) => _paths.File($"rapprochement-{key}.json");
@@ -41,7 +67,7 @@ public sealed class SourceRuns
     {
         lock (_gate)
         {
-            if (_cache.TryGetValue(key, out var run)) return run;
+            if (_cache.TryGetValue(key, out var run)) return Retained(key, run);
             var path = PathOf(key);
             if (!File.Exists(path)) return null;
             SavedRun? loaded;
@@ -52,7 +78,37 @@ public sealed class SourceRuns
                 using var stream = _paths.Files.Read(path);
                 loaded.Token = Convert.ToHexString(SHA256.HashData(stream));
             }
-            return _cache[key] = loaded;
+            return Retained(key, _cache[key] = loaded);
+        }
+    }
+
+    private SavedRun? Retained(string key, SavedRun run)
+    {
+        if (run.ConfirmedAt is not { } at || at > _clock.GetUtcNow().AddDays(-90)) return run;
+        Delete(key);
+        return null;
+    }
+
+    // Ne pas remplir le cache avec tous les rapports du poste lors du balayage.
+    internal void Expire(string key)
+    {
+        lock (_gate)
+        {
+            if (_cache.TryGetValue(key, out var cached)) { Retained(key, cached); return; }
+            if (!File.Exists(PathOf(key))) return;
+            try { Get(key); }
+            finally { _cache.Remove(key); }
+        }
+    }
+
+    internal void PutScheduled(string key, SavedRun next, string? preservedToken)
+    {
+        lock (_gate)
+        {
+            next.ConfirmedAt = _clock.GetUtcNow();
+            next.Token = preservedToken ?? Guid.NewGuid().ToString("N");
+            _paths.Files.Write(PathOf(key), JsonSerializer.SerializeToUtf8Bytes(next, Json));
+            _cache[key] = next;
         }
     }
 

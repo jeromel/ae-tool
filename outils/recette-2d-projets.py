@@ -1,6 +1,7 @@
 """Recette 2d sans dépendance Python externe. Compiler l'API en Release avant exécution."""
 import json
 import socket
+import sys
 import subprocess
 import time
 from http.client import HTTPConnection
@@ -101,6 +102,39 @@ def verify(port, source, previous=None):
     return first
 
 
+def verify_schedule(port):
+    """Option --interface après compilation Angular, avec Playwright et Chromium."""
+    from playwright.sync_api import sync_playwright, expect
+    from shutil import which
+    base = f'http://{HOST}:{port}'
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=which('chromium'))
+        page = browser.new_page(viewport={'width': 1920, 'height': 1080})
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(base + SOURCE, wait_until='networkidle')
+        page.get_by_role('tab', name='Planification').press('Enter')
+        select = page.get_by_role('combobox', name='Fréquence', exact=True)
+        expect(select).to_have_value('disabled')
+        select.select_option('weekly')
+        save = page.get_by_role('button', name='Enregistrer la fréquence')
+        expect(save).to_be_disabled()
+        page.get_by_role('checkbox', name='Je confirme que cette source').press('Space')
+        expect(save).to_be_in_viewport()
+        save.press('Enter')
+        expect(page.get_by_text('Planification enregistrée.')).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.goto(base + '/a-traiter', wait_until='networkidle')
+        page.locator('app-scheduled-sources a').first.press('Enter')
+        expect(select).to_have_value('weekly')
+        select.select_option('disabled')
+        save.press('Enter')
+        expect(page.get_by_text('Planification enregistrée.')).to_be_visible()
+        assert page.request.get(base + '/api/sources/schedules/active').json() == []
+        assert not errors, errors
+        print('Activation au clavier, retour depuis À traiter et désactivation vérifiés.')
+
+
 def main():
     if not __debug__:
         raise RuntimeError('Exécuter sans optimisation Python pour conserver les contrôles.')
@@ -114,6 +148,9 @@ def main():
                 '--environment=Development', '--Http:Autoriser=true', '--Logging:LogLevel:Default=Error',
                 '--DataPath', str(Path(folder) / 'referentiel.json'),
                 '--Sources:Destinations', f'localhost:{source.server_port}']
+        if '--interface' in sys.argv:
+            web = Path(__file__).resolve().parents[1] / 'frontend/dist/frontend/browser'
+            args.extend(['--webroot', str(web)])
         Thread(target=source.serve_forever, daemon=True).start()
         try:
             previous = None
@@ -130,6 +167,8 @@ def main():
                                 time.sleep(.2)
                         else:
                             raise TimeoutError('API indisponible.')
+                        if previous is not None and '--interface' in sys.argv:
+                            verify_schedule(port)
                         previous = verify(port, source, previous)
                     finally:
                         api.terminate()

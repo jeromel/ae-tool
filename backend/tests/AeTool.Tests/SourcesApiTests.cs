@@ -1,4 +1,6 @@
+using AeTool.Api.Sources;
 using AeTool.Core;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -65,6 +67,27 @@ public static class SourcesApiTests
     });
 
     private static JsonElement Objects(ApiTests.Server server) => server.GetJson("/api/export/json").GetProperty("Objects");
+
+    private static void ScheduleSource(ApiTests.Server server, string key, string url)
+    {
+        // RawSource expose le numéro de série. Le profil de test complet mappe aussi la localisation.
+        var profile = System.Text.Json.Nodes.JsonNode.Parse(ProfileJson(TypeOf(server, "id-srv"), url, "mdp"))!;
+        profile["mapping"]!["fields"]!.AsArray().RemoveAt(1);
+        var path = "/api/sources/" + key;
+        Ok(server, HttpMethod.Put, path, profile.ToJsonString());
+        Equal("disabled", server.GetJson(path + "/schedule").GetProperty("cadence").GetString(), "planification éteinte au départ");
+        Ok(server, HttpMethod.Post, path + "/schedule", """{"cadence":"daily","dedicated":true,"resume":false}""");
+    }
+
+    private static void RunScheduled(ApiTests.Server server, params string[] keys)
+    {
+        var due = DateTimeOffset.UtcNow.AddMinutes(-1);
+        server.Services.GetRequiredService<ComparisonScheduleStore>().Update(state => state with
+        {
+            Sources = state.Sources.SetItems(keys.Select(key => KeyValuePair.Create(key, state.Sources[key] with { NextDueAt = due }))),
+        });
+        server.Services.GetRequiredService<ComparisonWorker>().RunDueAsync(default).GetAwaiter().GetResult();
+    }
 
     public static void Run()
     {
@@ -605,6 +628,132 @@ public static class SourcesApiTests
             // Quatre lignes annoncées et reçues, dont la 502 deux fois : il en manque une.
             var overlap = Read(line => RawSource.Page(line.Contains("offset=4") ? "" : line.Contains("offset=2") ? RawSource.Two.Replace("501", "503") : RawSource.Two, 4));
             True(overlap.GetProperty("notes").EnumerateArray().Any(n => n.GetString()!.StartsWith("Rien n'établit")), "note : pages qui se chevauchent");
+        });
+
+        Test("comparaison planifiée : activation explicite et désactivation si le compte change", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string path = "/api/sources/test-plan";
+            var profile = ProfileJson(TypeOf(server, "id-srv"), raw.BaseUrl, "mdp");
+            Ok(server, HttpMethod.Put, path, profile);
+            Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Post, path + "/schedule", """{"cadence":"daily"}""").Status);
+            Ok(server, HttpMethod.Post, path + "/schedule", """{"cadence":"weekly","dedicated":true}""");
+            Ok(server, HttpMethod.Put, path, profile.Replace("svc-ae", "autre"));
+            Equal("disabled", server.GetJson(path + "/schedule").GetProperty("cadence").GetString());
+        });
+
+        Test("comparaison planifiée : une réponse tardive ne remplace jamais une lecture manuelle", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string key = "test-plan";
+            const string path = "/api/sources/" + key;
+            ScheduleSource(server, key, raw.BaseUrl);
+            using var asked = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            raw.Reply = _ => { asked.Set(); release.Wait(20_000); return RawSource.Page(RawSource.One, 1); };
+            var job = Task.Run(() => RunScheduled(server, key));
+            string? token;
+            try
+            {
+                True(asked.Wait(20_000), "lecture en arrière-plan lancée");
+                raw.Reply = _ => RawSource.Page(RawSource.Two, 2);
+                token = Token(Ok(server, HttpMethod.Post, path + "/run"));
+            }
+            finally { release.Set(); }
+            job.GetAwaiter().GetResult();
+            Equal(token, Token(server.GetJson(path + "/report")), "rapport manuel conservé");
+        });
+
+        Test("comparaison planifiée : expiration à 90 jours sans supprimer les rapports manuels", () =>
+        {
+            using var server = ServerWithModel();
+            var runs = server.Services.GetRequiredService<SourceRuns>();
+            runs.Put("recent", new SavedRun { ConfirmedAt = DateTimeOffset.UtcNow.AddDays(-89) });
+            runs.Put("ancien", new SavedRun { ConfirmedAt = DateTimeOffset.UtcNow.AddDays(-90) });
+            runs.Put("manuel", new SavedRun());
+            var reopened = new SourceRuns(server.Services.GetRequiredService<AeTool.Api.DataPaths>());
+            True(reopened.Get("ancien") == null, "rapport expiré");
+            True(!File.Exists(Path.Combine(server.DataDirectory, "rapprochement-ancien.json")), "copie effacée");
+            True(reopened.Get("recent") != null && reopened.Get("manuel") != null, "autres rapports conservés");
+        });
+
+        Test("comparaison planifiée : les rapports valables restent et le référentiel est conservé", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string key = "cmdb-planifie";
+            const string path = "/api/sources/" + key;
+            ScheduleSource(server, key, raw.BaseUrl);
+            var active = server.GetJson("/api/sources/schedules/active").EnumerateArray().Single();
+            Equal(key, active.GetProperty("key").GetString(), "source planifiée");
+            Equal("daily", active.GetProperty("cadence").GetString(), "cadence quotidienne");
+
+            var initial = Ok(server, HttpMethod.Post, path + "/run");
+            var token = Token(initial);
+            True(token is { Length: > 0 }, "rapport initial identifié");
+            var repositoryPath = Path.Combine(server.DataDirectory, "referentiel.json");
+            var repository = File.ReadAllText(repositoryPath);
+
+            foreach (var (reply, message) in new (Func<string, string>, string)[]
+            {
+                (_ => RawSource.Page(RawSource.Two, 2), "Rapport inchangé"),
+                (_ => RawSource.Page("", 0), "Source vide, à vérifier"),
+                (request => RawSource.Page(request.Contains("offset=") ? "" : RawSource.One, 2), "Lecture incomplète, à vérifier"),
+            })
+            {
+                raw.Reply = reply;
+                RunScheduled(server, key);
+                Equal(message, server.GetJson(path + "/schedule").GetProperty("message").GetString(), "état du passage");
+                Equal(token, Token(server.GetJson(path + "/report")), "rapport conservé après le passage");
+                Equal(repository, File.ReadAllText(repositoryPath), "référentiel conservé après le passage");
+            }
+
+            raw.Reply = _ => RawSource.Page(RawSource.Two.Replace("SN502", "SN502-MODIFIÉ"), 2);
+            RunScheduled(server, key);
+            Equal("Nouveau rapport à consulter", server.GetJson(path + "/schedule").GetProperty("message").GetString(), "nouveau rapport annoncé");
+            True(Token(server.GetJson(path + "/report")) is { Length: > 0 } next && next != token, "le rapport modifié reçoit un nouvel identifiant");
+            Equal(repository, File.ReadAllText(repositoryPath), "la comparaison n'applique aucun écart");
+        });
+
+        Test("comparaison planifiée : un 403 suspend les deux sources du compte jusqu'à la reprise explicite", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string first = "cmdb-a";
+            const string second = "cmdb-b";
+            ScheduleSource(server, first, raw.BaseUrl);
+            ScheduleSource(server, second, raw.BaseUrl + "/autre-ressource");
+            var calls = 0;
+            raw.Reply = _ =>
+            {
+                Interlocked.Increment(ref calls);
+                return "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            };
+
+            RunScheduled(server, first, second);
+            Equal(1, Volatile.Read(ref calls), "le refus suspend aussi la deuxième lecture du compte");
+            Equal("Accès refusé", server.GetJson($"/api/sources/{first}/schedule").GetProperty("message").GetString(), "motif du premier arrêt");
+            var suspended = server.GetJson("/api/sources/schedules/active").EnumerateArray().ToArray();
+            Equal(2, suspended.Length, "deux sources planifiées");
+            True(suspended.All(s => s.GetProperty("suspended").GetBoolean()), "suspension du compte");
+
+            raw.Reply = _ =>
+            {
+                Interlocked.Increment(ref calls);
+                return RawSource.Page(RawSource.Two, 2);
+            };
+            RunScheduled(server, first, second);
+            Equal(1, Volatile.Read(ref calls), "aucun nouvel appel tant que le compte est suspendu");
+            Ok(server, HttpMethod.Post, $"/api/sources/{second}/schedule", """{"cadence":"daily","dedicated":true,"resume":true}""");
+            RunScheduled(server, first, second);
+            Equal(3, Volatile.Read(ref calls), "les deux sources sont lues après la reprise");
+            foreach (var key in new[] { first, second })
+            {
+                Equal(false, server.GetJson($"/api/sources/{key}/schedule").GetProperty("suspended").GetBoolean(), "suspension levée");
+                True(Token(server.GetJson($"/api/sources/{key}/report")) is { Length: > 0 }, "rapport produit après la reprise");
+            }
         });
 
         Test("réponse interrompue : 502 sans détail, rapport précédent gardé ; « Tout importer » marque la source bloquée et rend son compte rendu", () =>

@@ -1,3 +1,4 @@
+using AeTool.Application.Sources;
 using AeTool.Connectors;
 using AeTool.Core;
 using Microsoft.AspNetCore.DataProtection;
@@ -26,6 +27,8 @@ public static class SourceServices
         services.AddSingleton(new RestSourceClient(new HttpClient(destinations.CreateHandler())
         { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = RestSourceClient.MaxPageBytes }, destinations));
         services.AddSingleton<SourceService>();
+        services.AddSingleton<ComparisonWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<ComparisonWorker>());
         services.AddSingleton<ImportAll>();
         services.AddSingleton<Preview>();
         services.AddSingleton<ViewExport>();
@@ -67,6 +70,40 @@ public sealed class SourceService
             return (true, total, total is null ? "Connexion réussie." : $"Connexion réussie : {total} élément(s) disponibles.");
         }
         catch (SourceAccessException e) { return (false, null, e.Message); }
+    }
+
+    // Aucun appel à Apply, Write ou Persist ici. Une lecture manuelle terminée entre-temps reste prioritaire.
+    internal async Task<ComparisonDetail> CompareOnlyAsync(SourceProfile profile, object revision,
+        Func<bool> stillDue, CancellationToken ct)
+    {
+        var key = profile.Key;
+        var before = _runs.Get(key);
+        var secret = _store.IfCurrent(key, revision, () => _store.Secret(key), null);
+        if (secret == null || _ws.ReadCurrent((repo, _) => SourceValidator.MappingError(profile.Mapping, repo.Metamodel)) != null)
+            return ComparisonDetail.InvalidSettings;
+        var table = await _api.FetchAsync(profile.Connection, secret, MaxRecords, ct, maxBytes: 200L * 1024 * 1024);
+        if (table.Truncated || table.Issues.Count != 0) return ComparisonDetail.Incomplete;
+        if (table.Rows.Count == 0) return ComparisonDetail.Empty;
+        var records = SourceRecords.From(table.Rows, profile.Mapping);
+        if (records.Issues.Count != 0 || records.Records.Count == 0) return ComparisonDetail.Incomplete;
+        ct.ThrowIfCancellationRequested();
+        lock (_applyGate)
+        {
+            var report = _ws.ReadCurrent((repo, _) => Reconciler.Compare(repo, profile, records.Records));
+            var next = new SavedRun { Report = report, Records = records.Records, RowsRead = table.Rows.Count,
+                SourceTotal = table.Total, MappingVersion = FieldOrigin.Version(profile) };
+            var same = before != null && SourceRuns.Equivalent(before, next);
+            ct.ThrowIfCancellationRequested();
+            return _store.IfCurrent(key, revision, () =>
+            {
+                if (!ReferenceEquals(before, _runs.Get(key)) || !stillDue()) return ComparisonDetail.Superseded;
+                if (!same || before!.ConfirmedAt != null)
+                    _runs.PutScheduled(key, next, same ? before!.Token : null);
+                if (report.Missing.Count == 0 && report.Lines.All(l => l.Status == LineStatus.Ignored ||
+                    (l.Status == LineStatus.Linked && l.Differences.Count == 0))) return ComparisonDetail.NoChanges;
+                return same ? ComparisonDetail.Unchanged : ComparisonDetail.Updated;
+            }, ComparisonDetail.Superseded);
+        }
     }
 
     public async Task<SavedRun> RunAsync(SourceProfile profile, Stream? file, string? fileName, string user, CancellationToken ct)
@@ -114,7 +151,7 @@ public sealed class SourceService
             var updated = new SavedRun
             {
                 MappingVersion = FieldOrigin.Version(profile), Report = report, Records = run.Records, SourceName = run.SourceName, RowsRead = run.RowsRead,
-                SourceTotal = run.SourceTotal, Truncated = run.Truncated,
+                SourceTotal = run.SourceTotal, Truncated = run.Truncated, ConfirmedAt = run.ConfirmedAt,
             };
             _runs.Put(key, updated);
             return (result, updated);

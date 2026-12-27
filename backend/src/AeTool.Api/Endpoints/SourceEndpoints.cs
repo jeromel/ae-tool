@@ -19,6 +19,12 @@ public static class SourceEndpoints
     {
         var g = api.MapGroup("/sources");
         CmdbExportEndpoints.Map(g);
+        g.MapGet("/schedules/active", (ComparisonWorker worker) => worker.List(activeOnly: true));
+        g.MapGet("/{key}/schedule", (string key, ComparisonWorker worker) =>
+            worker.List(activeOnly: false).FirstOrDefault(s => s.Key == key) is { } view
+                ? Results.Ok(view) : Results.NotFound());
+        g.MapPost("/{key}/schedule", (string key, ScheduleInput input, ComparisonWorker worker) =>
+            worker.Configure(key, input));
 
         g.MapGet("", (SourceStore store, SourceRuns runs) =>
             store.List().Select(p => SourceView.Of(p, store.HasSecret(p.Key), runs.Get(p.Key) is not null, withIgnored: false)));

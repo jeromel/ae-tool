@@ -1,3 +1,4 @@
+import { canSchedule, ScheduledSources } from './source/schedule';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
@@ -15,10 +16,11 @@ interface WorklistData { at: string; total: number; groups: WorkGroup[] }
  * écran. Rien n'est en ⚠, sauf « hors support » et les applications arrêtées encore hébergées.
  */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, ScheduledSources],
   template: `
     <h1>À traiter</h1>
     <p class="lead">Ce qui attend un geste dans le référentiel. Chaque groupe mène à l'écran où le faire.</p>
+    @if (canSchedule()) { <app-scheduled-sources /> }
     @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
     @if (notice()) { <div class="note" role="status">{{ notice() }}</div> }
     @if (page(); as p) {
@@ -73,6 +75,7 @@ interface WorklistData { at: string; total: number; groups: WorkGroup[] }
   `],
 })
 export class WorklistPage {
+  canSchedule = canSchedule();
   private api = inject(Api);
   page = signal<WorklistData | null>(null);
   open = signal(new Set<string>());

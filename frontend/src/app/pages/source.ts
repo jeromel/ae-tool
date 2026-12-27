@@ -1,3 +1,4 @@
+import { canSchedule, ScheduleTab } from './source/schedule';
 import { Component, computed, effect, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { SourceState } from './source/model';
@@ -6,12 +7,12 @@ import { MappingTab } from './source/mapping';
 import { ReconcileTab } from './source/reconcile';
 import { WorkstationsTab } from './source/workstations';
 
-type Tab = 'connexion' | 'correspondances' | 'rapprochement' | 'postes';
+type Tab = 'connexion' | 'correspondances' | 'rapprochement' | 'postes' | 'planification';
 
 /** Une source : sa connexion (API REST), sa matrice de correspondances, son rapprochement et le comptage des postes, en onglets portés par l'adresse. */
 @Component({
   selector: 'app-source',
-  imports: [RouterLink, ConnectionTab, MappingTab, ReconcileTab, WorkstationsTab],
+  imports: [ScheduleTab, RouterLink, ConnectionTab, MappingTab, ReconcileTab, WorkstationsTab],
   providers: [SourceState],
   template: `
     <a routerLink="/sources">← Sources externes</a>
@@ -39,6 +40,7 @@ type Tab = 'connexion' | 'correspondances' | 'rapprochement' | 'postes';
         @case ('connexion') { <app-connection-tab /> }
         @case ('correspondances') { <app-mapping-tab /> }
         @case ('rapprochement') { <app-reconcile-tab /> }
+        @case ('planification') { <app-source-schedule /> }
         @case ('postes') { <app-workstations-tab /> }
       }
     }
@@ -55,12 +57,15 @@ export class SourcePage {
   key = input.required<string>();
   onglet = input<string>();
 
+  private canSchedule = canSchedule();
   tabs = computed(() => {
     const all: { key: Tab; label: string }[] = [
       { key: 'connexion', label: 'Connexion' }, { key: 'correspondances', label: 'Correspondances' }, { key: 'rapprochement', label: 'Rapprochement' },
       { key: 'postes', label: 'Postes de travail' },
     ];
-    return this.state.profile()?.kind === 'api' ? all : all.slice(1);
+    if (this.state.profile()?.kind !== 'api') return all.slice(1);
+    if (this.canSchedule()) all.push({ key: 'planification', label: 'Planification' });
+    return all;
   });
 
   /** Onglet demandé par l'adresse s'il existe pour ce profil ; sinon le premier. */

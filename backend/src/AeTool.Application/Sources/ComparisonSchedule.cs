@@ -6,9 +6,10 @@ namespace AeTool.Application.Sources;
 public enum ComparisonCadence { Disabled, Daily, Weekly }
 
 public enum ComparisonOutcome { Succeeded, NeedsReview, TransientFailure, AccessDenied, InvalidSettings }
+public enum ComparisonDetail { Updated, Unchanged, Empty, Incomplete, Limit, AccessDenied, InvalidSettings, Transient, Superseded, NoChanges }
 
 public sealed record ScheduledComparison(ComparisonCadence Cadence, string AccountScope, DateTimeOffset? NextDueAt,
-    DateTimeOffset? LastRunAt = null, ComparisonOutcome? LastOutcome = null, int ConsecutiveFailures = 0);
+    DateTimeOffset? LastRunAt = null, ComparisonOutcome? LastOutcome = null, int ConsecutiveFailures = 0, ComparisonDetail? Detail = null);
 
 public sealed record ComparisonScheduleState
 {
