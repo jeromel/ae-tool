@@ -14,7 +14,7 @@ Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalo
 | Réponse interrompue ou total mal formé, message clair | Livré |
 | Application liée au rapport affiché, sinon 409 | Livré |
 | Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
-| Avis d'architecture, EF-24, et comparaison planifiée | Cadrage urbaniste commencé, puis architecte et securite, ADR 039 prévue |
+| Avis d'architecture, EF-24, et comparaison planifiée | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) proposée, rien de construit |
 
 Derniers tests sur les corrections, Linux et .NET 10 : 775/775 serveur, 266/266 interface. Contre-vérification par un agent qualite distinct du dev, livraison acceptée avec réserve sur la lecture incomplète.
 
@@ -36,7 +36,6 @@ Intégrateur : à désigner par le propriétaire.
 ## Arbitrages attendus du propriétaire
 
 1. Page plafonnée : un appel de plus par lecture pour vérifier la fin (recommandé) ou limite documentée.
-2. Comparaison planifiée : comparer seulement (recommandé, conforme à la [décision 005](decisions/005-sources-externes.md)) ou aussi appliquer.
-3. Avis d'architecture : préparé par un agent architecte selon le propriétaire. Confirmer qu'une personne le valide.
-4. Raccordement réel de l'outil de projet : accès et authentification.
-5. Registre des décisions sans écran : le noter ou non comme écart de 4b.
+2. Questions en fin de [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md). Le lot P1 n'en dépend pas.
+3. Raccordement réel de l'outil de projet : accès et authentification.
+4. Registre des décisions sans écran : le noter ou non comme écart de 4b.
