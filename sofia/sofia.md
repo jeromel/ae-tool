@@ -49,6 +49,8 @@ Ne mobiliser que les compétences utiles. Sérialiser les missions qui partagent
 
 ## Démarrer
 
+Pour une équipe utilisant un autre fournisseur, suivre [la coordination interéquipes](../docs/equipes.md). Les contrats de rôle et les critères de fin restent communs. Les références aux modèles et aux profils TOML ci-dessus sont propres à Codex.
+
 Ouvrir la racine du dépôt comme projet de confiance dans Codex. Les profils TOML de .codex/agents/ renvoient aux mêmes contrats que les espaces individuels. Si le client ne découvre pas les profils, transmettre à chaque sous-agent neuf son fichier sofia/<rôle>/AGENTS.md et la mission. Ne pas importer les conversations des autres rôles.
 
 Exemple de demande au coordinateur

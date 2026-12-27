@@ -1,5 +1,9 @@
 # Travailler sur AE Tool
 
+## Équipes de fournisseurs différents
+
+Appliquer [la coordination interéquipes](docs/equipes.md) pour partager un jalon. Les profils de modèles Codex concernent Codex. Les autres fournisseurs conservent les mêmes contrats SOFIA et adaptent le modèle à la capacité nécessaire. En parallèle, seul l’intégrateur modifie le suivi après vérification des contributions réunies.
+
 ## Suivi stable des livraisons
 
 Lire [le suivi versionné](docs/avancement.md) avant chaque bilan et livraison. Conserver les quatre lots, leurs identifiants, leurs critères et leurs dénominateurs. Seul un arbitrage explicite du propriétaire du produit permet de créer une nouvelle référence. Les campagnes techniques restent rattachées aux jalons existants.
