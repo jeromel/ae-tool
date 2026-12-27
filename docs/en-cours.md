@@ -10,13 +10,14 @@ Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalo
 |---|---|
 | Import, rejeu, modification et conflit entre sources par API | Fonctionne |
 | Projets par le client générique, avec le type `projet` | Fonctionne, test automatisé à ajouter |
-| Lecture incomplète signalée, disparus dits non fiables | Livré, trois cas restants ci-dessous |
+| Lecture incomplète signalée, disparus dits non fiables | Livré, répétitions entre pages comprises. Page plafonnée en cours. Une ligne supprimée chez la source entre deux pages reste un faux disparu sans trace |
+| « Tout importer » signale une source à vérifier | Livré |
 | Réponse interrompue ou total mal formé, message clair | Livré |
 | Application liée au rapport affiché, sinon 409 | Livré |
 | Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
 | Avis d'architecture, EF-24, et comparaison planifiée | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) acceptée, construction commencée |
 
-Derniers tests sur les corrections, Linux et .NET 10 : 775/775 serveur, 266/266 interface. Contre-vérification par un agent qualite distinct du dev, livraison acceptée avec réserve sur la lecture incomplète.
+Derniers tests, Linux et .NET 10, au commit ed442ff : 780/780 serveur, 269/269 interface. Contre-vérification par un agent qualite distinct du dev, livraison acceptée.
 
 ## Prochaine action
 
