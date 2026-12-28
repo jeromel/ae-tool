@@ -450,6 +450,30 @@ public static class DecisionTests
             foreach (var word in new[] { "SSO", "IAM", " OT ", "OT)" }) True(!text.Contains(word), "mot interdit : " + word);
         });
 
+        Test("039 L4 : un import sans citation conserve l’avis cité et refuse un projet incompatible", () =>
+        {
+            var repo = Hydreane(dir);
+            const string projectId = "id-hyd-prj-itsm", opinionId = "avis-test", decisionId = "dec-import";
+            repo.Opinions[opinionId] = new(opinionId, projectId, null, new(), 2, "rendu", "anne", []);
+            ImportReport Import(string link, string? opinion = null)
+            {
+                var decision = new ArchDecision { Subject = "Sujet importé", Choice = "Choix", Nature = DecisionNatures.Target,
+                    Links = [link], OpinionId = opinion };
+                using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(
+                    new { Decisions = new Dictionary<string, ArchDecision> { [decisionId] = decision } }));
+                return DecisionImporter.Import(stream, repo, "admin");
+            }
+
+            Equal(1, Import(Csit, opinionId).Anomalies.Count, "citation d’un autre projet refusée");
+            True(!repo.Decisions.ContainsKey(decisionId), "aucune écriture");
+            Equal(0, Import(projectId, opinionId).Anomalies.Count, "avis rendu du projet accepté");
+            repo.Opinions[opinionId] = repo.Opinions[opinionId] with { Status = "remplace" };
+            Equal(0, Import(projectId).Anomalies.Count, "ancien format réimporté");
+            Equal(opinionId, repo.Decisions[decisionId].OpinionId, "citation conservée après remplacement de l’avis");
+            Equal(1, Import(Csit).Anomalies.Count, "l’import ne dissocie pas le projet d’une citation existante");
+            Equal(projectId, repo.Decisions[decisionId].Links.Single(), "décision préservée");
+        });
+
         Api(dir);
     }
 
@@ -529,6 +553,87 @@ public static class DecisionTests
             var export = rig.Admin.GetJson("/api/export/json");
             True(!export.TryGetProperty("Opinions", out _) && !export.GetRawText().Contains(Subject), "avis exclu");
             Equal(HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "portefeuille" }).StatusCode);
+            Equal(HttpStatusCode.Forbidden, rig.Admin.Get(list).StatusCode);
+        });
+
+        Test("039 L4 : décision indépendante du verdict, citation réservée au registre et au dossier", () =>
+        {
+            using var rig = Rig();
+            const string projectId = "id-hyd-prj-itsm", list = "/api/avis?projectId=" + projectId;
+            const string witness = "MotifConfidentielAvis039L4";
+            var text = new { alignment = "non", justification = witness, verdict = "defavorable", reason = witness };
+            string Prepare() => J(rig.Contributor.Post("/api/avis", new { projectId, text })).GetProperty("id").GetString()!;
+            JsonElement Opinion(string opinionId) => rig.Contributor.GetJson(list).EnumerateArray()
+                .Single(x => x.GetProperty("id").GetString() == opinionId);
+            void Issue(string opinionId) => Equal(HttpStatusCode.OK, rig.Validator.Post($"/api/avis/{opinionId}/rendre",
+                new { version = 1, token = Opinion(opinionId).GetProperty("token").GetString(), attested = true }).StatusCode);
+            object Citation(string opinionId, string projectLink) => new
+            {
+                decision = new { subject = "Autorisation de poursuivre", choice = "Poursuivre le projet", nature = "cible",
+                    links = new[] { projectLink }, opinionId },
+                statut = "actee", atteste = true,
+            };
+            void Refuse(string opinionId, string projectLink)
+            {
+                using var response = rig.Validator.Post("/api/decisions", Citation(opinionId, projectLink));
+                Equal(HttpStatusCode.BadRequest, response.StatusCode);
+                Equal("opinionId", J(response).GetProperty("field").GetString());
+            }
+
+            var opinion = Prepare();
+            Refuse(opinion, projectId);
+            Refuse("inconnu", projectId);
+            Issue(opinion);
+            Refuse(opinion, Csit);
+            Equal(HttpStatusCode.Forbidden, rig.Contributor.Post("/api/decisions", Citation(opinion, projectId)).StatusCode);
+            var created = J(rig.Validator.Post("/api/decisions", Citation(opinion, projectId)));
+            var decisionId = created.GetProperty("id").GetString()!;
+            var path = "/api/decisions/" + decisionId;
+            Equal(DecisionStatuses.Enacted, created.GetProperty("status").GetString());
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Get(path).StatusCode);
+            Equal(opinion, rig.Contributor.GetJson(path).GetProperty("decision").GetProperty("opinionId").GetString());
+            True(!rig.Contributor.GetJson(path).GetRawText().Contains(witness), "fiche sans contenu de l’avis");
+            var linked = Opinion(opinion).GetProperty("decisions").EnumerateArray().Single();
+            Equal(decisionId, linked.GetProperty("id").GetString());
+            Equal("Poursuivre le projet", linked.GetProperty("choice").GetString());
+            Equal(DecisionStatuses.Enacted, linked.GetProperty("status").GetString());
+            var stored = new JsonFileStore(Path.Combine(rig.Server.DataDirectory, "referentiel.json")).Load();
+            Equal(opinion, stored.Decisions[decisionId].OpinionId, "citation réouverte depuis le fichier");
+            True(!rig.Admin.GetJson("/api/export/json").GetRawText().Contains(opinion), "citation courante expurgée");
+            using var publication = rig.Admin.Post("/api/apercu/export", new { pointDeVue = "projet", projet = projectId });
+            Equal(HttpStatusCode.OK, publication.StatusCode);
+            using var zip = new System.IO.Compression.ZipArchive(publication.Content.ReadAsStream());
+            foreach (var entry in zip.Entries)
+            {
+                using var reader = new StreamReader(entry.Open());
+                var content = reader.ReadToEnd();
+                True(!content.Contains(opinion) && !content.Contains(decisionId) && !content.Contains(witness),
+                    "publication expurgée : " + entry.Name);
+            }
+
+            var next = Prepare();
+            Issue(next);
+            Refuse(opinion, projectId);
+            var corrected = rig.Contributor.Put(path, new { version = 1, decision = new { motive = "Correction" } });
+            Equal(HttpStatusCode.OK, corrected.StatusCode);
+            Equal(opinion, rig.Contributor.GetJson(path).GetProperty("decision").GetProperty("opinionId").GetString());
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Put(path,
+                new { version = 2, decision = new { links = new[] { Csit } } }).StatusCode);
+            Equal(HttpStatusCode.OK, rig.Contributor.Put(path,
+                new { version = 2, decision = new { opinionId = next } }).StatusCode);
+            Equal(0, Opinion(opinion).GetProperty("decisions").GetArrayLength());
+            Equal(decisionId, Opinion(next).GetProperty("decisions")[0].GetProperty("id").GetString());
+            Equal(HttpStatusCode.OK, rig.Contributor.Put(path,
+                new { version = 3, decision = new { opinionId = "", links = new[] { Csit } } }).StatusCode);
+            Equal(0, Opinion(next).GetProperty("decisions").GetArrayLength());
+
+            var export = rig.Admin.GetJson("/api/export/json");
+            True(export.GetProperty("Decisions").TryGetProperty(decisionId, out _), "format d’export préservé");
+            foreach (var output in new[] { export, rig.Validator.GetJson("/api/journal"), rig.Contributor.GetJson("/api/decisions") })
+                True(!output.GetRawText().Contains(opinion) && !output.GetRawText().Contains(next) &&
+                     !output.GetRawText().Contains(witness), "aucune donnée d’avis dans les sorties");
+            Equal(HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "portefeuille" }).StatusCode);
+            Equal(HttpStatusCode.Forbidden, rig.Admin.Get(path).StatusCode);
             Equal(HttpStatusCode.Forbidden, rig.Admin.Get(list).StatusCode);
         });
 

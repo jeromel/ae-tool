@@ -81,6 +81,8 @@ public sealed class ArchDecision
     public bool Flagged { get; set; }
     /// <summary>Objets et projets liés, par identifiant. Un objet archivé reste lié (§3 règle 10).</summary>
     public List<string> Links { get; set; } = new();
+    /// <summary>Citation d'un avis rendu (039). Réservée au registre et au dossier d'avis.</summary>
+    public string? OpinionId { get; set; }
     /// <summary>Format de <see cref="DocumentLinks"/>, sans la case « visible dans les vues exportées ».</summary>
     public string? Documents { get; set; }
     public string? SuccessorId { get; set; }
@@ -115,7 +117,7 @@ public sealed record DecisionInput(
     string? Subject = null, string? Choice = null, string? Nature = null, string? Motive = null, string? Frame = null,
     string? DecidedBy = null, string? Reservations = null, string? DecidedOn = null, string? Target = null, bool? TargetToDefine = null,
     string? Realisation = null, string? Pilot = null, string? WhenToReturn = null, string? ReviewDate = null, string? ExitCondition = null,
-    List<string>? Links = null, string? Documents = null);
+    List<string>? Links = null, string? Documents = null, string? OpinionId = null);
 
 /// <summary>Le sort du suivi ouvert d'une décision qu'on remplace ou annule (§3 règles 7 et 8).</summary>
 public sealed record FollowUpFate(bool TakeOver, string? Justification);
@@ -126,6 +128,7 @@ public static class DecisionRegister
     public const string Unset = "Non renseigné";
     public const string Attestation = DecisionEnactment.Attestation;
     public const string Kind = "décision";
+    public const string OpinionChangeField = "avis d’architecture cité";
     private static readonly TimeZoneInfo Paris = FindParis();
 
     private static TimeZoneInfo FindParis()
@@ -198,6 +201,9 @@ public static class DecisionRegister
         var links = i.Links is null ? d.Links : i.Links.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct().ToList();
         if (i.Links is not null && links.FirstOrDefault(id => !repo.HasObject(id)) is { } unknown)
             throw new DecisionRefusedException($"Objet inconnu : {unknown}.", "links");
+        var opinionId = i.OpinionId is null ? d.OpinionId : Clean(i.OpinionId);
+        if (OpinionProblem(repo, opinionId, d.OpinionId, links) is { } opinionProblem)
+            throw new DecisionRefusedException(opinionProblem, "opinionId");
         string? documents = d.Documents;
         if (i.Documents is not null)
         {
@@ -223,6 +229,7 @@ public static class DecisionRegister
         Set("date de la décision", d.DecidedOn?.ToString("yyyy-MM-dd"), decidedOn?.ToString("yyyy-MM-dd"), () => d.DecidedOn = decidedOn);
         Set("date de revue", d.FollowUp.ReviewDate?.ToString("yyyy-MM-dd"), reviewDate?.ToString("yyyy-MM-dd"), () => d.FollowUp.ReviewDate = reviewDate);
         Set("éléments liés", string.Join(", ", d.Links), string.Join(", ", links), () => d.Links = links);
+        Set(OpinionChangeField, d.OpinionId, opinionId, () => d.OpinionId = opinionId);
         Set("documents", d.Documents, documents, () => d.Documents = documents);
         if (i.Motive is not null) Set("motif", d.Motive, Clean(i.Motive), () => d.Motive = Clean(i.Motive));
         if (i.Frame is not null) Set("cadre", d.Frame, Clean(i.Frame), () => d.Frame = Clean(i.Frame));
@@ -232,6 +239,14 @@ public static class DecisionRegister
         if (i.WhenToReturn is not null) Set("quand y revenir", d.FollowUp.WhenToReturn, Clean(i.WhenToReturn), () => d.FollowUp.WhenToReturn = Clean(i.WhenToReturn));
         if (i.ExitCondition is not null) Set("condition de sortie", d.FollowUp.ExitCondition, Clean(i.ExitCondition), () => d.FollowUp.ExitCondition = Clean(i.ExitCondition));
         return changes;
+    }
+
+    /// <summary>Une nouvelle citation désigne un avis rendu du projet lié. Un remplacement de l'avis conserve la citation existante.</summary>
+    public static string? OpinionProblem(IDecisionBook book, string? opinionId, string? previous, IReadOnlyCollection<string> links)
+    {
+        if (opinionId is null) return null;
+        var project = book.OpinionProject(opinionId, requireCurrent: opinionId != previous);
+        return project is not null && links.Contains(project) ? null : "Choisissez un avis rendu d’un projet lié à la décision.";
     }
 
     // ------------------------------------------------------------ Les actions

@@ -94,6 +94,7 @@ const protectedRoutes: Routes = [
   { path: 'tableaux/:pdv', loadComponent: () => import('./pages/dashboards').then((m) => m.DashboardsPage) },
   { path: 'portefeuille/:id', loadComponent: () => import('./pages/assessment').then((m) => m.AssessmentPage) },
   { path: 'projets', component: ProjectsPage },
+  { path: 'projets/:id/avis', loadComponent: () => import('./features/opinions/page').then(m => m.OpinionPage), canActivate: [outsideViews('contributeur')] },
   { path: 'projets/:id/pilotage', loadComponent: () => import('./features/pilotage/dashboard').then(m => m.ProjectDashboard) },
   { path: 'projets/:id/page', loadComponent: () => import('./pages/project-sheet').then((m) => m.ProjectSheet) },
   { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage) },

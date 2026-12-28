@@ -1,0 +1,112 @@
+.layout,
+.pair {
+  display: grid;
+  grid-template-columns: minmax(230px, 26%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.bar > button:last-child {
+  margin-left: auto;
+}
+aside button {
+  display: grid;
+  text-align: left;
+  white-space: normal;
+  width: 100%;
+  margin: 6px 0;
+  gap: 4px;
+  justify-items: start;
+}
+aside [aria-current] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+fieldset {
+  padding: 0;
+  border: none;
+  margin: 12px 0 0;
+  min-width: 0;
+}
+label {
+  display: block;
+  font-weight: 600;
+}
+textarea,
+input:not([type='checkbox']),
+select {
+  display: block;
+  width: 100%;
+  margin: 5px 0;
+  font: inherit;
+  font-weight: 400;
+}
+textarea {
+  min-height: 76px;
+}
+p {
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+h3 {
+  margin: 12px 0 4px;
+}
+.card {
+  overflow-wrap: anywhere;
+}
+.warning {
+  border-left: 4px solid #ba6400;
+  padding: 8px;
+}
+@media (max-width: 850px) {
+  .layout,
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .layout {
+    display: block;
+  }
+  article.card {
+    box-shadow: none;
+    border: none;
+    padding: 0;
+  }
+}
+.verdict {
+  font-size: 1.35rem;
+  padding: 10px 14px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+}
+.verdict[data-verdict='defavorable'] {
+  border-color: #bc3a43;
+  background: #bc3a4312;
+}
+.verdict[data-verdict='reserves'] {
+  border-color: #b97409;
+  background: #b9740912;
+}
+.verdict[data-verdict='favorable'] {
+  border-color: #108066;
+  background: #10806612;
+}
+.decision {
+  background: var(--accent-soft);
+  padding: 12px 16px;
+  margin: 8px 0;
+  border-radius: 8px;
+}
+.decision h3 {
+  margin: 0;
+}

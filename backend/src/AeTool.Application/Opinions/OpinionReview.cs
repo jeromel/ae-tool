@@ -27,11 +27,13 @@ public static class OpinionReview
     {
         var basis = book.Capture(projectId, scenarioId);
         var active = Active(book, projectId, scenarioId);
+        var decisions = book.ReadDecisions();
         return book.Entries.Where(x => x.ProjectId == projectId && x.ScenarioId == scenarioId).Select(x => new
         {
             x.Id, x.ProjectId, x.ScenarioId, x.Text, x.Status, x.Version, x.PreparedBy, x.History,
             samePerson = x.History.Any(e => e.Action == "rendu" && e.Actor == x.PreparedBy),
             changed = x.Basis is null ? [] : basis.Keys.Union(x.Basis.Keys).Where(k => basis.GetValueOrDefault(k) != x.Basis.GetValueOrDefault(k)).ToArray(),
+            decisions = decisions[x.Id].ToArray(),
             token = Token(x, basis, active?.Id)
         }).ToArray();
     }

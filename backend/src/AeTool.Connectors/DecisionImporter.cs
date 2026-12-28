@@ -33,13 +33,16 @@ public static class DecisionImporter
         var accepted = new List<ArchDecision>();
         foreach (var d in incoming)
         {
+            var previousOpinion = repo.Decisions.GetValueOrDefault(d.Id)?.OpinionId;
+            // Un fichier d'échange antérieur (ou expurgé) peut omettre la citation.
+            d.OpinionId = d.OpinionId is null ? previousOpinion : d.OpinionId.Trim();
             string? problem =
                 string.IsNullOrWhiteSpace(d.Subject) || string.IsNullOrWhiteSpace(d.Choice) ? "sujet ou choix vide"
                 : !DecisionNatures.All.Contains(d.Nature) ? $"nature « {d.Nature} » inconnue"
                 : !DecisionStatuses.All.Contains(d.Status) ? $"statut « {d.Status} » inconnu"
                 : !DecisionRealisations.All.Contains(d.Realisation) ? $"réalisation « {d.Realisation} » inconnue"
                 : d.Links.FirstOrDefault(id => !repo.Objects.ContainsKey(id)) is { } unknown ? $"l'objet « {unknown} » n'existe pas dans le référentiel"
-                : DocumentLinks.Problem(d.Documents);
+                : DocumentLinks.Problem(d.Documents) ?? DecisionRegister.OpinionProblem(repo, d.OpinionId, previousOpinion, d.Links);
             if (problem is not null) { report.Error("decision-refusee", $"Décision {d.Id} : {problem}. Décision non chargée.", d.Id); continue; }
             accepted.Add(d);
         }

@@ -2,6 +2,21 @@
 
 La [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) distingue l’avis de la décision du comité. L’API intervient sur l’existant. Les routes sont fermées aux lecteurs, aux aperçus et aux vues métier. La préparation est accessible dès le rôle contributeur. Le rendu et le maintien exigent un valideur identifié hors mode ouvert.
 
+## Essayer sur Hydréane
+
+Dans **Projets**, ouvrir « 2027-Outil de gestion des services IT en SaaS » puis **Avis**. Le lecteur ne voit pas cet onglet. Un contributeur peut choisir le projet entier ou un scénario, cliquer sur **Nouvel avis** et enregistrer un brouillon. Une réserve mentionne la condition, le responsable et la date prévue.
+
+1. Proposer un avis défavorable pour absence de test de retour arrière. Indiquer l’alignement, la justification et le motif.
+2. Avec un compte de valideur, relire le dossier et confirmer le rendu. Le serveur refuse un dossier devenu périmé. Le cumul des rôles est signalé si la même personne prépare et rend.
+3. Choisir **Consigner la décision du comité**. Par exemple, autoriser uniquement un site pilote. Indiquer l’instance et la date si connues. Confirmer que l’arbitrage a eu lieu. Le choix reste indépendant du verdict et rejoint le registre sous la nature « à préciser ».
+4. Rouvrir le projet pour retrouver la décision auprès de l’avis. **Imprimer l’avis** produit une sortie restreinte sans la décision. Le porteur contrôle les copies et leur diffusion.
+
+![Essai sur dossier fictif Hydréane](avis-hydreane.png)
+
+La décision appartient au registre. L’export JSON inclut son texte mais exclut les avis, les identifiants de citation et leurs modifications dans l’historique. Éviter de recopier les informations de l’avis dans le texte de la décision.
+
+Après les deux compilations, lancer `python3 outils/recette-avis.py` avec Chromium, Playwright et pdftotext disponibles. Cette recette démarre un serveur temporaire et crée trois comptes locaux fictifs. Un chemin PNG facultatif conserve une capture du dossier de démonstration.
+
 ## Préparer puis relire
 
 Envoyer un brouillon avec `POST /api/avis`. Exemple fictif à adapter aux identifiants du référentiel.

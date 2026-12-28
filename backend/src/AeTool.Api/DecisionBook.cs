@@ -21,6 +21,8 @@ internal sealed class DecisionBook(Repository source) : IDecisionBook
         Decisions.Values.FirstOrDefault(d => d.CreationToken == token) is { } existing ? ById(existing.Id) : null;
 
     public bool HasObject(string id) => source.Objects.ContainsKey(id);
+    public string? OpinionProject(string id, bool requireCurrent) =>
+        ((IDecisionBook)source).OpinionProject(id, requireCurrent);
     public void AddDecision(ArchDecision decision)
     {
         Decisions.Add(decision.Id, decision);

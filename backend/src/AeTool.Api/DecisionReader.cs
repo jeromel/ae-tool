@@ -38,7 +38,7 @@ internal sealed class DecisionReader(Repository repo) : IDecisionReader, IDecisi
         var detail = new GetDecision.Detail(d.Id, d.Subject, d.Choice, d.Nature, d.Status, d.Motive, d.Frame,
             d.DecidedBy, d.Reservations, d.DecidedOn, d.Target, d.TargetToDefine, d.Realisation, followUp,
             d.Flagged, d.Links.ToArray(), d.Documents, d.SuccessorId, d.CreatedBy, d.CreatedAt, d.UpdatedBy,
-            d.UpdatedAt, d.Version, history);
+            d.UpdatedAt, d.Version, history, d.OpinionId);
         var links = d.Links.Select(key => repo.Objects.TryGetValue(key, out var o)
             ? new GetDecision.Link(key, o.Name, o.TypeKey, o.Archived, true)
             : new GetDecision.Link(key, key, null, false, false)).ToArray();

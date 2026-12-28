@@ -28,11 +28,12 @@ const labels = new Map([
         <a [routerLink]="['/projets', id()]" [attr.aria-current]="active() === 'dossier' ? 'page' : null">Dossier et impacts</a>
         @if (!session.business() && !api.etat) {
           <a [routerLink]="['/projets', id(), 'page']" [attr.aria-current]="active() === 'page' ? 'page' : null">Architecture par jalon</a>
+          @if (session.can("contributeur") && !session.apercu()) { <a [routerLink]="['/projets', id(), 'avis']" [attr.aria-current]="active() === 'avis' ? 'page' : null">Avis</a> }
         }
         <a [routerLink]="['/objets', id()]" [attr.aria-current]="active() === 'fiche' ? 'page' : null">Fiche</a>
       </nav>
     }
-    <app-cmdb-export [project]="id()" />
+    @if (active() !== "avis") { <app-cmdb-export [project]="id()" /> }
     @if (properties().length || owner() !== undefined) {
       <div class="properties">
         @if (owner() !== undefined) { <span>Pilote du projet · {{ owner() || 'À désigner' }}</span> }
@@ -57,7 +58,7 @@ export class ProjectHeader {
   readonly api = inject(Api);
   readonly id = input.required<string>();
   readonly name = input.required<string>();
-  readonly active = input.required<'etude' | 'pilotage' | 'dossier' | 'page' | 'fiche'>();
+  readonly active = input.required<'etude' | 'pilotage' | 'dossier' | 'page' | 'fiche' | 'avis'>();
   readonly owner = input<string | null>();
   readonly properties = input<{ label: string; value: string }[]>([]);
   readonly labels = labels;

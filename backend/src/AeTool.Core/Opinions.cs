@@ -29,9 +29,12 @@ public sealed record OpinionEvent(string Action, string Actor, DateTimeOffset At
 public sealed record ArchitectureOpinion(string Id, string ProjectId, string? ScenarioId, OpinionText Text,
     int Version, string Status, string PreparedBy, OpinionEvent[] History, Dictionary<string,string>? Basis = null);
 
+public sealed record OpinionDecision(string Id, string Choice, string Status, string? DecidedBy, DateOnly? DecidedOn);
+
 public interface IOpinionBook
 {
     IEnumerable<ArchitectureOpinion> Entries { get; }
+    ILookup<string, OpinionDecision> ReadDecisions();
     Dictionary<string,string> Capture(string projectId, string? scenarioId);
     void Save(ArchitectureOpinion opinion);
 }

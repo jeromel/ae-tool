@@ -22,6 +22,11 @@ public static class ExchangeEndpoints
             {
                 if (info.Type == typeof(Repository))
                     info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(Repository.Opinions)));
+                if (info.Type == typeof(ArchDecision))
+                    info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(ArchDecision.OpinionId)));
+                if (info.Type == typeof(DecisionEvent))
+                    info.Properties.Single(p => p.Name == nameof(DecisionEvent.Changes)).Get =
+                        item => ((DecisionEvent)item).Changes?.Where(c => c.Field != DecisionRegister.OpinionChangeField).ToList();
             } }
         }
     };

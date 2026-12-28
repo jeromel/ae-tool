@@ -1,6 +1,6 @@
 # Que peut-on faire dans AE Tool ?
 
-Le [suivi R1](avancement.md) fixe les compteurs. Cette matrice relie chaque résultat aux [exigences du cahier](couverture-cahier-des-charges.md) et indique comment il a été vérifié. Elle reprend les preuves disponibles à la livraison serveur des avis (1cade1b). Le détail des essais récents figure dans [le relais](en-cours.md).
+Le [suivi R1](avancement.md) fixe les compteurs. Cette matrice relie chaque résultat aux [exigences du cahier](couverture-cahier-des-charges.md) et indique comment il a été vérifié. Elle distingue les preuves historiques et les nouveaux essais du parcours Avis. Le détail des essais récents figure dans [le relais](en-cours.md).
 
 **V** signifie vérifié sur le périmètre indiqué, **P** partiel et **AV** à vérifier. Une preuve serveur peut exister avant l’écran. Un test sur données fictives laisse ouverte la validation dans l’entreprise.
 
@@ -20,7 +20,7 @@ Le [suivi R1](avancement.md) fixe les compteurs. Cette matrice relie chaque rés
 | 2a · V | EF-04/05, ED-03/04, interface CMDB | Réutiliser un profil de transcodage et arbitrer les valeurs concurrentes par champ avec leur provenance. Tests serveur Tabular et Origins. [Suivi](avancement.md#critères-de-fin-r1) |
 | 2b · V | EF-04/20, interface CMDB | Rattacher un concept générique à un groupe CMDB et préparer le CSV d’une sélection ou d’un projet. Tests serveur Group et unitaire interface. Acceptation par la CMDB en S4. [CSV](../frontend/tests/cmdb-export.test.ts) |
 | 2c · V | EF-20 à 23 | Ouvrir un projet depuis son objectif, comparer options, impacts et adhérences, repérer la décision attendue. P1 navigateur et ProjectPageTests serveur. [Tests](../backend/tests/AeTool.Tests/ProjectPageTests.cs) |
-| 2d · AV | EF-12/20/24, EX-05, interfaces CMDB et projets | Serveur et HTTP fictifs pour la comparaison planifiée, le rejeu de projet et le refus du rapport périmé. Parcours navigateur de la planification, clavier et retour par « À traiter ». Avis L1/L2 déjà testé côté serveur. À la base de revue, onglet, impression restreinte et liaison avis/décision manquent. Valider la CMDB réelle et les messages distincts échec/source vide/aucun écart. Raccordements réels Planner et Gouti reportés après 2d par le PO. [Preuves](en-cours.md) · [039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) |
+| 2d · AV | EF-12/20/24, EX-05, interfaces CMDB et projets | Serveur et HTTP fictifs pour la comparaison planifiée, le rejeu de projet et le refus du rapport périmé. Parcours navigateur de la planification, clavier et retour par « À traiter ». [Avis](avis-architecture.md), décision distincte du comité et impression restreinte vérifiés dans Chromium avec Hydréane. Valider la CMDB réelle et les messages distincts échec/source vide/aucun écart. Raccordements réels Planner et Gouti reportés après 2d par le PO. [Preuves](en-cours.md) · [039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) |
 
 ## Lot 3 · Représenter le SI et réconcilier les dessins
 
@@ -36,7 +36,7 @@ Le [suivi R1](avancement.md) fixe les compteurs. Cette matrice relie chaque rés
 | Jalon | Exigences principales | Parcours, preuve et reste à établir |
 |---|---|---|
 | 4a · V | EF-30 à 36, EV-03 | Comparer variantes et étapes, remplacer un serveur et vérifier applications et flux dans la projection. P1 navigateur et TrajectoryTests serveur. [Tests](../backend/tests/AeTool.Tests/TrajectoryTests.cs) |
-| 4b · V | EF-12/52/54 | Consigner, réexaminer et relire l’historique via le serveur, avec date de décision et « qui a tranché ». Absence d’écran complet du registre des décisions à arbitrer. Vérifier l’instance de décision dans la saisie comité et le parcours de réexamen/historique. [API](../backend/src/AeTool.Api/Endpoints/DecisionEndpoints.cs) · [033](decisions/033-registre-des-decisions.md) |
+| 4b · V | EF-12/52/54 | Consigner, réexaminer et relire l’historique via le serveur, avec date de décision et « qui a tranché ». Absence d’écran complet du registre des décisions à arbitrer. La saisie comité couvre l’instance et la date. Le réexamen complet depuis l’interface reste à établir. [API](../backend/src/AeTool.Api/Endpoints/DecisionEndpoints.cs) · [033](decisions/033-registre-des-decisions.md) |
 | 4c · P | EF-30 à 36, ED-06/07 | Export projet de lecture et saisie locale disponibles. Démontrer l’aller-retour modifiable isolé, sans données voisines hors périmètre. [031](decisions/031-vue-projet-une-page.md) |
 | 4d · P | EF-30 à 36, EF-51/52, ED-04 | Le formulaire et les tests serveur couvrent le nom et une propriété du remplaçant, avec historique du scénario et refus d’une saisie périmée. Étendre aux écarts de flux et démontrer la validation du réalisé et la publication contrôlée dans l’existant. [Tests](../backend/tests/AeTool.Tests/FieldReturnTests.cs) |
 

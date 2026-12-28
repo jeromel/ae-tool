@@ -16,7 +16,11 @@ Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalo
 | Application liée au rapport affiché, sinon 409 | Livré |
 | Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
 | Comparaison planifiée | Service, onglet Planification et accès depuis À traiter livrés en simulation |
-| Avis d’architecture EF-24 | [API et règles de rendu](avis-architecture.md) ajoutées avec le schéma 16. Le registre de décisions et son import par « Tout importer » existent déjà. Écran et liaison au comité à faire. |
+| Avis d’architecture EF-24 | [API et règles de rendu](avis-architecture.md) ajoutées avec le schéma 16. Le registre de décisions et son import par « Tout importer » existent déjà. Écran, impression et liaison à la décision du comité vérifiés sur Hydréane. |
+
+[Matrice par parcours](matrice-produit.md) · [Capture du dossier Hydréane](avis-hydreane.png)
+
+La recette `python3 outils/recette-avis.py` a vérifié dans Chromium (1 920 × 1 080) trois comptes locaux distincts, un avis défavorable, une décision indépendante, sa date et son instance après rechargement, le PDF et l’export JSON. La recette crée une base fictive temporaire. Compilation Angular et regroupement statique réussis avec avertissement de taille initiale (503,41 ko pour un seuil de 500 ko). 269 tests unitaires de l’interface réussis. Aucun raccordement de production.
 
 Avis d’architecture, étape serveur terminée. Compilation Release .NET 10 sous Linux sans avertissement. 126/126 tests ciblés réussis sur données fictives (Avis, Registre, Construction, AccessRules, Scope, OpenApi, Storage, Views). Contrôle SOFIA réussi pour urbaniste, développement et sécurité. Le pilote protégé requiert les [précautions de migration](stockage-protege.md).
 
@@ -41,13 +45,12 @@ Avec l’interface compilée, Playwright Python et Chromium installés, ajouter 
 
 ## Prochaine action
 
-1. Ajouter l’onglet Avis au dossier projet et son impression restreinte (039). Afficher le cumul des rôles et les sections modifiées. Hors scénario retenu, signaler que les points d’attention ne sont pas calculés.
-2. Relier la décision du comité à l’avis et préserver cette référence lors des réimports du registre.
-3. Contre-vérifier les marqueurs fictifs sur toutes les sorties, le coût des adhérences sur poste témoin et le parcours complet. Rejouer la suite complète.
+1. Consolider le bilan des recettes serveur et de la simulation du connecteur projet. Contrôler les écarts du cahier et distinguer les essais de raccordement réel encore dus.
+2. Pour l’intégration, vérifier les périmètres et les accès avec la DSI. Planner et Gouti restent après 2d selon 039. La fermeture du jalon relève du suivi partagé.
 
 ## Fichiers réservés
 
-Relais du 2026-12-27 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les avis.
+Relais du 2026-12-27 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
 
 Intégrateur : à désigner par le propriétaire.
 

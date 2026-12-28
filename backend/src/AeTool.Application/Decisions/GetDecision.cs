@@ -17,7 +17,7 @@ public static class GetDecision
         string? DecidedBy, string? Reservations, DateOnly? DecidedOn, string? Target, bool TargetToDefine,
         string Realisation, FollowUp FollowUp, bool Flagged, IReadOnlyList<string> Links, string? Documents,
         string? SuccessorId, string CreatedBy, DateTime CreatedAt, string UpdatedBy, DateTime UpdatedAt,
-        int Version, IReadOnlyList<Event> History);
+        int Version, IReadOnlyList<Event> History, string? OpinionId);
     public sealed record Link(string Id, string Name, string? TypeKey, bool Archived, bool Exists);
     public sealed record Related(string Id, string Subject);
     public sealed record Snapshot(Detail Decision, IReadOnlyList<Link> Links, Related? Successor,
