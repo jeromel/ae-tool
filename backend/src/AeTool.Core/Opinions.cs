@@ -5,18 +5,14 @@ public sealed record OpinionText(string? Alignment = null, string? Justification
     Reservation[]? Reservations = null, string? Verdict = null, string? Reason = null,
     string? Missing = null, bool AgentAssisted = false)
 {
-    private static bool Hidden(string? text, bool lines) => text?.Any(c =>
-        char.IsControl(c) && !(lines && (c is '\n' or '\r' or '\t'))
-        || c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069') == true;
-
     public void Validate(bool issue)
     {
         if (new[] { Alignment, Justification, Risks, Reason, Missing }.Any(x => x?.Length > 4000)
             || Reservations?.Length > 50 || Reservations?.Any(r => r is null || r.Condition?.Length > 1000 || r.Responsible?.Length > 200) == true)
             throw new ArgumentException("Texte ou liste de réserves trop longue ou invalide.");
         // Ces caractères changent l'ordre ou l'apparence d'un texte imprimé : l'avis lu ne serait plus l'avis saisi.
-        if (new[] { Alignment, Justification, Risks, Reason, Missing }.Any(x => Hidden(x, true))
-            || Reservations?.Any(r => Hidden(r.Condition, true) || Hidden(r.Responsible, false)) == true)
+        if (new[] { Alignment, Justification, Risks, Reason, Missing }.Any(x => Text.Hidden(x, true))
+            || Reservations?.Any(r => Text.Hidden(r.Condition, true) || Text.Hidden(r.Responsible, false)) == true)
             throw new ArgumentException("Un texte contient un caractère invisible non permis. Ressaisissez-le.");
         if (Verdict is not (null or "favorable" or "reserves" or "defavorable" or "indetermine"))
             throw new ArgumentException("Verdict inconnu.");

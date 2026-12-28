@@ -38,6 +38,8 @@ public static class AppHost
         builder.Services.AddSingleton<IntegrateBatch>();
         builder.Services.AddSingleton<QualificationSessions>();
         builder.Services.AddKeyStorage(paths);
+        builder.Services.AddSingleton(sp => new AeTool.Api.Offline.OfflineFile(
+            sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), sp.GetRequiredService<Workspace>().Clock));
         builder.AddAeAuthentication(paths);
         builder.Services.AddSources(paths, builder.Configuration);
         builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 100 * 1024 * 1024);
@@ -92,6 +94,7 @@ public static class AppHost
         SpaceEndpoints.Map(api);
         ProjectEndpoints.Map(api);
         AeTool.Api.Endpoints.TrajectoryEndpoints.Map(api);
+        AeTool.Api.Endpoints.OfflineEndpoints.Map(api);
         AeTool.Api.Endpoints.FieldReturnEndpoints.Map(api);
         PortfolioEndpoints.Map(api);
         ExchangeEndpoints.Map(api);

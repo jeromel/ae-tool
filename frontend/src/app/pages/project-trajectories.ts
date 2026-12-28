@@ -7,6 +7,7 @@ import { Session } from '../session';
 import { changeSpoken, changeSymbol, stepSummary } from '../trajectory-reading';
 import { FieldReturn } from './field-return';
 import { DuplicateServer, ServerComparisonPanel } from '../features/trajectories/server-replacement';
+import { OfflinePanel } from '../features/trajectories/offline-panel';
 import type { Envisioned, Change, Scenario, Step } from '../features/trajectories/scenario';
 
 type Op = 'ajout-objet' | 'ajout-lien' | 'retrait' | 'modification' | 'remplacement';
@@ -21,7 +22,7 @@ interface Pick { id: string; name: string; }
  */
 @Component({
   selector: 'app-project-trajectories',
-  imports: [Sym, ObjectSearch, FieldReturn, DuplicateServer, ServerComparisonPanel],
+  imports: [Sym, ObjectSearch, FieldReturn, DuplicateServer, ServerComparisonPanel, OfflinePanel],
   styles: `
     .scenario { border: 1px solid var(--line, #d9e2e4); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
     .scenario header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -97,6 +98,7 @@ interface Pick { id: string; name: string; }
               <button type="button" class="ghost right" (click)="startEdit(s)">Modifier</button>
             }
           </header>
+          @if (canEdit() && s.status === 'Brouillon' && !editing(s)) { <app-offline-panel [scenario]="s" (saved)="reload()" /> }
           @if (s.envisioned.length) {
             <p class="small" style="margin: 8px 0 0">Objets envisagés :
               @for (e of s.envisioned; track e.id) { <span class="chip" style="margin-right: 4px">{{ e.name }} · {{ e.typeLabel }}</span> }

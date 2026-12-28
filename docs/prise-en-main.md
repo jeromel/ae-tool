@@ -373,6 +373,15 @@ choix de solution et les échéances se consultent dans le pilotage du projet. L
 4. Comme valideur, cliquez sur **Examiner le retour terrain**. Vérifiez le nom. La propriété texte d’infrastructure `adresse-ip` est proposée si le métamodèle l’autorise et si elle est modifiable. Utilisez **Appliquer les écarts au scénario** ou confirmez la conformité. En cas de conflit, rouvrez la comparaison.
 5. Le constat daté apparaît dans l’historique du remplacement (50 derniers retours) et le journal. Les corrections s’ajoutent au plan. Cette saisie manuelle ne publie rien dans le SI existant et ne synchronise aucune CMDB.
 
+### Travailler hors ligne sur un scénario
+
+1. Sur un scénario en brouillon, cliquez sur **Emporter hors ligne**. Pour un scénario proposé ou décidé, faites-en d'abord une copie. Notez le mot de passe, il ne s'affiche qu'une fois.
+2. Relisez les descriptions et les notes : elles partent avec le fichier. Transmettez le fichier et le mot de passe par deux canaux différents.
+3. Ouvrez le fichier dans un navigateur, sans connexion. Modifiez les dates, les descriptions, les noms d'objets envisagés et les notes, puis **Enregistrer le fichier de retour**. Fermer la page sans enregistrer perd la saisie.
+4. Dans la page du projet, **Rapporter un retour** compare chaque ligne au départ et à aujourd'hui. Cochez ce que vous reprenez. Un conflit signale que le scénario a aussi changé depuis le départ.
+
+Le retour est accepté pendant 30 jours. Il ne modifie que ce brouillon. Pour demander un objet ou un flux de plus, écrivez-le dans une note. Utilisez des données fictives jusqu'à l'avis du RSSI ([041](decisions/041-aller-retour-projet.md)).
+
 ## 7. Se protéger d'une erreur
 
 **Administration › Sauvegardes** : une sauvegarde automatique par jour d'activité et avant chaque opération risquée,

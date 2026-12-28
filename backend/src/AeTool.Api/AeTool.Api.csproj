@@ -26,6 +26,10 @@
     <EmbeddedResource Include="../../../exemples/hydreane/hydreane-referentiel.xml" LogicalName="exemples/hydreane-referentiel.xml" />
     <EmbeddedResource Include="../../../exemples/hydreane/hydreane-referentiel-urbanisation.xlsx" LogicalName="exemples/hydreane-referentiel-urbanisation.xlsx" />
   </ItemGroup>
+  <!-- 041 : la page emportée hors ligne, assemblée et chiffrée à la demande. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Offline/extrait.*" LogicalName="hors-ligne/%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AeTool.Application/AeTool.Application.csproj" />
     <ProjectReference Include="../AeTool.Core/AeTool.Core.csproj" />
