@@ -1,7 +1,8 @@
+import { RouterLink } from '@angular/router';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Api } from '../../api';
 import { GlyphPicker } from '../../glyph-picker';
-import { TypePreview } from './glyph-preview';
+import { TypePreview } from '../../type-preview';
 import { MetaStore } from './store';
 
 const TEMPLATES: Record<string, string> = {
@@ -13,7 +14,7 @@ const TEMPLATES: Record<string, string> = {
 /** Détail d'un type d'objet : rôles, rendu, description. Les modifications sont en brouillon jusqu'à « Enregistrer ». */
 @Component({
   selector: 'app-type-detail',
-  imports: [GlyphPicker, TypePreview],
+  imports: [GlyphPicker, TypePreview, RouterLink],
   template: `
     @let t = type();
     <div class="head">
@@ -63,6 +64,12 @@ const TEMPLATES: Record<string, string> = {
       <button type="button" (click)="save()" [disabled]="!dirty() || busy()">Enregistrer</button>
       <button type="button" class="ghost" (click)="reset()" [disabled]="!dirty()">Annuler les modifications</button>
       @if (dirty()) { <span class="chip warn">Modifications non enregistrées</span> }
+      @if (!dirty() && !busy()) {
+        @if (!t.archived) {
+          <a class="btn ghost" routerLink="/objets/nouveau" [queryParams]="{ type: t.key }">Créer un objet de ce type</a>
+        }
+        <a class="btn ghost" routerLink="/referentiel" [queryParams]="{ type: t.key }">Voir les objets de ce type</a>
+      }
       <button type="button" class="ghost danger right" (click)="remove.emit()">Supprimer ou fusionner…</button>
     </div>
   `,

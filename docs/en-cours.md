@@ -2,7 +2,17 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Jalon en cours · 2d
+## Travail en cours · 3c
+
+Base commune Codex `74c542f`, dernier état Claude contrôlé `48639c2`. 2d en attente de vérification, compteurs inchangés. Aucun fichier réservé.
+
+**Parcours livré** · Administration → Métamodèle → Types d’objets. Créer un type, régler la forme et le pictogramme, enregistrer. « Créer un objet de ce type » ouvre le formulaire avec le type et son aperçu. « Voir les objets de ce type » ouvre le référentiel filtré. [Capture de la création](type-personnalise.png).
+
+**Preuve** · Compilation Angular et statique réussie (avertissement initial de 3,41 ko), 269 tests unitaires. Sur base temporaire vide, Chromium a vérifié la forme et le pictogramme sur le formulaire, le pictogramme et le type en liste, puis le pictogramme en fiche. La recette Avis passe avec le même lanceur isolé.
+
+**Reprise** · Après compilation Release du serveur et compilation Angular, exécuter `python3 outils/recette-types.py` puis `python3 outils/recette-avis.py`. Chromium, Playwright et pdftotext requis. Prolonger la première recette par le contrôle du rendu sur diagramme en mode « Par type d’élément », puis vérifier les flux et ports. Garder les couleurs du dessin d’origine en mode fidèle.
+
+## Lot 2 · 2d à vérifier
 
 Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalon reste « À vérifier ».
 
