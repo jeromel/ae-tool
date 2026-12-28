@@ -44,3 +44,4 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [037](037-coordination-sofia.md) | SOFIA, cadrage préalable, nombre d’agents et conservation minimale | Acceptée |
 | [038](038-confidentialite-poste.md) | Confidentialité élevée sur poste bureautique et interopérabilité | Exigence adoptée, solution à éprouver |
 | [039](039-avis-d-architecture-et-comparaison-planifiee.md) | Avis d'architecture distinct de la décision, dans le dossier du projet ; comparaison planifiée des sources, sans application | Acceptée, en construction |
+| [040](040-dessin-dans-l-outil.md) | Dessin dans l'outil et échange de fichiers à la place d'un éditeur draw.io intégré (EV-02) | Acceptée |

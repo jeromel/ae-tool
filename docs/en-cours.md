@@ -2,7 +2,7 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Reprise · 3d en cours
+## Reprise · 3d vérifié, prochain jalon 4c
 
 **Point du 28 décembre 2026 après `8b597dd`** · Pour préparer une revue, ouvrir Vues, régler le zoom puis choisir Réglages avancés → Exporter le cadrage en PNG hors édition. [Exemple fictif Hydréane](export-cadrage.png). Le fichier local contient le dessin cadré sans menus, légende ni infobulles. Il reste à protéger après téléchargement.
 
@@ -18,11 +18,11 @@
 
 **Preuve** · `python3 outils/recette-dessin.py` sous Chromium, données fictives, et domaine de tests serveur `Composition`.
 
-**Arbitrage 3d** · EV-02 demande draw.io intégré. Le dessin de l’outil et l’aller-retour externe peuvent-ils en tenir lieu ? 2d et 3c attendent l’intégration.
+**Clôture** · 2d, 3c et 3d vérifiés au [suivi](avancement.md) le 28 décembre 2026. EV-02 par équivalence ([040](decisions/040-dessin-dans-l-outil.md)). Prochain jalon 4c.
 
-## Reprise · 3c soumis à vérification
+## Reprise · 3c vérifié
 
-Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`. 2d en attente de vérification, compteurs inchangés. Aucun fichier réservé.
+Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`. Aucun fichier réservé.
 
 **Parcours livré** · Administration → Métamodèle → Types d’objets. Créer un type, régler la forme et le pictogramme, enregistrer. « Créer un objet de ce type » ouvre le formulaire avec le type et son aperçu. « Voir les objets de ce type » ouvre le référentiel filtré. [Capture de la création](type-personnalise.png).
 
@@ -37,9 +37,9 @@ Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`
 **Contrôles** · `python3 outils/recette-types.py` et `python3 outils/recette-ecoutes.py --isole` réussis dans Chromium. Sur Hydréane, contrôles du flux TCP 1433, du récepteur et de sa saisie, des serveurs, des changements projet et du réglage. Compilation Release .NET 10 et 104/104 tests ciblés (Drawio, Editing, MetamodelApi, Views, Scope, Construction, Layout, Api). Compilation Angular, regroupement statique et 269/269 tests unitaires. Les suites serveur non concernées ne sont pas rejouées ici.
 
 
-## Lot 2 · 2d à vérifier
+## Lot 2 · 2d vérifié sur données fictives
 
-Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalon reste « À vérifier ».
+Constaté en simulation sur données fictives. Aucun raccordement réel.
 
 | Sujet | État |
 |---|---|
@@ -87,15 +87,15 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-Soumettre les preuves du périmètre simulé à l’intégration pour statuer sur 2d selon R1. Pour le raccordement réel, retenir une source autorisée, vérifier le compte en lecture seule, la pagination et le rapprochement de deux passages successifs avant de planifier. Conserver les changements en attente de validation humaine.
+Cadrer 4c avec l’urbaniste et la sécurité, puis démontrer un aller-retour projet modifiable hors ligne. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 
 Relais du 2026-12-28 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
 
-**Réservé le 28 décembre 2026 par la branche `claude/funny-hopper-bqy9qr`, base `3ebb9f2`**, pour finir 3d (EF-60, 62, 65, 66, 67 et EV-02) : `pages/views.ts`, `diagram-view.ts`, `diagram-image.ts`, `Endpoints/ViewEndpoints.cs`, nouveaux fichiers de création de vue et leurs tests. Les lots 2d préparés en parallèle sur cette branche sont abandonnés au profit de la version intégrée ici.
+Réservation de 3d levée. Aucun fichier réservé.
 
-Intégrateur : à désigner par le propriétaire.
+Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée par le propriétaire le 28 décembre 2026.
 
 ## Arbitrages attendus du propriétaire
 

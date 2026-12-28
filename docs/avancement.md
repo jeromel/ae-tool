@@ -5,15 +5,15 @@
 | Périmètre | Jalons vérifiés | Prochaine preuve attendue |
 |---|---:|---|
 | 1 · Référentiel | 4/4 | Maintenir les quatre parcours en non-régression |
-| 2 · CMDB et projets | 3/4 | Vérifier les connecteurs et l’avis d’architecture |
-| 3 · Modélisation | 2/4 | Vérifier l’édition et le paramétrage des représentations |
+| 2 · CMDB et projets | 4/4 | Essayer le raccordement réel avec la DSI, suivi en S4 |
+| 3 · Modélisation | 4/4 | Maintenir les recettes de dessin en non-régression |
 | 4 · Trajectoires | 2/4 | Démontrer un aller-retour terrain limité au projet |
 | A · Architecture initiale | 3/3 | Maintenir les tests de navigation à chaque livraison |
 | S · Sécurité ajoutée | 1/4 | Tester le retour simultané des données et des clés |
 
-**Produit · 11/16 jalons vérifiés, 1/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
+**Produit · 14/16 jalons vérifiés, 3/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
 
-**Prochain jalon · 2d.** Distinguer les tests reproductibles des connecteurs et la validation sur les interfaces réelles.
+**Prochain jalon · 4c.** Démontrer un aller-retour modifiable limité au projet, sans exposer le reste du SI.
 
 ## Règles de lecture
 
@@ -35,11 +35,11 @@ Les références aux tests backend renvoient au [projet de tests](../backend/tes
 | 2a | Réutiliser un profil de transcodage CMDB et arbitrer les conflits par champ avec provenance | Vérifié | 6f77d15 et 5f1a631, tests Tabular et Origins |
 | 2b | Relier un concept générique à un groupe CMDB et préparer un CSV ponctuel par sélection ou projet | Vérifié | 2882465 et 2d3129f, tests Group et [export CSV](../frontend/tests/cmdb-export.test.ts). Acceptation externe en S4 |
 | 2c | Partir d’un objectif projet, comparer les options, impacts et dépendances et identifier la décision attendue | Vérifié | ProjectPageTests et parcours direction de P1 |
-| 2d | Vérifier le cycle opérationnel CMDB et projets, synchronisation planifiée, API projet et avis d’architecture | À vérifier | EF-20 et EF-24, distinguer la recette du client générique du raccordement réel. Confirmer les interfaces attendues avec le responsable produit |
+| 2d | Vérifier le cycle opérationnel CMDB et projets, synchronisation planifiée, API projet et avis d’architecture | Vérifié | Sur données fictives, périmètre fixé par le propriétaire le 28 décembre 2026. [Projets](../outils/recette-2d-projets.py), [avis](../outils/recette-avis.py), tests de la comparaison planifiée. Raccordement à la CMDB réelle jamais essayé, suivi avec les essais externes de S4 |
 | 3a | Qualifier progressivement un modèle Archi, reprendre une session et réconcilier le retour XML | Vérifié | [Session Archi](../outils/recette-session-archi.py), 0c02343 et 2fd26ac |
 | 3b | Qualifier draw.io et BPMN, rapprocher formes, séquences et conditions au retour | Vérifié | [Qualification](../outils/recette-qualification.py), 82f261d et 0ca218e |
-| 3c | Paramétrer les types et leurs représentations, distinguer application, base, donnée et ports sur les vues concernées | Partiel | e8e71f6 et [écoutes](../outils/recette-ecoutes.py). Démontrer un type personnalisé de bout en bout |
-| 3d | Vérifier les opérations d’édition graphique et d’export d’image du cahier initial | À vérifier | EF-60, 62, 65, 66, 67 et EV-02. Arbitrer si l’aller-retour externe remplace certaines opérations intégrées |
+| 3c | Paramétrer les types et leurs représentations, distinguer application, base, donnée et ports sur les vues concernées | Vérifié | [Type personnalisé de bout en bout](../outils/recette-types.py) et [écoutes](../outils/recette-ecoutes.py) rejoués sur Hydréane |
+| 3d | Vérifier les opérations d’édition graphique et d’export d’image du cahier initial | Vérifié | [Composition, étape de scénario et exports](../outils/recette-dessin.py), [disposition](../outils/recette-disposition.py). EV-02 par équivalence, [040](decisions/040-dessin-dans-l-outil.md). Ouverture dans Archi à essayer avec S4 |
 | 4a | Comparer des étapes et variantes, remplacer un serveur et vérifier les applications et flux sans modifier l’existant | Vérifié | TrajectoryTests et P1, remplacement avec retrait dans la projection |
 | 4b | Consigner une décision, la réexaminer et retrouver son historique | Vérifié | [Registre](decisions/033-registre-des-decisions.md) et DecisionTests, concurrence et historique |
 | 4c | Emporter uniquement le périmètre projet, modifier hors ligne puis rapporter les changements | Partiel | Export en lecture et saisie locale disponibles. Démontrer un aller-retour modifiable isolé, sans exposer le reste du SI |
@@ -50,7 +50,7 @@ Les références aux tests backend renvoient au [projet de tests](../backend/tes
 | S1 | Protéger les fichiers internes, journal, annexes et sauvegardes et vérifier restauration et rotation sur données fictives | Vérifié | [Pilote local](stockage-protege.md) et StorageTests sous Linux |
 | S2 | Détecter la remise simultanée d’un ancien dossier et de son ancien trousseau | Partiel | 4033b6b refuse la substitution du fichier seul. Le retour simultané reste à traiter |
 | S3 | Qualifier Windows sur le poste témoin et reprendre après rotation sur un second poste avec comptes et droits | Partiel | Banc Linux et reprise locale vérifiés. Windows, seuils et second poste à éprouver |
-| S4 | Vérifier avec les outils tiers les échanges autorisés et l’absence de données hors périmètre | Partiel | Tests internes et ZIP contrôlés. Restent les essais réels prévus par [038](decisions/038-confidentialite-poste.md) et l’arbitrage sur le rapport de fouille |
+| S4 | Vérifier avec les outils tiers les échanges autorisés et l’absence de données hors périmètre | Partiel | Tests internes et ZIP contrôlés. Restent les essais réels prévus par [038](decisions/038-confidentialite-poste.md) et l’arbitrage sur le rapport de fouille. S’y ajoutent le raccordement CMDB réel et l’ouverture dans Archi d’une vue composée |
 
 ## Gestion des changements
 
@@ -70,3 +70,4 @@ R1 fixe les identifiants, intitulés et résultats attendus. Pour changer le pé
 | 77ac902 | A3 vérifié. Compilation Angular et regroupement statique réussis, 259/259 tests interface sous Linux et deux parcours Chromium. | 9/16 | 3/3 | 1/4 |
 | c1dbde9 | 1c vérifié. 261/261 tests interface, 58/58 tests backend ciblés sous Linux. Fichiers XLSX relus avec openpyxl, sans essai dans Excel bureautique. | 10/16 | 3/3 | 1/4 |
 | 20b39e5 | 1d vérifié. 652 fiches réconciliées sur quatre regroupements dans Chromium, 263/263 tests interface et 63/63 tests backend ciblés sous Linux. | 11/16 | 3/3 | 1/4 |
+| 73e5554 | 2d, 3c et 3d vérifiés, lots 2 et 3 clos. Intégration confiée par le propriétaire à l’équipe Claude, avec l’équivalence d’EV-02 et la clôture de 2d sur données fictives. 817/817 tests serveur, 275/275 tests interface sous Linux et recettes Chromium. Contre-vérification qualité et sécurité de 3d, corrections contrôlées par la coordination. | 14/16 | 3/3 | 1/4 |
