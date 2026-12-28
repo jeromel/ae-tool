@@ -2,7 +2,7 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Reprise · 3d vérifié, prochain jalon 4c
+## Reprise · 4c à confirmer par le propriétaire
 
 **Point du 28 décembre 2026 après `8b597dd`** · Pour préparer une revue, ouvrir Vues, régler le zoom puis choisir Réglages avancés → Exporter le cadrage en PNG hors édition. [Exemple fictif Hydréane](export-cadrage.png). Le fichier local contient le dessin cadré sans menus, légende ni infobulles. Il reste à protéger après téléchargement.
 
@@ -87,7 +87,7 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-Cadrer 4c avec l’urbaniste et la sécurité, puis démontrer un aller-retour projet modifiable hors ligne. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+4c est construit et contre-vérifié. Le propriétaire confirme les quatre choix de la décision [041](decisions/041-aller-retour-projet.md) : champs modifiables, rôle contributeur, 30 jours, données fictives jusqu’à l’avis du RSSI. Ensuite, passer 4c à « Vérifié » et cadrer 4d. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 

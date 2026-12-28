@@ -37,7 +37,7 @@ Le [suivi R1](avancement.md) fixe les compteurs. Cette matrice relie chaque rés
 |---|---|---|
 | 4a · V | EF-30 à 36, EV-03 | Comparer variantes et étapes, remplacer un serveur et vérifier applications et flux dans la projection. P1 navigateur et TrajectoryTests serveur. [Tests](../backend/tests/AeTool.Tests/TrajectoryTests.cs) |
 | 4b · V | EF-12/52/54 | Consigner, réexaminer et relire l’historique via le serveur, avec date de décision et « qui a tranché ». Absence d’écran complet du registre des décisions à arbitrer. La saisie comité couvre l’instance et la date. Le réexamen complet depuis l’interface reste à établir. [API](../backend/src/AeTool.Api/Endpoints/DecisionEndpoints.cs) · [033](decisions/033-registre-des-decisions.md) |
-| 4c · P | EF-30 à 36, ED-06/07 | Export projet de lecture et saisie locale disponibles. Démontrer l’aller-retour modifiable isolé, sans données voisines hors périmètre. [031](decisions/031-vue-projet-une-page.md) |
+| 4c · AV | EF-30 à 36, ED-06/07 | Un scénario en brouillon s’emporte, se modifie hors ligne et revient trié ligne à ligne. Choix à confirmer par le propriétaire, données fictives seulement. [041](decisions/041-aller-retour-projet.md) |
 | 4d · P | EF-30 à 36, EF-51/52, ED-04 | Le formulaire et les tests serveur couvrent le nom et une propriété du remplaçant, avec historique du scénario et refus d’une saisie périmée. Étendre aux écarts de flux et démontrer la validation du réalisé et la publication contrôlée dans l’existant. [Tests](../backend/tests/AeTool.Tests/FieldReturnTests.cs) |
 
 ## Quand la version est-elle terminée ?
