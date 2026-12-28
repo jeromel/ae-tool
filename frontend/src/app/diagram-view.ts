@@ -11,7 +11,7 @@ import { layerColors, layerLegend, layerOf } from './archi-layer';
 export interface DiagramNode {
   id: string; kind: string; elementId: string | null; name: string; typeLabel: string | null;
   x: number; y: number; w: number; h: number; fill: string; stroke: string; textColor: string;
-  fontSize: number; bold: boolean; shape: string; hasChildren: boolean; viewRefId: string | null; outlined?: boolean; parentId?: string | null; mark?: string | null; replaces?: string | null; drawn?: string | null;
+  fontSize: number; bold: boolean; shape: string; typeShape?: string | null; hasChildren: boolean; viewRefId: string | null; outlined?: boolean; parentId?: string | null; mark?: string | null; replaces?: string | null; drawn?: string | null;
   template: string | null; glyph: string | null; layers: Record<string, string> | null; concept?: string | null;
 }
 interface Connection {
@@ -430,6 +430,7 @@ export class DiagramView implements OnDestroy {
     const inside = (n: DiagramNode) => all.filter((o) => o !== n && contains(n, o) && o.w * o.h < n.w * n.h);
     const zones = new Set(all.filter((n) => n.hasChildren || inside(n).length > 0).map((n) => n.id));
     const views = all.map((n) => {
+      if (this.byType() && n.typeShape) n = { ...n, shape: n.typeShape };
       const kids = zones.has(n.id) ? inside(n) : [];
       const isZone = zones.has(n.id) || (!exact && n.template === 'zone');
       const look: NodeView['look'] = isZone ? 'zone' : exact ? 'exact' : !n.elementId ? 'note' : n.template === 'rond' && n.w >= 1.6 * n.h ? 'rond' : 'carte';

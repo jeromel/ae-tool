@@ -2,9 +2,9 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Travail en cours · 3c
+## Reprise · 3c soumis à vérification
 
-Base commune Codex `74c542f`, dernier état Claude contrôlé `48639c2`. 2d en attente de vérification, compteurs inchangés. Aucun fichier réservé.
+Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`. 2d en attente de vérification, compteurs inchangés. Aucun fichier réservé.
 
 **Parcours livré** · Administration → Métamodèle → Types d’objets. Créer un type, régler la forme et le pictogramme, enregistrer. « Créer un objet de ce type » ouvre le formulaire avec le type et son aperçu. « Voir les objets de ce type » ouvre le référentiel filtré. [Capture de la création](type-personnalise.png).
 
@@ -14,7 +14,11 @@ Base commune Codex `74c542f`, dernier état Claude contrôlé `48639c2`. 2d en a
 
 **Preuve complémentaire** · Après la création du type, la recette importe un XML ArchiMate synthétique et requalifie un SystemSoftware via l’API. Chromium vérifie la forme hexagonale, le pictogramme, le port TCP 15432 saisi dans le XML, le retour au rendu lisible, la conservation du choix de couleurs Archi et le passage en ellipse avec couleur personnalisée après rechargement. Aucune valeur de port déduite par le produit.
 
-**Reprise** · Étape de création publiée en `be3bd7e`. Après compilation Release du serveur et compilation Angular, exécuter `python3 outils/recette-types.py` puis `python3 outils/recette-avis.py`. Chromium, Playwright et pdftotext requis. Pour obtenir les deux captures, passer deux chemins PNG à la première commande. Vérifier ensuite les cas de surcharge visuelle individuelle et de dessin draw.io portant déjà une forme, puis rejouer `outils/recette-ecoutes.py` avec Hydréane complet. Rapprocher ces preuves des critères de 3c avant clôture. Les compteurs restent gérés par l’intégrateur.
+**Preuve draw.io** · [Trois captures du même objet et procédure](representations.md). Le dessin lié conserve la forme et les couleurs dès l’import. Dans le rendu d’origine, changer la palette conserve la géométrie. Le rendu par type applique la forme individuelle, puis celle du type après réinitialisation. Un ancien dessin dont la forme a été perdue nécessite un réimport contrôlé.
+
+**Contrôles** · `python3 outils/recette-types.py` et `python3 outils/recette-ecoutes.py --isole` réussis dans Chromium. Sur Hydréane, contrôles du flux TCP 1433, du récepteur et de sa saisie, des serveurs, des changements projet et du réglage. Compilation Release .NET 10 et 104/104 tests ciblés (Drawio, Editing, MetamodelApi, Views, Scope, Construction, Layout, Api). Compilation Angular, regroupement statique et 269/269 tests unitaires. Les suites serveur non concernées ne sont pas rejouées ici.
+
+**Prochaine intervention** · Pour l’intégrateur, vérifier ces preuves et statuer sur 3c dans le suivi R1. Pour le développement, reprendre 3d dans `frontend/src/app/pages/views.ts` et `frontend/src/app/diagram-view.ts`. Vérifier déplacement, redimensionnement, sauvegarde et retour au dessin source, puis traiter l’export d’image. Ne pas assimiler l’export XML vers Archi à une image. L’équivalence de l’édition externe avec l’éditeur intégré demandé en EV-02 reste à arbitrer. Aucun changement de périmètre.
 
 ## Lot 2 · 2d à vérifier
 

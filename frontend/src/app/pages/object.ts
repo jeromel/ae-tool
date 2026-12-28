@@ -193,7 +193,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
         <details class="card advanced">
           <summary>Réglages avancés</summary>
           <h2>Visuel de cet élément</h2>
-          <p class="muted small">Par défaut, l'élément prend le visuel de son type. Un réglage ici ne vaut que pour lui, dans toutes les vues affichées avec les couleurs du métamodèle.</p>
+          <p class="muted small">Par défaut, l'élément prend le visuel de son type. Un réglage ici ne vaut que pour lui, dans le rendu « Selon le métamodèle ».</p>
           <dl class="kv" style="grid-template-columns: 110px 1fr">
             <dt>Pictogramme</dt><dd><app-glyph-picker [icon]="d.object.visualOverride?.icon" (pick)="setVisual({ icon: $event })" /></dd>
             <dt>Couleur de fond</dt>
@@ -201,8 +201,8 @@ import { DrawioLinkSearch } from '../drawio-link-search';
               @if (d.object.visualOverride?.fill) { <span class="chip warn">propre à l'élément</span> } @else { <span class="chip">du type</span> }</dd>
             <dt>Forme</dt>
             <dd>
-              <select (change)="setVisual({ shape: $any($event.target).value })">
-                @for (s of shapes; track s) { <option [selected]="d.effectiveVisual.shape === s">{{ s }}</option> }
+              <select aria-label="Forme de cet élément" (change)="setVisual({ shape: $any($event.target).value })">
+                @for (s of d.visualShapes; track s) { <option [selected]="d.effectiveVisual.shape === s">{{ s }}</option> }
               </select>
             </dd>
           </dl>
@@ -313,7 +313,6 @@ export class ObjectPage {
   documents = computed<string | null>(() => (this.d()?.properties ?? []).find((p: any) => p.key === DOCUMENTS)?.value ?? null);
   props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias' && p.key !== DOCUMENTS && !(this.d()?.dataMaster && p.key === 'data.master')), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
   sources = SOURCE_LABELS;
-  shapes = ['rectangle', 'arrondi', 'ellipse'];
 
   constructor() {
     this.api.get('/metamodel').then((m) => this.meta.set(m));

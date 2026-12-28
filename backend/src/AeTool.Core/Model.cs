@@ -174,7 +174,7 @@ public sealed class DiagramStyle
 /// <summary>Occurrence graphique : un même objet peut en avoir plusieurs, il n'est jamais dupliqué.</summary>
 public sealed class DiagramNode
 {
-    /// <summary>Forme d'un élément de dessin sans objet (« ellipse », « losange », « arrondi ») : un dessin draw.io garde ses formes.</summary>
+    /// <summary>Forme d’un élément dans le dessin source (« ellipse », « losange », « arrondi ») : un dessin draw.io garde ses formes.</summary>
     public string? Shape { get; set; }
     public string Id { get; set; } = "";
     public string Kind { get; set; } = "Element"; // Element | Label | Container

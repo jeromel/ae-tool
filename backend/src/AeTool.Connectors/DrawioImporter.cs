@@ -859,8 +859,8 @@ public static class DrawioImporter
                 // Une forme reliée garde le mot du collègue : la vue montre le nom de l'objet, ce mot passe en infobulle (Z3).
                 ElementId = objectId, Label = objectId is null || c.Label.Length > 0 ? c.Label.Replace('\n', ' ') : null,
                 X = (int)Math.Round(c.X), Y = (int)Math.Round(c.Y), W = Math.Max(1, (int)Math.Round(c.W)), H = Math.Max(1, (int)Math.Round(c.H)),
-                Style = objectId is null ? StyleOf(c) : null,
-                Shape = objectId is null ? ShapeOf(c) : null,
+                Style = StyleOf(c),
+                Shape = ShapeOf(c) ?? (objectId is null ? null : "rectangle"),
             };
         }
         foreach (var c in visible.Where(c => nodes.ContainsKey(c.Id)))

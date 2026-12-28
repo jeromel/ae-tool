@@ -1,4 +1,4 @@
-"""Recette en lecture seule sur une instance locale ouverte avec les exemples actualisés."""
+"""Lecture sur instance ouverte ou, avec --isole, chargement des exemples dans une instance temporaire."""
 from os import getenv
 from pathlib import Path
 from shutil import which
@@ -46,7 +46,26 @@ def verify(page, base):
     print("Récepteur, saisie, flux serveur, changements typés et réglage vérifiés.")
 
 
-if __name__ == "__main__":
+def isolated(page, base, folder, csrf):
+    examples = Path(__file__).resolve().parents[1] / "exemples/hydreane"
+    sources = [
+        ("archi", "hydreane-referentiel.xml"),
+        ("urbanisation", "hydreane-referentiel-urbanisation.xlsx"),
+        ("trajectoires", "trajectoires-prj-itsm.json"),
+    ]
+    entries = [dict(nature=n, path=str(examples / file), included=True) for n, file in sources]
+    url = base + "/api/import/tout"
+    headers = {"X-CSRF-TOKEN": csrf}
+    assert page.request.put(url + "/sources", data=entries, headers=headers).ok
+    result = page.request.post(url, headers=headers)
+    assert result.ok
+    verify(page, base)
+
+
+if __name__ == "__main__" and argv[1:] == ["--isole"]:
+    from recette_locale import run
+    run(isolated)
+elif __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
         verify(browser.new_page(viewport={"width": 1920, "height": 1080}),

@@ -74,13 +74,13 @@ import { readPref, readText, writePref, writeText } from '../prefs';
                   <select (change)="setRendering($any($event.target).value)">
                     <option value="soigne" [selected]="!exact() && !byType()">Lisible (recommandé)</option>
                     <option value="types" [selected]="byType()">Selon le métamodèle</option>
-                    <option value="exact" [selected]="exact()">Comme dans Archi</option>
+                    <option value="exact" [selected]="exact()">Dessin d’origine</option>
                   </select>
                 </label>
                 @if (exact()) {
                 <label>Couleurs
                   <select (change)="mode.set($any($event.target).value)">
-                    <option value="diagramme" [selected]="mode() === 'diagramme'">Comme dans Archi</option>
+                    <option value="diagramme" [selected]="mode() === 'diagramme'">Dessin d’origine</option>
                     <option value="metamodele" [selected]="mode() === 'metamodele'">Par type d'élément</option>
                   </select>
                 </label>
@@ -315,9 +315,9 @@ export class ViewsPage implements OnDestroy {
   id = input<string>();
   tree = signal<any>(null);
   diagram = signal<any>(null);
-  /** Couleurs du métamodèle par défaut, comme le lecteur les voyait depuis 0.15.1 (maquette de navigation, C5). */
+  /** En rendu fidèle, utiliser les couleurs du dessin source par défaut. */
   byType = signal(false);
-  mode = signal('metamodele');
+  mode = signal('diagramme');
   find = signal('');
   treeFilter = signal('');
   treeOpen = signal(readPref('vues.arbre', true));
@@ -345,7 +345,7 @@ export class ViewsPage implements OnDestroy {
   readonly canReturnLayout = computed(() => this.session.can('administrateur') && !this.session.business()
     && !this.session.apercu() && !this.api.etat && !this.session.statique());
   canArrange = computed(() => this.session.can('contributeur') && !this.returnPanel()?.busy());
-  private visual = computed(() => this.byType() ? 'metamodele' : this.mode());
+  private visual = computed(() => this.exact() ? this.mode() : 'metamodele');
 
   /** Arborescence affichée : la racine « Views » d'Archi est masquée, ses dossiers remontent d'un niveau. */
   roots = computed(() => {

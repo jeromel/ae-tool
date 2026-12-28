@@ -87,6 +87,7 @@ public static class Dto
                 FontSize = int.TryParse(n.Style?.Font?.Size, out var size) ? size : 9,
                 Bold = n.Style?.Font?.Style?.Contains("bold") == true,
                 Shape = n.Shape ?? visual.Shape ?? "rectangle",
+                TypeShape = o is null ? null : visual.Shape ?? "rectangle",
                 Outlined = o is not null || n.Kind != "Label" || n.Style?.Line is not null,
                 Template = o is null ? null : visual.Template ?? DrawingDefaults.FallbackTemplate,
                 Glyph = o is null ? null : visual.Icon ?? DrawingDefaults.FallbackGlyph,

@@ -1,5 +1,7 @@
 """Parcours 3c sur référentiel temporaire vide. Arguments facultatifs : captures PNG du formulaire puis du diagramme."""
+from base64 import b64encode
 import sys
+from pathlib import Path
 from playwright.sync_api import expect
 from recette_locale import run
 
@@ -90,6 +92,65 @@ def check(page, base, folder, csrf):
     expect(node.locator('ellipse.body')).to_have_css('fill', 'rgb(224, 237, 255)')
     expect(node.locator('path.glyph')).to_have_attribute('d', path)
     print('Diagramme ArchiMate requalifié et retour au rendu lisible vérifiés.')
+    # Même objet, trois représentations distinctes. La source et le type restent intacts.
+    page.goto(base + '/objets/id-historique')
+    settings = page.locator('details.advanced')
+    settings.locator('summary').click()
+    shape = settings.get_by_label('Forme de cet élément')
+    expect(shape).to_have_value('ellipse')
+    with page.expect_response(lambda r: r.request.method == 'PUT' and '/objects/id-historique' in r.url) as saved:
+        shape.select_option('hexagone')
+    assert saved.value.ok
+    expect(settings.get_by_text('Revenir au visuel du type')).to_be_visible()
+
+    drawing = """<mxfile><diagram id="regional" name="Rapport régional"><mxGraphModel><root>
+      <mxCell id="0"/><mxCell id="1" parent="0"/>
+      <mxCell id="rapport" value="Historique régional" style="rhombus;fillColor=#ffd966;strokeColor=#987100;" vertex="1" parent="1">
+        <mxGeometry x="40" y="40" width="220" height="100" as="geometry"/>
+      </mxCell></root></mxGraphModel></diagram></mxfile>"""
+    payload = dict(name='ventes.drawio', content=b64encode(drawing.encode()).decode(),
+                   decisions={'regional/rapport': dict(action='lier', targetId='id-historique', typeKey=key)})
+    response = page.request.post(base + '/api/import/drawio', data=payload, headers=headers)
+    assert response.ok, response.status
+    diagram = page.request.get(base + '/api/diagrams/drawio-regional?visuel=diagramme')
+    assert diagram.ok, response.text()
+    assert diagram.json()['nodes'][0]['elementId'] == 'id-historique', response.text()
+    page.goto(base + '/vues/drawio-regional')
+    menu = page.locator('summary').filter(has_text='Réglages avancés')
+    menu.click()
+    rendering.select_option('exact')
+    def capture(file):
+        if len(sys.argv) > 3:
+            root = Path(sys.argv[3])
+            root.mkdir(parents=True, exist_ok=True)
+            node.screenshot(path=root / (file + '.png'))
+
+    polygon = node.locator('polygon.body')
+    expect(polygon).to_have_css('fill', 'rgb(255, 217, 102)')
+    assert len(polygon.get_attribute('points').split()) == 4
+    capture('dessin')
+    colors.select_option('metamodele')
+    expect(polygon).to_have_css("fill", "rgb(224, 237, 255)")
+    assert len(polygon.get_attribute("points").split()) == 4
+    colors.select_option("diagramme")
+    expect(polygon).to_have_css("fill", "rgb(255, 217, 102)")
+    rendering.select_option('types')
+    expect(polygon).to_have_css('fill', 'rgb(224, 237, 255)')
+    assert len(polygon.get_attribute('points').split()) == 6
+    capture('individuel')
+    expect(node.locator('path.glyph')).to_have_attribute('d', path)
+    page.goto(base + '/objets/id-historique')
+    settings.locator('summary').click()
+    settings.get_by_text('Revenir au visuel du type').click()
+    expect(shape).to_have_value('ellipse')
+    page.goto(base + '/vues/drawio-regional')
+    menu.click()
+    rendering.select_option('types')
+    expect(node.locator('ellipse.body')).to_have_css('fill', 'rgb(224, 237, 255)')
+    capture('type')
+    rendering.select_option('exact')
+    expect(polygon).to_have_css('fill', 'rgb(255, 217, 102)')
+    print('draw.io · losange source, hexagone individuel, retour à l’ellipse du type et dessin original vérifiés.')
 
 
 if __name__ == '__main__':

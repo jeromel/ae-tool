@@ -41,6 +41,7 @@ public static class ObjectEndpoints
                 // EV-05 R4 (condition de Colbert) : chaque autre nom, avec sa provenance quand il vient d'un dessin.
                 Aliases = CreationPlan.Aliases(o).Select(a => new { Name = a, Origin = AliasOrigin(repo, o.Id, a) }).ToList(),
                 EffectiveVisual = repo.Metamodel.EffectiveVisual(o),
+                VisualShapes = DrawingDefaults.Shapes,
                 Properties = PropertyLabels.MergeOwner(PropertyLabels.MergeSources(o.Properties.Select(p =>
                 {
                     var def = repo.Metamodel.Property(p.Key);
