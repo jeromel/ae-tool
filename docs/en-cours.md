@@ -43,18 +43,24 @@ La recette lance une API AE Tool temporaire et un service de projets fictif en b
 
 Avec l’interface compilée, Playwright Python et Chromium installés, ajouter `--interface` à la commande Python pour vérifier l’activation au clavier, le retour depuis « À traiter » et la désactivation.
 
+## Bilan du lot 2 et relais
+
+Suite serveur complète sur la première compilation intégrée, avant ajout de l’instance et de la date à la restitution du comité et du dernier test CMDB. Les 805 tests ont réussi. Les contrôles ciblés ci-dessous couvrent les dernières modifications.
+
+- Sur le code de l’écran final, 70/70 tests du registre, des avis, des droits, de la publication, de la construction et d’OpenAPI réussis. Les deux recettes Chromium ont été rejouées avec succès. Les 76/76 tests ciblés des sources incluent le cas « aucun écart », le cas vide et la panne HTTP 503. Le test supplémentaire ne modifie aucun comportement métier.
+- Le serveur générique de test démontre le cycle du connecteur. La connexion à une CMDB réelle reste à vérifier sous contrôle de la DSI. Planner et Gouti restent après 2d selon 039. Ne communiquer ni clé ni extraction réelle dans le relais.
+
 ## Prochaine action
 
-1. Consolider le bilan des recettes serveur et de la simulation du connecteur projet. Contrôler les écarts du cahier et distinguer les essais de raccordement réel encore dus.
-2. Pour l’intégration, vérifier les périmètres et les accès avec la DSI. Planner et Gouti restent après 2d selon 039. La fermeture du jalon relève du suivi partagé.
+Soumettre les preuves du périmètre simulé à l’intégration pour statuer sur 2d selon R1. Pour le raccordement réel, retenir une source autorisée, vérifier le compte en lecture seule, la pagination et le rapprochement de deux passages successifs avant de planifier. Conserver les changements en attente de validation humaine.
 
 ## Fichiers réservés
 
-Relais du 2026-12-27 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
+Relais du 2026-12-28 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
 
 Intégrateur : à désigner par le propriétaire.
 
 ## Arbitrages attendus du propriétaire
 
 1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
-2. Registre des décisions sans écran : le noter ou non comme écart de 4b.
+2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.

@@ -679,6 +679,28 @@ public static class SourcesApiTests
             True(reopened.Get("recent") != null && reopened.Get("manuel") != null, "autres rapports conservés");
         });
 
+        Test("2d : une lecture en échec, une source vide et une comparaison sans écart se distinguent", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string key = "source-etats";
+            const string path = "/api/sources/" + key;
+            ScheduleSource(server, key, raw.BaseUrl);
+            raw.Reply = _ => RawSource.Page(RawSource.One, 1);
+            var reportToken = Token(Ok(server, HttpMethod.Post, path + "/run"));
+            Ok(server, HttpMethod.Post, path + "/apply", JsonSerializer.Serialize(new { reportToken, acceptProposals = true }));
+            void Check(string expected)
+            {
+                RunScheduled(server, key);
+                Equal(expected, server.GetJson(path + "/schedule").GetProperty("message").GetString(), "état de la source");
+            }
+            Check("Aucun écart");
+            raw.Reply = _ => RawSource.Page("", 0);
+            Check("Source vide, à vérifier");
+            raw.Reply = _ => "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            Check("Échec de lecture");
+        });
+
         Test("comparaison planifiée : les rapports valables restent et le référentiel est conservé", () =>
         {
             using var raw = new RawSource();
