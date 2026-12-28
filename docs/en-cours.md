@@ -8,7 +8,15 @@
 
 **Preuves** · Sur base fictive, Chromium à 1 920 × 1 080. [Disposition](../outils/recette-disposition.py) vérifie déplacement, redimensionnement, annulation, sauvegarde, rechargement et retour à l’origine. [Image](../outils/recette-image.py) compare une carte à deux zooms et vérifie dimensions, absence d’appel HTTP pendant l’export et échec de conversion sans téléchargement. Angular et regroupement statique réussis avec dépassement initial de 3,41 ko. 269 tests interface réussis. L’export en lecture restreinte et depuis le paquet autonome reste à vérifier.
 
-**Suite 3d** · Vérifier la création d’un objet et d’un lien directement dans le dessin. L’équivalence d’un aller-retour externe avec l’éditeur draw.io intégré demandé en EV-02 reste à arbitrer. Aucun fichier réservé. 2d et 3c attendent l’intégration.
+**Composer une vue** · Vues → Nouvelle vue. Chercher un objet et l’ajouter ou le glisser, créer un objet absent, relier deux formes avec une relation permise par le métamodèle, ranger une forme dans une autre, aligner, annuler un déplacement. Un objet ou une relation créé ici rejoint le référentiel. Seules les vues créées dans l’outil se composent. Celles d’Archi et de draw.io gardent leur maître. [Capture](composer-vue.png)
+
+**Étape de scénario** · La vue montre aussi les objets et relations que l’étape ajoute, sans les enregistrer dans la vue. Un objet ajouté sans lien avec le dessin n’y figure pas. [Capture](vue-etape.png)
+
+**Exports** · Réglages avancés → PNG, SVG ou PDF A4 du cadrage, vérifiés aussi dans le paquet autonome au périmètre métier et pour un lecteur. Le PDF contient une image, son texte ne se sélectionne pas.
+
+**Preuve** · `python3 outils/recette-dessin.py` sous Chromium, données fictives, et domaine de tests serveur `Composition`.
+
+**Arbitrage 3d** · EV-02 demande draw.io intégré. Le dessin de l’outil et l’aller-retour externe peuvent-ils en tenir lieu ? 2d et 3c attendent l’intégration.
 
 ## Reprise · 3c soumis à vérification
 

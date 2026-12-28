@@ -88,6 +88,8 @@ public static partial class ArchimateExchange
             report.Notes.Add($"{report.Returned.Count} objet(s) créé(s) dans l'outil revenu(s) d'Archi : leur nom et leur description se modifient désormais dans Archi ({string.Join(", ", report.Returned.Take(10))}{(report.Returned.Count > 10 ? "…" : "")}).");
         if (report.ReturnedRelations > 0)
             report.Notes.Add($"{report.ReturnedRelations} relation(s) créée(s) dans l'outil revenue(s) d'Archi : elles se modifient désormais dans Archi, et sont archivées si elles en disparaissent.");
+        if (report.ReturnedViews.Count > 0)
+            report.Notes.Add($"{report.ReturnedViews.Count} vue(s) dessinée(s) dans l'outil revenue(s) d'Archi : leur contenu se modifie désormais dans Archi, et elles sont archivées si elles en disparaissent ({string.Join(", ", report.ReturnedViews.Take(10))}{(report.ReturnedViews.Count > 10 ? "…" : "")}).");
         if (report.Overwrites.Count > 0)
             report.Notes.Add($"{report.Overwrites.Count} valeur(s) saisie(s) dans l'outil remplacée(s) ou effacée(s) par Archi : voir le détail.");
 
@@ -432,6 +434,7 @@ public static partial class ArchimateExchange
             var nodeCount = diagram.AllNodes().Count();
             // Une disposition retouchée dans l'outil survit au réimport.
             if (repo.Diagrams.TryGetValue(id, out var previous)) diagram.KeepLayoutFrom(previous);
+            if (previous is { Source: Diagram.DrawnHere }) report.ReturnedViews.Add(previous.Name);
             if (!repo.Diagrams.TryGetValue(id, out var existing)) { repo.Diagrams[id] = diagram; tally.Added++; nodeTally.Added += nodeCount; connectionTally.Added += diagram.Connections.Count; }
             else if (Json(existing) == Json(diagram)) { tally.Unchanged++; nodeTally.Unchanged += nodeCount; connectionTally.Unchanged += diagram.Connections.Count; }
             else { repo.Diagrams[id] = diagram; tally.Updated++; nodeTally.Updated += nodeCount; connectionTally.Updated += diagram.Connections.Count; }
@@ -627,6 +630,9 @@ public static partial class ArchimateExchange
     private static XElement WriteNode(DiagramNode n, string lang, Diagram d)
     {
         var b = d.Placed(n);
+        // Le format d'échange ne connaît pas de position négative : une vue dessinée ici est décalée en entier.
+        if (d.Source == Diagram.DrawnHere)
+            b = b with { X = b.X - Math.Min(0, d.AllNodes().Min(x => x.X)), Y = b.Y - Math.Min(0, d.AllNodes().Min(x => x.Y)) };
         return new(A + "node",
         new XAttribute("identifier", n.Id),
         n.ElementId is null ? null : new XAttribute("elementRef", n.ElementId),

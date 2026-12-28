@@ -24,7 +24,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
   template: `
     <div class="workspace" #workspace>
       @if (composing() && diagram(); as d) {
-        <app-compose-panel [diagram]="d" [run]="perform" [picked]="picked()" (archived)="archiveView()" />
+        <app-compose-panel [diagram]="d" [run]="compose" [picked]="picked()" (archived)="archiveView()" />
       }
       @if (treeOpen() && !composing()) {
         <aside class="pane tree">
@@ -77,7 +77,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
             <div class="title"><h1>Cartographies</h1></div>
           }
           @if (!treeOpen() && !composing()) { <button type="button" class="ghost" (click)="setTree(true)">Vues</button> }
-          @if (diagram()?.source === 'saisie' && canCompose() && !editing()) { <button type="button" (click)="startComposing()">Composer</button> }
+          @if (diagram()?.source === 'saisie' && !diagram()?.archived && canCompose() && !editing()) { <button type="button" (click)="startComposing()">Composer</button> }
           @if (diagram(); as d) {
             <input type="search" class="find" placeholder="Repérer un élément" [value]="find()" (input)="find.set($any($event.target).value)" />
           }
@@ -140,8 +140,8 @@ import { readPref, readText, writePref, writeText } from '../prefs';
               @for (a of alignments; track a.how) { <button type="button" class="ghost" [title]="a.title" [disabled]="!plan()?.canAlign(a.how)" (click)="plan()?.align(a.how)">{{ a.label }}</button> }
             </span>
             <button type="button" class="ghost" [disabled]="d.nodes.length === 0" (click)="arrange()">Organiser automatiquement</button>
+            @if (moveError()) { <span class="error" role="alert">{{ moveError() }}</span> }
             @if (composing()) {
-              @if (moveError()) { <span class="error" role="alert">{{ moveError() }}</span> }
               <button type="button" class="ghost" [disabled]="saving() || !undo().length" (click)="undoMove()">Annuler le déplacement</button>
               <button type="button" [disabled]="saving()" (click)="stopComposing()">Terminer</button>
             } @else {
@@ -436,23 +436,38 @@ export class ViewsPage implements OnDestroy {
         const d = await op();
         if (this.id() === id && d?.id === id) this.diagram.set(d);
         return null;
-      } catch (e: any) { return (e.message as string) || 'Modification impossible.'; }
-      finally { this.saving.set(false); }
+      } catch (e: any) {
+        // Une autre personne a pu changer la vue : montrer ce qu'elle est maintenant.
+        const now = await this.api.get(`/diagrams/${id}?visuel=metamodele`).catch(() => null);
+        if (now && this.id() === id) { this.plan()?.discard(); this.diagram.set(now); }
+        return (e.message as string) || 'Modification impossible.';
+      } finally { this.saving.set(false); }
     });
     this.queue = next;
     return next;
+  };
+
+  /** Geste du panneau. Il peut agrandir un cadre ou déplacer une forme : les déplacements d'avant ne s'annulent plus. */
+  compose: Runner = async (op) => {
+    const problem = await this.perform(op);
+    if (!problem) this.undo.set([]);
+    return problem;
   };
 
   async onMoved(): Promise<void> {
     const d = this.diagram();
     const view = this.plan();
     if (!this.composing() || !d || !view) return;
-    // Pris tout de suite : la réponse d'un ajout parti juste avant remplace la vue et efface le brouillon.
     const boxes = view.draft();
     if (!Object.keys(boxes).length) return;
-    const before = Object.fromEntries(d.nodes.filter((n: any) => boxes[n.id]).map((n: any) => [n.id, { x: n.x, y: n.y, w: n.w, h: n.h }]));
-    this.undo.update((u) => [...u.slice(-19), before]);
-    this.moveError.set((await this.perform(() => this.api.put(`/diagrams/${d.id}/layout`, { boxes }))) ?? '');
+    this.moveError.set((await this.perform(async () => {
+      // Relu à son tour dans la file : la position d'avant ce geste, pas d'avant les précédents.
+      const before = Object.fromEntries(this.diagram().nodes.filter((n: any) => boxes[n.id]).map((n: any) => [n.id, { x: n.x, y: n.y, w: n.w, h: n.h }]));
+      const saved = await this.api.put(`/diagrams/${d.id}/layout`, { boxes });
+      this.undo.update((u) => [...u.slice(-19), before]);
+      view.settle(boxes);
+      return saved;
+    })) ?? '');
   }
 
   /** Annule le dernier déplacement ; une forme retirée depuis est ignorée. */
@@ -644,6 +659,7 @@ export class ViewsPage implements OnDestroy {
   startEditing(): void {
     this.selected.set(null);
     this.flow.set(null);
+    this.moveError.set('');
     this.editing.set(true);
   }
 
@@ -661,7 +677,8 @@ export class ViewsPage implements OnDestroy {
       await this.api.put(`/diagrams/${d.id}/layout`, { boxes: view.layoutToSave() });
       this.editing.set(false);
       this.diagram.set(await this.api.get(`/diagrams/${d.id}?visuel=${this.visual()}`));
-    } finally {
+    } catch (e: any) { this.moveError.set(e.message); }
+    finally {
       this.saving.set(false);
     }
   }

@@ -85,6 +85,32 @@ public static class CompositionTests
             Equal("1 0 3", $"{d.AllNodes().Count()} {d.Connections.Count} {repo.Objects.Count}", "le cadre part avec son contenu et ses liens, pas les objets");
         });
 
+        Test("revenue d'Archi, une vue dessinée ici passe sous sa maîtrise et le rapport le dit ; absente, elle reste", () =>
+        {
+            var repo = Bench();
+            repo.ModelId = "id-m";
+            var d = EditDrawing.Create(repo, "Atelier", "paul");
+            EditDrawing.AddObject(repo, d.Id, "a", null, null, null, true, "paul");
+            var xml = ArchimateExchange.Export(repo).ToString();
+            ImportReport Import() { using var s = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)); return ArchimateExchange.Import(s, repo); }
+            var report = Import();
+            Equal("archi", repo.Diagrams[d.Id].Source, "maître");
+            True(report.Notes.Any(n => n.Contains("vue(s) dessinée(s)") && n.Contains("Atelier")), "dit au rapport");
+            var other = EditDrawing.Create(repo, "Autre", "paul");
+            True(!Import().Notes.Any(n => n.Contains("vue(s) dessinée(s)")) && !other.Archived, "la vue absente du fichier reste");
+        });
+
+        Test("une relation d'un objet vers lui-même ne relie pas ses copies ; un dépôt hors du cadre y est ramené", () =>
+        {
+            var repo = Bench();
+            repo.Relationships["soi"] = new Relationship { Id = "soi", TypeKey = "flux", SourceId = "a", TargetId = "a" };
+            var d = EditDrawing.Create(repo, "Vue", "paul");
+            for (var i = 0; i < 3; i++) EditDrawing.AddObject(repo, d.Id, "a", null, null, null, true, "paul");
+            Equal(0, d.Connections.Count, "liens");
+            EditDrawing.AddObject(repo, d.Id, "s", 99000, 99000, d.Nodes[0].Id, true, "paul");
+            True(d.Nodes[0].W < 1000 && d.Nodes[0].H < 1000, "cadre raisonnable");
+        });
+
         Test("une vue d'Archi, de draw.io ou un parcours garde son maître : contenu refusé en conflit", () =>
         {
             foreach (var source in new[] { ArchimateExchange.SourceTag, DrawioImporter.SourceTag, LineageView.SourceTag })
@@ -149,6 +175,17 @@ public static class CompositionTests
             var read = back.Diagrams[id!];
             Equal("Atelier 2 1", $"{read.Name} {read.AllNodes().Count()} {read.Connections.Count}", "aller vers Archi");
             Equal("100,120,200,80", $"{read.Nodes[0].X},{read.Nodes[0].Y},{read.Nodes[0].W},{read.Nodes[0].H}", "position");
+
+            // Retours de la contre-vérification : valeurs extrêmes, forme retirée par une autre personne, décalage et retour d'Archi.
+            foreach (var x in new[] { int.MinValue, int.MaxValue })
+                J(paul.Post($"/api/diagrams/{id}/formes", new { objectId = app, x, y = 0 }), HttpStatusCode.BadRequest);
+            J(paul.Put($"/api/diagrams/{id}/layout", new { boxes = new Dictionary<string, Box> { [n1] = new(int.MinValue, 0, 100, 100) } }), HttpStatusCode.BadRequest);
+            J(paul.Put($"/api/diagrams/{id}/layout", new { boxes = new Dictionary<string, Box?> { [n1] = null } }), HttpStatusCode.BadRequest);
+            foreach (var name in new[] { "x\uffff", "\u0007" }) J(paul.Post("/api/diagrams", new { name }), HttpStatusCode.BadRequest);
+            view = J(paul.Put($"/api/diagrams/{id}/layout", new { boxes = new Dictionary<string, Box> { [n1] = new(-300, -200, 200, 80), ["partie"] = new(0, 0, 100, 100) } }));
+            Equal(-300, view.GetProperty("nodes")[0].GetProperty("x").GetInt32(), "forme disparue ignorée");
+            xml = rig.Admin.Get($"/api/export/archimate?diagram={id}").Content.ReadAsStringAsync().Result;
+            True(!xml.Contains("x=\"-") && !xml.Contains("y=\"-") && xml.Contains("x=\"0\" y=\"0\""), "aucune position négative vers Archi");
 
             Equal(HttpStatusCode.NotFound, paul.Post("/api/diagrams/absente/formes", new { objectId = app }).StatusCode, "vue absente");
             J(paul.Send(HttpMethod.Delete, $"/api/diagrams/{id}"));

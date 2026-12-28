@@ -1,6 +1,6 @@
 import { diagramImage, ImageFormat } from "./diagram-image";
 import { align, Alignment, needed, shapeAt } from './features/drawing/model';
-import { Component, ElementRef, OnDestroy, computed, effect, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, effect, input, output, signal, viewChild, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { glyphPath } from './glyphs';
 import { autoLayout, Box, snap } from './auto-layout';
@@ -696,10 +696,11 @@ export class DiagramView implements OnDestroy {
     // À l'ouverture d'une vue : toute la vue si elle reste lisible, sinon son coin haut gauche à 70 %.
     effect(() => {
       const d = this.diagram();
-      this.draft.set({});
       // La même vue, modifiée ou réenregistrée, garde le cadrage de l'utilisateur.
       const same = this.framedId === d.id;
       this.framedId = d.id;
+      // En composition, un geste plus récent que cette réponse reste à enregistrer : settle retire ceux qui le sont.
+      if (!same || !untracked(this.composing)) this.draft.set({});
       if (same) return;
       this.marked.set(new Set());
       this.framing = 'ouverture';
@@ -1057,7 +1058,13 @@ export class DiagramView implements OnDestroy {
   /** Positions à enregistrer : toutes celles du brouillon, plus celles déjà enregistrées qu'il ne touche pas. */
   layoutToSave(): Record<string, Box> {
     const d = this.draft();
-    return Object.fromEntries(this.placed().map((n) => [n.id, d[n.id] ?? { x: n.x, y: n.y, w: n.w, h: n.h }]));
+    // À une étape de scénario, les objets ajoutés sont montrés sans appartenir à la vue enregistrée.
+    return Object.fromEntries(this.placed().filter((n) => !n.id.startsWith('ajout-')).map((n) => [n.id, d[n.id] ?? { x: n.x, y: n.y, w: n.w, h: n.h }]));
+  }
+
+  /** Positions enregistrées : elles quittent le brouillon, sauf si un geste les a changées entre-temps. */
+  settle(sent: Record<string, Box>): void {
+    this.draft.update((d) => Object.fromEntries(Object.entries(d).filter(([id, b]) => sent[id] !== b)));
   }
 
   discard(): void {

@@ -43,8 +43,9 @@ public static class ViewEndpoints
             var nodes = d.AllNodes().ToDictionary(n => n.Id);
             var boxes = input.Boxes ?? new Dictionary<string, Box>();
             var unknown = boxes.Keys.Where(k => !nodes.ContainsKey(k)).ToList();
-            if (unknown.Count > 0) return Results.BadRequest(new { error = $"Nœuds absents de la vue : {string.Join(", ", unknown.Take(5))}." });
-            if (boxes.Values.Any(b => b.W < 8 || b.H < 8 || b.W > 20000 || b.H > 20000 || Math.Abs(b.X) > 100000 || Math.Abs(b.Y) > 100000))
+            // Vue dessinée ici, à plusieurs : une forme retirée entre-temps par quelqu'un d'autre n'a plus de position à garder.
+            if (unknown.Count > 0 && !AeTool.Application.Drawings.EditDrawing.IsEditable(d)) return Results.BadRequest(new { error = $"Nœuds absents de la vue : {string.Join(", ", unknown.Take(5))}." });
+            if (boxes.Values.Any(b => b is null || b.W < 8 || b.H < 8 || b.W > 20000 || b.H > 20000 || b.X is < -100000 or > 100000 || b.Y is < -100000 or > 100000))
                 return Results.BadRequest(new { error = "Taille ou position hors limites." });
             if (AeTool.Application.Drawings.EditDrawing.IsEditable(d))
             {

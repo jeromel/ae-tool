@@ -57,7 +57,7 @@
 | EF-52 Historique : qui, quand, avant, après | Couvert | |
 | EF-53 Complétude et fraîcheur par type et par propriétaire | Partiel | complétude et conformité par type ; **manquent** la fraîcheur et la ventilation par propriétaire |
 | EF-54 Journal des décisions d'architecture | Non fait | lot 4 |
-| EF-60, 62, 65, 66, 67 Édition graphique, export d'image | Partiel (0.12.0) | réorganisation des vues : déplacer, redimensionner, organisation automatique, disposition gardée aux réimports et exportée vers Archi ; ajout d'objets et de liens dans le dessin : EV-02 |
+| EF-60, 62, 65, 66, 67 Édition graphique, export d'image | Partiel (0.12.0) | réorganisation des vues : déplacer, redimensionner, organisation automatique, disposition gardée aux réimports et exportée vers Archi ; vue créée et composée dans l'outil, alignement, ajouts d'une étape, exports PNG, SVG et PDF, à valider par l'intégrateur ; éditeur draw.io intégré : EV-02 |
 | EF-61 Un objet, plusieurs diagrammes | Couvert en lecture | |
 | EF-63 Visuel du type, visuel propre à l'élément | Couvert | |
 | EF-64 Colorer selon un attribut | Couvert | calques |

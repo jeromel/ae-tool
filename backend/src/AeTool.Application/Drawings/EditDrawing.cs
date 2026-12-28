@@ -15,7 +15,7 @@ public sealed class DrawingRefusedException(string message, bool conflict = fals
 /// </summary>
 public static class EditDrawing
 {
-    public const string SourceTag = "saisie";
+    public const string SourceTag = Diagram.DrawnHere;
     public const int MaxName = 200, MaxNodes = 1000;
     private const int W = 180, H = 60, Gap = 30, PerRow = 6, Grid = 10, Side = 20, Top = 40, Limit = 100000;
 
@@ -57,14 +57,14 @@ public static class EditDrawing
         if (Open(repo, id) is not { } d) return null;
         if (objectId is null || !repo.Objects.TryGetValue(objectId, out var o) || o.Archived)
             throw new DrawingRefusedException("Cet objet n'existe plus dans le référentiel.");
-        if (x is { } px && Math.Abs(px) > Limit || y is { } py && Math.Abs(py) > Limit) throw new DrawingRefusedException("Position hors limites.");
+        if (x is < -Limit or > Limit || y is < -Limit or > Limit) throw new DrawingRefusedException("Position hors limites.");
         var all = d.AllNodes().ToList();
         if (all.Count >= MaxNodes) throw new DrawingRefusedException($"Une vue contient au plus {MaxNodes} éléments.");
         var parent = parentId is null ? null : Node(d, parentId);
         var node = new DiagramNode { Id = NewId(), Kind = "Element", ElementId = o.Id, W = W, H = H };
         if (parent is not null)
         {
-            Inside(d, parent, node, x, y);
+            Inside(parent, node, x, y);
             parent.Children.Add(node);
             Grow(d, parent);
         }
@@ -101,7 +101,7 @@ public static class EditDrawing
         var to = parent?.Children ?? d.Nodes;
         if (ReferenceEquals(from, to)) return d;
         from.Remove(node);
-        if (parent is not null) Inside(d, parent, node, null, null);
+        if (parent is not null) Inside(parent, node, null, null);
         else { var (fx, fy) = Free(d); Shift(node, fx - node.X, fy - node.Y); }
         to.Add(node);
         if (parent is not null) Grow(d, parent);
@@ -156,14 +156,21 @@ public static class EditDrawing
     {
         var clean = (name ?? "").Trim();
         if (clean.Length == 0) throw new DrawingRefusedException("Donnez un nom à la vue.");
-        if (clean.Length > MaxName || clean.Any(char.IsControl)) throw new DrawingRefusedException($"Le nom tient sur une ligne de {MaxName} caractères au plus.");
+        if (clean.Length > MaxName || clean.Any(char.IsControl) || !Writable(clean)) throw new DrawingRefusedException($"Le nom tient sur une ligne de {MaxName} caractères au plus.");
         return clean;
+    }
+
+    /// <summary>Un caractère que le XML n'accepte pas rendrait impossible l'export vers Archi de tout le référentiel.</summary>
+    private static bool Writable(string text)
+    {
+        try { System.Xml.XmlConvert.VerifyXmlChars(text); return true; }
+        catch (System.Xml.XmlException) { return false; }
     }
 
     private static void Connect(Repository repo, Diagram d, DiagramNode node)
     {
         var others = d.AllNodes().Where(n => n != node && n.ElementId is not null).ToList();
-        foreach (var r in repo.ActiveRelationships.Where(r => r.SourceId == node.ElementId || r.TargetId == node.ElementId).ToList())
+        foreach (var r in repo.ActiveRelationships.Where(r => r.SourceId != r.TargetId && (r.SourceId == node.ElementId || r.TargetId == node.ElementId)).ToList())
             foreach (var other in others)
             {
                 var (s, t) = r.SourceId == node.ElementId ? (node, other) : (other, node);
@@ -186,12 +193,12 @@ public static class EditDrawing
     }
 
     /// <summary>Place dans le cadre : au point demandé s'il y tient, sinon sous ce qu'il contient déjà.</summary>
-    private static void Inside(Diagram d, DiagramNode parent, DiagramNode node, int? x, int? y)
+    private static void Inside(DiagramNode parent, DiagramNode node, int? x, int? y)
     {
         var left = parent.X + Side;
         var top = parent.Children.Count == 0 ? parent.Y + Top : parent.Children.Max(c => c.Y + c.H) + Side;
-        var tx = x is { } px ? Math.Max(left, Snap(px)) : left;
-        var ty = y is { } py ? Math.Max(parent.Y + Top, Snap(py)) : top;
+        var tx = x is { } px ? Math.Clamp(Snap(px), left, Math.Max(left, parent.X + parent.W)) : left;
+        var ty = y is { } py ? Math.Clamp(Snap(py), parent.Y + Top, Math.Max(parent.Y + Top, parent.Y + parent.H)) : top;
         Shift(node, tx - node.X, ty - node.Y);
     }
 

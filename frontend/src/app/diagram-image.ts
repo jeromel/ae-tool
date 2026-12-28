@@ -45,6 +45,7 @@ const tags = new Set([
   'polygon',
   'line',
   'text',
+  'tspan',
   'foreignObject',
   'div',
   'span',
@@ -92,7 +93,8 @@ function copy(source: Element): Element {
     if (value && !/url\s*\(/i.test(value)) target.style.setProperty(key, value);
   }
   if (source.localName === 'div') target.style.height = '100%';
-  if (source.localName === 'span' || source.localName === 'text')
+  // Un nom sur plusieurs lignes garde ses lignes : le texte se copie au dernier niveau.
+  if (['span', 'text', 'tspan'].includes(source.localName) && !source.querySelector('tspan'))
     target.textContent = source.textContent;
   else
     for (const child of Array.from(source.children)) {

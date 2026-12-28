@@ -138,6 +138,17 @@ def check(page, base, folder, csrf):
     expect(stage.locator('g.node')).to_have_count(3)
     assert {n['name']: (n['x'], n['y'], n['w'], n['h']) for n in view()['nodes']} == kept
 
+    # Dix flèches rapprochées comptent pour dix ; le nom du flux part sous sa pastille.
+    page.get_by_role('button', name='Composer').click()
+    shape('Base FINEO').focus()
+    for _ in range(10):
+        page.keyboard.press('ArrowDown')
+    page.get_by_role('button', name='Terminer').click()
+    expect(panel).to_have_count(0)
+    moved = {n['name']: n['y'] for n in view()['nodes']}['Base FINEO']
+    assert moved == kept['Base FINEO'][1] + 100, (moved, kept['Base FINEO'])
+    page.locator('.stage .pastille').first.click()
+
     # EF-67 : PNG, SVG et PDF du cadrage, sans appel réseau.
     calls = []
     page.on('request', lambda r: calls.append(r.url) if r.url.startswith('http') else None)
@@ -159,6 +170,8 @@ def check(page, base, folder, csrf):
     for word in ('Portail', 'fictif', 'CRM', 'FINEO'):
         assert word in text, text
     raw = files['svg'].decode()
+    label = next(t for t in svg.iter('{http://www.w3.org/2000/svg}tspan') if 'Demandes' in (t.text or ''))
+    assert float(label.get('y')) > 10, 'nom du flux sur sa pastille'
     assert 'foreignObject' not in raw and '<script' not in raw
     assert not re.search(r'(?:href|src)="http', raw) and 'id-' not in raw, 'adresse ou identifiant interne'
 
@@ -182,6 +195,13 @@ def check(page, base, folder, csrf):
     expect(page.locator('.legend')).to_contain_text('ajouté à cette étape')
     expect(page.get_by_role('button', name='Composer')).to_have_count(0)
     shot('etape')
+    page.locator('summary').filter(has_text='Réglages avancés').click()
+    page.get_by_role('button', name='Réorganiser', exact=True).click()
+    page.locator('summary').filter(has_text='Réglages avancés').click()
+    page.get_by_role('button', name='Organiser automatiquement').click()
+    with saved():
+        page.get_by_role('button', name='Enregistrer', exact=True).click()
+    expect(page.get_by_role('toolbar', name='Réorganiser la vue')).to_have_count(0)
     page.evaluate("sessionStorage.removeItem('ae.etat')")
 
     # Une vue d'Archi garde son maître ; un lecteur ne compose pas.

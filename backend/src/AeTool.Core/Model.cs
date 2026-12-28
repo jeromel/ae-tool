@@ -217,6 +217,9 @@ public sealed record Box(int X, int Y, int W, int H);
 
 public sealed class Diagram
 {
+    /// <summary>Source d'une vue dessinée dans l'outil : son contenu s'y modifie.</summary>
+    public const string DrawnHere = "saisie";
+
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string? Documentation { get; set; }
