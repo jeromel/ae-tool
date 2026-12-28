@@ -39,6 +39,7 @@ Domain("Avis", () => OpinionBasisTests.Run());
 Domain("Construction", () => BuildGuardTests.Run());
 Domain("Spaces", () => SpacesTests.Run());
 Domain("Drawing", () => DrawingTests.Run());
+Domain("Composition", () => CompositionTests.Run());
 Domain("Scoring", () => ScoringTests.Run());
 Domain("Import", () => ImportTests.Run());
 Domain("Export", () => ExportTests.Run());

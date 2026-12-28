@@ -131,7 +131,7 @@ public static class Dto
                 var type = r is null ? null : meta.RelType(r.TypeKey);
                 return new
                 {
-                    c.Id, c.SourceNodeId, c.TargetNodeId, Mark = c.RelationshipId is null ? null : repo.Projection?.GetValueOrDefault(c.RelationshipId),
+                    c.Id, c.RelationshipId, c.SourceNodeId, c.TargetNodeId, Mark = c.RelationshipId is null ? null : repo.Projection?.GetValueOrDefault(c.RelationshipId),
                     Bendpoints = d.Moved(c.SourceNodeId) || d.Moved(c.TargetNodeId) ? new List<Point>() : c.Bendpoints, TypeKey = r?.TypeKey, TypeLabel = type?.Label, Name = r?.Name ?? c.Label,
                     LineStyle = type?.LineStyle ?? (c.Dashed ? "tirets" : "plein"),
                     SoftLine = type?.SoftLine ?? (c.Head is null ? DrawingDefaults.FallbackLine : c.Dashed ? "tirets" : "plein"),

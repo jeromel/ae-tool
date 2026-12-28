@@ -1,4 +1,6 @@
-import { downloadPng } from '../diagram-image';
+import { downloadImage, ImageFormat } from '../diagram-image';
+import { ComposePanel, DRAG_TYPE, Runner } from '../features/drawing/compose-panel';
+import { Alignment } from '../features/drawing/model';
 import { DrawingLayoutPanel } from '../features/qualification/drawing-layout-panel';
 import { Component, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { ScopeNote } from '../scope-note';
@@ -17,16 +19,28 @@ import { readPref, readText, writePref, writeText } from '../prefs';
  * la fiche de l'élément sélectionné s'ouvre à droite sans quitter la vue.
  */
 @Component({
-  imports: [DrawingLayoutPanel, RouterLink, NgTemplateOutlet, DiagramView, NoteGauge, ScopeNote],
+  imports: [ComposePanel, DrawingLayoutPanel, RouterLink, NgTemplateOutlet, DiagramView, NoteGauge, ScopeNote],
   host: { '(document:fullscreenchange)': 'syncFullscreen()', '(document:keydown.escape)': 'selected.set(null); flow.set(null)', '(document:click)': 'closeMenu($event)' },
   template: `
     <div class="workspace" #workspace>
-      @if (treeOpen()) {
+      @if (composing() && diagram(); as d) {
+        <app-compose-panel [diagram]="d" [run]="perform" [picked]="picked()" (archived)="archiveView()" />
+      }
+      @if (treeOpen() && !composing()) {
         <aside class="pane tree">
           <div class="pane-head">
             <h2>Cartographies</h2>
             <button type="button" class="icon" title="Replier l'arborescence" aria-label="Replier l'arborescence" (click)="setTree(false)">«</button>
           </div>
+          @if (canCompose()) {
+            @if (naming()) {
+              <form class="newview" (submit)="createView($event)">
+                <label>Nom de la nouvelle vue <input type="text" #newName autocomplete="off" (keydown.escape)="naming.set(false)" /></label>
+                @if (createError()) { <span class="error" role="alert">{{ createError() }}</span> }
+                <div><button type="submit" [disabled]="saving()">Créer</button> <button type="button" class="ghost" (click)="naming.set(false)">Annuler</button></div>
+              </form>
+            } @else { <button type="button" class="ghost newbutton" (click)="startNaming()">Nouvelle vue</button> }
+          }
           <input type="search" placeholder="Chercher une vue" [value]="treeFilter()" (input)="treeFilter.set($any($event.target).value)" />
           <div class="pane-body">
             @if (treeFilter().trim()) {
@@ -62,7 +76,8 @@ import { readPref, readText, writePref, writeText } from '../prefs';
           } @else {
             <div class="title"><h1>Cartographies</h1></div>
           }
-          @if (!treeOpen()) { <button type="button" class="ghost" (click)="setTree(true)">Vues</button> }
+          @if (!treeOpen() && !composing()) { <button type="button" class="ghost" (click)="setTree(true)">Vues</button> }
+          @if (diagram()?.source === 'saisie' && canCompose() && !editing()) { <button type="button" (click)="startComposing()">Composer</button> }
           @if (diagram(); as d) {
             <input type="search" class="find" placeholder="Repérer un élément" [value]="find()" (input)="find.set($any($event.target).value)" />
           }
@@ -97,9 +112,13 @@ import { readPref, readText, writePref, writeText } from '../prefs';
                 <label class="check"><input type="checkbox" [checked]="dark()" (change)="setDark($any($event.target).checked)" /> Fond sombre</label>
                 <p class="muted small">Le calque affiche une propriété en pastille sur les cartes. Les propriétés proposées se règlent dans le métamodèle.</p>
                 @if (!editing()) {
-                  <button type="button" class="ghost" [disabled]="loading() || saving() || exporting()" (click)="exportImage()">
-                    {{ exporting() ? 'Création du PNG…' : 'Exporter le cadrage en PNG' }}
+                  <button type="button" class="ghost" [disabled]="loading() || saving() || !!exporting()" (click)="exportImage('png')">
+                    {{ exporting() === 'png' ? 'Création du PNG…' : 'Exporter le cadrage en PNG' }}
                   </button>
+                  <div class="formats">
+                    <button type="button" class="ghost" [disabled]="loading() || saving() || !!exporting()" (click)="exportImage('svg')">En SVG</button>
+                    <button type="button" class="ghost" [disabled]="loading() || saving() || !!exporting()" (click)="exportImage('pdf')">En PDF (A4)</button>
+                  </div>
                   <span class="muted small">Dessin visible sans les menus ni la légende. Protégez cette copie locale et supprimez-la après usage.</span>
                   @if (imageError()) { <span role="alert">Image indisponible. Réduisez la fenêtre ou réessayez.</span> }
                 }
@@ -114,12 +133,22 @@ import { readPref, readText, writePref, writeText } from '../prefs';
         </header>
 
         @if (editing() && diagram(); as d) {
-          <div class="editbar" role="toolbar" aria-label="Réorganiser la vue">
-            <span class="small">Glissez une forme pour la déplacer (son contenu suit), la poignée en bas à droite pour la redimensionner.</span>
-            <button type="button" class="ghost" (click)="plan()?.arrange()">Organiser automatiquement</button>
+          <div class="editbar" role="toolbar" [attr.aria-label]="composing() ? 'Composer la vue' : 'Réorganiser la vue'">
+            <span class="small">Glissez une forme pour la déplacer (son contenu suit), la poignée en bas à droite pour la redimensionner. Maj + clic marque les formes à aligner.
+              @if (composing()) { Chaque geste est enregistré. }</span>
+            <span class="aligns" role="group" aria-label="Aligner les formes marquées">
+              @for (a of alignments; track a.how) { <button type="button" class="ghost" [title]="a.title" [disabled]="!plan()?.canAlign(a.how)" (click)="plan()?.align(a.how)">{{ a.label }}</button> }
+            </span>
+            <button type="button" class="ghost" [disabled]="d.nodes.length === 0" (click)="arrange()">Organiser automatiquement</button>
+            @if (composing()) {
+              @if (moveError()) { <span class="error" role="alert">{{ moveError() }}</span> }
+              <button type="button" class="ghost" [disabled]="saving() || !undo().length" (click)="undoMove()">Annuler le déplacement</button>
+              <button type="button" [disabled]="saving()" (click)="stopComposing()">Terminer</button>
+            } @else {
             @if (d.layout) { <button type="button" class="ghost" [disabled]="saving()" (click)="resetLayout()">Revenir à la disposition d'origine</button> }
             <button type="button" class="ghost" (click)="stopEditing()">Annuler</button>
             <button type="button" [disabled]="saving() || !plan()?.dirty()" (click)="saveLayout()">Enregistrer</button>
+            }
           </div>
         }
         @if (loading()) {
@@ -133,7 +162,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
           @if (d.source === 'drawio' && canReturnLayout() && !editing() && !saving()) {
             <app-drawing-layout-panel [id]="d.id" [updated]="returnedCount()" (applied)="refreshLayout($event)" />
           }
-          @if (d.nodes.length === 0) {
+          @if (d.nodes.length === 0 && !composing()) {
             <div class="empty">
               <p><b>Cette vue ne contient aucun élément.</b></p>
               <p><button type="button" class="ghost" (click)="setTree(true)">Voir la liste des vues</button></p>
@@ -143,7 +172,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
               <p class="dense small" role="note">Vue très chargée : utilisez « Repérer un élément » ou ouvrez une zone.</p>
             }
             @if ($any(d).scopeTrimmed) { <app-scope-note text="Des éléments d'infrastructure de ce dessin ne sont pas affichés." /> }
-            <app-diagram-view #plan [byType]="byType()" [editing]="editing()" [diagram]="d" [selectedId]="selected()" [find]="find()" [dark]="dark()" [exact]="exact()" [layer]="layer()" [colorize]="colorize()"
+            <app-diagram-view #plan [composing]="composing()" (moved)="onMoved()" (dropped)="onDropped($event)" [byType]="byType()" [editing]="editing()" [diagram]="d" [selectedId]="selected()" [find]="find()" [dark]="dark()" [exact]="exact()" [layer]="layer()" [colorize]="colorize()"
               [pickedFlow]="flow()?.id ?? null" (selectFlow)="onFlow($event)"
               (select)="onSelect($event)" (openObject)="go(['/objets', $event])" (openView)="go(['/vues', $event])" />
           }
@@ -252,6 +281,11 @@ import { readPref, readText, writePref, writeText } from '../prefs';
     .pane.inspector { width: 360px; border-left: 1px solid var(--line); }
     .pane-head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 14px 10px; }
     .pane-head h2 { flex: 1; margin: 0; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+    .newview, .newbutton { margin: 0 14px 10px; }
+    .newview, .newview label { display: grid; gap: 6px; font-size: 13px; }
+    .formats { display: flex; gap: 8px; }
+    .editbar span.aligns { flex: 0 1 auto; min-width: 0; display: flex; gap: 4px; flex-wrap: wrap; }
+    .editbar span.error { flex: 1 1 100%; }
     .pane > input { margin: 0 14px 10px; }
     .pane-body { flex: 1; overflow: auto; padding: 0 14px 14px; }
     .pane-foot { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
@@ -319,23 +353,138 @@ export class ViewsPage implements OnDestroy {
   /** Au-delà, une note invite à repérer un élément ou à ouvrir une zone (seuil à confirmer, maquette du tracé des liens). */
   readonly denseThreshold = 150;
   saving = signal(false);
-  exporting = signal(false);
+  exporting = signal<ImageFormat | null>(null);
   imageError = signal(false);
 
-  async exportImage(): Promise<void> {
+  async exportImage(format: ImageFormat): Promise<void> {
     const view = this.plan();
     const diagram = this.diagram();
     if (!view || !diagram || this.loading() || this.editing() || this.saving() || this.exporting()) return;
-    this.exporting.set(true);
+    this.exporting.set(format);
     this.imageError.set(false);
     try {
-      const png = await view.image();
-      if (view === this.plan() && diagram === this.diagram() && !this.editing()) downloadPng(png);
+      const image = await view.image(format);
+      if (view === this.plan() && diagram === this.diagram() && !this.editing()) downloadImage(image, format);
     } catch {
       this.imageError.set(true);
     } finally {
-      this.exporting.set(false);
+      this.exporting.set(null);
     }
+  }
+
+  /** Composer (EF-60) : seulement une vue dessinée ici ; les autres gardent leur maître. Droit serveur : contributeur. */
+  composing = signal(false);
+  naming = signal(false);
+  createError = signal('');
+  moveError = signal('');
+  picked = signal<{ id: string; n: number } | null>(null);
+  private newName = viewChild<ElementRef<HTMLInputElement>>('newName');
+  private panel = viewChild(ComposePanel);
+  private queue: Promise<unknown> = Promise.resolve();
+  private picks = 0;
+  undo = signal<Record<string, unknown>[]>([]);
+  canCompose = computed(() => this.session.can('contributeur') && !this.session.business() && !this.session.apercu() && !this.api.etat && !this.session.statique());
+  readonly alignments: { how: Alignment; label: string; title: string }[] = [
+    { how: 'gauche', label: 'À gauche', title: 'Aligner les bords gauches' },
+    { how: 'haut', label: 'En haut', title: 'Aligner les bords hauts' },
+    { how: 'colonne', label: 'En colonne', title: 'Centrer sur une même verticale' },
+    { how: 'ligne', label: 'En ligne', title: 'Centrer sur une même horizontale' },
+    { how: 'repartir-x', label: 'Répartir en largeur', title: 'Même espace entre au moins trois formes, de gauche à droite' },
+    { how: 'repartir-y', label: 'Répartir en hauteur', title: 'Même espace entre au moins trois formes, de haut en bas' },
+  ];
+
+  startNaming(): void {
+    this.createError.set('');
+    this.naming.set(true);
+    setTimeout(() => this.newName()?.nativeElement.focus());
+  }
+
+  async createView(event: Event): Promise<void> {
+    event.preventDefault();
+    this.saving.set(true);
+    this.createError.set('');
+    try {
+      const d = await this.api.post('/diagrams', { name: this.newName()?.nativeElement.value ?? '' });
+      this.naming.set(false);
+      this.tree.set(await this.api.get('/folders'));
+      // La fiche de la vue est une autre route : l'intention voyage avec la navigation.
+      await this.router.navigate(['/vues', d.id], { state: { composer: d.id } });
+    } catch (e: any) { this.createError.set(e.message); }
+    finally { this.saving.set(false); }
+  }
+
+  startComposing(): void {
+    this.startEditing();
+    this.picked.set(null);
+    this.moveError.set('');
+    this.undo.set([]);
+    this.composing.set(true);
+  }
+
+  async stopComposing(): Promise<void> {
+    await this.queue;
+    this.composing.set(false);
+    this.stopEditing();
+  }
+
+  /** Les écritures d'une vue passent l'une après l'autre : la dernière réponse reçue est toujours la plus récente. */
+  perform: Runner = (op) => {
+    const id = this.id();
+    const next = this.queue.then(async () => {
+      this.saving.set(true);
+      try {
+        const d = await op();
+        if (this.id() === id && d?.id === id) this.diagram.set(d);
+        return null;
+      } catch (e: any) { return (e.message as string) || 'Modification impossible.'; }
+      finally { this.saving.set(false); }
+    });
+    this.queue = next;
+    return next;
+  };
+
+  async onMoved(): Promise<void> {
+    const d = this.diagram();
+    const view = this.plan();
+    if (!this.composing() || !d || !view) return;
+    // Pris tout de suite : la réponse d'un ajout parti juste avant remplace la vue et efface le brouillon.
+    const boxes = view.draft();
+    if (!Object.keys(boxes).length) return;
+    const before = Object.fromEntries(d.nodes.filter((n: any) => boxes[n.id]).map((n: any) => [n.id, { x: n.x, y: n.y, w: n.w, h: n.h }]));
+    this.undo.update((u) => [...u.slice(-19), before]);
+    this.moveError.set((await this.perform(() => this.api.put(`/diagrams/${d.id}/layout`, { boxes }))) ?? '');
+  }
+
+  /** Annule le dernier déplacement ; une forme retirée depuis est ignorée. */
+  async undoMove(): Promise<void> {
+    const last = this.undo().at(-1);
+    if (!last) return;
+    this.undo.update((u) => u.slice(0, -1));
+    this.moveError.set((await this.perform(() => {
+      const d = this.diagram();
+      const here = new Set(d.nodes.map((n: any) => n.id));
+      return this.api.put(`/diagrams/${d.id}/layout`, { boxes: Object.fromEntries(Object.entries(last).filter(([id]) => here.has(id))) });
+    })) ?? '');
+  }
+
+  arrange(): void {
+    this.plan()?.arrange();
+    this.onMoved();
+  }
+
+  onDropped(drop: { event: DragEvent; x: number; y: number; parentId: string | null }): void {
+    const id = drop.event.dataTransfer?.getData(DRAG_TYPE);
+    if (id) this.panel()?.add(id, '', { x: drop.x, y: drop.y, parentId: drop.parentId });
+  }
+
+  async archiveView(): Promise<void> {
+    const id = this.id();
+    const problem = await this.perform(() => this.api.delete(`/diagrams/${id}`));
+    if (problem) return this.moveError.set(problem);
+    this.composing.set(false);
+    this.editing.set(false);
+    this.tree.set(await this.api.get('/folders'));
+    this.go(['/vues']);
   }
 
   id = input<string>();
@@ -411,6 +560,7 @@ export class ViewsPage implements OnDestroy {
       this.visual();
       untracked(() => {
         this.editing.set(false);
+        this.composing.set(false);
         this.returnedCount.set(null);
         this.load();
       });
@@ -459,7 +609,14 @@ export class ViewsPage implements OnDestroy {
     this.loading.set(true);
     try {
       const d = await this.api.get(`/diagrams/${id}?visuel=${this.visual()}`);
-      if (this.id() === id) this.diagram.set(d);
+      if (this.id() === id) {
+        this.diagram.set(d);
+        if (history.state?.composer === id && this.canCompose() && d.source === 'saisie') {
+          // Une seule fois : recharger la page rouvre la vue en lecture.
+          history.replaceState({ ...history.state, composer: null }, '');
+          this.startComposing();
+        }
+      }
     } catch {
       if (this.id() === id) {
         this.diagram.set(null);
@@ -523,6 +680,7 @@ export class ViewsPage implements OnDestroy {
   }
 
   onSelect(node: DiagramNode | null): void {
+    if (this.composing()) { if (node) this.picked.set({ id: node.id, n: ++this.picks }); return; }
     this.flow.set(null);
     this.selected.set(node?.elementId ?? null);
   }

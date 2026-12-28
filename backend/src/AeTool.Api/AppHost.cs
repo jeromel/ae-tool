@@ -87,6 +87,7 @@ public static class AppHost
         ChainEndpoints.Map(api);
         PlanEndpoints.Map(api);
         ViewEndpoints.Map(api);
+        DrawingEndpoints.Map(api);
         AnalysisEndpoints.Map(api);
         SpaceEndpoints.Map(api);
         ProjectEndpoints.Map(api);

@@ -34,7 +34,7 @@ public static class ViewEndpoints
         }));
 
         api.MapGet("/diagrams/{id}", (Workspace ws, string id, string? visuel) => ws.Read((repo, _) =>
-            repo.Diagrams.TryGetValue(id, out var d) ? Results.Ok(Dto.Diagram(repo, d, visuel == "metamodele")) : Results.NotFound()));
+            repo.Diagrams.TryGetValue(id, out var d) ? Results.Ok(Dto.Diagram(repo, ProjectedDrawing.Of(repo, d), visuel == "metamodele")) : Results.NotFound()));
 
         // Disposition retouchée : elle remplace la précédente en entier ; DELETE rend la disposition d'origine.
         api.MapPut("/diagrams/{id}/layout", (Workspace ws, HttpRequest req, string id, LayoutInput input) => ws.Write(repo =>
@@ -46,6 +46,12 @@ public static class ViewEndpoints
             if (unknown.Count > 0) return Results.BadRequest(new { error = $"Nœuds absents de la vue : {string.Join(", ", unknown.Take(5))}." });
             if (boxes.Values.Any(b => b.W < 8 || b.H < 8 || b.W > 20000 || b.H > 20000 || Math.Abs(b.X) > 100000 || Math.Abs(b.Y) > 100000))
                 return Results.BadRequest(new { error = "Taille ou position hors limites." });
+            if (AeTool.Application.Drawings.EditDrawing.IsEditable(d))
+            {
+                AeTool.Application.Drawings.EditDrawing.Place(d, boxes);
+                repo.Log(Http.User(req), "Vue réorganisée", "vue", d.Id, null, $"« {d.Name} »");
+                return Results.Ok(Dto.Diagram(repo, d, false));
+            }
             // Seuls les nœuds réellement déplacés ou redimensionnés sont gardés.
             var changed = boxes.Where(kv => kv.Value != new Box(nodes[kv.Key].X, nodes[kv.Key].Y, nodes[kv.Key].W, nodes[kv.Key].H))
                                .ToDictionary(kv => kv.Key, kv => kv.Value);
