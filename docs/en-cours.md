@@ -83,6 +83,8 @@ Soumettre les preuves du périmètre simulé à l’intégration pour statuer su
 
 Relais du 2026-12-28 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
 
+**Réservé le 28 décembre 2026 par la branche `claude/funny-hopper-bqy9qr`, base `3ebb9f2`**, pour finir 3d (EF-60, 62, 65, 66, 67 et EV-02) : `pages/views.ts`, `diagram-view.ts`, `diagram-image.ts`, `Endpoints/ViewEndpoints.cs`, nouveaux fichiers de création de vue et leurs tests. Les lots 2d préparés en parallèle sur cette branche sont abandonnés au profit de la version intégrée ici.
+
 Intégrateur : à désigner par le propriétaire.
 
 ## Arbitrages attendus du propriétaire
