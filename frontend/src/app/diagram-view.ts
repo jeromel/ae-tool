@@ -1,3 +1,4 @@
+import { diagramPng } from "./diagram-image";
 import { Component, ElementRef, OnDestroy, computed, effect, input, output, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { glyphPath } from './glyphs';
@@ -365,6 +366,7 @@ export class DiagramView implements OnDestroy {
   showTags = computed(() => this.scale() * this.tagScale() >= 0.8);
 
   private stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  image(): Promise<Blob> { return diagramPng(this.stage().nativeElement); }
   private observer?: ResizeObserver;
   /**
    * Cadrage à refaire seul quand la surface change, tant que l'utilisateur n'a ni zoomé ni déplacé :

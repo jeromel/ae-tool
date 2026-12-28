@@ -2,6 +2,14 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Reprise · 3d en cours
+
+**Point du 28 décembre 2026 après `8b597dd`** · Pour préparer une revue, ouvrir Vues, régler le zoom puis choisir Réglages avancés → Exporter le cadrage en PNG hors édition. [Exemple fictif Hydréane](export-cadrage.png). Le fichier local contient le dessin cadré sans menus, légende ni infobulles. Il reste à protéger après téléchargement.
+
+**Preuves** · Sur base fictive, Chromium à 1 920 × 1 080. [Disposition](../outils/recette-disposition.py) vérifie déplacement, redimensionnement, annulation, sauvegarde, rechargement et retour à l’origine. [Image](../outils/recette-image.py) compare une carte à deux zooms et vérifie dimensions, absence d’appel HTTP pendant l’export et échec de conversion sans téléchargement. Angular et regroupement statique réussis avec dépassement initial de 3,41 ko. 269 tests interface réussis. L’export en lecture restreinte et depuis le paquet autonome reste à vérifier.
+
+**Suite 3d** · Vérifier la création d’un objet et d’un lien directement dans le dessin. L’équivalence d’un aller-retour externe avec l’éditeur draw.io intégré demandé en EV-02 reste à arbitrer. Aucun fichier réservé. 2d et 3c attendent l’intégration.
+
 ## Reprise · 3c soumis à vérification
 
 Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`. 2d en attente de vérification, compteurs inchangés. Aucun fichier réservé.
@@ -18,7 +26,6 @@ Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`
 
 **Contrôles** · `python3 outils/recette-types.py` et `python3 outils/recette-ecoutes.py --isole` réussis dans Chromium. Sur Hydréane, contrôles du flux TCP 1433, du récepteur et de sa saisie, des serveurs, des changements projet et du réglage. Compilation Release .NET 10 et 104/104 tests ciblés (Drawio, Editing, MetamodelApi, Views, Scope, Construction, Layout, Api). Compilation Angular, regroupement statique et 269/269 tests unitaires. Les suites serveur non concernées ne sont pas rejouées ici.
 
-**Prochaine intervention** · Pour l’intégrateur, vérifier ces preuves et statuer sur 3c dans le suivi R1. Pour le développement, reprendre 3d dans `frontend/src/app/pages/views.ts` et `frontend/src/app/diagram-view.ts`. Vérifier déplacement, redimensionnement, sauvegarde et retour au dessin source, puis traiter l’export d’image. Ne pas assimiler l’export XML vers Archi à une image. L’équivalence de l’édition externe avec l’éditeur intégré demandé en EV-02 reste à arbitrer. Aucun changement de périmètre.
 
 ## Lot 2 · 2d à vérifier
 

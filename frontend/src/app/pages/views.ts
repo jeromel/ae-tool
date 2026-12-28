@@ -1,3 +1,4 @@
+import { downloadPng } from '../diagram-image';
 import { DrawingLayoutPanel } from '../features/qualification/drawing-layout-panel';
 import { Component, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { ScopeNote } from '../scope-note';
@@ -95,6 +96,13 @@ import { readPref, readText, writePref, writeText } from '../prefs';
                   Colorer les cartes selon le calque</label>
                 <label class="check"><input type="checkbox" [checked]="dark()" (change)="setDark($any($event.target).checked)" /> Fond sombre</label>
                 <p class="muted small">Le calque affiche une propriété en pastille sur les cartes. Les propriétés proposées se règlent dans le métamodèle.</p>
+                @if (!editing()) {
+                  <button type="button" class="ghost" [disabled]="loading() || saving() || exporting()" (click)="exportImage()">
+                    {{ exporting() ? 'Création du PNG…' : 'Exporter le cadrage en PNG' }}
+                  </button>
+                  <span class="muted small">Dessin visible sans les menus ni la légende. Protégez cette copie locale et supprimez-la après usage.</span>
+                  @if (imageError()) { <span role="alert">Image indisponible. Réduisez la fenêtre ou réessayez.</span> }
+                }
                 <div class="actions">
                   <a class="btn ghost" [href]="api.url('/export/archimate?diagram=' + diagram().id)">Exporter vers Archi</a>
                   <!-- Droit serveur : AccessRules.cs, écriture sous /api/diagrams → contributeur. L'export est une lecture (lecteur). -->
@@ -311,6 +319,24 @@ export class ViewsPage implements OnDestroy {
   /** Au-delà, une note invite à repérer un élément ou à ouvrir une zone (seuil à confirmer, maquette du tracé des liens). */
   readonly denseThreshold = 150;
   saving = signal(false);
+  exporting = signal(false);
+  imageError = signal(false);
+
+  async exportImage(): Promise<void> {
+    const view = this.plan();
+    const diagram = this.diagram();
+    if (!view || !diagram || this.loading() || this.editing() || this.saving() || this.exporting()) return;
+    this.exporting.set(true);
+    this.imageError.set(false);
+    try {
+      const png = await view.image();
+      if (view === this.plan() && diagram === this.diagram() && !this.editing()) downloadPng(png);
+    } catch {
+      this.imageError.set(true);
+    } finally {
+      this.exporting.set(false);
+    }
+  }
 
   id = input<string>();
   tree = signal<any>(null);
