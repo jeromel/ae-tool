@@ -10,7 +10,11 @@ Base commune Codex `74c542f`, dernier état Claude contrôlé `48639c2`. 2d en a
 
 **Preuve** · Compilation Angular et statique réussie (avertissement initial de 3,41 ko), 269 tests unitaires. Sur base temporaire vide, Chromium a vérifié la forme et le pictogramme sur le formulaire, le pictogramme et le type en liste, puis le pictogramme en fiche. La recette Avis passe avec le même lanceur isolé.
 
-**Reprise** · Après compilation Release du serveur et compilation Angular, exécuter `python3 outils/recette-types.py` puis `python3 outils/recette-avis.py`. Chromium, Playwright et pdftotext requis. Prolonger la première recette par le contrôle du rendu sur diagramme en mode « Par type d’élément », puis vérifier les flux et ports. Garder les couleurs du dessin d’origine en mode fidèle.
+**Diagramme** · Vues → Réglages avancés → Rendu → Selon le métamodèle. Les cartes utilisent le pictogramme, les couleurs et la forme fournis par le serveur. Les zones et gabarits ronds conservent leur fonction de regroupement ou de disque. Le choix du rendu ne modifie aucun objet. [Capture du flux fictif](rendu-personnalise.png).
+
+**Preuve complémentaire** · Après la création du type, la recette importe un XML ArchiMate synthétique et requalifie un SystemSoftware via l’API. Chromium vérifie la forme hexagonale, le pictogramme, le port TCP 15432 saisi dans le XML, le retour au rendu lisible, la conservation du choix de couleurs Archi et le passage en ellipse avec couleur personnalisée après rechargement. Aucune valeur de port déduite par le produit.
+
+**Reprise** · Étape de création publiée en `be3bd7e`. Après compilation Release du serveur et compilation Angular, exécuter `python3 outils/recette-types.py` puis `python3 outils/recette-avis.py`. Chromium, Playwright et pdftotext requis. Pour obtenir les deux captures, passer deux chemins PNG à la première commande. Vérifier ensuite les cas de surcharge visuelle individuelle et de dessin draw.io portant déjà une forme, puis rejouer `outils/recette-ecoutes.py` avec Hydréane complet. Rapprocher ces preuves des critères de 3c avant clôture. Les compteurs restent gérés par l’intégrateur.
 
 ## Lot 2 · 2d à vérifier
 

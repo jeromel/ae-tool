@@ -71,17 +71,20 @@ import { readPref, readText, writePref, writeText } from '../prefs';
               <summary class="btn ghost">Réglages avancés</summary>
               <div class="panel">
                 <label>Rendu
-                  <select (change)="setExact($any($event.target).value === 'exact')">
-                    <option value="soigne" [selected]="!exact()">Lisible (recommandé)</option>
+                  <select (change)="setRendering($any($event.target).value)">
+                    <option value="soigne" [selected]="!exact() && !byType()">Lisible (recommandé)</option>
+                    <option value="types" [selected]="byType()">Selon le métamodèle</option>
                     <option value="exact" [selected]="exact()">Comme dans Archi</option>
                   </select>
                 </label>
+                @if (exact()) {
                 <label>Couleurs
                   <select (change)="mode.set($any($event.target).value)">
                     <option value="diagramme" [selected]="mode() === 'diagramme'">Comme dans Archi</option>
                     <option value="metamodele" [selected]="mode() === 'metamodele'">Par type d'élément</option>
                   </select>
                 </label>
+                }
                 <label>Calque
                   <select [disabled]="exact()" (change)="setLayer($any($event.target).value)">
                     <option value="" [selected]="layer() === ''">Aucun</option>
@@ -132,7 +135,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
               <p class="dense small" role="note">Vue très chargée : utilisez « Repérer un élément » ou ouvrez une zone.</p>
             }
             @if ($any(d).scopeTrimmed) { <app-scope-note text="Des éléments d'infrastructure de ce dessin ne sont pas affichés." /> }
-            <app-diagram-view #plan [editing]="editing()" [diagram]="d" [selectedId]="selected()" [find]="find()" [dark]="dark()" [exact]="exact()" [layer]="layer()" [colorize]="colorize()"
+            <app-diagram-view #plan [byType]="byType()" [editing]="editing()" [diagram]="d" [selectedId]="selected()" [find]="find()" [dark]="dark()" [exact]="exact()" [layer]="layer()" [colorize]="colorize()"
               [pickedFlow]="flow()?.id ?? null" (selectFlow)="onFlow($event)"
               (select)="onSelect($event)" (openObject)="go(['/objets', $event])" (openView)="go(['/vues', $event])" />
           }
@@ -313,6 +316,7 @@ export class ViewsPage implements OnDestroy {
   tree = signal<any>(null);
   diagram = signal<any>(null);
   /** Couleurs du métamodèle par défaut, comme le lecteur les voyait depuis 0.15.1 (maquette de navigation, C5). */
+  byType = signal(false);
   mode = signal('metamodele');
   find = signal('');
   treeFilter = signal('');
@@ -341,7 +345,7 @@ export class ViewsPage implements OnDestroy {
   readonly canReturnLayout = computed(() => this.session.can('administrateur') && !this.session.business()
     && !this.session.apercu() && !this.api.etat && !this.session.statique());
   canArrange = computed(() => this.session.can('contributeur') && !this.returnPanel()?.busy());
-  private visual = computed(() => this.mode());
+  private visual = computed(() => this.byType() ? 'metamodele' : this.mode());
 
   /** Arborescence affichée : la racine « Views » d'Archi est masquée, ses dossiers remontent d'un niveau. */
   roots = computed(() => {
@@ -527,7 +531,9 @@ export class ViewsPage implements OnDestroy {
     if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
   }
 
-  setExact(exact: boolean): void {
+  setRendering(value: string): void {
+    this.byType.set(value === 'types');
+    const exact = value === 'exact';
     this.exact.set(exact);
     writePref('vues.exact', exact);
   }

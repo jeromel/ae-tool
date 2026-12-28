@@ -32,6 +32,7 @@ interface NodeView extends DiagramNode {
   look: 'zone' | 'carte' | 'rond' | 'note' | 'exact';
   shown: string;          // couleur de fond affichée (celle du calque si la coloration est active)
   radius: number;
+  contour?: 'hexagone' | 'ellipse';
   font: number;           // taille du nom, en unités du plan
   fit: LabelFit;          // nom rangé dans sa case, au zoom 1 : lignes coupées entre deux mots (charte §2.1)
   text: Rect;             // boîte du nom
@@ -114,11 +115,13 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
             <svg:g class="node" [class]="n.look" [class.link]="n.elementId || n.viewRefId" [class.themed]="n.themed" [class.selected]="n.elementId && n.elementId === selectedId()"
               [class.dim]="isDimmed(n)" [class.moving]="movingIds().has(n.id)" [attr.data-mark]="n.mark || null" (click)="pick(n, $event)" (dblclick)="open(n, $event)"
               (pointerdown)="onNodeDown(n, $event, 'move')">
-              @if (n.look === 'carte' || n.look === 'rond') {
+              @if (!n.contour && (n.look === 'carte' || n.look === 'rond')) {
                 <rect class="shadow" [attr.x]="n.x" [attr.y]="n.y + 2" [attr.width]="n.w" [attr.height]="n.h + extraOf(n)" [attr.rx]="n.radius" />
               }
-              @if (n.shape === 'ellipse' && (n.look === 'exact' || n.look === 'note')) {
-                <ellipse class="body" [attr.cx]="n.x + n.w / 2" [attr.cy]="n.y + n.h / 2" [attr.rx]="n.w / 2" [attr.ry]="n.h / 2"
+              @if (n.contour === 'hexagone') {
+                <polygon class="body" [attr.points]="hexagon(n)" [style.fill]="n.shown" [style.stroke]="edge(n)" />
+              } @else if (n.contour === 'ellipse' || (n.shape === 'ellipse' && (n.look === 'exact' || n.look === 'note'))) {
+                <ellipse class="body" [attr.cx]="n.x + n.w / 2" [attr.cy]="n.y + (n.h + extraOf(n)) / 2" [attr.rx]="n.w / 2" [attr.ry]="(n.h + extraOf(n)) / 2"
                   [style.fill]="n.shown" [style.stroke]="edge(n)" />
               } @else if (n.shape === 'losange' && (n.look === 'exact' || n.look === 'note')) {
                 <polygon class="body" [attr.points]="diamond(n)" [style.fill]="n.shown" [style.stroke]="edge(n)" />
@@ -320,6 +323,7 @@ export class DiagramView implements OnDestroy {
   dark = input(false);
   /** Rendu exact : géométrie, polices et points de cassure d'Archi. */
   exact = input(false);
+  byType = input(false);
   /** Calque : clé de la propriété affichée en pastille sur les cartes ('' = aucun). */
   layer = input('');
   /** Colore les cartes selon la valeur du calque. */
@@ -434,7 +438,7 @@ export class DiagramView implements OnDestroy {
       // processus ; la couleur propre posée dans Archi est ignorée. Zones : surface et filet. « Comme dans Archi » : inchangé.
       // E3 (Haussman et Camille, 29/11) : une zone garde le fond --surface ; son bord prend le trait de sa couche (une chaîne
       // de valeur en --poste-trait), son titre reste à l'encre (contraste) ; regroupement et sans concept : --line-fort.
-      const themed = exact ? null : isZone ? { fill: 'var(--surface)', stroke: layerColors(layerOf(n.concept)).stroke } : n.elementId ? layerColors(layerOf(n.concept)) : null;
+      const themed = exact || this.byType() ? null : isZone ? { fill: 'var(--surface)', stroke: layerColors(layerOf(n.concept)).stroke } : n.elementId ? layerColors(layerOf(n.concept)) : null;
       if (themed) n = { ...n, fill: themed.fill, stroke: themed.stroke, textColor: 'var(--ink)' };
       const view: NodeView = {
         ...n, look, hasChildren: isZone, themed: !!themed,
@@ -449,7 +453,18 @@ export class DiagramView implements OnDestroy {
       // Petite forme de dessin (losange, cercle) : comme dans draw.io, son texte peut déborder de part et d'autre.
       if (look === 'note' && n.w < 70) view.text = { x: n.x + n.w / 2 - 50, y: n.y - 4, w: 100, h: n.h + 8 };
       if (look === 'zone') layoutZone(view, exact);
-      else if (look === 'carte' || look === 'rond') layoutCard(view);
+      else if (look === 'carte' && this.byType()) {
+        view.radius = n.shape === 'arrondi' ? Math.min(n.h / 3, 14) : 2;
+        if (n.shape === 'hexagone' || n.shape === 'ellipse') {
+          view.contour = n.shape;
+          // Inscrire le contenu dans la forme sans déplacer les ancrages des flux.
+          const dx = n.shape === 'ellipse' ? n.w * .15 : bevel(n);
+          const dy = n.shape === 'ellipse' ? n.h * .15 : 0;
+          const inner = { ...view, x:n.x + dx, y:n.y + dy, w:n.w - 2*dx, h:n.h - 2*dy };
+          layoutCard(inner);
+          Object.assign(view, { text:inner.text, left:inner.left, glyphBox:inner.glyphBox, fit:inner.fit, font:inner.font });
+        } else layoutCard(view);
+      } else if (look === 'carte' || look === 'rond') layoutCard(view);
       else layoutPlain(view);
       return view;
     });
@@ -974,6 +989,13 @@ export class DiagramView implements OnDestroy {
     if (n.elementId) this.openObject.emit(n.elementId);
   }
 
+  hexagon(n: NodeView): string {
+    const {x, y, w} = n;
+    const h = n.h + this.extraOf(n);
+    const b = bevel(n);
+    return [[x+b,y],[x+w-b,y],[x+w,y+h/2],[x+w-b,y+h],[x+b,y+h],[x,y+h/2]].join(' ');
+  }
+
   diamond(n: NodeView): string {
     const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
     return `${cx},${n.y} ${n.x + n.w},${cy} ${cx},${n.y + n.h} ${n.x},${cy}`;
@@ -1028,6 +1050,8 @@ export function themeFontReady(): Promise<void> {
 }
 
 /** Carte ou rond : pictogramme devant le nom si la forme est allongée, sinon nom centré et pictogramme en coin. */
+function bevel(n: DiagramNode): number { return Math.min(n.w * .18, n.h * .25); }
+
 function layoutCard(n: NodeView): void {
   const pad = Math.max(5, Math.min(12, n.h * 0.16));
   const wide = n.w >= 2 * n.h;
