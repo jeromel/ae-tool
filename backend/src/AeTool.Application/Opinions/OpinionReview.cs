@@ -11,8 +11,9 @@ public sealed class OpinionConflict() : Exception("Le dossier ou l’avis a chan
 public static class OpinionReview
 {
     private static readonly byte[] Key = RandomNumberGenerator.GetBytes(32);
+    // L'avis entier : après une restauration, un même numéro de version peut porter un autre texte.
     private static string Token(ArchitectureOpinion item, Dictionary<string,string> basis, string? active) =>
-        Convert.ToHexString(HMACSHA256.HashData(Key, JsonSerializer.SerializeToUtf8Bytes(new { item.Id, item.Version, basis, active })));
+        Convert.ToHexString(HMACSHA256.HashData(Key, JsonSerializer.SerializeToUtf8Bytes(new { item, basis, active })));
 
     private static ArchitectureOpinion Current(IOpinionBook book, string id, int version)
     {

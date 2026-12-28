@@ -1,3 +1,4 @@
+using AeTool.Application.Opinions;
 using AeTool.Core;
 using static AeTool.Tests.Harness;
 
@@ -24,6 +25,32 @@ public static class OpinionBasisTests
                 try { OpinionBasis.Capture(repo, project, scenario); }
                 catch (ArgumentException e) { Equal(parameter, e.ParamName); return; }
                 throw new Exception("Périmètre invalide accepté");
+            }
+        });
+        Test("Le jeton de relecture porte sur le texte : la même version restaurée avec un autre texte est à relire", () =>
+        {
+            var book = new Book(Dossier());
+            var now = DateTimeOffset.UnixEpoch;
+            string Token() => System.Text.Json.JsonSerializer.SerializeToElement(OpinionReview.Read(book, "P", null))[0].GetProperty("token").GetString()!;
+            var text = new OpinionText("conforme", "Lu", Verdict: "favorable");
+            var id = OpinionReview.Prepare(book, new Draft("P", null, text), "paul", now);
+            var token = Token();
+            Equal(token, Token(), "stable");
+            book.Items[id] = book.Items[id] with { Text = text with { Justification = "Autre texte" } };
+            try { OpinionReview.Act(book, id, "rendre", new Review(1, token, true), "vera", now); throw new Exception("rendu sur un texte non relu"); }
+            catch (OpinionConflict) { }
+            OpinionReview.Act(book, id, "rendre", new Review(1, Token(), true), "vera", now);
+            Equal("rendu", book.Items[id].Status);
+        });
+        Test("Un caractère qui change l'ordre de lecture est refusé ; les retours à la ligne d'un texte restent permis", () =>
+        {
+            new OpinionText(Justification: "Ligne 1\nLigne 2", Reservations: [new("À faire\nensuite", "Équipe", default)]).Validate(false);
+            foreach (var bad in new[] { new OpinionText(Justification: "non \u202Eelbarovaf"), new OpinionText(Reason: "a\0b"),
+                new OpinionText(Reservations: [new("Condition", "Équipe\nVerdict : favorable", default)]) })
+            {
+                try { bad.Validate(false); }
+                catch (ArgumentException) { continue; }
+                throw new Exception("caractère accepté");
             }
         });
         Test("Une section change quand son contenu métier change", () =>
@@ -123,5 +150,14 @@ public static class OpinionBasisTests
         return repo;
 
         void Add(string id, string type) => repo.Objects[id] = new ArchObject { Id = id, TypeKey = type, Name = id };
+    }
+
+    private sealed class Book(Repository repo) : IOpinionBook
+    {
+        public Dictionary<string, ArchitectureOpinion> Items { get; } = new();
+        public IEnumerable<ArchitectureOpinion> Entries => Items.Values;
+        public ILookup<string, OpinionDecision> ReadDecisions() => Array.Empty<OpinionDecision>().ToLookup(d => d.Id);
+        public Dictionary<string, string> Capture(string projectId, string? scenarioId) => OpinionBasis.Capture(repo, projectId, scenarioId);
+        public void Save(ArchitectureOpinion opinion) => Items[opinion.Id] = opinion;
     }
 }

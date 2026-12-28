@@ -28,6 +28,7 @@ public static class OpinionEndpoints
     private static IResult Guard(HttpRequest req, Func<object> run)
     {
         ScopeClosedException.ThrowIfBusiness();
+        req.HttpContext.Response.Headers.CacheControl = "no-store";
         if (req.Query.ContainsKey("etat")) return Results.BadRequest(new { error = "Revenez à l’état actuel." });
         try { return Results.Ok(run()); }
         catch (ArgumentException e) { return Results.BadRequest(new { error = e.Message }); }

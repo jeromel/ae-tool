@@ -47,8 +47,8 @@ Hypothèses du pilote : l'outil est sur le réseau interne, derrière HTTPS, pou
 
 - Quatre rôles : lecteur, contributeur, valideur, administrateur.
 - **Une seule table** fixe le rôle minimal de chaque route (`Auth/AccessRules.cs`, testée ligne à ligne par `AccessRulesTests`).
-  Elle est appliquée à chaque requête, avant d'atteindre la route : une route ajoutée sans y être prévue est réservée
-  aux administrateurs.
+  Elle est appliquée à chaque requête, avant d'atteindre la route : une écriture ajoutée sans y être prévue est
+  réservée aux administrateurs. Une lecture ajoutée est ouverte à tout compte connecté : la déclarer si elle est sensible.
 - Rien n'est lisible sans session, hormis la page de connexion et la sonde `/api/health`, qui ne dit rien du contenu.
 - L'interface masque ce que le rôle n'autorise pas ; **le contrôle qui fait foi est celui du serveur.**
 - Le circuit de validation ne se contourne pas : l'état d'un objet ne se change que par les routes dédiées, et une

@@ -525,6 +525,10 @@ public static class DecisionTests
             Equal(HttpStatusCode.OK, rig.Validator.Post(url + "/maintenir", new { version = 3, token = Token(), attested = true, reason = "Plan toujours attendu" }).StatusCode);
             var other = J(rig.Contributor.Post("/api/avis", new { projectId, text })).GetProperty("id").GetString();
             Equal(HttpStatusCode.OK, rig.Contributor.Post($"/api/avis/{other}/abandonner", new { version = 1 }).StatusCode);
+            foreach (var odd in new[] { "%FF", "%00", "%C3%28", "absent" })
+                True((int)rig.Contributor.Post($"/api/avis/{odd}/abandonner", new { version = 1 }).StatusCode is >= 400 and < 500, "identifiant mal formé " + odd);
+            True((int)rig.Contributor.Get("/api/avis?projectId=%FF").StatusCode is >= 400 and < 500, "projet mal formé");
+            True(rig.Contributor.Get(list).Headers.CacheControl?.NoStore == true, "avis non conservé par le navigateur");
         });
 
         Test("039 : rendu sur dossier relu, avis figé, remplacé et absent des exports", () =>

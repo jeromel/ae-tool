@@ -139,6 +139,9 @@
               Le dossier a changé depuis le dernier examen · {{ r.changed.join(', ') }}
             </p>
           }
+          @if (r.status === 'rendu') {
+            <p class="muted small">Les valeurs venues de la CMDB et les échéances de support ne sont pas comparées.</p>
+          }
           <div class="pair">
             <div>
               <h3>Alignement</h3>
