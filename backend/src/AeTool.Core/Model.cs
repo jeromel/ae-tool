@@ -310,7 +310,7 @@ public sealed class Repository : IDecisionBook
         Journal.Add(new JournalEntry { At = at, User = user, Action = "Décision " + action, TargetKind = DecisionRegister.Kind, TargetId = id });
 
 
-    public const int CurrentSchemaVersion = 15;
+    public const int CurrentSchemaVersion = 16;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -337,6 +337,7 @@ public sealed class Repository : IDecisionBook
     /// à ce que recopie `ReadScope.Project` sans une décision qui définisse sa valeur réduite (033 §1, règle durable).
     /// </summary>
     public Dictionary<string, ArchDecision> Decisions { get; set; } = new();
+    public Dictionary<string, ArchitectureOpinion> Opinions { get; set; } = new();
     /// <summary>Règle par objet représentant un groupe. Les membres sont recalculés à la lecture.</summary>
     public Dictionary<string, GroupRule> DynamicGroups { get; set; } = new();
     /// <summary>Observations CMDB par objet et champ, hors projections et exports de dessins.</summary>

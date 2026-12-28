@@ -345,6 +345,26 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
         }
     }
 
+    internal string CommitOpinion(Func<IOpinionBook, DateTimeOffset, string> apply)
+    {
+        lock (_gate)
+        {
+            RefuseIfReadOnly();
+            var book = new OpinionBook(_repo);
+            var id = apply(book, _clock.GetUtcNow());
+            DailyBackup();
+            var previous = _repo.Opinions;
+            _repo.Opinions = book.Items;
+            try { _store.Save(_repo); }
+            catch { _repo.Opinions = previous; throw; }
+            _writes++;
+            _analyzer = null;
+            _projections.Clear();
+            _scoped.Clear();
+            return id;
+        }
+    }
+
     ActDecision.Result? IDecisionWriter.Enact(string id, int version, string user, EnactmentRequest request) =>
         CommitDecision((book, clock) =>
         {

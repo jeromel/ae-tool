@@ -16,9 +16,11 @@ Constaté en simulation sur données fictives. Aucun raccordement réel. Le jalo
 | Application liée au rapport affiché, sinon 409 | Livré |
 | Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
 | Comparaison planifiée | Service, onglet Planification et accès depuis À traiter livrés en simulation |
-| Avis d'architecture, EF-24 | Conçus, [décision 039](decisions/039-avis-d-architecture-et-comparaison-planifiee.md) acceptée. Construction annoncée sur la branche Claude, absente des commits repris jusqu’à 48639c2 |
+| Avis d’architecture EF-24 | [API et règles de rendu](avis-architecture.md) ajoutées avec le schéma 16. Le registre de décisions et son import par « Tout importer » existent déjà. Écran et liaison au comité à faire. |
 
-Dernière vérification sur Linux au commit e7c07d9. Compilation Release .NET 10, 145/145 tests ciblés (RestSourceClient, SourcesApi, Storage, ComparisonSchedule, AccessRules, OpenApi, Scope), 269/269 tests interface, compilation Angular et recette Chromium à 1920 × 1080 avec redémarrage. La suite serveur complète reste à rejouer après intégration.
+Avis d’architecture, étape serveur terminée. Compilation Release .NET 10 sous Linux sans avertissement. 126/126 tests ciblés réussis sur données fictives (Avis, Registre, Construction, AccessRules, Scope, OpenApi, Storage, Views). Contrôle SOFIA réussi pour urbaniste, développement et sécurité. Le pilote protégé requiert les [précautions de migration](stockage-protege.md).
+
+Comparaison planifiée vérifiée sur Linux au commit e7c07d9. Compilation Release .NET 10, 145/145 tests ciblés (RestSourceClient, SourcesApi, Storage, ComparisonSchedule, AccessRules, OpenApi, Scope), 269/269 tests interface, compilation Angular et recette Chromium à 1920 × 1080 avec redémarrage. La suite serveur complète reste à rejouer après intégration.
 
 Planification éteinte par défaut. Première échéance à J+1 ou J+7 après activation, un seul rattrapage, reprise des erreurs passagères le lendemain et suspension après trois échecs. Refus ou configuration invalide suspendent immédiatement le compte. L’état séparé suit le transfert et la rotation des clés. Le serveur actif vérifie les échéances chaque minute et traite une source à la fois (30 minutes, 200 Mio). Avec Bearer, faute d’identité vérifiable, la suspension est commune aux jetons de la même origine. Une lecture vide ou incomplète préserve le dernier rapport valable. Un rapport automatique expire après 90 jours sans confirmation. Les rapports manuels sont exclus de cette expiration. Seul un utilisateur applique les écarts.
 
@@ -39,8 +41,9 @@ Avec l’interface compilée, Playwright Python et Chromium installés, ajouter 
 
 ## Prochaine action
 
-1. Reprendre les avis d’architecture EF-24 selon la décision 039. Livrer ensemble le registre et les avis (L1 et L2), avec import des décisions et droits d’accès.
-2. Terminer les écrans et la décision du comité, puis effectuer la contre-vérification et rejouer la suite complète.
+1. Ajouter l’onglet Avis au dossier projet et son impression restreinte (039). Afficher le cumul des rôles et les sections modifiées. Hors scénario retenu, signaler que les points d’attention ne sont pas calculés.
+2. Relier la décision du comité à l’avis et préserver cette référence lors des réimports du registre.
+3. Contre-vérifier les marqueurs fictifs sur toutes les sorties, le coût des adhérences sur poste témoin et le parcours complet. Rejouer la suite complète.
 
 ## Fichiers réservés
 

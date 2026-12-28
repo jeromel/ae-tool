@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization.Metadata;
 using System.Text;
 using System.Text.Json;
 using AeTool.Connectors;
@@ -12,6 +13,18 @@ public sealed record DrawioImportInput(string? Name, string? Content, Dictionary
 
 public static class ExchangeEndpoints
 {
+    // Exclus des échanges uniquement. Le stockage et ses sauvegardes restent complets.
+    private static readonly JsonSerializerOptions ExportOptions = new()
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers = { info =>
+            {
+                if (info.Type == typeof(Repository))
+                    info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(Repository.Opinions)));
+            } }
+        }
+    };
     public sealed record Resolution(string Content, string Token, Dictionary<string,string?> Choices);
     /// <summary>Nom de fichier affiché et gardé sur les vues : sans chemin, et jamais vide.</summary>
     private static string FileName(string? name)
@@ -164,7 +177,7 @@ public static class ExchangeEndpoints
         }));
 
         api.MapGet("/export/json", (Workspace ws) => ws.Read((repo, _) =>
-            Results.File(JsonSerializer.SerializeToUtf8Bytes(repo), "application/json", "referentiel-complet.json")));
+            Results.File(JsonSerializer.SerializeToUtf8Bytes(repo, ExportOptions), "application/json", "referentiel-complet.json")));
 
         api.MapGet("/export/objects.csv", (Workspace ws, HttpResponse response, string? type, string? layer, string? q, string? status) =>
             Export(ws, response, type, layer, q, status, excel: false));

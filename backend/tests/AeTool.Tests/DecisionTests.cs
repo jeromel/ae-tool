@@ -419,17 +419,17 @@ public static class DecisionTests
             True(!DecisionRegister.Matches(repo, d, "FINEO"), "pas FINEO");
         });
 
-        Test("schéma 15 : un fichier en 12 se relit avec un registre vide ; un fichier en 16 s'ouvre en lecture seule", () =>
+        Test("schéma 16 : un fichier en 12 se relit avec un registre vide ; un fichier en 17 s'ouvre en lecture seule", () =>
         {
             var repo = Hydreane(dir);
             var node = JsonSerializer.SerializeToNode(repo)!.AsObject();
             node.Remove("Decisions");
             node["SchemaVersion"] = 12;
             var old = RepositoryUpgrader.Read(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(node)), out var upgraded);
-            True(upgraded && old.Decisions.Count == 0 && old.SchemaVersion == 15 && !old.ReadOnly, "12 → 15, registre vide");
-            node["SchemaVersion"] = 16;
+            True(upgraded && old.Decisions.Count == 0 && old.SchemaVersion == 16 && !old.ReadOnly, "12 → 16, registre vide");
+            node["SchemaVersion"] = 17;
             var newer = RepositoryUpgrader.Read(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(node)), out upgraded);
-            True(!upgraded && newer.SchemaVersion == 16 && newer.ReadOnly, "16 : lecture seule, numéro gardé");
+            True(!upgraded && newer.SchemaVersion == 17 && newer.ReadOnly, "17 : lecture seule, numéro gardé");
         });
 
         Test("démonstration : les décisions d'Hydréane, les cinq statuts ; un second chargement remplace sans doubler ; aucun mot des cas réels", () =>
@@ -484,6 +484,53 @@ public static class DecisionTests
             decision = new { subject = Subject, choice = "Par le relais interne.", nature = "transitoire", target = "La Messagerie collaborative.", links = new[] { Csit } },
             statut = status, atteste = attest, jeton = token,
         };
+        Test("039 : préparation et rendu nominatifs, maintien motivé, abandon du brouillon", () =>
+        {
+            using var rig = Rig();
+            const string projectId = "id-hyd-prj-itsm", list = "/api/avis?projectId=" + projectId;
+            var text = new { alignment = "partiel", justification = Subject, verdict = "reserves" };
+            var id = J(rig.Validator.Post("/api/avis", new { projectId, text, status = "rendu", preparedBy = "faux" })).GetProperty("id").GetString();
+            var url = $"/api/avis/{id}";
+            string? Token() => rig.Validator.GetJson(list)[0].GetProperty("token").GetString();
+            Equal(HttpStatusCode.BadRequest, rig.Validator.Post(url + "/rendre", new { version = 1, token = Token(), attested = true }).StatusCode);
+            Equal(HttpStatusCode.OK, rig.Validator.Post("/api/avis", new { id, version = 1, projectId,
+                text = new { text.alignment, text.justification, verdict = "indetermine", missing = "Plan de secours" } }).StatusCode);
+            Equal(HttpStatusCode.OK, rig.Validator.Post(url + "/rendre", new { version = 2, token = Token(), attested = true }).StatusCode);
+            True(rig.Validator.GetJson(list)[0].GetProperty("samePerson").GetBoolean(), "cumul visible");
+            Equal(HttpStatusCode.BadRequest, rig.Validator.Post(url + "/maintenir", new { version = 3, token = Token(), attested = true }).StatusCode);
+            Equal(HttpStatusCode.OK, rig.Validator.Post(url + "/maintenir", new { version = 3, token = Token(), attested = true, reason = "Plan toujours attendu" }).StatusCode);
+            var other = J(rig.Contributor.Post("/api/avis", new { projectId, text })).GetProperty("id").GetString();
+            Equal(HttpStatusCode.OK, rig.Contributor.Post($"/api/avis/{other}/abandonner", new { version = 1 }).StatusCode);
+        });
+
+        Test("039 : rendu sur dossier relu, avis figé, remplacé et absent des exports", () =>
+        {
+            using var rig = Rig();
+            const string projectId = "id-hyd-prj-itsm", list = "/api/avis?projectId=" + projectId;
+            var text = new { alignment = "partiel", justification = Subject, verdict = "favorable", agentAssisted = true };
+            string Create() => J(rig.Contributor.Post("/api/avis", new { projectId, text })).GetProperty("id").GetString()!;
+            var id = Create();
+            Equal(HttpStatusCode.Forbidden, rig.Reader.Get(list).StatusCode);
+            var first = rig.Validator.GetJson(list)[0];
+            True(!first.TryGetProperty("basis", out _), "empreinte privée");
+            var url = $"/api/avis/{id}/rendre";
+            var act = new { version = 1, token = first.GetProperty("token").GetString(), attested = true };
+            Equal(HttpStatusCode.Forbidden, rig.Contributor.Post(url, act).StatusCode);
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post(url, new { version = 1, token = "ancien", attested = true }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Validator.Post(url, new { version = 1, act.token }).StatusCode);
+            Equal(HttpStatusCode.OK, rig.Validator.Post(url, act).StatusCode);
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post(url, act).StatusCode);
+            Equal(HttpStatusCode.Conflict, rig.Contributor.Post("/api/avis", new { id, version = 2, projectId, text }).StatusCode);
+            var next = Create();
+            var token = rig.Validator.GetJson(list).EnumerateArray().Single(x => x.GetProperty("id").GetString() == next).GetProperty("token").GetString();
+            Equal(HttpStatusCode.OK, rig.Validator.Post($"/api/avis/{next}/rendre", new { version = 1, token, attested = true }).StatusCode);
+            var statuses = rig.Validator.GetJson(list).EnumerateArray().Select(x => x.GetProperty("status").GetString()).ToArray();
+            True(statuses.Length == 2 && statuses.Contains("rendu") && statuses.Contains("remplace"), "un seul rendu");
+            var export = rig.Admin.GetJson("/api/export/json");
+            True(!export.TryGetProperty("Opinions", out _) && !export.GetRawText().Contains(Subject), "avis exclu");
+            Equal(HttpStatusCode.OK, rig.Admin.Post("/api/apercu", new { pointDeVue = "portefeuille" }).StatusCode);
+            Equal(HttpStatusCode.Forbidden, rig.Admin.Get(list).StatusCode);
+        });
 
         Test("034 : le jeton survit à la relecture et reste hors de la fiche", () =>
         {
@@ -716,11 +763,11 @@ public static class DecisionTests
             Equal(DecisionActions.Cancelled, cancelled.GetProperty("history").EnumerateArray().Last().GetProperty("action").GetString(), "annulation historisée");
         });
 
-        Test("rouge 033 : un schéma 16 s'ouvre en lecture seule ; toute écriture refusée, la lecture et la sauvegarde complète permises", () =>
+        Test("rouge 033 : un schéma 17 s'ouvre en lecture seule ; toute écriture refusée, la lecture et la sauvegarde complète permises", () =>
         {
-            using var rig = Rig(16);
+            using var rig = Rig(17);
             var summary = rig.Admin.GetJson("/api/summary");
-            True(summary.GetProperty("readOnly").GetBoolean() && summary.GetProperty("schemaVersion").GetInt32() == 16, "le bandeau le sait");
+            True(summary.GetProperty("readOnly").GetBoolean() && summary.GetProperty("schemaVersion").GetInt32() == 17, "le bandeau le sait");
             var r = rig.Admin.Post("/api/decisions", Body());
             Equal(HttpStatusCode.Conflict, r.StatusCode, r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
             True(J(r).GetProperty("readOnly").GetBoolean(), "lecture seule dite");
@@ -729,7 +776,7 @@ public static class DecisionTests
             Equal(HttpStatusCode.OK, rig.Admin.Get($"/api/objects/{Csit}").StatusCode, "lecture permise");
             Equal(HttpStatusCode.OK, rig.Admin.Get("/api/export/json").StatusCode, "sauvegarde complète permise");
             var file = JsonNode.Parse(File.ReadAllText(Path.Combine(rig.Server.DataDirectory, "referentiel.json")))!;
-            Equal(16, file["SchemaVersion"]!.GetValue<int>(), "le fichier n'est pas réécrit");
+            Equal(17, file["SchemaVersion"]!.GetValue<int>(), "le fichier n'est pas réécrit");
         });
     }
 }

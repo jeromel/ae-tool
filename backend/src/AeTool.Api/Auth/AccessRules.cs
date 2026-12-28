@@ -27,13 +27,19 @@ public static class AccessRules
         if (IsUnder(p, "/api/import/archimate")) return Roles.Administrator;
         // Aperçu d'une vue (029, sortie A) : réservé à l'administrateur, lecture du formulaire comprise.
         if (IsUnder(p, "/api/apercu")) return Roles.Administrator;
-        // L'export JSON contient tout l'état du référentiel, journal compris.
+        // L'export JSON contient le référentiel hors avis, journal compris.
         if (read && p == "/api/export/json") return Roles.Administrator;
         // Le journal dit qui a fait quoi : il se consulte à partir du rôle valideur.
         if (IsUnder(p, "/api/retours-terrain")) return Roles.Validator;
         if (read && IsUnder(p, "/api/journal")) return Roles.Validator;
         // Page « À traiter » : pour qui peut modifier (032 §2 point 1).
         if (read && (IsUnder(p, "/api/a-traiter") || p == "/api/a-traiter.csv")) return Roles.Contributor;
+        if (IsUnder(p, "/api/avis"))
+        {
+            if (read || p == "/api/avis" || p.EndsWith("/abandonner", StringComparison.Ordinal)) return Roles.Contributor;
+            return p.EndsWith("/rendre", StringComparison.Ordinal) || p.EndsWith("/maintenir", StringComparison.Ordinal)
+                ? Roles.Validator : Roles.Administrator;
+        }
         // Registre des décisions (033 §4) : lire et consigner dès le contributeur ; un lecteur reçoit 403, même par identifiant.
         if (IsUnder(p, "/api/decisions"))
         {

@@ -79,6 +79,7 @@ public static class AppHost
         AccessEndpoints.Map(api);
         WorklistEndpoints.Map(api);
         DecisionEndpoints.Map(api);
+        OpinionEndpoints.Map(api);
         ObsolescenceEndpoints.Map(api);
         DashboardEndpoints.Map(api);
         EditingEndpoints.Map(api);

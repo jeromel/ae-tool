@@ -33,7 +33,7 @@ public static class IdentityMerge
         var projects = new MergeProjects();
         if (projects.Prepare(repo, keep, retire) is { } conflict) return Blocked(conflict);
         var other = JsonSerializer.Serialize(new { repo.Assessments, repo.DataAttributes,
-            repo.Decisions, repo.DynamicGroups, repo.Workstations, repo.CatalogueLists,
+            repo.Decisions, repo.Opinions, repo.DynamicGroups, repo.Workstations, repo.CatalogueLists,
             Fields = repo.Objects.Values.Select(o => o.Properties), Links = repo.Relationships.Values.Select(r => r.Properties) });
         if (other.Contains(JsonSerializer.Serialize(retire)[1..^1], StringComparison.Ordinal))
             return Blocked("Une autre donnée du référentiel cite cette fiche. Vérifiez ses usages avant fusion.");

@@ -34,6 +34,7 @@ public static class RepositoryUpgrader
         // 12 -> 13 (033) : le registre des décisions, vide par défaut ; aucune transformation.
         // 13 -> 14 : groupes dynamiques vides par défaut.
         // 14 -> 15 : aucune origine inventée pour les fiches existantes.
+        // 15 -> 16 : avis vides par défaut.
         // Un fichier d'une version plus récente garde son numéro : le référentiel s'ouvre alors en lecture seule (033 §7).
         repo.SchemaVersion = Math.Max(version, Repository.CurrentSchemaVersion);
         return FinalizeRead(repo, version,
