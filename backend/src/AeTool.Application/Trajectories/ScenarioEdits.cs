@@ -56,10 +56,18 @@ public static class ScenarioEdits
     private static bool References(TrajectoryChange c, string id) =>
         c.ElementId == id || c.ReplacementId == id || c.Relation?.SourceId == id || c.Relation?.TargetId == id;
 
-    public static ScenarioRefusal? Update(Scenario s, ScenarioInput input)
+    public static ScenarioRefusal? Update(Repository repo, Scenario s, ScenarioInput input)
     {
         if (input.Status is { } proposed && !Editable(proposed))
             return ScenarioRefusal.Invalid("Ce statut se décide en comité, pas ici.");
+        // Un lecteur voit un scénario proposé avec le contenu de son point de départ : aucun brouillon ne doit s'y trouver.
+        if (input.Status == ScenarioStatus.Proposed && s.Status == ScenarioStatus.Draft
+            && Projection.ScenariosOf(repo, s).FirstOrDefault(x => x.Id != s.Id && x.Status == ScenarioStatus.Draft) is { } draft)
+            return ScenarioRefusal.Conflict($"Ce scénario part de « {draft.Name} », encore en brouillon : proposez d'abord celui-ci.");
+        if (input.Status == ScenarioStatus.Draft && s.Status != ScenarioStatus.Draft
+            && repo.Scenarios.Values.FirstOrDefault(x => x.Id != s.Id && x.Status != ScenarioStatus.Draft
+                && Projection.ScenariosOf(repo, x).Any(y => y.Id == s.Id)) is { } child)
+            return ScenarioRefusal.Conflict($"« {child.Name} » part de ce scénario et n'est plus en brouillon : remettez-le d'abord en brouillon.");
         if (input.Name is { } name) { if (name.Trim().Length == 0) return ScenarioRefusal.Invalid("Le nom ne peut pas être vide."); s.Name = name.Trim(); }
         if (input.Description is not null) s.Description = input.Description;
         if (input.Motif is not null) s.Motif = input.Motif.Trim().Length == 0 ? null : input.Motif.Trim().ReplaceLineEndings(" ");

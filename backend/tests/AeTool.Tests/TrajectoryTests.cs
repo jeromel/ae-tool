@@ -207,6 +207,29 @@ public static class TrajectoryTests
             Equal(before.Journal.Count, saved.Journal.Count, "aucune trace de modification");
         });
 
+        Test("un scénario ne quitte pas le brouillon avant son point de départ, et celui-ci n'y revient pas avant lui", () =>
+        {
+            var (repo, parent) = Setup();
+            repo.Scenarios["variante"] = new Scenario
+            {
+                Id = "variante", ProjectId = parent.ProjectId, Name = "Alternative",
+                StartScenarioId = parent.Id, StartStepId = parent.Steps[0].Id,
+                Steps = { new TrajectoryStep { Id = "suite", Name = "Suite", Order = 1 } },
+            };
+            parent.Status = ScenarioStatus.Draft;
+            using var rig = new WorkflowApiTests.Rig(path => new JsonFileStore(path).Save(repo));
+            const string start = "/api/scenarios/scn-1", variant = "/api/scenarios/variante";
+            HttpStatusCode Set(string url, string status) => rig.Contributor.Put(url, new { name = "Renommé", status }).StatusCode;
+            Equal(HttpStatusCode.Conflict, Set(variant, ScenarioStatus.Proposed), "départ en brouillon");
+            Equal(1, rig.Contributor.GetJson($"/api/projects/{parent.ProjectId}/scenarios").EnumerateArray()
+                .Count(s => s.GetProperty("name").GetString() == "Alternative"), "le refus ne renomme rien");
+            Equal(HttpStatusCode.OK, Set(start, ScenarioStatus.Proposed));
+            Equal(HttpStatusCode.OK, Set(variant, ScenarioStatus.Proposed));
+            Equal(HttpStatusCode.Conflict, Set(start, ScenarioStatus.Draft), "variante déjà proposée");
+            Equal(HttpStatusCode.OK, Set(variant, ScenarioStatus.Draft));
+            Equal(HttpStatusCode.OK, Set(start, ScenarioStatus.Draft));
+        });
+
         Test("une variante peut relier un objet envisagé au flux hérité, seuls les changements acceptés sont journalisés", () =>
         {
             var (repo, parent) = Setup();

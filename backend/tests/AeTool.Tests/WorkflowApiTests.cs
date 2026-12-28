@@ -269,6 +269,9 @@ public static class WorkflowApiTests
             Equal(HttpStatusCode.Forbidden, Code(rig.Reader.Get("/api/journal")), "lecteur");
             Equal(HttpStatusCode.Forbidden, Code(rig.Contributor.Get("/api/journal")), "contributeur");
             Equal(HttpStatusCode.OK, Code(rig.Validator.Get("/api/journal")), "valideur");
+            foreach (var client in new[] { rig.Reader, rig.Contributor })
+                True(!client.GetJson("/api/summary").TryGetProperty("journal", out var hidden) || hidden.ValueKind == JsonValueKind.Null, "accueil sans journal");
+            True(rig.Validator.GetJson("/api/summary").GetProperty("journal").GetArrayLength() > 0, "accueil d'un valideur");
             var all = rig.Validator.GetJson("/api/journal?limit=500");
             True(all.GetProperty("total").GetInt32() >= 3, "total");
             True(all.GetProperty("users").EnumerateArray().Any(u => u.GetString() == "paul"), "liste des auteurs");

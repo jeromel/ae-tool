@@ -63,7 +63,7 @@ public static class TrajectoryEndpoints
         }));
 
         api.MapPut("/scenarios/{id}", (Workspace ws, HttpRequest req, string id, ScenarioInput input) => Edit(ws, req, id, (repo, s) =>
-            ScenarioEdits.Update(s, input), "Scénario modifié"));
+            ScenarioEdits.Update(repo, s, input), "Scénario modifié"));
 
         api.MapDelete("/scenarios/{id}", (Workspace ws, HttpRequest req, string id) => ws.Write(repo =>
         {

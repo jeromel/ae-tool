@@ -124,14 +124,16 @@ const ENTRIES: Entry[] = [
             }
           </table>
         </div>
-        <div class="card" style="max-width: 420px">
-          <h2>Dernières opérations</h2>
-          @for (j of d.journal; track $index) {
-            <div class="small" style="margin-bottom: 6px"><span class="muted">{{ j.at | date: 'dd/MM HH:mm' }}, {{ j.user }}</span><br />{{ j.action }}</div>
-          } @empty {
-            <span class="muted">Aucune opération.</span>
-          }
-        </div>
+        @if (d.journal) {
+          <div class="card" style="max-width: 420px">
+            <h2>Dernières opérations</h2>
+            @for (j of d.journal; track $index) {
+              <div class="small" style="margin-bottom: 6px"><span class="muted">{{ j.at | date: 'dd/MM HH:mm' }}, {{ j.user }}</span><br />{{ j.action }}</div>
+            } @empty {
+              <span class="muted">Aucune opération.</span>
+            }
+          </div>
+        }
       </div>
 
       }

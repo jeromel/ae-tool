@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using AeTool.Connectors;
@@ -15,7 +16,7 @@ public static class SummaryEndpoints
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/summary", (Workspace ws) => ws.Read((repo, an) => new
+        api.MapGet("/summary", (Workspace ws, HttpRequest req) => ws.Read((repo, an) => new
         {
             repo.ModelName,
             // 033 §7 : un référentiel d'une version plus récente s'ouvre en lecture seule ; le bandeau le dit.
@@ -35,7 +36,9 @@ public static class SummaryEndpoints
                     .OrderByDescending(t => t.Count),
             }),
             ToValidate = repo.ActiveObjects.Count(o => o.ValidationStatus == Validation.Proposed),
-            Journal = repo.Journal.AsEnumerable().Reverse().Take(8),
+            // Même droit que la page du journal : il dit qui a fait quoi.
+            Journal = AeTool.Api.Auth.Roles.AtLeast(req.HttpContext.User.FindFirstValue(ClaimTypes.Role), AeTool.Api.Auth.Roles.Validator)
+                ? repo.Journal.AsEnumerable().Reverse().Take(8) : null,
         }));
 
         api.MapGet("/quality", (Workspace ws) => ws.Read((_, an) => an.Quality()));
