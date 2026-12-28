@@ -6,6 +6,9 @@ import { balance, choosable, explain, Review, shown, sorted } from './offline-re
 
 interface Issued { fileName: string; html: string; password: string; due: string; }
 
+/** Plafond du serveur pour un fichier de retour. */
+const MAX = 4 * 1024 * 1024;
+
 /** Emporter un scénario en brouillon et trier ce qui revient (041). Rien n'est coché d'avance. */
 @Component({
   selector: 'app-offline-panel',
@@ -15,6 +18,7 @@ interface Issued { fileName: string; html: string; password: string; due: string
     section { padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 8px }
     .bar { display: flex; gap: 8px; flex-wrap: wrap }
     .password { font: 700 20px ui-monospace, monospace; letter-spacing: .04em; user-select: all }
+    .wide { overflow-x: auto } h4:focus { outline: none }
     table { width: 100% } td, th { vertical-align: top; text-align: left }
     td.text { white-space: pre-wrap; overflow-wrap: break-word; min-width: 110px; max-width: 320px }
     .bottom { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap }
@@ -43,10 +47,10 @@ interface Issued { fileName: string; html: string; password: string; due: string
     }
     @if (review(); as r) {
       <section aria-label="Tri du retour">
-        <h4 style="margin:0">Retour hors ligne · {{ balance(r.rows) }}</h4>
+        <h4 #title tabindex="-1" style="margin:0">Retour hors ligne · {{ balance(r.rows) }}</h4>
         <p class="muted small">@if (r.author) { Auteur déclaré, non vérifié : {{ r.author }}. } Cochez ce que vous reprenez. Seul ce brouillon change, le SI existant reste intact.</p>
         @if (rows().length) {
-          <table>
+          <div class="wide" tabindex="0" role="region" aria-label="Lignes rapportées"><table>
             <thead><tr><th>Reprendre</th><th>Élément</th><th>Au départ</th><th>Aujourd'hui</th><th>Rapporté</th><th>État</th></tr></thead>
             <tbody>
               @for (row of rows(); track row.key) {
@@ -60,7 +64,7 @@ interface Issued { fileName: string; html: string; password: string; due: string
                 </tr>
               }
             </tbody>
-          </table>
+          </table></div>
         }
         <div class="bottom">
           <button type="button" [disabled]="busy() || !chosen().size" (click)="apply()">Reprendre {{ chosen().size }} ligne{{ chosen().size > 1 ? 's' : '' }}</button>
@@ -75,6 +79,7 @@ export class OfflinePanel {
   scenario = input.required<Scenario>();
   saved = output<void>();
   picker = viewChild.required<ElementRef<HTMLInputElement>>('file');
+  title = viewChild<ElementRef<HTMLElement>>('title');
   issued = signal<Issued | null>(null);
   review = signal<Review | null>(null);
   chosen = signal<ReadonlySet<string>>(new Set());
@@ -114,9 +119,11 @@ export class OfflinePanel {
     const file = target.files?.[0];
     return this.run(async () => {
       if (!file) return;
-      this.content = await file.text();
       target.value = '';
+      if (file.size > MAX) throw new Error('Ce fichier est trop volumineux pour un retour hors ligne.');
+      this.content = await file.text();
       await this.compare();
+      setTimeout(() => this.title()?.nativeElement.focus());
     });
   }
 
@@ -138,8 +145,9 @@ export class OfflinePanel {
         this.saved.emit();
       } catch (e) {
         // Le scénario a bougé : la comparaison affichée ne vaut plus, elle se refait avant tout nouveau choix.
-        if ((e as { status?: number }).status === 409) await this.compare();
-        throw e;
+        if ((e as { status?: number }).status !== 409) throw e;
+        try { await this.compare(); } catch (closed) { this.close(); throw closed; }
+        throw new Error('Le scénario a changé. La comparaison est à jour, refaites vos choix.');
       }
     });
   }

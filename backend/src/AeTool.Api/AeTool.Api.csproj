@@ -28,7 +28,9 @@
   </ItemGroup>
   <!-- 041 : la page emportée hors ligne, assemblée et chiffrée à la demande. -->
   <ItemGroup>
-    <EmbeddedResource Include="Offline/extrait.*" LogicalName="hors-ligne/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Offline/extrait.css" LogicalName="hors-ligne/extrait.css" />
+    <EmbeddedResource Include="Offline/extrait.html" LogicalName="hors-ligne/extrait.html" />
+    <EmbeddedResource Include="Offline/extrait.js" LogicalName="hors-ligne/extrait.js" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AeTool.Application/AeTool.Application.csproj" />

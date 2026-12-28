@@ -21,7 +21,7 @@ public sealed record OfflineReview(string Token, List<OfflineRow> Rows);
 /// </summary>
 public static class OfflineScenario
 {
-    public const string Applicable = "applicable", Done = "déjà fait", Conflict = "conflit", Impossible = "impossible";
+    public const string Applicable = "applicable", Done = "déjà fait", Conflict = "conflit", Impossible = "impossible", Invalid = "non valide";
     public const int NameSize = 160, TextSize = 4000, FieldLimit = 2000;
     private const string Planned = "Prévue";
 
@@ -44,6 +44,8 @@ public static class OfflineScenario
         // Une relation peut en viser une autre : la profondeur est bornée pour ne pas suivre un cycle.
         string Name(string? key, int depth = 0)
         {
+            // 041 §3 : un autre projet cité par un changement ne se nomme pas.
+            if (Find(key) is { } other && other.Id != s.ProjectId && repo.Metamodel.IsA(other.TypeKey, Roles.Project)) return "un autre projet";
             if (Find(key) is { } o) return $"« {o.Name} » ({repo.Metamodel.Type(o.TypeKey)?.Label ?? o.TypeKey})";
             if (key is null || depth > 3) return "un élément";
             if (links.TryGetValue(key, out var plan)) return Link(plan.SourceId, plan.TargetId, depth);
@@ -87,29 +89,30 @@ public static class OfflineScenario
     private static IEnumerable<OfflineField> ObjectFields(ArchObject o)
     {
         var owner = $"Objet envisagé « {o.Name} »";
-        yield return new($"objet:{o.Id}:nom", owner, "Nom", Clean(o.Name), false);
+        yield return new($"objet:{o.Id}:nom", owner, "Nom", Line(o.Name), false);
         yield return new($"objet:{o.Id}:description", owner, "Description", Clean(o.Documentation), true);
     }
 
     private static string? Day(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.ReplaceLineEndings("\n").Trim();
+    // Départ, état présent et retour passent par le même nettoyage : un caractère invisible ne fait ni refus, ni faux écart.
+    private static string? Clean(string? text) => text is null || Text.Visible(text.ReplaceLineEndings("\n")).Trim() is not { Length: > 0 } clean ? null : clean;
+    private static string? Line(string? text) => Clean(text)?.Replace('\n', ' ');
+    private static string? Read(OfflineValue v) => v.Key.EndsWith(":nom", StringComparison.Ordinal) ? Line(v.Value) : Clean(v.Value);
 
-    /// <summary>Contrôle le retour. Le message ne nomme jamais ce qui a été visé hors de l'extrait.</summary>
+    /// <summary>Le retour ne vise que l'extrait. Le message ne nomme jamais ce qui a été visé en dehors.</summary>
     public static string? Check(IReadOnlyDictionary<string, OfflineField> start, IReadOnlyList<OfflineValue>? values)
     {
-        if (values is null || values.Count > FieldLimit || values.Any(v => v?.Key is null || !start.ContainsKey(v.Key))
-            || values.Select(v => v.Key).Distinct().Count() != values.Count) return "Ce fichier ne correspond pas à l'extrait emporté.";
-        foreach (var (key, raw) in values)
-        {
-            var field = start[key];
-            var value = Clean(raw);
-            var name = key.EndsWith(":nom", StringComparison.Ordinal);
-            if (name && value is null || value?.Length > (name ? NameSize : TextSize) || Text.Hidden(value, field.Lines)
-                || key.EndsWith(":date", StringComparison.Ordinal) && value is not null
-                    && !DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-                return $"{field.Owner}, {field.Label.ToLowerInvariant()} : valeur non valide.";
-        }
-        return null;
+        return values is null || values.Count > FieldLimit || values.Any(v => v?.Key is null || !start.ContainsKey(v.Key))
+            || values.Select(v => v.Key).Distinct().Count() != values.Count ? "Ce fichier ne correspond pas à l'extrait emporté." : null;
+    }
+
+    // Un champ non valide s'écarte seul : le reste de la saisie garde sa valeur. Un texte déjà plus long au départ garde sa taille.
+    private static bool Valid(OfflineField field, string? value)
+    {
+        if (field.Key.EndsWith(":date", StringComparison.Ordinal))
+            return value is null || DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+        var name = field.Key.EndsWith(":nom", StringComparison.Ordinal);
+        return !(name && value is null) && (value?.Length ?? 0) <= Math.Max(name ? NameSize : TextSize, field.Value?.Length ?? 0);
     }
 
     public static OfflineReview Compare(Repository repo, string id, IReadOnlyDictionary<string, OfflineField> start, IReadOnlyList<OfflineValue> values)
@@ -117,7 +120,8 @@ public static class OfflineScenario
         var now = Fields(repo, id);
         var rows = values.Select(v =>
         {
-            var (origin, returned) = (start[v.Key], Clean(v.Value));
+            var (origin, returned) = (start[v.Key], Read(v));
+            if (!Valid(origin, returned)) return new OfflineRow(v.Key, origin.Owner, origin.Label, Invalid, origin.Value, now.GetValueOrDefault(v.Key)?.Value, returned);
             if (!now.TryGetValue(v.Key, out var field)) return new OfflineRow(v.Key, origin.Owner, origin.Label, Impossible, origin.Value, null, returned);
             var state = field.Value == returned ? Done : field.Value == origin.Value ? Applicable : Conflict;
             return new OfflineRow(v.Key, field.Owner, field.Label, state, origin.Value, field.Value, returned);

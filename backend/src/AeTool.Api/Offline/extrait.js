@@ -4,7 +4,8 @@
   const box = JSON.parse($('donnees').textContent);
   const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const base64 = (buffer) => { let s = ''; for (const b of new Uint8Array(buffer)) s += String.fromCharCode(b); return btoa(s); };
-  const clean = (v) => v.replace(/\r\n?/g, '\n').trim() || null;
+  // Même nettoyage que le serveur : un collage peut apporter des caractères invisibles.
+  const clean = (v) => v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u2060\uFEFF\u202A-\u202E\u2066-\u2069]/g, '').trim() || null;
   const inputs = new Map();
   let open = null, saved = true;
 
@@ -17,20 +18,32 @@
     const label = el('label', long ? f.owner + ' · ' + f.label : f.label);
     label.htmlFor = id;
     const input = el(f.lines ? 'textarea' : 'input');
+    const name = f.key.endsWith(':nom');
     input.id = id;
-    if (date) input.type = 'date';
-    input.maxLength = f.key.endsWith(':nom') ? box.name : box.text;
+    // Plusieurs champs ont le même libellé : le lecteur d'écran annonce aussi l'élément.
+    input.setAttribute('aria-label', f.label + ' · ' + f.owner);
+    if (date) { input.type = 'date'; input.max = '9999-12-31'; }
+    else input.maxLength = Math.max(name ? box.name : box.text, (f.value ?? '').length);
     input.value = f.value ?? '';
     input.addEventListener('input', () => { saved = false; input.classList.toggle('modifie', clean(input.value) !== f.value); count(); });
-    inputs.set(f.key, { f, input });
-    parent.append(label, input);
+    inputs.set(f.key, { f, input, name });
+    const fault = el('p', '', 'erreur');
+    fault.id = id + 'e'; fault.hidden = true;
+    parent.append(label, input, fault);
   }
 
   const edited = () => [...inputs.values()].filter((x) => clean(x.input.value) !== x.f.value);
 
   function count() {
     const list = edited();
-    const empty = list.some((x) => x.f.key.endsWith(':nom') && !clean(x.input.value)) || [...inputs.values()].some((x) => x.input.validity.badInput);
+    let empty = false;
+    for (const x of inputs.values()) {
+      const bad = x.name && !clean(x.input.value) ? 'Le nom est obligatoire.' : x.input.validity.valid ? '' : 'Cette date est incomplète ou hors limites.';
+      const fault = $(x.input.id + 'e');
+      fault.textContent = bad; fault.hidden = !bad;
+      if (bad) { x.input.setAttribute('aria-invalid', 'true'); x.input.setAttribute('aria-describedby', fault.id); empty = true; }
+      else { x.input.removeAttribute('aria-invalid'); x.input.removeAttribute('aria-describedby'); }
+    }
     $('sortir').disabled = !list.length || empty;
     $('bilan').textContent = empty ? 'Un nom ou une date est incomplet.'
       : !list.length ? 'Aucune modification.' : list.length + (list.length > 1 ? ' champs modifiés.' : ' champ modifié.');
@@ -57,6 +70,7 @@
     }
     $('ouvrir').hidden = true;
     $('travail').hidden = false;
+    $('titre').focus();
   }
 
   $('ouvrir').addEventListener('submit', async (e) => {

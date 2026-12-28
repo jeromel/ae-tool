@@ -98,7 +98,7 @@ interface Pick { id: string; name: string; }
               <button type="button" class="ghost right" (click)="startEdit(s)">Modifier</button>
             }
           </header>
-          @if (canEdit() && s.status === 'Brouillon' && !editing(s)) { <app-offline-panel [scenario]="s" (saved)="reload()" /> }
+          @if (canEdit() && s.status === 'Brouillon') { <app-offline-panel [scenario]="s" (saved)="reload()" /> }
           @if (s.envisioned.length) {
             <p class="small" style="margin: 8px 0 0">Objets envisagés :
               @for (e of s.envisioned; track e.id) { <span class="chip" style="margin-right: 4px">{{ e.name }} · {{ e.typeLabel }}</span> }

@@ -62,6 +62,13 @@ public static class TrajectoryImporter
                     report.Error("depart-absent", $"Scénario « {s.Name} » : le scénario dont il part n'est pas chargé. Scénario non chargé.", s.Id);
                     accepted.Remove(s); changed = true;
                 }
+                // Même règle qu'à l'écran : un lecteur verrait sinon le contenu du brouillon.
+                else if (s.Status != ScenarioStatus.Draft && s.StartScenarioId is { } from
+                    && (accepted.FirstOrDefault(a => a.Id == from) ?? repo.Scenarios.GetValueOrDefault(from))?.Status == ScenarioStatus.Draft)
+                {
+                    report.Error("depart-brouillon", $"Scénario « {s.Name} » : il part d'un scénario encore en brouillon. Scénario non chargé.", s.Id);
+                    accepted.Remove(s); changed = true;
+                }
         } while (changed);
 
         // Remplacement par projet : les scénarios des projets du fichier sont retirés, puis ceux du fichier sont posés.

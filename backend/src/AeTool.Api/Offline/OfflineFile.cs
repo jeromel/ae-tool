@@ -72,7 +72,7 @@ public sealed class OfflineFile(IDataProtectionProvider protection, TimeProvider
         if (seal.Due < clock.GetUtcNow()) throw new OfflineRefused("Cet extrait a dépassé sa date de retour. Emportez-en un nouveau.");
         var start = seal.Start.ToDictionary(f => f.Key);
         if (OfflineScenario.Check(start, body?.Values) is { } problem) throw new OfflineRefused(problem);
-        var author = string.IsNullOrWhiteSpace(body!.Author) ? null : body.Author.Trim();
+        var author = string.IsNullOrWhiteSpace(body!.Author) ? null : AeTool.Core.Text.Visible(body.Author.ReplaceLineEndings(" ")).Trim();
         if (author?.Length > 100 || AeTool.Core.Text.Hidden(author, false)) throw new OfflineRefused("Le nom de l'auteur n'est pas valide.");
         return new(start, body.Values!, author, MarkOf(Convert.FromBase64String(envelope.Seal)));
     }

@@ -253,6 +253,16 @@ public static class ProjectPageTests
             Equal(4, report.Counts[TrajectoryImporter.Category].Archived, "quatre retirés");
         });
 
+        Test("import des trajectoires : une variante proposée ou décidée ne se charge pas si elle part d'un brouillon", () =>
+        {
+            var repo = Itsm(dir);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "trajectoires-prj-itsm.json")))!;
+            node["Scenarios"]!["scn-itsm-s2"]!["Status"] = ScenarioStatus.Draft;
+            var report = TrajectoryImporter.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(node.ToJsonString())), repo, "test");
+            True(repo.Scenarios.ContainsKey("scn-itsm-s2") && !repo.Scenarios.ContainsKey("scn-itsm-s3"), "S3 part de S2");
+            True(System.Text.Json.JsonSerializer.Serialize(report).Contains("depart-brouillon"), "refus dit au rapport");
+        });
+
         Test("import des trajectoires : un identifiant inconnu est signalé, son scénario n'est pas chargé, aucun objet n'est créé", () =>
         {
             var repo = Itsm(dir);

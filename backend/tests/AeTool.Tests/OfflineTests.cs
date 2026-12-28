@@ -117,8 +117,6 @@ public static class OfflineTests
             foreach (var bad in new Dictionary<string, string?>[]
             {
                 new() { ["etape:autre-etape:date"] = "2027-05-01" }, new() { ["objet:id-srv:nom"] = "Pris" }, new() { ["etape:e2:date"] = "2027-05-01" },
-                new() { ["etape:e1:date"] = "demain" }, new() { ["objet:env:nom"] = " " }, new() { ["objet:env:nom"] = "a\u202Eb" },
-                new() { ["objet:env:nom"] = new string('x', 161) }, new() { ["etape:e1:description"] = new string('x', 4001) },
             }) Refused(Return(html, password, bad), string.Join(",", bad.Keys));
             True(!string.Concat(messages).Contains("SRV") && !string.Concat(messages).Contains("id-"), "aucun nom hors extrait");
             Refused(Return(html, password, values, twice: true), "clé en double");
@@ -133,6 +131,30 @@ public static class OfflineTests
             Equal(HttpStatusCode.OK, rig.Contributor.Put(Url, new { status = ScenarioStatus.Proposed }).StatusCode);
             Equal(HttpStatusCode.Conflict, rig.Contributor.Post(Url + "/retour", new { file = good, token, keys = new[] { "etape:e1:date" } }).StatusCode, "scénario proposé entre-temps");
             Equal(null, Load(rig).Scenarios["s"].Steps[0].Date?.ToString());
+        });
+
+        Test("Une valeur non valide s'écarte seule ; un caractère invisible ou un texte déjà long ne bloque rien", () =>
+        {
+            using var rig = Rig();
+            var lengthy = new string('y', 5000);
+            Equal(HttpStatusCode.OK, rig.Contributor.Put(Url + "/etapes/e2", new { description = lengthy + "\uFEFF" }).StatusCode);
+            Equal(HttpStatusCode.OK, rig.Contributor.Put(Url + "/envisages/env", new { name = "Prévu\nici" }).StatusCode);
+            var (html, password, _) = Take(rig);
+            Equal("Prévu ici", Fields(html, password)["objet:env:nom"], "un nom tient sur une ligne");
+            Equal(lengthy, Fields(html, password)["etape:e2:description"]);
+            var file = Return(html, password, new()
+            {
+                ["etape:e1:date"] = "20000-01-01", ["objet:env:nom"] = " ", ["objet:env:description"] = new string('x', 4001),
+                ["etape:e1:description"] = "copie\u200B de \u202EWord", ["etape:e2:description"] = lengthy[..4999] + "z",
+            });
+            var review = Compare(rig, file);
+            var states = review.GetProperty("rows").EnumerateArray().ToDictionary(r => r.GetProperty("key").GetString()!, r => r.GetProperty("state").GetString());
+            foreach (var bad in new[] { "etape:e1:date", "objet:env:nom", "objet:env:description" }) Equal("non valide", states[bad], bad);
+            var token = review.GetProperty("token").GetString();
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Post(Url + "/retour", new { file, token, keys = new[] { "objet:env:nom" } }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Post(Url + "/retour", new { file, token, keys = new[] { "etape:e1:description" }, statut = "Retenu" }).StatusCode, "propriété en trop");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post(Url + "/retour", new { file, token, keys = new[] { "etape:e1:description", "etape:e2:description" } }).StatusCode);
+            Equal("copie de Word", Load(rig).Scenarios["s"].Steps[0].Description);
         });
 
         Test("Échéance dépassée et projet archivé : refus nets", () =>
@@ -176,6 +198,7 @@ public static class OfflineTests
                 new TrajectoryStep { Id = "e1", Name = "Bascule", Order = 1, Description = Trap, Changes =
                 {
                     new() { Id = "c1", Op = ChangeOps.Replace, ElementId = "id-srv", ReplacementId = "env", BeforeName = "vieux nom" },
+                    new() { Id = "c3", Op = ChangeOps.Remove, ElementId = "p2" },
                     new() { Id = "c2", Op = ChangeOps.Modify, ElementId = "id-srv", Set = [new() { Key = "adresse-ip", Value = "10.9.8.7" }] },
                 } },
                 new TrajectoryStep { Id = "e2", Name = "Suite", Order = 2, After = new() { ScenarioId = "autre-scn", StepId = "autre-etape" } },

@@ -5,6 +5,7 @@ using static AeTool.Api.Http;
 
 namespace AeTool.Api.Endpoints;
 
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record OfflineChoice(string? File, string? Token, string[]? Keys);
 
 /// <summary>Emporter un scénario en brouillon et rapporter ce qui a été modifié hors ligne (041).</summary>

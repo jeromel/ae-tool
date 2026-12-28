@@ -36,6 +36,9 @@ def check(page, base, folder, csrf):
         path = folder / f'{origin}.html'
         download.value.save_as(path)
         password = c.locator('.password').inner_text()
+        c.get_by_role('button', name='Modifier', exact=True).click()
+        expect(c.locator('.password')).to_have_text(password)
+        c.get_by_role('button', name='Terminer').click()
         c.get_by_role('button', name="J'ai noté le mot de passe").click()
         raw = path.read_text(encoding='utf-8')
         for word in OUTSIDE + [copies[origin]['name'], copies[origin]['id'], 'Centre de services', 'Hydréane', 'Responsable test', password]:
@@ -69,11 +72,27 @@ def check(page, base, folder, csrf):
 
     unlock(*take('scn-itsm-s2'))
     assert copies['scn-itsm-s2']['name'] in away.locator('h1').inner_text()
-    trap = 'Vu avec l’équipe\n</script><img src=x onerror=alert(1)>'
+    trap = 'Vu\u200b avec l’équipe\n</script><img src=x onerror=alert(1)>'
     away.get_by_label('Date prévue').first.fill('2027-05-17')
     away.get_by_label('Description').first.fill('Bascule après la clôture comptable')
     away.get_by_label('Note').first.fill(trap)
     expect(away.locator('#bilan')).to_have_text('3 champs modifiés.')
+    labels = away.locator('main input:visible, main textarea').evaluate_all("all => all.map(x => x.getAttribute('aria-label')).filter(Boolean)")
+    assert len(labels) == len(set(labels)), 'Champs indistincts au lecteur d’écran'
+    away.set_viewport_size({'width': 1366, 'height': 700})
+    away.locator('#titre').focus()
+    for _ in range(len(labels)):
+        away.keyboard.press('Tab')
+        assert away.evaluate("(() => { const a = document.activeElement, r = a.getBoundingClientRect(), f = document.querySelector('footer');"
+                             "return f.contains(a) || r.top < f.getBoundingClientRect().top - 20; })()"), 'Champ masqué par le pied'
+    name = away.get_by_label('Nom · ').first
+    kept = name.input_value()
+    name.fill('')
+    expect(name).to_have_attribute('aria-invalid', 'true')
+    expect(away.get_by_role('button', name='Enregistrer le fichier de retour')).to_be_disabled()
+    name.fill(kept)
+    expect(away.locator('#bilan')).to_have_text('3 champs modifiés.')
+    away.set_viewport_size({'width': 1366, 'height': 900})
     away.locator('#auteur').fill('Camille Terrain')
     away.evaluate('scrollTo(0, 0)')
     if len(sys.argv) > 1:
@@ -104,6 +123,11 @@ def check(page, base, folder, csrf):
     boxes.nth(2).check()
     table.scroll_into_view_if_needed()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    for width in [768, 390]:
+        page.set_viewport_size({'width': width, 'height': 900})
+        box = c.locator('app-offline-panel').bounding_box()
+        assert box['x'] + box['width'] <= width, f'Tri débordant à {width}'
+    page.set_viewport_size({'width': 1920, 'height': 1080})
     if len(sys.argv) > 2:
         c.locator('app-offline-panel').screenshot(path=sys.argv[2])
     c.get_by_role('button', name='Reprendre 2 lignes').click()
@@ -116,7 +140,7 @@ def check(page, base, folder, csrf):
         assert key == copy['id'] or scenario == after['Scenarios'][key], key
     saved = after['Scenarios'][copy['id']]['Steps'][0]
     assert saved['Description'] == 'Changée au bureau' and saved['Date'] == '2027-05-17'
-    assert any(x.get('Note') == trap for x in saved['Changes'])
+    assert any(x.get('Note') == trap.replace('\u200b', '') for x in saved['Changes'])
     c.locator('input[type=file]').set_input_files(back)
     expect(c.get_by_role('heading', name='1 conflit · 2 déjà fait')).to_be_visible()
     back.write_text(back.read_text().replace('"data":"', '"data":"AAAA'))
