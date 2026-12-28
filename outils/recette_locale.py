@@ -26,7 +26,7 @@ def connect(page, base, folder):
     return csrf
 
 
-def run(check):
+def run(check, scale=1):
     if not __debug__:
         raise RuntimeError('Activer les assertions Python.')
     with TemporaryDirectory() as folder, sync_playwright() as pw:
@@ -46,7 +46,7 @@ def run(check):
                         break
                     time.sleep(.2)
                 browser = pw.chromium.launch(executable_path=which('chromium'))
-                page = browser.new_page(viewport={'width':1920,'height':1080})
+                page = browser.new_page(viewport={'width':1920,'height':1080}, device_scale_factor=scale)
                 page.set_default_timeout(8000)
                 try:
                     csrf = connect(page, base, Path(folder))

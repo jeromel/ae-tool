@@ -170,6 +170,8 @@ public sealed class LeakSearch
         if (file == "data/existant/spaces~2Fflows.js")
             return Regex.IsMatch(path, @"^\$\[[0-9]+\]\.(source|target)Type\z")
                 && Matches(Key(path.EndsWith(".sourceType", StringComparison.Ordinal) ? "sourceId" : "targetId"));
+        if (file.StartsWith("data/existant/diagrams~2F", StringComparison.Ordinal))
+            return Regex.IsMatch(path, @"^\$\.nodes\[[0-9]+\]\.typeLabel\z") && Matches(Key("elementId"));
         if (file.StartsWith("data/existant/objects~2F", StringComparison.Ordinal))
             return Regex.IsMatch(path, @"^\$\.(brief|(incoming|outgoing)\[[0-9]+\]\.other)\.typeLabel\z") && Matches(Key("id"));
         if (file.StartsWith("data/existant/chaines~2Fimpact~2F", StringComparison.Ordinal))

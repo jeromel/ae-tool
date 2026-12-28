@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import sys
+import zipfile
 import xml.etree.ElementTree as ET
 from playwright.sync_api import expect
 from recette_locale import ROOT, run
@@ -113,6 +114,9 @@ def check(page, base, folder, csrf):
     with saved():
         page.mouse.up()
     assert {n['name']: n['x'] for n in view()['nodes']}['Base FINEO'] > nodes['CRM Usagers']['x'] + 100
+    expect(shape('CRM Usagers')).to_have_attribute('aria-pressed', 'true')
+    stage.click(position={'x': 700, 'y': 60})
+    expect(shape('CRM Usagers')).to_have_attribute('aria-pressed', 'false')
     shape('CRM Usagers').click(modifiers=['Shift'])
     expect(shape('CRM Usagers')).to_have_attribute('aria-pressed', 'true')
     shape('CRM Usagers').click(modifiers=['Shift'])
@@ -203,6 +207,28 @@ def check(page, base, folder, csrf):
     expect(reader.get_by_role('button', name='Nouvelle vue')).to_have_count(0)
     other.close()
 
+    # Paquet autonome au périmètre métier : mêmes exports, sans serveur, sans composition.
+    package = api.post(base + '/api/apercu/export', headers=headers, data=dict(pointDeVue='metier'), timeout=90000)
+    assert package.ok, package.text()
+    (folder / 'vue.zip').write_bytes(package.body())
+    with zipfile.ZipFile(folder / 'vue.zip') as archive:
+        archive.extractall(folder / 'paquet')
+    index = next((folder / 'paquet').rglob('index.html'))
+    alone = page.context.browser.new_context(viewport={'width': 1920, 'height': 1080}).new_page()
+    network = []
+    alone.on('request', lambda r: network.append(r.url) if r.url.startswith('http') else None)
+    alone.goto(f'{index.as_uri()}#/vues/{view_id}')
+    expect(alone.locator('app-diagram-view g.node').first).to_be_visible()
+    expect(alone.get_by_role('button', name='Composer')).to_have_count(0)
+    for button, magic in (('Exporter le cadrage en PNG', b'\x89PNG'), ('En SVG', b'<svg'), ('En PDF (A4)', b'%PDF')):
+        alone.locator('summary').filter(has_text='Réglages avancés').click()
+        with alone.expect_download(timeout=8000) as pending:
+            alone.get_by_role('button', name=button).click()
+        alone.locator('summary').filter(has_text='Réglages avancés').click()
+        assert Path(pending.value.path()).read_bytes()[:4] == magic
+    assert not network, network
+    alone.context.close()
+
     # Archiver la vue garde les objets.
     page.goto(url)
     page.get_by_role('button', name='Composer').click()
@@ -211,8 +237,8 @@ def check(page, base, folder, csrf):
     page.wait_for_url('**/vues')
     assert api.get(f"{base}/api/objects/{created[0]['id']}").ok
     assert not problems, problems
-    print('Vue composée, objets et relations créés, alignement, imbrication, étape de scénario, PNG, SVG, PDF et droits vérifiés.')
+    print('Vue composée, objets et relations créés, alignement, imbrication, étape de scénario, PNG, SVG, PDF, paquet autonome et droits vérifiés.')
 
 
 if __name__ == '__main__':
-    run(check)
+    run(check, 2 if SHOTS else 1)

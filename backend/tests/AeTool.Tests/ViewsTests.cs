@@ -87,6 +87,13 @@ public static class ViewsTests
             scan.Json(file, JsonSerializer.SerializeToElement(new { brief = new { id = "a", documentation = label } }));
             scan.Json("data/existant/autre.js", Brief("a"));
             Equal(4, scan.Leaks.Count);
+            // Une vue porte aussi le type de ses formes : même règle, pour un objet visible et ce seul champ.
+            JsonElement View(string id, string field) => JsonSerializer.SerializeToElement(new { nodes = new[] { new Dictionary<string, string> { ["elementId"] = id, [field] = label } } });
+            const string view = "data/existant/diagrams~2Fv~3Fvisuel~3Dmetamodele.js";
+            scan.Json(view, View("a", "typeLabel"));
+            Equal(4, scan.Leaks.Count, "libellé du type d'une forme visible");
+            foreach (var (id, field) in new[] { ("hors-vue", "typeLabel"), ("a", "name"), ("a", "drawn") }) scan.Json(view, View(id, field));
+            Equal(7, scan.Leaks.Count, "toute autre place reste une fuite");
             targets.Names[label] = "nom retiré";
             var names = new LeakSearch(targets, visible);
             names.Json(file, Brief("a"));

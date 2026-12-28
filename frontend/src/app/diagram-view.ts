@@ -394,6 +394,7 @@ export class DiagramView implements OnDestroy {
   private framing: 'ouverture' | 'tout' | null = 'ouverture';
   private drag: { x: number; y: number; origin: Point; moved: boolean } | null = null;
   private justDragged = false;
+  private clickTimer?: ReturnType<typeof setTimeout>;
 
   private activeLayer = computed<DiagramLayer | null>(
     () => ((this.diagram().layers ?? []) as DiagramLayer[]).find((l) => l.key === this.layer()) ?? null,
@@ -896,7 +897,15 @@ export class DiagramView implements OnDestroy {
     this.zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - rect.left, event.clientY - rect.top);
   }
 
+  /** Le clic qui suit un relâchement n'est pas un choix ; un nouvel appui le redevient aussitôt. */
+  private ignoreClick(): void {
+    this.justDragged = true;
+    clearTimeout(this.clickTimer);
+    this.clickTimer = setTimeout(() => (this.justDragged = false), 80);
+  }
+
   onDown(event: PointerEvent): void {
+    this.justDragged = false;
     if (event.button !== 0) return;
     this.drag = { x: event.clientX, y: event.clientY, origin: this.offset(), moved: false };
   }
@@ -940,13 +949,11 @@ export class DiagramView implements OnDestroy {
     if (this.nodeDrag) {
       this.stage().nativeElement.releasePointerCapture(event.pointerId);
       if (this.nodeDrag.moved) {
-        this.justDragged = true;
-        setTimeout(() => (this.justDragged = false));
+        this.ignoreClick();
         this.moved.emit();
       } else {
         // Le pointeur est capturé par le plan : le clic n'atteindrait pas la forme.
-        this.justDragged = true;
-        setTimeout(() => (this.justDragged = false));
+        this.ignoreClick();
         const n = this.placed().find((x) => x.id === this.nodeDrag!.lead);
         if (n && event.type === 'pointerup') this.choose(n, event.shiftKey);
       }
@@ -956,8 +963,7 @@ export class DiagramView implements OnDestroy {
     }
     if (this.drag?.moved) {
       this.stage().nativeElement.releasePointerCapture(event.pointerId);
-      this.justDragged = true;
-      setTimeout(() => (this.justDragged = false));
+      this.ignoreClick();
     }
     this.drag = null;
     this.panning.set(false);
@@ -970,6 +976,7 @@ export class DiagramView implements OnDestroy {
 
   /** Début d'un déplacement (le nœud et tout ce qu'il contient) ou d'un redimensionnement, en mode réorganisation. */
   onNodeDown(n: DiagramNode, event: PointerEvent, mode: 'move' | 'size'): void {
+    this.justDragged = false;
     if (!this.editing() || event.button !== 0) return;
     event.stopPropagation();
     const all = this.placed();
