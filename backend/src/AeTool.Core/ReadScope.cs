@@ -206,7 +206,8 @@ public static class ReadScope
         if (connections.Count < d.Connections.Count) anyLost = true;
         lost = anyLost;
         var hadContent = d.Nodes.Count > 0;
-        if (hadContent && nodes.Count == 0) return null;
+        // Une vue dessinée ici puis vidée garde un nom qui peut citer ce que le périmètre retire.
+        if (nodes.Count == 0 && (hadContent || d.Source == Diagram.DrawnHere)) return null;
         return new Diagram
         {
             Id = d.Id, Name = d.Name, Documentation = d.Documentation, Viewpoint = d.Viewpoint, Properties = d.Properties,

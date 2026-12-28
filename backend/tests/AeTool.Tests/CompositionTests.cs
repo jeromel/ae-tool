@@ -111,6 +111,45 @@ public static class CompositionTests
             True(d.Nodes[0].W < 1000 && d.Nodes[0].H < 1000, "cadre raisonnable");
         });
 
+        Test("un dessin reste borné : profondeur, liens, tailles ; un refus ne laisse aucune trace", () =>
+        {
+            var repo = Bench();
+            var d = EditDrawing.Create(repo, "Vue", "paul");
+            string State() => System.Text.Json.JsonSerializer.Serialize(d);
+            string? parent = null;
+            for (var i = 0; i < EditDrawing.MaxDepth; i++)
+            {
+                EditDrawing.AddObject(repo, d.Id, "a", null, null, parent, false, "paul");
+                parent = d.AllNodes().Last().Id;
+            }
+            var before = State();
+            Refused(() => EditDrawing.AddObject(repo, d.Id, "a", null, null, parent, false, "paul"));
+            EditDrawing.AddObject(repo, d.Id, "s", null, null, null, false, "paul");
+            Refused(() => EditDrawing.Nest(repo, d.Id, d.Nodes[1].Id, parent, "paul"));
+            EditDrawing.RemoveNode(repo, d.Id, d.Nodes[1].Id, "paul");
+            Equal(before, State(), "profondeur");
+
+            var wide = EditDrawing.Create(repo, "Liens", "paul");
+            for (var i = 0; i < 80; i++) EditDrawing.AddObject(repo, wide.Id, i % 2 == 0 ? "a" : "b", i * 200, 0, null, i < 60, "paul");
+            Refused(() => { for (var i = 0; i < 200; i++) EditDrawing.AddObject(repo, wide.Id, "a", 0, 500, null, true, "paul"); });
+            True(wide.Connections.Count <= EditDrawing.MaxLinks, "liens bornés");
+
+            var tall = EditDrawing.Create(repo, "Cadres", "paul");
+            foreach (var o in new[] { "a", "b", "s" }) EditDrawing.AddObject(repo, tall.Id, o, null, null, null, false, "paul");
+            var ids = tall.Nodes.Select(n => n.Id).ToList();
+            try
+            {
+                for (var i = 0; i < 300; i++)
+                {
+                    EditDrawing.Nest(repo, tall.Id, ids[i % 3], ids[(i + 1) % 3], "paul");
+                    EditDrawing.Nest(repo, tall.Id, ids[i % 3], null, "paul");
+                }
+            }
+            catch (DrawingRefusedException) { }
+            True(tall.AllNodes().All(n => n.W <= 20000 && n.H <= 20000), "tailles bornées");
+            Equal(3, tall.AllNodes().Count(), "aucune forme perdue");
+        });
+
         Test("une vue d'Archi, de draw.io ou un parcours garde son maître : contenu refusé en conflit", () =>
         {
             foreach (var source in new[] { ArchimateExchange.SourceTag, DrawioImporter.SourceTag, LineageView.SourceTag })

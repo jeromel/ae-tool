@@ -16,8 +16,8 @@ public sealed class DrawingRefusedException(string message, bool conflict = fals
 public static class EditDrawing
 {
     public const string SourceTag = Diagram.DrawnHere;
-    public const int MaxName = 200, MaxNodes = 1000;
-    private const int W = 180, H = 60, Gap = 30, PerRow = 6, Grid = 10, Side = 20, Top = 40, Limit = 100000;
+    public const int MaxName = 200, MaxNodes = 1000, MaxLinks = 2000, MaxDepth = 8;
+    private const int W = 180, H = 60, Gap = 30, PerRow = 6, Grid = 10, Side = 20, Top = 40, Limit = 100000, MaxSize = 20000;
 
     public static bool IsEditable(Diagram d) => !d.Archived && d.Source == SourceTag;
 
@@ -62,18 +62,23 @@ public static class EditDrawing
         if (all.Count >= MaxNodes) throw new DrawingRefusedException($"Une vue contient au plus {MaxNodes} éléments.");
         var parent = parentId is null ? null : Node(d, parentId);
         var node = new DiagramNode { Id = NewId(), Kind = "Element", ElementId = o.Id, W = W, H = H };
-        if (parent is not null)
+        if (parent is not null) Deep(d, parent, node);
+        var links = relations ? Links(repo, d, node) : new();
+        Bounded(d, () =>
         {
-            Inside(parent, node, x, y);
-            parent.Children.Add(node);
-            Grow(d, parent);
-        }
-        else
-        {
-            (node.X, node.Y) = x is { } wx && y is { } wy ? (Snap(wx), Snap(wy)) : Free(d);
-            d.Nodes.Add(node);
-        }
-        if (relations) Connect(repo, d, node);
+            if (parent is not null)
+            {
+                Inside(parent, node, x, y);
+                parent.Children.Add(node);
+                Grow(d, parent);
+            }
+            else
+            {
+                (node.X, node.Y) = x is { } wx && y is { } wy ? (Snap(wx), Snap(wy)) : Free(d);
+                d.Nodes.Add(node);
+            }
+        }, () => (parent?.Children ?? d.Nodes).Remove(node));
+        d.Connections.AddRange(links);
         repo.Log(user, "Objet ajouté à une vue", "vue", d.Id, null, $"« {d.Name} » : {o.Name}");
         return d;
     }
@@ -100,11 +105,16 @@ public static class EditDrawing
         var from = Siblings(d, node);
         var to = parent?.Children ?? d.Nodes;
         if (ReferenceEquals(from, to)) return d;
-        from.Remove(node);
-        if (parent is not null) Inside(parent, node, null, null);
-        else { var (fx, fy) = Free(d); Shift(node, fx - node.X, fy - node.Y); }
-        to.Add(node);
-        if (parent is not null) Grow(d, parent);
+        if (parent is not null) Deep(d, parent, node);
+        var rank = from.IndexOf(node);
+        Bounded(d, () =>
+        {
+            from.Remove(node);
+            if (parent is not null) Inside(parent, node, null, null);
+            else { var (fx, fy) = Free(d); Shift(node, fx - node.X, fy - node.Y); }
+            to.Add(node);
+            if (parent is not null) Grow(d, parent);
+        }, () => { to.Remove(node); from.Insert(rank, node); });
         repo.Log(user, "Vue réorganisée", "vue", d.Id, null, $"« {d.Name} » : {NameOf(repo, node)} {(parent is null ? "sorti de son cadre" : "rangé dans " + NameOf(repo, parent))}");
         return d;
     }
@@ -119,6 +129,7 @@ public static class EditDrawing
         if (r is null) throw new DrawingRefusedException("Cette relation n'existe plus dans le référentiel.");
         if (r.SourceId != source.ElementId || r.TargetId != target.ElementId) throw new DrawingRefusedException("Cette relation ne relie pas ces deux objets dans ce sens.");
         if (d.Connections.Any(c => c.RelationshipId == r.Id && c.SourceNodeId == source.Id && c.TargetNodeId == target.Id)) return d;
+        if (d.Connections.Count >= MaxLinks) throw new DrawingRefusedException($"Une vue montre au plus {MaxLinks} liens.");
         d.Connections.Add(new DiagramConnection { Id = NewId(), RelationshipId = r.Id, SourceNodeId = source.Id, TargetNodeId = target.Id });
         repo.Log(user, "Relation montrée dans une vue", "vue", d.Id, null, $"« {d.Name} » : {NameOf(repo, source)} → {NameOf(repo, target)}");
         return d;
@@ -167,16 +178,38 @@ public static class EditDrawing
         catch (System.Xml.XmlException) { return false; }
     }
 
-    private static void Connect(Repository repo, Diagram d, DiagramNode node)
+    /// <summary>Un dessin trop imbriqué ne se lit plus, et le fichier du référentiel a lui-même une profondeur limitée.</summary>
+    private static void Deep(Diagram d, DiagramNode parent, DiagramNode node)
     {
+        static int Height(DiagramNode n) => 1 + (n.Children.Count == 0 ? 0 : n.Children.Max(Height));
+        var above = d.AllNodes().Count(n => Under(n).Contains(parent));
+        if (above + Height(node) > MaxDepth) throw new DrawingRefusedException($"Une vue imbrique au plus {MaxDepth} niveaux.");
+    }
+
+    /// <summary>Applique un geste ; s'il sort des limites du dessin, remet chaque forme où elle était et le refuse.</summary>
+    private static void Bounded(Diagram d, Action change, Action undo)
+    {
+        var before = d.AllNodes().Select(n => (Node: n, n.X, n.Y, n.W, n.H)).ToList();
+        change();
+        if (d.AllNodes().All(n => n.W <= MaxSize && n.H <= MaxSize && n.X is >= -Limit and <= Limit && n.Y is >= -Limit and <= Limit)) return;
+        undo();
+        foreach (var b in before) (b.Node.X, b.Node.Y, b.Node.W, b.Node.H) = (b.X, b.Y, b.W, b.H);
+        throw new DrawingRefusedException("Il n'y a plus la place dans ce dessin. Réduisez un cadre ou créez une autre vue.");
+    }
+
+    private static List<DiagramConnection> Links(Repository repo, Diagram d, DiagramNode node)
+    {
+        var links = new List<DiagramConnection>();
         var others = d.AllNodes().Where(n => n != node && n.ElementId is not null).ToList();
         foreach (var r in repo.ActiveRelationships.Where(r => r.SourceId != r.TargetId && (r.SourceId == node.ElementId || r.TargetId == node.ElementId)).ToList())
             foreach (var other in others)
             {
                 var (s, t) = r.SourceId == node.ElementId ? (node, other) : (other, node);
-                if (r.SourceId == s.ElementId && r.TargetId == t.ElementId)
-                    d.Connections.Add(new DiagramConnection { Id = NewId(), RelationshipId = r.Id, SourceNodeId = s.Id, TargetNodeId = t.Id });
+                if (r.SourceId != s.ElementId || r.TargetId != t.ElementId) continue;
+                if (d.Connections.Count + links.Count >= MaxLinks) throw new DrawingRefusedException($"Une vue montre au plus {MaxLinks} liens. Ajoutez l'objet sans ses relations.");
+                links.Add(new DiagramConnection { Id = NewId(), RelationshipId = r.Id, SourceNodeId = s.Id, TargetNodeId = t.Id });
             }
+        return links;
     }
 
     private static DiagramNode Node(Diagram d, string nodeId) =>

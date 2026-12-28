@@ -76,7 +76,17 @@ const attributes = new Set([
   'orient',
 ]);
 
-function copy(source: Element): Element {
+/** La source de chaque nom copié : la copie saute des éléments, leurs rangs ne se correspondent pas. */
+const origin = new WeakMap<Element, Element>();
+
+/** Hors du cadrage : n'entre dans aucun fichier, même invisible (le SVG garde ses textes). */
+function outside(source: Element, frame: DOMRect): boolean {
+  if (!(source instanceof SVGElement) || source instanceof SVGSVGElement || source.closest('defs')) return false;
+  const r = source.getBoundingClientRect();
+  return r.right < frame.left || r.left > frame.right || r.bottom < frame.top || r.top > frame.bottom;
+}
+
+function copy(source: Element, frame: DOMRect): Element {
   const target = document.createElementNS(source.namespaceURI, source.localName) as
     SVGElement | HTMLElement;
   for (const { name, value } of Array.from(source.attributes)) {
@@ -92,13 +102,14 @@ function copy(source: Element): Element {
     const value = css.getPropertyValue(key);
     if (value && !/url\s*\(/i.test(value)) target.style.setProperty(key, value);
   }
+  if (source.localName === 'foreignObject') origin.set(target, source);
   if (source.localName === 'div') target.style.height = '100%';
   // Un nom sur plusieurs lignes garde ses lignes : le texte se copie au dernier niveau.
   if (['span', 'text', 'tspan'].includes(source.localName) && !source.querySelector('tspan'))
     target.textContent = source.textContent;
   else
     for (const child of Array.from(source.children)) {
-      if (tags.has(child.localName)) target.append(copy(child));
+      if (tags.has(child.localName) && !outside(child, frame)) target.append(copy(child, frame));
     }
   return target;
 }
@@ -113,7 +124,7 @@ function snapshotOf(stage: HTMLElement): { svg: SVGSVGElement; copy: Element; wi
   const height = svg.clientHeight;
   if (!width || !height || width > 8192 || height > 8192 || width * height > 16000000)
     throw new Error('Dimensions non prises en charge');
-  const snapshot = copy(svg);
+  const snapshot = copy(svg, svg.getBoundingClientRect());
   // Le SVG isolé ne partage pas les polices chargées par la page.
   const font = document.createElementNS(svg.namespaceURI, 'style');
   font.textContent = `@font-face{font-family:Nunito;font-weight:200 1000;src:url("${nunito}") format("woff2")}`;
@@ -165,11 +176,11 @@ async function raster(stage: HTMLElement, type: string, scale: number): Promise<
 function vector(stage: HTMLElement): Blob {
   const s = snapshotOf(stage);
   const ns = 'http://www.w3.org/2000/svg';
-  const sources = Array.from(s.svg.querySelectorAll('foreignObject'));
-  Array.from(s.copy.querySelectorAll('foreignObject')).forEach((box, i) => {
-    const matrix = (sources[i] as unknown as SVGGraphicsElement).getScreenCTM()?.inverse();
+  Array.from(s.copy.querySelectorAll('foreignObject')).forEach((box) => {
+    const source = origin.get(box)!;
+    const matrix = (source as unknown as SVGGraphicsElement).getScreenCTM()?.inverse();
     const lines = document.createElementNS(ns, 'g');
-    for (const span of Array.from(sources[i].querySelectorAll('span'))) {
+    for (const span of Array.from(source.querySelectorAll('span'))) {
       const r = span.getBoundingClientRect();
       if (!matrix || !r.width || !span.textContent?.trim()) continue;
       const css = getComputedStyle(span);

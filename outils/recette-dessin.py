@@ -175,6 +175,22 @@ def check(page, base, folder, csrf):
     assert 'foreignObject' not in raw and '<script' not in raw
     assert not re.search(r'(?:href|src)="http', raw) and 'id-' not in raw, 'adresse ou identifiant interne'
 
+    # Une forme hors du cadrage n'entre dans aucun fichier.
+    page.wait_for_function("() => { const n = [...document.querySelectorAll('app-diagram-view g.node')].length; return n === 3 }")
+    far = [n for n in view()['nodes'] if n['name'] == 'Base FINEO'][0]
+    assert api.put(f'{base}/api/diagrams/{view_id}/layout', headers=headers, data=dict(boxes={far['id']: dict(x=9000, y=9000, w=180, h=60)})).ok
+    page.reload()
+    expect(stage.locator('g.node')).to_have_count(3)
+    page.wait_for_timeout(300)
+    menu.click()
+    with page.expect_download(timeout=8000) as pending:
+        page.get_by_role('button', name='En SVG').click()
+    menu.click()
+    framed = Path(pending.value.path()).read_text(encoding='utf-8')
+    names = ('FINEO' in framed, 'CRM' in framed)
+    assert names == (False, True), names
+    assert api.put(f'{base}/api/diagrams/{view_id}/layout', headers=headers, data=dict(boxes={far['id']: {k: far[k] for k in 'xywh'}})).ok
+
     # EF-66 : la même vue à une étape de scénario, avec les ajouts.
     project = post('/objects', dict(typeKey='projet', name='Projet fictif'))['id']
     scenario = post(f'/projects/{project}/scenarios', dict(name='Cible fictive'))

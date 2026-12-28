@@ -14,6 +14,8 @@
 
 **Exports** · Réglages avancés → PNG, SVG ou PDF A4 du cadrage, vérifiés aussi dans le paquet autonome au périmètre métier et pour un lecteur. Le PDF contient une image, son texte ne se sélectionne pas.
 
+**Limites** · Par vue, 1 000 formes, 2 000 liens et 8 niveaux d’imbrication. Une vue renvoyée par Archi se modifie ensuite dans Archi, comme les objets (014 et 015). L’ouverture des exports dans Archi reste à vérifier.
+
 **Preuve** · `python3 outils/recette-dessin.py` sous Chromium, données fictives, et domaine de tests serveur `Composition`.
 
 **Arbitrage 3d** · EV-02 demande draw.io intégré. Le dessin de l’outil et l’aller-retour externe peuvent-ils en tenir lieu ? 2d et 3c attendent l’intégration.
