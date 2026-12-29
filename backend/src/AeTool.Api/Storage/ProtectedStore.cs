@@ -19,7 +19,12 @@ public sealed class ProtectedStore : IRepositoryStore
     public static IRepositoryStore Open(DataPaths paths, IConfiguration config) =>
         Open(paths, config, null, false);
 
-    internal static IRepositoryStore Open(DataPaths paths, IConfiguration config, string? originalName, bool legacySource)
+    /// <summary>Verrou d'un dossier protégé, à prendre avant de l'ouvrir ; nul pour l'installation standard.</summary>
+    internal static IDisposable? Hold(DataPaths paths, IConfiguration config) =>
+        config["Storage:KeyDirectory"] is { Length: > 0 } keys && Path.IsPathFullyQualified(keys) && Path.GetFileName(paths.RepositoryFile) == FileName
+            ? LastKnownState.For(paths, keys, config).Hold() : null;
+
+    internal static IRepositoryStore Open(DataPaths paths, IConfiguration config, string? originalName, bool legacySource, StorageOpening opening = StorageOpening.Normal)
     {
         var keep = config.GetValue("Storage:BackupsToKeep", BackupStore.DefaultToKeep);
         var daily = config.GetValue("Storage:DailyBackupsToKeep", BackupStore.DefaultDailyToKeep);
@@ -31,10 +36,12 @@ public sealed class ProtectedStore : IRepositoryStore
             return new JsonFileStore(paths.RepositoryFile, keep, daily);
         if (Path.GetFileName(paths.RepositoryFile) != FileName || string.IsNullOrWhiteSpace(keys) || !Path.IsPathFullyQualified(keys))
             throw new InvalidOperationException("Stockage protégé · préciser le chemin de referentiel.ae et un dossier de clés absolu séparé.");
-        return new ProtectedStore(paths, new DirectoryInfo(keys), init, keep, daily, originalName, legacySource, thumbprint);
+        return new ProtectedStore(paths, new DirectoryInfo(keys), init, keep, daily, originalName, legacySource, thumbprint,
+            LastKnownState.For(paths, keys, config), opening);
     }
 
-    private ProtectedStore(DataPaths paths, DirectoryInfo keys, bool init, int keep, int daily, string? original, bool legacy, string? thumbprint)
+    private ProtectedStore(DataPaths paths, DirectoryInfo keys, bool init, int keep, int daily, string? original, bool legacy, string? thumbprint,
+        LastKnownState witness, StorageOpening opening)
     {
         _path = paths.RepositoryFile;
         var data = new DirectoryInfo(paths.Directory);
@@ -73,7 +80,7 @@ public sealed class ProtectedStore : IRepositoryStore
             else if (OperatingSystem.IsWindows()) builder.ProtectKeysWithDpapi();
             if (!init) builder.DisableAutomaticKeyGeneration();
         });
-        _files = paths.Files = legacy ? paths.Files : new PrivateFiles(_path, keys, provider, init, original);
+        _files = paths.Files = legacy ? paths.Files : new PrivateFiles(_path, keys, provider, init, original, witness, opening);
         if (!legacy && !init && !string.Equals(_files.CertificateId, certificate?.Thumbprint, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Certificat de stockage différent de celui attendu.");
         if (init) _files.CertificateId = certificate?.Thumbprint;

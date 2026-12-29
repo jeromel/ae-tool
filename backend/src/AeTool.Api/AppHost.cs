@@ -12,7 +12,8 @@ namespace AeTool.Api;
 /// </summary>
 public static class AppHost
 {
-    public static WebApplication Build(string[] args)
+    /// <summary>Réglages communs à l'outil, à la page de fermeture et à la commande de reprise.</summary>
+    internal static WebApplicationBuilder Settings(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
         // EV-19 : sous la marque portable, des valeurs par défaut ; variables AETOOL_ et ligne de commande, ajoutées après, les écrasent.
@@ -22,8 +23,24 @@ public static class AppHost
             builder.Configuration.AddInMemoryCollection(Portable.Defaults(true, AppContext.BaseDirectory, File.Exists(settings) ? File.ReadAllText(settings) : null));
         }
         builder.AddToolEnvironment(args);
-        var dataPath = builder.Configuration["DataPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "referentiel.json");
-        var paths = new DataPaths(dataPath);
+        return builder;
+    }
+
+    internal static DataPaths Paths(IConfiguration config) =>
+        new(config["DataPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "referentiel.json"));
+
+    public static WebApplication Build(string[] args)
+    {
+        var builder = Settings(args);
+        var paths = Paths(builder.Configuration);
+        // 043 : un seul processus par dossier protégé. Le verrou vit autant que l'application.
+        var hold = ProtectedStore.Hold(paths, builder.Configuration);
+        try { return Build(builder, paths, hold); }
+        catch { hold?.Dispose(); throw; }
+    }
+
+    private static WebApplication Build(WebApplicationBuilder builder, DataPaths paths, IDisposable? hold)
+    {
         // Avant toute lecture du dossier de données : un remplacement interrompu (FAT32, exFAT) s'achève, ou se signale.
         var store = ProtectedStore.Open(paths, builder.Configuration);
         var recovery = paths.Files.Protected ? new AtomicFile.Recovery([], []) : AtomicFile.RecoverInterrupted(paths.Directory);
@@ -47,10 +64,13 @@ public static class AppHost
         builder.CheckTransport();
 
         var app = builder.Build();
+        if (hold is not null) app.Lifetime.ApplicationStopped.Register(hold.Dispose);
         // EV-19 : l'exe portable sert l'interface incorporée ; rien ne s'extrait sur le disque.
         if (Portable.Current && EmbeddedWebRoot.Of(typeof(AppHost).Assembly) is { IsEmpty: false } embedded)
             app.Environment.WebRootFileProvider = embedded;
         var installation = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Installation");
+        if (paths.Files is { Protected: true, Found: AeTool.Application.Continuity.Continuity.FirstTracking })
+            installation.LogInformation("Suivi du dernier état connu commencé : un retour en arrière du dossier et de son trousseau sera signalé à partir d'aujourd'hui.");
         foreach (var f in recovery.Restored) installation.LogWarning("Écriture interrompue achevée : {File} rétabli depuis son temporaire complet.", f);
         foreach (var f in recovery.Refused) installation.LogError("Temporaire incomplet laissé tel quel, rien n'est remplacé : {File}. À examiner avant de le supprimer.", f);
         app.Services.GetRequiredService<AeTool.Connectors.SourceDestinations>().Warn = message => app.Logger.LogWarning("{Message}", message);

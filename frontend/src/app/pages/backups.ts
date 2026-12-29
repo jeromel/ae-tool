@@ -21,6 +21,7 @@ interface Status {
   authMode: string;
   covered: string[];
   protectedSnapshot: boolean;
+  witnessLate: boolean;
 }
 
 const REASONS: Record<string, string> = {
@@ -47,9 +48,11 @@ const REASONS: Record<string, string> = {
       @if (s.protectedSnapshot) {
         <div class="note"><b>Pilote sur données fictives · référentiel, journal et sauvegardes chiffrés</b>
           <p>Le dossier protège aussi les comptes, les sources, les ateliers d’import et les historiques de dessin. La sauvegarde téléchargée contient uniquement le référentiel et le journal. Gardez son nom et conservez les clés à part. Les exports destinés aux outils tiers restent à protéger.</p>
+          <p>Au démarrage, l'outil reste fermé si ce dossier est plus ancien que le dernier état connu sur ce poste. <b>Un retour en arrière de toute la machine n'est pas détecté.</b></p>
+          @if (s.witnessLate) { <p role="alert"><b>Contrôle en retard.</b> Le dernier enregistrement est sûr, mais l'outil n'a pas pu noter qu'il est le plus récent. Vérifiez l'espace disque et les droits du compte qui lance l'outil. Le prochain enregistrement réessaiera.</p> }
         </div>
       } @else {
-        <p class="note">Le référentiel, le journal et les sauvegardes sont lisibles hors du volume protégé. Limitez les accès aux copies téléchargées.</p>
+        <p class="note">Le référentiel, le journal et les sauvegardes sont lisibles hors du volume protégé. Dans ce mode, le retour à un ancien dossier n'est pas détecté. Limitez les accès aux copies téléchargées.</p>
       }
       <div class="stats">
         <div class="stat"><b>{{ s.backupCount }}</b><span>sauvegarde(s) conservée(s)</span></div>

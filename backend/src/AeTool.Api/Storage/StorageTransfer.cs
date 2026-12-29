@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Security.Cryptography;
 using AeTool.Api.Auth;
+using AeTool.Application.Continuity;
 using AeTool.Core;
 
 namespace AeTool.Api.Storage;
@@ -26,6 +27,10 @@ public static class StorageTransfer
             throw new InvalidOperationException("Indiquer le fichier JSON standard ou referentiel.ae.");
         CheckRoots(roots);
         if (!File.Exists(source.RepositoryFile)) throw new InvalidDataException("Source absente.");
+        // Outil arrêté des deux côtés, pour toute la durée du transfert.
+        using var sourceHold = protectedSource ? LastKnownState.For(source, config["SourceStorage:KeyDirectory"]!, config).Hold() : null;
+        var destination = LastKnownState.For(target, destinationKeys, config);
+        using var targetHold = destination.Hold();
         var before = Inventory(source.Directory);
         var marker = Path.Combine(source.Directory, ".ae-protected");
         if (!protectedSource && (File.Exists(marker) || File.Exists(Path.Combine(source.Directory, ProtectedStore.FileName))))
@@ -33,10 +38,15 @@ public static class StorageTransfer
         var readConfig = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Storage:KeyDirectory"] = config["SourceStorage:KeyDirectory"],
-            ["Storage:Certificate"] = config["SourceStorage:Certificate"]
+            ["Storage:Certificate"] = config["SourceStorage:Certificate"],
+            [LastKnownState.Setting] = config[LastKnownState.Setting]
         }).Build();
         var legacy = protectedSource && File.ReadAllText(marker) == "v1";
-        var reader = ProtectedStore.Open(source, readConfig, null, legacy);
+        var reader = ProtectedStore.Open(source, readConfig, null, legacy, StorageOpening.Source);
+        // Une destination déjà suivie ne reçoit que la suite de son dernier état : un transfert ne contourne pas la reprise.
+        var (known, unreadable) = destination.Read();
+        if ((known is not null || unreadable) && ContinuityRule.Judge(source.Files.Track, known, unreadable) is var found && found != Continuity.Follows)
+            throw new ContinuityException(found, known?.At, source.Files.Track?.At, target: true);
         var repo = protectedSource ? reader.Load() : ReadStandard(source);
         if (repo.ReadOnly) throw new InvalidDataException("Schéma futur.");
         var users = ReadAccounts(source);
@@ -50,6 +60,7 @@ public static class StorageTransfer
         {
             ["Storage:KeyDirectory"] = destinationKeys,
             ["Storage:Certificate"] = config["Storage:Certificate"],
+            [LastKnownState.Setting] = config[LastKnownState.Setting],
             ["Storage:InitializeProtected"] = "true"
         }).Build();
         var writer = (ProtectedStore)ProtectedStore.Open(target, writeConfig, source.Files.LogicalName, false);
@@ -80,6 +91,7 @@ public static class StorageTransfer
         if (writer.Backups().Count != backups.Count || ReadAccounts(target) != users ||
             !before.OrderBy(p => p.Key).SequenceEqual(Inventory(source.Directory).OrderBy(p => p.Key)))
             throw new InvalidDataException("Source modifiée ou transfert incomplet.");
+        target.Files.Inherit(source.Files);
         writer.Publish();
         return new(repo.Objects.Count, repo.Journal.Count, users, files.Count, backups.Count);
     }

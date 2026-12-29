@@ -2,7 +2,15 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Reprise · 4d livré, S2 à cadrer
+## Reprise · S2 livré
+
+**S2** · Un ancien dossier remis avec son ancien trousseau ferme l’outil. La reprise se fait sur la machine. Règles dans [043](decisions/043-retour-a-un-ancien-etat.md), marche à suivre dans [le guide du stockage protégé](stockage-protege.md).
+
+**Preuve S2** · `python3 outils/recette-retour.py` et domaine de tests serveur `Continuite`.
+
+**Hors S2, à traiter** · Les droits du dossier de données ne sont pas contrôlés à l’ouverture, seuls ceux du trousseau et du repère le sont.
+
+## Reprise · 4d livré
 
 **4d** · Page d’un projet → scénario proposé → « Consigner la décision du comité », puis sur une étape « Constater et publier ». Règles dans [042](decisions/042-publication-du-realise.md). Le fichier passe au schéma 17, un ancien exécutable l’ouvre en lecture seule.
 
@@ -97,7 +105,7 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-Les seize jalons produit sont vérifiés. Cadrer S2 avec l’architecte et la sécurité : détecter la remise simultanée d’un ancien dossier et de son ancien trousseau. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+Les seize jalons produit sont vérifiés. S2 est livré. Restent S3 et S4, qui demandent un poste Windows et des échanges réels. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 
@@ -111,4 +119,3 @@ Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée 
 
 1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
 2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.
-3. 042 : un remplaçant qui a déjà un flux du même type vers la même application, sous un autre nom. Garder les deux flux (recommandé par l’architecte) ou un seul.

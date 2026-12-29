@@ -47,3 +47,4 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [040](040-dessin-dans-l-outil.md) | Dessin dans l'outil et échange de fichiers à la place d'un éditeur draw.io intégré (EV-02) | Acceptée |
 | [041](041-aller-retour-projet.md) | Emporter un scénario en brouillon, le modifier hors ligne et trier le retour | Acceptée |
 | [042](042-publication-du-realise.md) | Constater le réalisé d'une étape et le publier dans l'existant | Acceptée |
+| [043](043-retour-a-un-ancien-etat.md) | Signaler le retour d'un ancien dossier avec son ancien trousseau | Acceptée |

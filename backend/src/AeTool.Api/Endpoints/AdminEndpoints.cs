@@ -24,6 +24,8 @@ public static class AdminEndpoints
                 DataDirectory = paths.Directory, Files = files, TotalSize = files.Sum(f => f.Size),
                 BackupCount = backups.Count, LastBackup = backups.FirstOrDefault(), JournalEntries = journal, AuthMode = auth.Mode,
                 ProtectedSnapshot = paths.RepositoryFile.EndsWith(".ae", StringComparison.Ordinal),
+                // 043 : le repère du dernier état connu n'a pas suivi le dernier enregistrement.
+                WitnessLate = paths.Files.WitnessLate,
                 Covered = paths.RepositoryFile.EndsWith(".ae", StringComparison.Ordinal)
                     ? new[] { Path.GetFileName(paths.RepositoryFile) } : new[] { Path.GetFileName(paths.RepositoryFile), Storage.JournalFile.FileName },
             };

@@ -33,10 +33,33 @@ Dès le deuxième démarrage, retirer le dernier paramètre. Conserver les deux 
 ## Reprise et limites
 
 - Conserver une copie cohérente hors ligne, application arrêtée, avec le marqueur caché `.ae-protected`, le fichier principal et les sauvegardes. Sécuriser le trousseau séparément. Prévoir aussi les autres données de l’application selon le [guide d’exploitation](exploitation.md).
-- Un fichier principal absent, altéré ou de schéma incompatible bloque l’ouverture. Après interruption, préserver tous les fichiers, y compris les temporaires. Reprendre une copie complète vérifiée dans un autre dossier isolé. Le pilote ne promeut pas automatiquement un temporaire et ne sait pas recréer le dossier à partir du seul téléchargement.
-- Un inventaire authentifié dans le dossier des clés contrôle les fichiers actifs au redémarrage. Remplacer un fichier par une ancienne copie valide sans remettre aussi l’inventaire bloque l’ouverture. Restaurer simultanément les deux dossiers à une date antérieure reste indétectable sans témoin indépendant. Une interruption entre écriture et mise à jour de l’inventaire peut imposer une reprise du dossier complet. L’historique est authentifié en bloc. Chaque ajout réécrit le graphe et le journal, y compris lors des connexions.
+- Un fichier principal absent, altéré ou de schéma incompatible bloque l’ouverture. Après interruption, préserver tous les fichiers, y compris les temporaires. Reprendre une copie complète vérifiée dans un autre dossier isolé. Un enregistrement coupé s'achève à la réouverture, seulement si le temporaire est exactement celui de l'inventaire. Le pilote ne sait pas recréer le dossier à partir du seul téléchargement.
+- Un inventaire authentifié dans le dossier des clés contrôle les fichiers actifs au redémarrage. Remplacer un fichier par une ancienne copie valide sans remettre aussi l’inventaire bloque l’ouverture. Remettre ensemble les deux dossiers à une date antérieure ferme l’outil, voir ci-dessous. L’historique est authentifié en bloc. Chaque ajout réécrit le graphe et le journal, y compris lors des connexions.
 - Le trousseau se crée uniquement à l’initialisation. La rotation automatique est désactivée à la réouverture. La rotation hors ligne et le secours par certificat doivent encore être qualifiés sur les postes cibles. Aucun engagement de récupération après perte du compte ou des clés.
 - Avant déploiement, exécuter la recette complète de la décision 038, dont la reprise sur un second poste et les mesures de mémoire et de latence à 6 et 50 Mo. Les essais dans deux répertoires d’une même machine ne couvrent pas ces situations.
+
+## L’outil est fermé au démarrage
+
+L’outil garde un repère du dernier état connu dans le profil local du compte qui le lance (`%LOCALAPPDATA%\AeTool\reperes` sous Windows, `~/.local/share/AeTool/reperes` sous Linux). Exclure ce dossier des sauvegardes du dossier de données : remis en même temps, il ne sert plus. Pour un service sans profil, préciser un dossier local avec `--Storage:WitnessDirectory`. Si le dossier ouvert ne fait pas suite à ce repère, le navigateur affiche « Consultation suspendue » et la fenêtre de l’outil donne les dates et la marche à suivre.
+
+1. **Chercher l’état récent.** S’il existe, arrêter l’outil, remettre le dossier et le trousseau récents, relancer. C’est tout.
+2. **Sinon, reprendre l’ancien.** Outil arrêté, dans une fenêtre et sans rediriger la sortie, avec les mêmes réglages que d’habitude, mode de connexion compris.
+
+```powershell
+dotnet AeTool.Api.dll --reprendre-etat --DataPath=C:\Donnees\referentiel.ae --Storage:KeyDirectory=C:\Cles --Raison=restauration --Administrateur=IDENTIFIANT
+```
+
+Sans `--Raison`, la commande montre les dates et ne change rien. Elle affiche un mot de passe temporaire pour cet administrateur, qui entre seul. Il confirme ou désactive ensuite chaque compte dans **Utilisateurs**, ressaisit les secrets des sources et reprogramme les comparaisons.
+
+- **Nouveau poste, dossier déplacé ou copie de travail** : `--Raison=nouveau-poste` ou `--Raison=copie` suffit. Si la copie est plus ancienne que le dernier travail, ajouter `--Administrateur`.
+- **Coupure de courant** : si le profil et le dossier sont sur deux disques, l’outil peut se fermer à tort. Utiliser `--Raison=panne` avec `--Administrateur`.
+- **Personne ne sait pourquoi** : `--Raison=inconnu`. L’outil reste fermé. Ne rien effacer et prévenir le responsable sécurité.
+- **Transfert refusé vers un emplacement déjà utilisé** : la source n’est pas la suite de ce qu’il a connu. Choisir un autre dossier.
+- **Annuaire Microsoft, dossier repris sans aucun compte** : personne n’est à désigner. Vérifier d’abord les administrateurs de la configuration et la création automatique, car une personne retirée pourrait rentrer.
+- **Ancien emplacement après un transfert** : le retirer ou l’archiver. Il s’ouvre encore, sans alerte.
+- **Pas détecté** : le retour en arrière de toute la machine ou du profil, et l’action d’une personne qui dispose du compte d’exécution.
+
+Dans le dossier des clés, `cles-ecartees-*` garde les anciennes clés de session. Les supprimer une fois la reprise vérifiée.
 
 ## Migrer ou renouveler le trousseau hors ligne
 
@@ -82,7 +105,7 @@ La commande compile le projet de tests en Release et lance trois processus succe
 - `restoreMs` comprend la copie de précaution et la restauration. Le banc rouvre ensuite les données, compare les objets et relations avec leurs propriétés, contrôle les entrées antérieures et les trois événements attendus. Les relectures de vérification sont hors chronométrage.
 - Les durées donnent minimum, médiane et maximum. `peakBytes` donne le plus haut pic de mémoire résidente des trois processus. Il inclut la génération, le graphe de référence, l’archive et les relectures. Il ne représente pas la consommation habituelle de l’application.
 
-La charge est un graphe d’applications avec relations de flux, versions, ports et journal. Elle ne modélise ni les dessins, ni les imports concurrents, ni le coût du navigateur. Les seuils restent à fixer avec l’exploitation. Ce test local ne valide ni le secours sur un second poste, ni les comptes et secrets, ni la résistance à la restauration simultanée d’anciennes copies du dossier et du trousseau.
+La charge est un graphe d’applications avec relations de flux, versions, ports et journal. Elle ne modélise ni les dessins, ni les imports concurrents, ni le coût du navigateur. Les seuils restent à fixer avec l’exploitation. Ce test local ne valide ni le secours sur un second poste, ni les comptes et secrets, ni le retour en arrière de toute la machine.
 
 ### Résultats de référence du banc
 
@@ -97,7 +120,7 @@ Linux, deux processeurs logiques alloués, limite mémoire de 8 Gio, SDK .NET 10
 
 Le pilote lit directement le tampon déchiffré sans construire l’arbre JSON complet. Il exige une version de schéma explicite, unique et compatible. Les règles de mise à niveau du métamodèle restent communes aux deux lectures. Le tampon est effacé après usage, même en cas d’erreur. Les objets déjà chargés restent accessibles à la session autorisée.
 
-En version 2, chaque lecture de l’instantané contrôle les octets contre l’inventaire chargé à l’ouverture. Substituer une ancienne copie du fichier principal après le démarrage provoque un refus. Remettre ensemble le dossier et le trousseau à un état antérieur avant démarrage reste un risque ouvert.
+En version 2, chaque lecture de l’instantané contrôle les octets contre l’inventaire chargé à l’ouverture. Substituer une ancienne copie du fichier principal après le démarrage provoque un refus. Remettre ensemble le dossier et le trousseau à un état antérieur est traité par la [décision 043](decisions/043-retour-a-un-ancien-etat.md).
 
 Nouvelle comparaison sur le même hôte Linux avec le même banc, d’abord au commit `856bfa5`, puis avec la lecture optimisée. Trois processus par taille et par version. Les volumes, la graine et les effectifs sont identiques aux références ci-dessus. Durées médianes en millisecondes et intervalles observés. Pic maximal en Mio.
 

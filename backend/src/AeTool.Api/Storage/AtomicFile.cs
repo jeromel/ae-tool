@@ -15,6 +15,13 @@ public static class AtomicFile
     /// <param name="ownerOnly">Hors Windows, fichier lisible par son seul propriétaire (hachages, secrets chiffrés, code) dès sa création.</param>
     public static void Write(string path, Action<Stream> write, bool ownerOnly = false)
     {
+        Prepare(path, write, ownerOnly);
+        Complete(path);
+    }
+
+    /// <summary>Premier temps : le temporaire complet est sur le disque, la cible est intacte.</summary>
+    internal static void Prepare(string path, Action<Stream> write, bool ownerOnly = false)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var tmp = path + ".tmp";
         if (new FileInfo(tmp).LinkTarget != null) throw new IOException("Lien interdit pour un fichier temporaire.");
@@ -28,7 +35,16 @@ public static class AtomicFile
         }
         // Un .tmp resté d'une écriture interrompue a gardé ses droits : on les reprend avant de remplacer.
         if (ownerOnly && !OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        File.Move(tmp, path, overwrite: true);
+    }
+
+    /// <summary>Second temps : le temporaire préparé prend la place de la cible.</summary>
+    internal static void Complete(string path) => File.Move(path + ".tmp", path, overwrite: true);
+
+    /// <summary>Met un fichier ou un dossier de côté, à côté de sa place, sans rien effacer.</summary>
+    internal static void SetAside(string path, string aside)
+    {
+        if (Directory.Exists(path) && new DirectoryInfo(path).LinkTarget == null) Directory.Move(path, aside);
+        else File.Move(path, aside);
     }
 
     public static void Write(string path, byte[] content, bool ownerOnly = false) => Write(path, s => s.Write(content), ownerOnly);

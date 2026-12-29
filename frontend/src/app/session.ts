@@ -26,6 +26,7 @@ interface SessionPayload {
   csrfToken: string | null;
   construction?: string | null;
   apercu?: Preview | null;
+  comptesARevoir?: number;
   /** Export statique (029, sortie B) : sa date, et l'organisation du périmètre, s'il y en a une. */
   statique?: { date: string; organisation: string | null; restreinte: boolean } | null;
 }
@@ -46,6 +47,8 @@ export class Session {
   readonly user = signal<SessionUser | null>(null);
   readonly mode = signal<AuthMode>('local');
   readonly setupRequired = signal(false);
+  /** Comptes revenus avec un ancien état du dossier (043), à confirmer par un administrateur. */
+  readonly accountsToReview = signal(0);
   /** Commit de la construction (« e8ef4eb », « e8ef4eb modifié ») : rendu seulement avec une session. */
   readonly construction = signal<string | null>(null);
   /** Aperçu en cours : le bandeau permanent et le menu restreint en dépendent. */
@@ -103,6 +106,7 @@ export class Session {
   private apply(payload: SessionPayload): void {
     this.mode.set(payload.mode);
     this.setupRequired.set(payload.setupRequired);
+    this.accountsToReview.set(payload.comptesARevoir ?? 0);
     this.construction.set(payload.construction ?? null);
     this.apercu.set(payload.apercu ?? null);
     this.statique.set(payload.statique ?? null);

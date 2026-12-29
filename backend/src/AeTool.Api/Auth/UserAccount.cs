@@ -25,6 +25,8 @@ public sealed class UserAccount
     public int FailedAttempts { get; set; }
     public DateTime? LockedUntil { get; set; }
     public bool MustChangePassword { get; set; }
+    /// <summary>Compte revenu avec un ancien état du dossier (043) : il attend qu'un administrateur le confirme, et n'entre pas d'ici là.</summary>
+    public bool AwaitingReview { get; set; }
     public string Origin { get; set; } = AccountOrigin.Local;
     /// <summary>Décision 018 : locataire et identifiant d'objet Entra de la personne. Absents : compte Entra pas encore rattaché.</summary>
     public string? EntraTenantId { get; set; }

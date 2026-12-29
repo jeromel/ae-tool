@@ -90,6 +90,9 @@ import { advance, visit, type Visit } from './navigation-trail';
     }
     <main>
       @if (session.mode() === 'ouvert') { <div class="open-banner">Mode ouvert : aucune authentification</div> }
+      @if (session.accountsToReview(); as n) {
+        <div class="open-banner" role="status">Ancien état du dossier repris : {{ n }} compte{{ n > 1 ? 's' : '' }} à revoir avant de rouvrir l'accès. <a routerLink="/utilisateurs">Revoir les comptes</a></div>
+      }
       <app-view-banner />
       @if (projection.etat; as e) {
         <div class="projected" role="status">

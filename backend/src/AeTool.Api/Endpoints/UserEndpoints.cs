@@ -29,6 +29,13 @@ public static class UserEndpoints
             return result.Ok ? Results.Ok(UserView.Of(result.Value!, clock.GetUtcNow().UtcDateTime)) : AuthEndpoints.Fail(result.Failure, result.Error!);
         });
 
+        // 043 : compte revenu avec un ancien état du dossier, confirmé un par un.
+        api.MapPost("/users/{id}/confirmer", (string id, HttpRequest req, AuthService auth, TimeProvider clock) =>
+        {
+            var result = auth.Confirm(User(req), id);
+            return result.Ok ? Results.Ok(UserView.Of(result.Value!, clock.GetUtcNow().UtcDateTime)) : AuthEndpoints.Fail(result.Failure, result.Error!);
+        });
+
         api.MapPost("/users/{id}/reset-password", (string id, HttpRequest req, AuthService auth) =>
         {
             var result = auth.ResetPassword(User(req), id);

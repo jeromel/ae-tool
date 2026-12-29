@@ -1,5 +1,10 @@
 using AeTool.Tests;
 
+// 043 : le repère du dernier état connu ne s'écrit jamais dans le vrai profil pendant les tests.
+var witnesses = Path.Combine(Path.GetTempPath(), "ae-reperes-" + Guid.NewGuid().ToString("N"));
+AeTool.Api.Storage.LastKnownState.DefaultDirectory = () => witnesses;
+AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { Directory.Delete(witnesses, true); } catch (IOException) { } };
+
 if (args.Contains("--banc-poste")) return WorkstationBench.Run(args);
 
 // Tests automatisés, sans framework tiers : `dotnet run --project tests/AeTool.Tests`.
@@ -22,6 +27,7 @@ Domain("Upgrade", () => UpgradeTests.Run(args));
 Domain("History", () => HistoryTests.Run());
 Domain("Validation", () => ValidationTests.Run(args));
 Domain("Storage", () => StorageTests.Run());
+Domain("Continuite", () => ContinuityTests.Run());
 Domain("Conformity", () => ConformityTests.Run());
 Domain("Mastery", () => MasteryTests.Run());
 Domain("StableIds", () => StableIdsTests.Run());

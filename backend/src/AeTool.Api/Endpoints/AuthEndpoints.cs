@@ -83,6 +83,8 @@ public static class AuthEndpoints
             // Commit de la construction (bas du menu) : seulement avec une session. Le dépôt est public, le commit exact dirait
             // à tout client quel code tourne (revue de Colbert) ; /api/health ne rend que l'état et la version.
             construction = authenticated || settings.IsOpen ? Hosting.Construction : null,
+            // 043 : après la reprise d'un ancien état, l'administrateur voit combien de comptes attendent sa revue.
+            comptesARevoir = authenticated && preview is null && user.IsInRole(Roles.Administrator) ? auth.ToReview : 0,
             // Aperçu en cours (029, sortie A) : le bandeau permanent et le menu restreint de l'interface en dépendent.
             // 031b : un aperçu sur un projet le nomme (bandeau) et le transmet à l'export.
             apercu = preview is { Viewpoint: { } vp } ? new

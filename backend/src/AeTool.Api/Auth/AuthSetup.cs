@@ -135,7 +135,7 @@ public static class AuthSetup
     {
         var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
         var account = id is null ? null : context.HttpContext.RequestServices.GetRequiredService<IUserStore>().Find(u => u.Id == id);
-        if (account is null || account.Disabled)
+        if (account is null || account.Disabled || account.AwaitingReview)
         {
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(CookieScheme);
@@ -229,7 +229,7 @@ public static class AuthSetup
 
     private const string DeniedMessage = "Votre rôle ne permet pas cette action.";
 
-    private static Task SecurityHeaders(HttpContext context, RequestDelegate next)
+    internal static Task SecurityHeaders(HttpContext context, RequestDelegate next)
     {
         var h = context.Response.Headers;
         h["X-Content-Type-Options"] = "nosniff";

@@ -64,12 +64,14 @@ public sealed class AuthService
     private readonly IAuditLog _audit;
     private readonly AuthSettings _settings;
     private readonly TimeProvider _clock;
+    private readonly DataPaths? _paths;
     private readonly PasswordHasher<UserAccount> _hasher = new();
     // Haché une fois : sert à dépenser le même temps de calcul quand le compte n'existe pas.
     private readonly string _dummyHash;
 
-    public AuthService(IUserStore users, SetupCode setup, IAuditLog audit, AuthSettings settings, TimeProvider clock)
+    public AuthService(IUserStore users, SetupCode setup, IAuditLog audit, AuthSettings settings, TimeProvider clock, DataPaths? paths = null)
     {
+        _paths = paths;
         (_users, _setup, _audit, _settings, _clock) = (users, setup, audit, settings, clock);
         _dummyHash = _hasher.HashPassword(new UserAccount(), RandomPassword());
     }
@@ -130,6 +132,7 @@ public sealed class AuthService
                 return Refused("mot de passe incorrect");
             }
             if (account.Disabled) return Refused("compte désactivé");
+            if (account.AwaitingReview) return Refused("compte à revoir");
             if (check == PasswordVerificationResult.SuccessRehashNeeded) account.PasswordHash = _hasher.HashPassword(account, password!);
             account.FailedAttempts = 0;
             account.LockedUntil = null;
@@ -185,6 +188,8 @@ public sealed class AuthService
                 else if (sameUpn is null && (entra.Administrators.Contains(profile.Login) || entra.AutoCreate))
                 {
                     account = EntraDirectory.NewAccount(profile, entra, Now);
+                    // 043 : né après l'ancien état repris, il a pu être désactivé depuis ; rien dans le dossier ne le dit.
+                    account.AwaitingReview = _paths?.Files.ReviewNewAccounts == true;
                     list.Add(account);
                     events.Add(("Compte créé", $"origine entra, rôle {account.Role}, identifiant Entra {profile.ObjectId}"));
                 }
@@ -206,6 +211,7 @@ public sealed class AuthService
                 }
             }
             if (account.Disabled) { events.Add(("Connexion refusée", "compte désactivé")); return Result<UserAccount>.Fail(Failure.Denied, "Compte désactivé."); }
+            if (account.AwaitingReview) { events.Add(("Connexion refusée", "compte à revoir")); return Result<UserAccount>.Fail(Failure.Denied, "Compte à revoir."); }
             account.DisplayName = profile.DisplayName;
             account.LastLoginAt = Now;
             events.Add(("Connexion", null));
@@ -227,7 +233,7 @@ public sealed class AuthService
         var outcome = _users.Write(list =>
         {
             var account = list.FirstOrDefault(u => u.Id == userId);
-            if (account is null || account.Disabled) return Result<UserAccount>.Fail(Failure.NotFound, "Compte introuvable.");
+            if (account is null || account.Disabled || account.AwaitingReview) return Result<UserAccount>.Fail(Failure.NotFound, "Compte introuvable.");
             if (account.PasswordHash is null) return Result<UserAccount>.Fail(Failure.Invalid, "Le mot de passe de ce compte est géré par l'annuaire.");
             var now = Now;
             if (account.LockedUntil > now) return Result<UserAccount>.Fail(Failure.Invalid, "Trop de tentatives : réessayez plus tard.");
@@ -307,6 +313,8 @@ public sealed class AuthService
             account.DisplayName = name.Trim();
             account.Role = role!;
             account.Disabled = disabled;
+            // Désactiver vaut revue (043).
+            if (disabled) account.AwaitingReview = false;
             var before = account.EffectiveScope;
             if (readScope is not null) account.ReadScope = readScope;
             if (account.EffectiveScope != before) scopeChange = $"{before} -> {account.EffectiveScope}";
@@ -339,9 +347,52 @@ public sealed class AuthService
         return Result<string>.Success(temporary);
     }
 
+    /// <summary>Combien de comptes attendent leur revue après la reprise d'un ancien état (043).</summary>
+    public int ToReview => _users.All().Count(u => u.AwaitingReview);
+
+    /// <summary>Un administrateur confirme qu'un compte revenu a encore sa place, avec le rôle et l'état qu'il porte.</summary>
+    public Result<UserAccount> Confirm(string actor, string id)
+    {
+        var result = _users.Write(list =>
+        {
+            var account = list.FirstOrDefault(u => u.Id == id);
+            if (account is null) return Result<UserAccount>.Fail(Failure.NotFound, "Compte introuvable.");
+            if (!account.AwaitingReview) return Result<UserAccount>.Fail(Failure.Conflict, "Ce compte est déjà revu.");
+            account.AwaitingReview = false;
+            return Result<UserAccount>.Success(account);
+        });
+        if (result.Ok) _audit.Record(actor, "Compte revu", id, $"{result.Value!.Login}, rôle {result.Value.Role}{(result.Value.Disabled ? ", désactivé" : "")}");
+        return result;
+    }
+
+    /// <summary>
+    /// Reprise d'un ancien état (043) : un seul administrateur entre, avec un nouveau mot de passe s'il est local. Tous les
+    /// autres comptes attendent sa revue. Rend le mot de passe temporaire, ou nul si l'annuaire authentifie.
+    /// </summary>
+    public static Result<(string AccountId, string? Password)> Designate(List<UserAccount> list, string login, bool entra)
+    {
+        var id = NormalizeLogin(login);
+        var chosen = list.FirstOrDefault(u => u.Login == id && u.Role == Roles.Administrator && !u.Disabled);
+        if (chosen is null) return Result<(string, string?)>.Fail(Failure.NotFound, "Cet identifiant n'est pas celui d'un administrateur actif dans le dossier ouvert.");
+        // Un compte que le mode réglé n'accepte pas laisserait l'outil sans personne.
+        if ((chosen.Origin == AccountOrigin.Entra) != entra)
+            return Result<(string, string?)>.Fail(Failure.Invalid, entra
+                ? "Ce compte est local, or l'outil est réglé sur l'annuaire Microsoft : il ne pourrait pas entrer. Désigner un administrateur de l'annuaire, ou reprendre avec --Auth:Mode=local puis relancer l'outil dans ce mode."
+                : "Ce compte vient de l'annuaire Microsoft, or la commande est réglée en mode local : il ne pourrait pas entrer. Ajouter les réglages de connexion habituels (--Auth:Mode=entra), ou désigner un administrateur local.");
+        // Un compte désactivé n'entre pas : le réactiver est déjà un choix d'administrateur.
+        foreach (var u in list) u.AwaitingReview = u != chosen && !u.Disabled;
+        if (chosen.Origin != AccountOrigin.Local) return Result<(string, string?)>.Success((chosen.Id, null));
+        var temporary = RandomPassword();
+        chosen.PasswordHash = new PasswordHasher<UserAccount>().HashPassword(chosen, temporary);
+        chosen.MustChangePassword = true;
+        chosen.FailedAttempts = 0;
+        chosen.LockedUntil = null;
+        return Result<(string, string?)>.Success((chosen.Id, temporary));
+    }
+
     // ---- Outils internes ---------------------------------------------------------------------------------------------
 
-    private static bool IsActiveAdmin(UserAccount u) => u.Role == Roles.Administrator && !u.Disabled;
+    private static bool IsActiveAdmin(UserAccount u) => u.Role == Roles.Administrator && !u.Disabled && !u.AwaitingReview;
 
     private UserAccount NewLocal(string login, string name, string role, string password, bool mustChange)
     {

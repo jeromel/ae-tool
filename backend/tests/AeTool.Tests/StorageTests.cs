@@ -245,6 +245,10 @@ public static class StorageTests
             File.Copy(file, Path.Combine(copy.Backups, backup.Name));
             Refused(() => Open(copy, rescue));
             foreach (var f in Directory.GetFiles(keys.Path)) File.Copy(f, Path.Combine(rescue.Path, Path.GetFileName(f)));
+            // 043 : un autre emplacement se confirme sur la machine, une fois.
+            Refused(() => Open(copy, rescue));
+            Equal(StateResume.Done, StateResume.Run(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                { ["Storage:KeyDirectory"] = rescue.Path, ["Raison"] = "copie" }).Build(), new DataPaths(Path.Combine(copy.Path, ProtectedStore.FileName)), _ => { }));
             var recovered = Open(copy, rescue);
             Equal("CONFIDENTIEL-TEST", recovered.Load().Objects["id-x"].Name, "copie et secours séparé");
             True(recovered.ReadBackup(recovered.BackupPath(backup.Name)!).Journal.Any(e => e.Action == "MARQUEUR-JOURNAL"), "historique du secours");
