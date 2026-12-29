@@ -26,8 +26,9 @@ public static class PublicationEndpoints
             if (repo.Scenarios.GetValueOrDefault(id)?.Steps.FirstOrDefault(x => x.Id == stepId)?.Publication is { } done)
                 return Results.Ok(new
                 {
-                    Published = new { done.On, done.By, done.At, done.Lines, Unplanned = done.Unplanned.Count,
-                        Requests = done.Requests.Select(r => new { r.ElementId, r.Label, r.Master, r.Field, r.Wanted, r.Here, r.Superseded, Done = r.Done(repo) }) },
+                    Published = new { done.On, done.By, done.At,
+                        Lines = done.Lines.Select(l => new { l.ChangeId, l.Verdict, l.Name, Values = l.Values?.Select(v => new { v.Key, v.Value }).ToList(), l.Reason, ObjectId = CardOf(repo, id, stepId, l.ChangeId, done) }).ToList(), Unplanned = done.Unplanned.Select(u => new { Id = u.Key, Label = StepPublishing.LabelOf(repo, u.Key), Note = u.Value }).ToList(),
+                        Requests = done.Requests.Select(r => new { r.ElementId, r.Label, r.Master, r.Field, r.Wanted, r.Here, r.Superseded, Object = repo.Objects.ContainsKey(r.ElementId), Done = r.Done(repo) }).ToList() },
                 });
             return StepPublishing.Closed(repo, id, stepId) is { } closed ? Refuse(closed)
                 : Results.Ok(new { Sheet = StepPublishing.Sheet(repo, id, stepId), SamePerson = ScenarioVerdict.SamePerson(repo.Scenarios[id], User(req)) });
@@ -50,6 +51,16 @@ public static class PublicationEndpoints
             });
             return done is null ? refused! : Results.Ok(new { Written = done.Effects.Count, Requests = done.Requests.Count(r => !r.Here), done.Cancelled });
         })).WithMetadata(limit);
+    }
+
+    /// <summary>La fiche que concerne une ligne du constat, ou rien pour un lien ou un objet qui n'est jamais entré.</summary>
+    private static string? CardOf(Repository repo, string id, string stepId, string changeId, StepPublication done)
+    {
+        var change = repo.Scenarios[id].Steps.First(x => x.Id == stepId).Changes.FirstOrDefault(c => c.Id == changeId);
+        var planned = change?.ReplacementId ?? change?.ElementId;
+        if (planned is null) return null;
+        var real = done.Aliases.GetValueOrDefault(planned, planned);
+        return repo.Objects.ContainsKey(real) ? real : null;
     }
 
     private static IResult Fresh(HttpRequest req, Func<IResult> action)

@@ -18,7 +18,7 @@ test('constat : seules les valeurs corrigées partent, une ligne sans réponse n
 
 test('constat : le bilan et la liste à reporter se lisent sans l’écran', () => {
   const plan: Plan = { effects: [], requests: [], problems: [], identities: [], warnings: [], notes: [], cancelled: false, token: '' };
-  assert.equal(balance(plan), '0 écriture dans l’existant · 0 correction à reporter chez leur maître');
+  assert.equal(balance(plan), '0 écriture dans l’existant · 0 correction à faire dans l’outil d’origine');
   assert.match(balance({ ...plan, cancelled: true }), /annulée/);
   assert.match(balance({ ...plan, cancelled: true, problems: [{ changeId: null, message: 'x' }] }), /^1 point à corriger/);
   const requests = [

@@ -87,7 +87,7 @@ public static class ObjectEndpoints
         // Historique avant/après d'un objet : les plus récentes d'abord.
         api.MapGet("/objects/{id}/history", (Workspace ws, string id) => ws.Read((repo, _) =>
             repo.Objects.ContainsKey(id)
-                ? Results.Ok(repo.Journal.Where(e => e.TargetId == id && e.TargetKind != "scenario").Reverse().Take(200).ToList())
+                ? Results.Ok(repo.Journal.Where(e => e.TargetId == id && e.TargetKind is not ("scenario" or JournalKinds.Decision or JournalKinds.Account)).Reverse().Take(200).ToList())
                 : Results.NotFound()));
 
         api.MapPost("/objects", (Workspace ws, ObjectInput input, HttpRequest req) => ws.Write(repo =>
@@ -110,6 +110,7 @@ public static class ObjectEndpoints
         {
             if (!repo.Objects.TryGetValue(id, out var o)) return Results.NotFound();
             if (input.TypeKey is not null && repo.Metamodel.Type(input.TypeKey) is null) return Results.BadRequest(new { error = $"Type inconnu : {input.TypeKey}" });
+            if (input.Properties?.Any(p => p?.Key is null) == true) return InvalidValues(["Une propriété est vide."]);
             // Une donnée a un seul maître : ce qui vient d'Archi ou d'une source externe ne se modifie pas ici.
             if (Mastery.Violations(repo.Metamodel, o, input.Name, input.Documentation, input.Properties) is { Count: > 0 } mastered)
                 return Results.BadRequest(new { error = string.Join(" ", mastered), problems = mastered });
@@ -370,7 +371,7 @@ public static class ObjectEndpoints
     /// Valeurs de propriétés non conformes à leur définition (liste, nombre, date, booléen). Seules les valeurs modifiées
     /// sont contrôlées : un ancien écart n'empêche pas d'enregistrer autre chose.
     /// </summary>
-    private static List<string> PropertyProblems(Metamodel m, List<PropertyValue>? values, ArchObject? current) =>
+    private static List<string> PropertyProblems(Metamodel m, List<PropertyValue>? values, ArchObject? current) => values?.Any(v => v?.Key is null) == true ? ["Une propriété est vide."] :
         (values ?? new List<PropertyValue>())
             .Where(v => current is null || current.Get(v.Key) != v.Value)
             .Select(v => ShippedProperties.Reserved.Contains(v.Key) && !string.IsNullOrEmpty(v.Value)

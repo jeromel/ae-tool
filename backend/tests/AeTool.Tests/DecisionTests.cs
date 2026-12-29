@@ -450,6 +450,23 @@ public static class DecisionTests
             foreach (var word in new[] { "SSO", "IAM", " OT ", "OT)" }) True(!text.Contains(word), "mot interdit : " + word);
         });
 
+        Test("Import : un fichier mal formé est refusé, un identifiant déjà pris par une fiche aussi", () =>
+        {
+            var repo = new Repository();
+            repo.Objects["pris"] = new ArchObject { Id = "pris", Name = "Fiche" };
+            ImportReport Load(byte[] bytes) => DecisionImporter.Import(new MemoryStream(bytes), repo, "admin");
+            var bad = System.Text.Encoding.Latin1.GetBytes("{\"Decisions\":{\"\u00e9\":{}}}");
+            foreach (var bytes in new[] { bad, "{\"Decisions\":null}"u8.ToArray(), "{\"Decisions\":{\"a\":null}}"u8.ToArray(),
+                "{\"Decisions\":{\"a\":{\"Links\":null}}}"u8.ToArray(), "{\"Decisions\":{\"a\":{\"Links\":[null]}}}"u8.ToArray(), "{\"Decisions\":{\"\\ud800\":{}}}"u8.ToArray() })
+                True(Load(bytes).Anomalies.Count > 0, System.Text.Encoding.Latin1.GetString(bytes));
+            var d = new ArchDecision { Id = "pris", Subject = "Sujet", Choice = "Choix", Nature = DecisionNatures.All.First(), Status = DecisionStatuses.All.First(), Realisation = DecisionRealisations.All.First() };
+            byte[] File() => System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { Decisions = new Dictionary<string, ArchDecision> { [d.Id] = d } });
+            True(Load(File()).Anomalies.Any(a => a.Message.Contains("déjà un autre élément")), "identifiant pris");
+            Equal(0, repo.Decisions.Count);
+            d.Id = "libre";
+            Equal(0, Load(File()).Anomalies.Count);
+            Equal(1, repo.Decisions.Count);
+        });
         Test("039 L4 : un import sans citation conserve l’avis cité et refuse un projet incompatible", () =>
         {
             var repo = Hydreane(dir);

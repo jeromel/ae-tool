@@ -13,7 +13,7 @@ public static class OpinionEndpoints
                 OpinionReview.Read(new OpinionBook(repo), projectId, scenarioId))));
         api.MapPost("/avis", (Workspace ws, HttpRequest req, Draft input) =>
             Guard(req, () => new { id = ws.CommitOpinion((book, now) =>
-                OpinionReview.Prepare(book, input, Http.User(req), now)) }));
+                OpinionReview.Prepare(book, input, Http.User(req), now, Account(req))) }));
         foreach (var action in new[] { "abandonner", "rendre", "maintenir" })
             api.MapPost("/avis/{id}/" + action, (Workspace ws, AuthSettings settings, HttpRequest req, string id, Review input) =>
             {
@@ -21,9 +21,11 @@ public static class OpinionEndpoints
                     string.IsNullOrWhiteSpace(req.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier))))
                     return Results.Json(new { error = "Un valideur identifié est requis." }, statusCode: 403);
                 return Guard(req, () => new { id = ws.CommitOpinion((book, now) =>
-                    OpinionReview.Act(book, id, action, input, Http.User(req), now)) });
+                    OpinionReview.Act(book, id, action, input, Http.User(req), now, Account(req))) });
             });
     }
+
+    private static string? Account(HttpRequest req) => req.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     private static IResult Guard(HttpRequest req, Func<object> run)
     {

@@ -391,7 +391,7 @@ Il faut le rôle valideur.
 3. Cliquez sur **Voir l'effet exact**. L'outil montre chaque écriture dans l'existant et ce qui doit être corrigé dans Archi ou dans la CMDB.
 4. Cliquez sur **Publier dans l'existant**. L'étape passe à « Livrée ».
 
-Les corrections à porter ailleurs restent listées sous **Voir le constat** jusqu'au prochain import qui les montre. Vous pouvez annuler la publication tant que personne n'a rien modifié depuis. [Aperçu avant écriture](publication-apercu.png) et [constat publié](publication-constat.png) sur l'exemple fictif. La règle complète est dans la [décision 042](decisions/042-publication-du-realise.md).
+Les corrections à faire dans l’outil d’origine restent listées sous **Voir le constat** jusqu'au prochain import qui les montre. Vous pouvez annuler la publication tant que personne n'a rien modifié depuis. [Aperçu avant écriture](publication-apercu.png) et [constat publié](publication-constat.png) sur l'exemple fictif. La règle complète est dans la [décision 042](decisions/042-publication-du-realise.md).
 
 ## 7. Se protéger d'une erreur
 

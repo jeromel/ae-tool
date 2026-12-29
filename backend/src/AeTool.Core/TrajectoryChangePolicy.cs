@@ -10,11 +10,16 @@ public sealed class TrajectoryChangePolicy(Metamodel meta, IReadOnlyDictionary<s
 {
     public sealed record Plan(TrajectoryChange Change, ArchObject? Created);
 
+    /// <summary>Une propriété sans contenu ferait échouer toute lecture du scénario ensuite.</summary>
+    public static bool Incomplete(List<PropertyValue>? values) => values?.Any(p => p?.Key is null) == true;
+    public const string IncompleteError = "Une propriété est vide : donnez-lui un nom, ou retirez-la.";
+
     public static (ArchObject? Object, string? Error) NewEnvisioned(Metamodel meta, EnvisionedInput input,
         string user, Func<string, string> newId)
     {
         if (string.IsNullOrWhiteSpace(input.Name)) return (null, "Donnez un nom à l'objet envisagé.");
         if (input.TypeKey is null || meta.Type(input.TypeKey) is null) return (null, "Choisissez le type de l'objet envisagé.");
+        if (Incomplete(input.Properties)) return (null, IncompleteError);
         return (new ArchObject
         {
             Id = newId("env"), Name = input.Name.Trim(), TypeKey = input.TypeKey, Documentation = input.Documentation,
@@ -36,6 +41,8 @@ public sealed class TrajectoryChangePolicy(Metamodel meta, IReadOnlyDictionary<s
     {
         var op = input.Op ?? "";
         if (!ChangeOps.All.Contains(op)) return (null, "Opération inconnue.");
+        if (Incomplete(input.Set) || Incomplete(input.Relation?.Properties)) return (null, IncompleteError);
+        if (input.Relation is { Properties: null } bare) bare.Properties = new();
         var c = new TrajectoryChange { Id = newId("chg"), Op = op, Target = input.Target == "relation" ? "relation" : "objet", Note = input.Note };
         ArchObject? created = null;
         switch (op)

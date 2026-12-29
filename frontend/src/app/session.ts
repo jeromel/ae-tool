@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Api } from './api';
+import { Unsaved } from './unsaved';
 
 /** Rôles de l'outil, du moins au plus habilité (exigence EF-50). */
 export type Role = 'lecteur' | 'contributeur' | 'valideur' | 'administrateur';
@@ -38,6 +39,7 @@ export interface Preview { pointDeVue: { key: string; label: string; restricted:
  */
 @Injectable({ providedIn: 'root' })
 export class Session {
+  private unsaved = inject(Unsaved);
   private api = inject(Api);
   private router = inject(Router);
 
@@ -60,6 +62,7 @@ export class Session {
     this.api.onUnauthorized = () => {
       this.user.set(null);
       this.api.csrfToken = null;
+      this.unsaved.release();
       this.router.navigate(['/connexion']);
     };
   }
@@ -91,6 +94,7 @@ export class Session {
   }
 
   async logout(): Promise<void> {
+    if (!this.unsaved.discard()) return;
     await this.api.post('/auth/logout', {});
     await this.refresh();
     this.router.navigate(['/connexion']);

@@ -20,6 +20,7 @@ public sealed class BackupStore
     public const int DefaultDailyToKeep = 30;
     /// <summary>Motif de la sauvegarde automatique prise à la première écriture de chaque jour.</summary>
     public const string DailyReason = "auto";
+    public const string PublicationReason = "publication-etape";
     private static readonly Regex NamePattern = new(@"^referentiel-(\d{8})-(\d{6})-([a-z0-9-]+)\.json\.gz$", RegexOptions.Compiled);
 
     private readonly IDataProtector? _protector;
@@ -110,16 +111,18 @@ public sealed class BackupStore
     }
 
     /// <summary>
-    /// Conserve les plus récentes, supprime les autres, avec deux quotas distincts : les sauvegardes quotidiennes d'une part,
-    /// celles d'avant opération et manuelles d'autre part. Une série d'imports ne peut donc pas évincer l'historique quotidien.
+    /// Conserve les plus récentes, supprime les autres, avec trois quotas distincts : les sauvegardes quotidiennes, celles d'avant une
+    /// publication, celles d'avant opération et manuelles. Une série d'imports ou de publications n'évince donc pas les autres.
     /// Ce sont des copies : la règle de non-suppression porte sur les données métier.
     /// </summary>
     private void Rotate()
     {
         var all = List();
-        var expired = all.Where(IsDaily).Skip(_dailyToKeep).Concat(all.Where(b => !IsDaily(b)).Skip(_toKeep));
+        var expired = all.Where(IsDaily).Skip(_dailyToKeep).Concat(all.Where(IsPublication).Skip(_toKeep)).Concat(all.Where(b => !IsDaily(b) && !IsPublication(b)).Skip(_toKeep)).ToList();
         foreach (var old in expired) File.Delete(Path.Combine(_folder, old.Name));
     }
+
+    private static bool IsPublication(BackupInfo b) => b.Reason == PublicationReason || b.Reason.StartsWith(PublicationReason + "-", StringComparison.Ordinal);
 
     /// <summary>Deux sauvegardes quotidiennes de la même seconde portent un numéro à la suite du motif (« auto-2 »).</summary>
     private static bool IsDaily(BackupInfo b) => b.Reason == DailyReason || b.Reason.StartsWith(DailyReason + "-", StringComparison.Ordinal);

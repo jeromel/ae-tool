@@ -8,7 +8,9 @@
 
 **Preuve** · `python3 outils/recette-publication.py` et domaine de tests serveur `Realise`.
 
-**Relevés à traiter** · Une écriture simple (`Workspace.Write`) garde encore la modification en mémoire si l’enregistrement échoue. Corrigé seulement pour les écritures annulables, l’annulation, la publication et la qualification Archi. Sur un gros référentiel (53 Mo), une publication bloque les autres écritures environ 4 secondes.
+**Relectures** · Architecte, sécurité et UX ont relu 4c et 4d après livraison. Corrections intégrées. Une écriture dont l’enregistrement échoue ne reste plus en mémoire.
+
+**Relevés à traiter** · « Mise à jour attendue » peut disparaître trop tôt après une saisie manuelle sur un lien, jusqu’au prochain import. Une lecture REST dont le total annoncé égale la taille de page est crue complète. La décision du comité s’annule par l’API, sans bouton à l’écran. Après un refus de quitter, le sélecteur « SI regardé » garde l’étape choisie. Si la déconnexion acceptée échoue, la saisie n’est plus protégée. Un motif égal à un libellé composé par le serveur (« Chez l’éditeur ») bloque encore l’export Projet. Sur un gros référentiel (53 Mo), une publication bloque les autres écritures environ 4 secondes.
 
 ## Reprise · 3d livré
 
@@ -95,7 +97,7 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-Les seize jalons produit sont vérifiés. Cadrer S2 avec la sécurité : détecter la remise simultanée d’un ancien dossier et de son ancien trousseau. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+Les seize jalons produit sont vérifiés. Cadrer S2 avec l’architecte et la sécurité : détecter la remise simultanée d’un ancien dossier et de son ancien trousseau. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 
@@ -109,4 +111,4 @@ Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée 
 
 1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
 2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.
-3. 041 et 042 : le rôle architecte n’a pas été consulté. Relecture à décider, avec celle de la sécurité sur le code final de 042.
+3. 042 : un remplaçant qui a déjà un flux du même type vers la même application, sous un autre nom. Garder les deux flux (recommandé par l’architecte) ou un seul.

@@ -92,6 +92,25 @@ public static class SourcesApiTests
     public static void Run()
     {
         Console.WriteLine("API des sources externes");
+        Test("Une synchronisation CMDB qui remplace une valeur publiée rouvre la correction, à faire dans cette CMDB (042)", () =>
+        {
+            var seed = new Repository();
+            var node = seed.Metamodel.Transcoding.Elements.First(t => t.ArchimateType == "Node").TypeKey;
+            seed.Objects["srv"] = new() { Id = "srv", Name = "SRV-A", TypeKey = node, Source = "archi", Properties = [new() { Key = "cmdb:serie", Value = "NEUF" }] };
+            seed.Objects["proj"] = new() { Id = "proj", Name = "Projet", TypeKey = seed.Metamodel.TypeKeysWith(AeTool.Core.Roles.Project).First() };
+            seed.Scenarios["s"] = new() { Id = "s", ProjectId = "proj", Name = "S", Status = ScenarioStatus.Retained, Steps = { new() { Id = "e", Name = "E", Order = 1, Status = StepStatus.Delivered,
+                Publication = new() { Requests = [new() { ElementId = "srv", Label = "SRV-A", Master = "Archi", Key = "cmdb:serie", Wanted = "NEUF", Here = true }] } } } };
+            using var server = new ApiTests.Server(path => new AeTool.Api.Storage.JsonFileStore(path).Save(seed));
+            bool Awaiting() => server.GetJson("/api/projects/proj/scenarios")[0].GetProperty("steps")[0].GetProperty("awaiting").GetBoolean();
+            True(!Awaiting(), "écrite ici");
+            const string path = "/api/sources/parc";
+            Ok(server, HttpMethod.Put, path, FileProfile(node, "application"));
+            Ok(server, HttpMethod.Post, path + "/run", "id;nom;categorie;serie\n7;SRV-A;Serveur;ANCIEN\n");
+            ApplySeen(server, path, JsonSerializer.Serialize(new { decisions = new[] { new { externalId = "7", action = "lier", objectId = "srv" } } }));
+            var request = server.GetJson("/api/export/json").GetProperty("Scenarios").GetProperty("s").GetProperty("Steps")[0].GetProperty("Publication").GetProperty("Requests")[0];
+            Equal("ANCIEN", server.GetJson("/api/export/json").GetProperty("Objects").GetProperty("srv").GetProperty("Properties").EnumerateArray().Single(p => p.GetProperty("Key").GetString() == "cmdb:serie").GetProperty("Value").GetString());
+            True(Awaiting() && request.GetProperty("Master").GetString() == "CMDB d'essai", "rouverte chez la CMDB");
+        });
         Test("Fusion multisource sans alias : choix explicites, traçabilité, annulation et réimport", () =>
         {
             using var server = ServerWithModel();

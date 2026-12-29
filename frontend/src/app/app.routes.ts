@@ -1,3 +1,4 @@
+import { keepsUnsaved } from './unsaved';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { Role, Session } from './session';
@@ -97,7 +98,7 @@ const protectedRoutes: Routes = [
   { path: 'projets/:id/avis', loadComponent: () => import('./features/opinions/page').then(m => m.OpinionPage), canActivate: [outsideViews('contributeur')] },
   { path: 'projets/:id/pilotage', loadComponent: () => import('./features/pilotage/dashboard').then(m => m.ProjectDashboard) },
   { path: 'projets/:id/page', loadComponent: () => import('./pages/project-sheet').then((m) => m.ProjectSheet) },
-  { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage) },
+  { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage), canDeactivate: [keepsUnsaved] },
   { path: 'impact', component: ImpactPage },
   // Contribuer.
   { path: 'qualite', loadComponent: () => import('./pages/quality').then((m) => m.QualityPage) },

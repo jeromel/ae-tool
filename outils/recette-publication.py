@@ -54,7 +54,7 @@ def check(page, base, folder, csrf):
         expect(flow.get_by_text("Donnez le motif de l'écart.")).to_be_visible()
         flow.get_by_label("Motif de l'écart").fill('Le fournisseur impose HTTPS')
         plan.get_by_role('button', name="Voir l'effet exact").click()
-        expect(plan.get_by_text('10 écritures dans l’existant · 2 corrections à reporter chez leur maître')).to_be_visible()
+        expect(plan.get_by_text('10 écritures dans l’existant · 2 corrections à faire dans l’outil d’origine')).to_be_focused()
         assert state()['Objects'] == before['Objects'], 'L’aperçu a écrit'
         if first:
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -63,7 +63,24 @@ def check(page, base, folder, csrf):
                 page.set_viewport_size({'width': width, 'height': 900})
                 box = plan.locator('app-publication-panel').first.bounding_box()
                 assert box['x'] + box['width'] <= width, f'Constat débordant à {width}'
+                fields = plan.locator('app-publication-panel').first.locator('input:visible, select:visible')
+                assert fields.evaluate_all(f'all => all.every(x => {{ const b = x.getBoundingClientRect(); return b.left >= 0 && b.right <= {width}; }})'), f'Champ hors écran à {width}'
             page.set_viewport_size({'width': 1920, 'height': 1080})
+            # Quitter demande confirmation : refuser garde les réponses.
+            asked = []
+            page.once('dialog', lambda d: (asked.append(d.message), d.dismiss()))
+            plan.get_by_role('button', name='Fermer sans publier').click()
+            page.once('dialog', lambda d: (asked.append(d.message), d.dismiss()))
+            page.get_by_role('link', name='Projets', exact=True).first.click()
+            page.once('dialog', lambda d: (asked.append(d.message), d.dismiss()))
+            page.get_by_role('button', name='Se déconnecter').click()
+            assert len(asked) == 3 and page.url.endswith(PROJECT), asked
+            # Rien n'a bougé : la session répond toujours et l'état projeté n'est pas mémorisé.
+            page.once('dialog', lambda d: (asked.append(d.message), d.dismiss()))
+            plan.get_by_role('link', name='Voir le SI à cette étape').first.click()
+            assert len(asked) == 4 and page.evaluate('Object.values(sessionStorage).every(x => !x.includes("stepId"))'), asked
+            assert page.evaluate("fetch('/api/auth/session').then(r => r.json()).then(s => s.authenticated)"), 'session fermée'
+            expect(vpn.get_by_label('Autrement')).to_be_checked()
         plan.get_by_role('button', name='Publier dans l’existant').click()
         expect(plan.get_by_role('heading', name='Livrée · réalisée le 04/05/2026')).to_be_visible()
 
@@ -74,7 +91,7 @@ def check(page, base, folder, csrf):
     assert value(after['Relationships']['chg-itsm-s2-collab'], 'connect.protocol') == 'HTTPS'
     assert value(after['Objects'][CSIT], 'vendor.name') is None, 'Champ tenu par Archi écrit ici'
     expect(plan.get_by_text('Mise à jour attendue')).to_be_visible()
-    expect(plan.get_by_text('2 en attente sur 2')).to_be_visible()
+    expect(plan.get_by_text('2 à faire sur 2')).to_be_visible()
     shot(2, plan.locator('app-publication-panel').first)
     print('Écart d’objet et écart de flux publiés, deux corrections laissées à Archi.')
 
@@ -132,6 +149,53 @@ def check(page, base, folder, csrf):
     assert value(now['Relationships'][catalog['Id']], 'connect.protocol') == 'SFTP' and now['Objects'][server]['Archived']
     print('Décision attestée, flux du catalogue modifié et objet local retiré.')
 
+    # Deux fiches de même nom se distinguent, et l'aperçu dit laquelle est reprise. Un flux non prévu garde son explication.
+    twins = [api('post', '/objects', {'name': 'Portail fictif', 'typeKey': 'application'}).json()['id'] for _ in range(2)]
+    draft = api('post', f'/projects/{PROJECT}/scenarios', {'name': 'Homonymes fictifs'}).json()
+    changes = f"/scenarios/{draft['id']}/etapes/{draft['steps'][0]['id']}/changements"
+    planned = api('post', f"/scenarios/{draft['id']}/envisages", {'name': 'Portail fictif', 'typeKey': 'application'}).json()['envisioned'][0]['id']
+    assert api('post', changes, {'op': 'ajout', 'elementId': planned}).ok
+    assert api('post', '/relationships', {'typeKey': 'flux', 'sourceId': twins[0], 'targetId': CSIT}).ok
+    assert api('put', f"/scenarios/{draft['id']}", {'status': 'Proposé'}).ok
+    token = api('get', f"/scenarios/{draft['id']}/verdict").json()['token']
+    assert api('post', f"/scenarios/{draft['id']}/verdict", {'verdict': 'Retenu', 'reason': 'Essai', 'attested': True, 'token': token}).ok
+    page.reload()
+    plan = card('Homonymes fictifs')
+    plan.get_by_role('button', name='Constater et publier').click()
+    plan.get_by_label('Réalisé le').fill('2026-06-03')
+    plan.get_by_role('button', name='Marquer le reste comme prévu').click()
+    plan.get_by_role('button', name='Ajouter un flux non prévu').click()
+    for label, text in [('Objet de départ', 'PAIE RH'), ('Objet d\'arrivée', 'MARCHÉS+')]:
+        plan.get_by_label(label).fill(text)
+        plan.locator('.results button').first.click()
+        expect(plan.get_by_role('button', name='Changer').last).to_be_focused()
+    plan.get_by_label('Nom du flux').fill('contrôle fictif')
+    plan.get_by_label("Pourquoi n'était-il pas prévu").fill('Ajouté par l’exploitant')
+    plan.get_by_role('button', name="Voir l'effet exact").click()
+    question = plan.get_by_label('Une fiche « Portail fictif » existe déjà')
+    expect(question).to_be_visible()
+    options = question.locator('option').all_inner_texts()
+    assert len(set(options)) == 4, options
+    question.select_option('=' + twins[0])
+    plan.get_by_role('button', name="Voir l'effet exact").click()
+    expect(plan.get_by_text('fiche existante reprise, aucune nouvelle fiche')).to_be_visible()
+    plan.get_by_role('button', name='Publier dans l’existant').click()
+    expect(plan.get_by_text('Ajouté par l’exploitant')).to_be_visible()
+    # Un motif d'un seul mot, présent partout dans l'outil, ne bloque pas l'export de la vue Projet.
+    draft = api('post', f'/projects/{PROJECT}/scenarios', {'name': 'Report fictif'}).json()
+    step = f"/scenarios/{draft['id']}/etapes/{draft['steps'][0]['id']}"
+    change = api('post', step + '/changements', {'op': 'modification', 'elementId': CSIT, 'newName': 'Autre nom'}).json()['steps'][0]['changes'][0]['id']
+    assert api('put', f"/scenarios/{draft['id']}", {'status': 'Proposé'}).ok
+    token = api('get', f"/scenarios/{draft['id']}/verdict").json()['token']
+    assert api('post', f"/scenarios/{draft['id']}/verdict", {'verdict': 'Retenu', 'reason': 'Essai', 'attested': True, 'token': token}).ok
+    sheet = {'on': '2026-06-04', 'lines': [{'changeId': change, 'verdict': 'non réalisé', 'reason': 'Serveur'}]}
+    sheet['token'] = api('post', step + '/publication/apercu', sheet).json()['token']
+    assert api('post', step + '/publication', sheet).ok
+    done = api('post', '/apercu/export', {'pointDeVue': 'projet', 'projet': PROJECT})
+    assert done.ok, done.text()
+    now = state()
+    print('Homonymes distingués, fiche reprise annoncée, flux non prévu expliqué.')
+
     # 5. Réimports : le modèle complété par l'outil, avec l'éditeur saisi dans Archi, puis trajectoires et catalogue.
     counted = active(now)
     exported = page.request.get(base + '/api/export/archimate')
@@ -159,7 +223,7 @@ def check(page, base, folder, csrf):
     page.reload()
     plan = card('S2 ·')
     plan.get_by_role('button', name='Voir le constat').click()
-    expect(plan.get_by_text('0 en attente sur 2')).to_be_visible()
+    expect(plan.get_by_text('0 à faire sur 2')).to_be_visible()
     expect(plan.get_by_text('Mise à jour attendue')).to_have_count(0)
     keep = [dict(nature=n, path=str(ROOT / 'exemples/hydreane' / f), included=n in ('catalogue', 'trajectoires')) for n, f in files]
     assert api('put', '/import/tout/sources', keep).ok
@@ -167,6 +231,22 @@ def check(page, base, folder, csrf):
     final = state()
     assert active(final) == counted, 'Double ou perte au retour du catalogue'
     assert final['Scenarios']['scn-itsm-s2']['Steps'][0]['Status'] == 'Livrée', 'Publication défaite par le fichier'
+
+    # Session expirée pendant une saisie : la connexion s'ouvre sans poser une question devenue inutile.
+    draft = api('post', f'/projects/{PROJECT}/scenarios', {'name': 'Expiration fictive'}).json()
+    assert api('put', f"/scenarios/{draft['id']}", {'status': 'Proposé'}).ok
+    page.goto(base + '/projets/' + PROJECT)
+    plan = card('Expiration fictive')
+    plan.get_by_role('button', name='Consigner la décision du comité').click()
+    plan.get_by_label('Retenu').check()
+    plan.get_by_label('Motif').fill('Saisie en cours')
+    plan.get_by_label('J\'atteste').check()
+    questions = []
+    page.on('dialog', lambda d: (questions.append(d.message), d.dismiss()))
+    page.context.clear_cookies()
+    plan.get_by_role('button', name='Enregistrer la décision').click()
+    page.wait_for_url('**/connexion')
+    assert not questions, questions
     assert not errors, errors
     print('Retours d’Archi, du catalogue et des trajectoires sans double ni perte. Les deux corrections sont portées.')
 

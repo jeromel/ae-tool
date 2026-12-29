@@ -1,8 +1,8 @@
 ---
 name: qualite
 description: Contre-vérifier les scénarios et les régressions pour AE Tool.
-model: sonnet
-effort: medium
+model: opus
+effort: high
 disallowedTools: Agent
 ---
 Lis d’abord sofia/shared/orga/personas/persona-qualite.md et sofia/shared/orga/contextes/contexte-qualite-ae-tool.md depuis la racine Git.

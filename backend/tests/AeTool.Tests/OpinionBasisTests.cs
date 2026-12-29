@@ -42,6 +42,20 @@ public static class OpinionBasisTests
             OpinionReview.Act(book, id, "rendre", new Review(1, Token(), true), "vera", now);
             Equal("rendu", book.Items[id].Status);
         });
+        Test("La même personne se reconnaît à son compte, même quand son nom de connexion change", () =>
+        {
+            foreach (var (name, account, preparer, same) in new[] {
+                ("paul.nouveau", "c1", "c1", true), ("paul", "c2", "c1", false), ("paul", "c1", null, true), ("vera", "c2", null, false) })
+            {
+                var book = new Book(Dossier());
+                var now = DateTimeOffset.UnixEpoch;
+                System.Text.Json.JsonElement Row() => System.Text.Json.JsonSerializer.SerializeToElement(OpinionReview.Read(book, "P", null))[0];
+                var id = OpinionReview.Prepare(book, new Draft("P", null, new OpinionText("conforme", "Lu", Verdict: "favorable")), "paul", now, preparer);
+                OpinionReview.Act(book, id, "rendre", new Review(1, Row().GetProperty("token").GetString(), true), name, now, account);
+                Equal(same, Row().GetProperty("samePerson").GetBoolean(), $"{name} {account} {preparer}");
+                True(!Row().GetRawText().Contains("ActorId") && !Row().GetRawText().Contains("PreparedById"), "l'identifiant de compte ne sort pas");
+            }
+        });
         Test("Un caractère qui change l'ordre de lecture est refusé ; les retours à la ligne d'un texte restent permis", () =>
         {
             new OpinionText(Justification: "Ligne 1\nLigne 2", Reservations: [new("À faire\nensuite", "Équipe", default)]).Validate(false);

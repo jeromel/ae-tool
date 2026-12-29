@@ -447,7 +447,7 @@ export class ProcessLanesPage {
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
   /** U2 : la confirmation reste environ 6 secondes. */
   private note(text: string) { clearTimeout(this.noteTimer); this.undoNote.set(text); this.noteTimer = setTimeout(() => this.undoNote.set(''), 6000); }
-  refreshUndo() { this.api.get('/plan/annulation').then((u) => this.undo.set(u ?? null)).catch(() => this.undo.set(null)); }
+  refreshUndo() { this.api.get('/plan/annulation').then((u) => this.undo.set(u && !u.scenarioId ? u : null)).catch(() => this.undo.set(null)); }
   ctrlZ(e: KeyboardEvent) {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey || !this.editMode() || this.cell()) return;
     if ((e.target as HTMLElement).closest('input, textarea, select, app-step-drawer')) return;

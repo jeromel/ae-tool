@@ -29,9 +29,15 @@ public sealed record OpinionText(string? Alignment = null, string? Justification
     }
 }
 
-public sealed record OpinionEvent(string Action, string Actor, DateTimeOffset At, string? Reason = null);
+public sealed record OpinionEvent(string Action, string Actor, DateTimeOffset At, string? Reason = null, string? ActorId = null);
 public sealed record ArchitectureOpinion(string Id, string ProjectId, string? ScenarioId, OpinionText Text,
-    int Version, string Status, string PreparedBy, OpinionEvent[] History, Dictionary<string,string>? Basis = null);
+    int Version, string Status, string PreparedBy, OpinionEvent[] History, Dictionary<string,string>? Basis = null,
+    string? PreparedById = null)
+{
+    /// <summary>Le nom de connexion peut changer : le compte fait foi dès qu'il est connu des deux côtés. Un avis plus ancien garde la comparaison par nom.</summary>
+    public bool SamePerson() => History.Any(e => e.Action == "rendu"
+        && (e.ActorId is not null && PreparedById is not null ? e.ActorId == PreparedById : e.Actor == PreparedBy));
+}
 
 public sealed record OpinionDecision(string Id, string Choice, string Status, string? DecidedBy, DateOnly? DecidedOn);
 

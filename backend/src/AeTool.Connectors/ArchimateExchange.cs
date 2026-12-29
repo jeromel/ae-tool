@@ -45,7 +45,6 @@ public static partial class ArchimateExchange
 
     public static ImportReport Import(Stream xml, Repository repo, string user = "import", IdentityAnswers? answers = null)
     {
-        using var published = MasterRequest.Importing(repo);
         var report = new ImportReport { Source = "Archi (format d'échange ArchiMate)" };
         XDocument doc;
         try { doc = SafeXml.Load(xml); }

@@ -23,7 +23,7 @@ public sealed record PublishSheet(List<PublishRow> Rows, List<string> Warnings, 
 public sealed record PublishEffect(string Kind, string Id, string Label, string Action, string? ChangeId, List<FieldChange> Changes);
 public sealed record PublishProblem(string? ChangeId, string Message);
 public sealed record SameNamed(string PlannedId, string Name, string ChangeId, List<SameNamedCard> Cards);
-public sealed record SameNamedCard(string Id, string Name, string Source, string Status);
+public sealed record SameNamedCard(string Id, string Name, string Source, string Status, string Hint);
 public sealed record PublishPlan(List<PublishEffect> Effects, List<MasterRequest> Requests, List<PublishProblem> Problems, List<SameNamed> Identities,
     List<string> Warnings, List<string> Notes, bool Cancelled, string Token)
 {
@@ -39,7 +39,7 @@ public sealed class StepPublishing
 {
     public const string Address = "adresse-ip";
     public const string Reference = "Publication d'une étape";
-    private const int MaxChanges = 500, MaxFlows = 20, MaxName = 160, MaxValue = 2000, MaxText = 1000;
+    private const int MaxChanges = 500, MaxFlows = 20, MaxName = 160, MaxValue = 2000, MaxText = 1000, MaxDescription = 20000;
 
     private readonly Repository _repo, _p;
     private readonly Scenario _s;
@@ -199,7 +199,7 @@ public sealed class StepPublishing
                 if (fields.Count == 0) Problem("Un retrait est réalisé ou non réalisé.");
                 var values = Read(l.Values, fields.Keys);
                 var gap = values.Where(v => Clean(v.Value) != Clean(fields[v.Key].Planned ? fields[v.Key].PlannedValue : fields[v.Key].Current)).ToList();
-                if (fields.Count > 0 && gap.Count == 0) Problem("Aucune valeur ne diffère du plan : choisissez « réalisé comme prévu » ou corrigez une valeur.");
+                if (fields.Count > 0 && gap.Count == 0) Problem("Aucune valeur ne diffère du plan : choisissez « Comme prévu » ou corrigez une valeur.");
                 if (gap.Any(v => v.Key == MasterRequest.NameKey && Clean(v.Value) is null)) Problem("Un nom ne s'efface pas : saisissez le nom constaté ou gardez celui du plan.");
                 line.Name = gap.FirstOrDefault(v => v.Key == MasterRequest.NameKey)?.Value;
                 line.Values = gap.Where(v => v.Key != MasterRequest.NameKey).ToList();
@@ -256,7 +256,7 @@ public sealed class StepPublishing
                 break;
             case ChangeOps.Replace:
                 var from = Resolve(c.ElementId);
-                if (!Alive(from) || !_p.Objects.ContainsKey(from)) { Problem($"« {NameOf(from)} » n'est plus dans l'existant : cette ligne n'a rien à remplacer. Marquez-la « non réalisé »."); break; }
+                if (!Alive(from) || !_p.Objects.ContainsKey(from)) { Problem($"« {NameOf(from)} » n'est plus dans l'existant : cette ligne n'a rien à remplacer. Marquez-la « Non réalisé »."); break; }
                 if (Introduce(c.ReplacementId, line) is { } to) Replace(from, to);
                 break;
             default: Problem("Changement inconnu."); break;
@@ -278,7 +278,7 @@ public sealed class StepPublishing
         var id = Resolve(planned);
         if (_p.Objects.TryGetValue(id, out var present) && (_created.Contains(id) || !_envisioned.ContainsKey(id) || _aliases.ContainsKey(planned ?? "")))
         {
-            if (present.Archived) { Problem($"« {present.Name} » est archivé : restaurez-le ou marquez la ligne « non réalisé »."); return null; }
+            if (present.Archived) { Problem($"« {present.Name} » est archivé : restaurez-le ou marquez la ligne « Non réalisé »."); return null; }
             // Remplaçant déjà dans l'existant : seules les valeurs constatées comptent.
             if (line is { Verdict: PublishVerdicts.Different }) Modify(id, line.Name, (line.Values ?? []).ToList(), null, null);
             return id;
@@ -295,12 +295,13 @@ public sealed class StepPublishing
             // Déjà demandé pour un lien qui le cite : la question ne se pose qu'une fois.
             if (_identities.Any(i => i.PlannedId == id) && !_choices.ContainsKey(id)) return null;
             _identities.RemoveAll(i => i.PlannedId == id);
-            _identities.Add(new(id, name ?? "", _line ?? "", twins.Select(o => new SameNamedCard(o.Id, o.Name, SourceLabel(o.Source), o.ValidationStatus)).ToList()));
+            _identities.Add(new(id, name ?? "", _line ?? "", twins.Select(o => new SameNamedCard(o.Id, o.Name, SourceLabel(o.Source), o.ValidationStatus, Hint(o))).ToList()));
             if (!_choices.TryGetValue(id, out var chosen)) { Problem($"Une fiche « {name} » existe déjà. Dites si c'est le même objet."); return null; }
             if (chosen != "")
             {
                 if (twins.All(o => o.Id != chosen)) { Problem("La fiche choisie ne correspond plus à cet objet."); return null; }
                 _mine[id] = chosen;
+                _notes.Add($"« {_p.Objects[chosen].Name} » : fiche existante reprise, aucune nouvelle fiche n'est créée.");
                 Modify(chosen, name, properties, plan.Name, plan.Properties);
                 return chosen;
             }
@@ -310,6 +311,7 @@ public sealed class StepPublishing
             Id = id, TypeKey = plan.TypeKey, Name = name ?? "", Documentation = Clean(Text.Visible(plan.Documentation ?? "")), Source = "saisie",
         };
         CheckName(created.Name);
+        if (created.Documentation?.Length > MaxDescription) Problem($"La description de « {created.Name} » dépasse {MaxDescription} caractères.");
         foreach (var v in properties) if (Checked(v, o: created) is { } value) created.Properties.Add(value);
         if (created.Get(CatalogueModel.Code) is { } code && _p.Objects.Values.Any(o => o.Get(CatalogueModel.Code) == code)) Problem($"Le code « {code} » de « {name} » est déjà pris.");
         CatalogueModel.AssignCode(_p, created);
@@ -321,7 +323,7 @@ public sealed class StepPublishing
 
     private void Modify(string id, string? name, List<PropertyValue> values, string? plannedName, IEnumerable<PropertyValue>? planned)
     {
-        if (!Alive(id)) { Problem($"« {NameOf(id)} » n'est plus dans l'existant : marquez la ligne « non réalisé »."); return; }
+        if (!Alive(id)) { Problem($"« {NameOf(id)} » n'est plus dans l'existant : marquez la ligne « Non réalisé »."); return; }
         name = Clean(Text.Visible(name ?? ""))?.ReplaceLineEndings(" ");
         if (name is not null) { CheckName(name); Field(id, MasterRequest.NameKey, name, plannedName); }
         foreach (var v in values)
@@ -348,7 +350,7 @@ public sealed class StepPublishing
         if (o is not null && o.Source == Mastery.Archi && !_created.Contains(id))
         {
             // Rien ne dit si le fichier d'Archi porte ce champ. La valeur s'écrit ici et reste suivie : si un import la remplace, elle redevient à porter.
-            if (!same) _notes.Add($"« {o.Name} » · {label} : écrit ici. Si un import d'Archi le remplace, il redeviendra « à porter ».");
+            if (!same) _notes.Add($"« {o.Name} » · {label} : écrit ici. Si un import le remplace, la correction redeviendra « À faire » dans l'outil d'origine.");
             _requests.RemoveAll(x => x.ElementId == id && x.Key == key);
             _requests.Add(new() { ChangeId = _line ?? "", ElementId = id, Label = o.Name, Master = "Archi", Key = key, Field = label, Current = current, Wanted = wanted, Planned = planned, Here = true });
         }
@@ -429,7 +431,7 @@ public sealed class StepPublishing
             id = Resolve(planned);
         }
         if (Alive(id)) return id;
-        Problem($"Ce lien repose sur « {NameOf(id)} », absent ou non réalisé : marquez-le aussi « non réalisé ».");
+        Problem($"Ce lien repose sur « {NameOf(id)} », absent ou non réalisé : marquez-le aussi « Non réalisé ».");
         return null;
     }
 
@@ -562,6 +564,7 @@ public sealed class StepPublishing
         var value = Clean(Text.Visible(v.Value ?? ""));
         var typed = _typed.Contains((_line, v.Key));
         if (string.IsNullOrWhiteSpace(v.Key) || v.Key.StartsWith('@')) { Problem("Une propriété prévue n'a pas de nom valide."); return null; }
+        if (v.Key.Length > MaxName || Text.Visible(v.Key) != v.Key) { Problem("Une propriété prévue porte un nom trop long ou un caractère invisible : corrigez le plan."); return null; }
         var label = ChangeSet.PropertyLabel(m, v.Key);
         if (value is not null)
         {
@@ -622,6 +625,15 @@ public sealed class StepPublishing
         : _p.Relationships.TryGetValue(id, out var r) ? RelationLabel(_p, r) : _envisioned.TryGetValue(id, out var e) ? e.Name
         : _step.Changes.FirstOrDefault(c => c.Id == id)?.Relation is { } spec ? $"{NameOf(Resolve(spec.SourceId))} → {NameOf(Resolve(spec.TargetId))}" : id;
 
+    public static string LabelOf(Repository repo, string relationId) => repo.Relationships.TryGetValue(relationId, out var r) ? RelationLabel(repo, r) : relationId;
+
+    /// <summary>De quoi distinguer deux fiches de même nom : adresse, code, puis nombre de liens.</summary>
+    private string Hint(ArchObject o)
+    {
+        var links = _p.Relationships.Values.Count(r => !r.Archived && (r.SourceId == o.Id || r.TargetId == o.Id));
+        return string.Join(" · ", new[] { Clean(o.Get(Address)), Clean(o.Get(CatalogueModel.Code)), links == 0 ? "aucun lien" : links == 1 ? "1 lien" : $"{links} liens" }.Where(x => x is not null));
+    }
+
     private static string RelationLabel(Repository repo, Relationship r)
     {
         string End(string id) => repo.Objects.TryGetValue(id, out var o) ? o.Name : repo.Relationships.TryGetValue(id, out var x) ? x.Name ?? repo.Metamodel.RelType(x.TypeKey)?.Label ?? "lien" : id;
@@ -645,6 +657,12 @@ public sealed class StepPublishing
             {
                 if (was.SourceId != now.SourceId) changes.Add(new("Source", NameOf(was.SourceId), NameOf(now.SourceId)));
                 if (was.TargetId != now.TargetId) changes.Add(new("Cible", NameOf(was.TargetId), NameOf(now.TargetId)));
+            }
+            if (!isObject && _p.Relationships[id] is var link)
+            {
+                // L'historique note « (relation) » pour un lien posé sur un lien : ici, on dit lequel.
+                string? Say(string? text, string end) => text == "(relation)" ? NameOf(end) : text;
+                changes = changes.Select(c => c.Field == "Source" ? c with { After = Say(c.After, link.SourceId) } : c.Field == "Cible" ? c with { After = Say(c.After, link.TargetId) } : c).ToList();
             }
             // Créé puis retiré dans la même étape, ou remis à sa valeur : rien n'entre dans l'existant.
             if (changes.Count == 0 || before is null && after) continue;
@@ -698,7 +716,7 @@ public sealed class StepPublishing
         var alone = record.By == _s.CreatedBy || record.By == _s.UpdatedBy;
         (_s.UpdatedBy, _s.UpdatedAt) = (record.By, record.At);
         repo.Log(record.By, cancelled ? "Étape annulée" : "Étape publiée dans l'existant", "scenario", _s.Id, gaps,
-            $"« {_s.Name} » · « {_step.Name} » · réalisée le {record.On:dd/MM/yyyy} · {effects.Count} écriture(s), {record.Requests.Count(r => !r.Here)} demande(s) à porter ailleurs"
+            $"« {_s.Name} » · « {_step.Name} » · réalisée le {record.On:dd/MM/yyyy} · {effects.Count} écriture(s), {record.Requests.Count(r => !r.Here)} demande(s) à corriger dans l'outil d'origine"
             + (alone ? " · même personne pour le plan et la publication" : ""));
     }
 

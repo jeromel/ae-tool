@@ -31,15 +31,16 @@ public static class OpinionReview
         var decisions = book.ReadDecisions();
         return book.Entries.Where(x => x.ProjectId == projectId && x.ScenarioId == scenarioId).Select(x => new
         {
-            x.Id, x.ProjectId, x.ScenarioId, x.Text, x.Status, x.Version, x.PreparedBy, x.History,
-            samePerson = x.History.Any(e => e.Action == "rendu" && e.Actor == x.PreparedBy),
+            x.Id, x.ProjectId, x.ScenarioId, x.Text, x.Status, x.Version, x.PreparedBy,
+            History = x.History.Select(e => new { e.Action, e.Actor, e.At, e.Reason }),
+            samePerson = x.SamePerson(),
             changed = x.Basis is null ? [] : basis.Keys.Union(x.Basis.Keys).Where(k => basis.GetValueOrDefault(k) != x.Basis.GetValueOrDefault(k)).ToArray(),
             decisions = decisions[x.Id].ToArray(),
             token = Token(x, basis, active?.Id)
         }).ToArray();
     }
 
-    public static string Prepare(IOpinionBook book, Draft input, string user, DateTimeOffset now)
+    public static string Prepare(IOpinionBook book, Draft input, string user, DateTimeOffset now, string? userId = null)
     {
         if (input.Text is null || string.IsNullOrWhiteSpace(input.ProjectId)) throw new ArgumentException("Projet et avis requis.");
         input.Text.Validate(false);
@@ -49,17 +50,17 @@ public static class OpinionReview
             throw new OpinionConflict();
         var id = old?.Id ?? Guid.NewGuid().ToString("N");
         book.Save(new(id, input.ProjectId, input.ScenarioId, input.Text, input.Version + 1, "brouillon", user,
-            [..old?.History ?? [], new("brouillon", user, now)]));
+            [..old?.History ?? [], new("brouillon", user, now, null, userId)], null, userId));
         return id;
     }
 
-    public static string Act(IOpinionBook book, string id, string action, Review input, string user, DateTimeOffset now)
+    public static string Act(IOpinionBook book, string id, string action, Review input, string user, DateTimeOffset now, string? userId = null)
     {
         var item = Current(book, id, input.Version);
         if (action is not ("abandonner" or "rendre" or "maintenir") || item.Status != (action == "maintenir" ? "rendu" : "brouillon"))
             throw new OpinionConflict();
         ArchitectureOpinion Update(ArchitectureOpinion x, string status, string label, string? reason = null) =>
-            x with { Status = status, Version = x.Version + 1, History = [..x.History, new(label, user, now, reason)] };
+            x with { Status = status, Version = x.Version + 1, History = [..x.History, new(label, user, now, reason, userId)] };
         if (action == "abandonner") book.Save(Update(item, "abandonne", "abandonne"));
         else
         {

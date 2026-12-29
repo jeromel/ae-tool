@@ -44,7 +44,7 @@ public static class OfflineEndpoints
                 var back = files.Open(id, Bytes(input));
                 var (written, refusal) = OfflineScenario.Apply(repo, id, back.Start, back.Values, input.Token, input.Keys, User(req), back.Author, back.Mark, DateTime.UtcNow);
                 return refusal is null ? Results.Ok(new { written }) : Refuse(refusal);
-            }, r => r is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK }, User(req), _ => "Retour hors ligne", _ => null))).WithMetadata(limit);
+            }, r => r is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK }, User(req), _ => "Retour hors ligne", _ => null, trace: id))).WithMetadata(limit);
     }
 
     private static byte[] Bytes(OfflineChoice input) => input.File is { Length: > 0 and <= OfflineFile.MaxBytes } text

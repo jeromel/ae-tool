@@ -98,8 +98,6 @@ public sealed class TrajectoryStep
     internal TrajectoryStep Copy()
     {
         var copy = (TrajectoryStep)MemberwiseClone();
-        // Une copie est un nouveau plan : elle ne porte pas le constat d'un autre.
-        copy.Publication = null;
         copy.After = After?.Copy();
         copy.Changes = Changes.Select(change => change.Copy()).ToList();
         return copy;
@@ -170,13 +168,14 @@ public sealed class MasterRequest
     }
 
     /// <summary>
-    /// À tenir ouvert pendant un import : ce qu'il remplace parmi les valeurs publiées ici redevient à porter chez son maître.
+    /// À tenir ouvert pendant un import (l'espace de travail s'en charge, pas chaque connecteur) : ce qu'il remplace parmi les valeurs publiées ici redevient à porter chez son maître.
     /// Comparer après coup ne suffirait pas, rien ne distinguerait un import d'une saisie.
     /// </summary>
-    public static IDisposable Importing(Repository repo) => new Watch(repo, repo.Scenarios.Values.SelectMany(s => s.Steps)
+    /// <param name="by">L'outil d'où vient la valeur : c'est là qu'elle est à corriger.</param>
+    public static IDisposable Importing(Repository repo, string by = "Archi") => new Watch(repo, by, repo.Scenarios.Values.SelectMany(s => s.Steps)
         .SelectMany(s => s.Publication?.Requests ?? []).Where(r => r.Here && !r.Superseded).Select(r => (r, r.Now(repo))).ToList());
 
-    private sealed class Watch(Repository repo, List<(MasterRequest Request, string Before)> kept) : IDisposable
+    private sealed class Watch(Repository repo, string by, List<(MasterRequest Request, string Before)> kept) : IDisposable
     {
         public void Dispose()
         {
@@ -186,7 +185,7 @@ public sealed class MasterRequest
                 if (now == before) continue;
                 // Quelqu'un avait déjà saisi autre chose : cette publication n'a plus rien à réclamer.
                 if (before != wanted && before != r.Replaced) r.Superseded = true;
-                else r.Replaced = now == wanted ? null : now;
+                else { r.Replaced = now == wanted ? null : now; if (r.Replaced is not null) r.Master = by; }
             }
         }
     }
@@ -372,6 +371,8 @@ public static class Projection
     {
         var copy = s.Copy();
         copy.Id = newId("scn");
+        // Un nouveau plan ne porte pas le constat d'un autre.
+        foreach (var step in copy.Steps) step.Publication = null;
         // 042 : ce qui est publié existe déjà. La copie y renvoie, et ne reprend d'une étape publiée que ce qui n'a pas été réalisé.
         var ids = new Dictionary<string, string>();
         foreach (var (step, p) in s.Steps.Where(x => x.Publication is not null).Select(x => (x, x.Publication!)))

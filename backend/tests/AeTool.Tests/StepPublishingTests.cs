@@ -142,6 +142,51 @@ public static class StepPublishingTests
             var next = Projection.Build(repo, "s", "e2");
             Equal(0, next.Issues.Count);
             Equal("Suivant", next.Repo.Objects["cmdb"].Name, "l'étape suivante modifie la même fiche");
+            var profile = new SourceProfile { Key = "cmdb", Mapping = new() { NameField = "nom" } };
+            Equal(1, AeTool.Application.Sources.CmdbExport.Prepare(repo, profile, new([], "proj", "current", ["@name"])).Rows.Count(r => r.Contains(repo.Objects["cmdb"].Name)), "l'export du projet la contient");
+            var kept = repo.Scenarios["s"].Steps[0].Publication;
+            OpinionBasis.Capture(repo, "proj", "s");
+            True(kept is not null && ReferenceEquals(kept, repo.Scenarios["s"].Steps[0].Publication), "la lecture de l'avis ne touche pas au constat");
+        });
+
+        Test("Tout comme prévu, sans demande : l'existant publié est exactement l'état projeté", () =>
+        {
+            // Les identifiants suivent le plan ; seuls le statut de validation et la source diffèrent, par construction.
+            static string Shape(Repository r) => JsonSerializer.Serialize(new
+            {
+                Objects = r.ActiveObjects.OrderBy(o => o.Id, StringComparer.Ordinal).Select(o => new { o.Id, o.Name, o.TypeKey, Values = o.Properties.Where(p => p.Key != CatalogueModel.Code).OrderBy(p => p.Key).Select(p => p.Key + "=" + p.Value) }),
+                Links = r.ActiveRelationships.OrderBy(x => x.Id, StringComparer.Ordinal).Select(x => new { x.Id, x.TypeKey, x.SourceId, x.TargetId, x.Name, Values = x.Properties.Where(p => p.Key != CatalogueModel.Code).OrderBy(p => p.Key).Select(p => p.Key + "=" + p.Value) }),
+            });
+            var repo = Small();
+            foreach (var step in new[] { "e1", "e2" })
+            {
+                var projected = Shape(Projection.Build(repo, "s", step).Repo);
+                Equal(0, Publish(repo, "s", step).Requests.Count);
+                Equal(projected, Shape(repo), step);
+            }
+        });
+
+        Test("Tout import de fichier est suivi, draw.io compris : la correction revient à l'outil qui a remplacé la valeur", () =>
+        {
+            foreach (var (reason, tool) in new[] { (BackupReasons.ArchiImport, "Archi"), (BackupReasons.DrawioImport, "draw.io"), (BackupReasons.UrbaImport, "Fichier d'urbanisation"), (AeTool.Api.Endpoints.CatalogueEndpoints.BackupReason, "Catalogue des flux") })
+            {
+                var folder = Path.Combine(Path.GetTempPath(), "ae-042-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                try
+                {
+                    var seed = Small();
+                    var request = new MasterRequest { ElementId = "app2", Label = "Portail", Master = "Archi", Key = "note", Field = "Note", Wanted = "Neuf", Here = true };
+                    seed.Objects["app2"].Set("note", "Neuf");
+                    seed.Scenarios["s"].Steps[0].Publication = new() { Requests = [request] };
+                    var store = new JsonFileStore(Path.Combine(folder, "referentiel.json")); store.Save(seed);
+                    var ws = new Workspace(store, TimeProvider.System);
+                    MasterRequest Now() => ws.Read((r, _) => r.Scenarios["s"].Steps[0].Publication!.Requests.Single());
+                    True(ws.Read((r, _) => Now().Done(r)), "écrite ici");
+                    ws.Import(r => { r.Objects["app2"].Set("note", "Ancien"); return new ImportReport(); }, reason);
+                    True(!ws.Read((r, _) => Now().Done(r)) && Now().Master == tool, reason);
+                }
+                finally { Directory.Delete(folder, true); }
+            }
         });
 
         Test("Remplacement : lien saisi déplacé, lien d'Archi doublé sur le remplaçant, retrait du serveur demandé à Archi", () =>
@@ -278,7 +323,7 @@ public static class StepPublishingTests
             var last = Publish(repo, "deux", "b").Requests.Single();
             Equal("deux", repo.Objects[card.Id].Get(field.Key));
             xml.Position = 0;
-            ArchimateExchange.Import(xml, repo);
+            using (MasterRequest.Importing(repo)) ArchimateExchange.Import(xml, repo);
             True(repo.Objects[card.Id].Get(field.Key) != "deux" && !last.Done(repo), "réclamée");
             Equal(1, repo.Scenarios["deux"].Steps.SelectMany(s => s.Publication!.Requests).Count(r => !r.Done(repo)), "une seule fois");
         });
@@ -348,6 +393,7 @@ public static class StepPublishingTests
 
             var seed = Small();
             seed.Scenarios["s"].Status = ScenarioStatus.Proposed;
+            seed.Scenarios["b"] = new() { Id = "b", ProjectId = "proj", Name = "Brouillon", CreatedAt = DateTime.UtcNow, Steps = { new() { Id = "e1", Name = "E", Order = 1 } } };
             seed.Relationships["local"].Source = "archi";
             seed.Scenarios["s"].Steps[0].Changes.Add(new() { Id = "proto", Op = ChangeOps.Modify, Target = "relation", ElementId = "local", Set = [new() { Key = "connect.protocol", Value = "HTTPS" }] });
             ArchObject.StampEntries(seed, DateTime.UtcNow);
@@ -368,7 +414,9 @@ public static class StepPublishingTests
             token = rig.Validator.GetJson(Verdict).GetProperty("token").GetString();
             Equal(HttpStatusCode.BadRequest, rig.Validator.Post(Verdict, new { verdict = "Retenu", reason = "Le moins cher", attested = false, token }).StatusCode, "attestation");
             Equal(HttpStatusCode.NoContent, rig.Validator.Post(Verdict, new { verdict = "Retenu", reason = "Le moins cher", attested = true, token }).StatusCode);
-            Equal(HttpStatusCode.OK, rig.Validator.Post("/api/plan/annulation").StatusCode, "décision annulée");
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post("/api/plan/annulation").StatusCode, "un « Annuler » d'un autre écran ne défait pas la décision");
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post("/api/plan/annulation?scenario=autre").StatusCode, "pas un autre scénario");
+            Equal(HttpStatusCode.OK, rig.Validator.Post("/api/plan/annulation?scenario=s").StatusCode, "décision annulée");
             True(Disk().Scenarios["s"].Status == ScenarioStatus.Proposed && Disk().Journal[^1] is { Action: "Décision annulée", TargetKind: "scenario", TargetId: "s" }, "tracée sur le scénario");
             token = rig.Validator.GetJson(Verdict).GetProperty("token").GetString();
             Equal(HttpStatusCode.NoContent, rig.Validator.Post(Verdict, new { verdict = "Retenu", reason = "Le moins cher", attested = true, token }).StatusCode);
@@ -404,15 +452,77 @@ public static class StepPublishingTests
                 }
             True(all.GetJson("/api/projects/proj/scenarios")[0].GetProperty("steps")[0].GetProperty("awaiting").GetBoolean(), "le lecteur sait qu'une mise à jour est attendue");
             True(rig.Validator.Get(Url).Content.ReadAsStringAsync().Result.Contains("LDAPS"), "le valideur la lit");
-            True(LeakTargets.Of(disk, disk).Names.ContainsKey(Secret), "la fouille d'export connaît le motif");
+            True(LeakTargets.Of(disk, disk).Values.ContainsKey(Secret), "la fouille d'export connaît le motif");
 
             Equal(HttpStatusCode.Conflict, rig.Contributor.Post("/api/plan/annulation").StatusCode, "pas son geste");
             Equal(HttpStatusCode.Conflict, rig.Validator.Post("/api/plan/annulation?etape=e2").StatusCode, "pas une autre étape");
-            Equal(HttpStatusCode.OK, rig.Validator.Post("/api/plan/annulation?etape=e1").StatusCode);
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post("/api/plan/annulation").StatusCode, "sans dire quelle étape");
+            Equal(HttpStatusCode.NotFound, rig.Contributor.Put("/api/scenarios/absent", new { name = "X" }).StatusCode, "demande refusée");
+            Equal(HttpStatusCode.Conflict, rig.Contributor.Put("/api/scenarios/s", new { name = "X" }).StatusCode, "scénario figé");
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Post("/api/scenarios/b/retour", new { file = "illisible", token = "x", keys = new[] { "y" } }).StatusCode, "fichier refusé en cours de commande");
+            Equal(HttpStatusCode.NotFound, rig.Admin.Post("/api/admin/backups/absente.json/restore").StatusCode, "sauvegarde inconnue");
+            Equal(HttpStatusCode.Conflict, rig.Validator.Post("/api/plan/annulation?etape=e1&scenario=b").StatusCode, "même étape, autre scénario");
+            Equal(HttpStatusCode.OK, rig.Validator.Post("/api/plan/annulation?etape=e1").StatusCode, "un refus n'est pas une écriture");
             disk = Disk();
             True(!disk.Objects.ContainsKey("env") && disk.Scenarios["s"].Steps[0] is { Status: "Prévue", Publication: null }, "état d'avant");
             True(disk.Journal.Any(j => j.Action == "Publication annulée" && j.TargetId == "env"), "entrée inverse sur la fiche");
             Equal(HttpStatusCode.Conflict, rig.Validator.Post("/api/plan/annulation").StatusCode, "une seule fois");
+        });
+
+        Test("Motif du constat : un texte déjà public ne bloque pas l'export, un motif propre reste cherché", () =>
+        {
+            var repo = Small();
+            StepPublication With(string reason) => new() { Lines = [new() { ChangeId = "r", Verdict = PublishVerdicts.NotDone, Reason = reason }] };
+            foreach (var (reason, sought) in new[] { ("Remplacement", false), ("remplacement ", false), ("Budget gelé", false), ("Serveur", false), ("Prévue", false), ("Budget gelé par la direction", true), (Secret, true) })
+            {
+                repo.Scenarios["s"].Steps[0].Publication = With(reason);
+                var targets = LeakTargets.Of(repo, repo);
+                Equal(sought, targets.Values.ContainsKey(reason.Trim()), reason);
+                True(!targets.Names.ContainsKey(reason.Trim()), "jamais cherché à l'intérieur d'un texte");
+            }
+        });
+
+        Test("Une propriété vide est refusée partout, et une clé piégée ne se publie pas", () =>
+        {
+            var seed = Small();
+            seed.Scenarios["s"].Status = ScenarioStatus.Draft;
+            using var rig = new WorkflowApiTests.Rig(path => new JsonFileStore(path).Save(seed));
+            object?[] none = [null];
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Put("/api/scenarios/s/envisages/env", new { properties = none }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Post("/api/scenarios/s/envisages", new { name = "X", typeKey = "application", properties = none }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Post("/api/scenarios/s/etapes/e1/changements", new { op = ChangeOps.Modify, elementId = "app", set = none }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Post("/api/scenarios/s/etapes/e1/changements", new { op = ChangeOps.Add, target = "relation", relation = new { typeKey = "flux", sourceId = "app", targetId = "app2", properties = none } }).StatusCode);
+            Equal(HttpStatusCode.BadRequest, rig.Contributor.Put("/api/objects/app", new { properties = none }).StatusCode, "fiche");
+            Equal(HttpStatusCode.OK, rig.Contributor.Get("/api/projects/proj/scenarios").StatusCode, "la liste reste lisible");
+            foreach (var key in new[] { "adresse-ip\u200B", new string('k', 5000) })
+            {
+                var repo = Small();
+                repo.Scenarios["s"].Envisioned["env"].Properties.Add(new() { Key = key, Value = "1" });
+                True(Preview(repo, "s", "e1", Input(repo, "s", "e1") with { On = new(2026, 1, 1) }).Problems.Any(p => p.Message.Contains("caractère invisible")), "clé refusée");
+            }
+        });
+
+        Test("Fichier de trajectoires : aucun statut d'étape voisin de « Livrée », aucun vide, et une décision reprise se lit au journal", () =>
+        {
+            ImportReport Load(Repository repo, Action<JsonNode> change)
+            {
+                var node = JsonNode.Parse(JsonSerializer.Serialize(new { Scenarios = Small().Scenarios }))!;
+                change(node["Scenarios"]!["s"]!);
+                return TrajectoryImporter.Import(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(node)), repo, "admin");
+            }
+            foreach (var status in new[] { "Livrée", "Livrée ", "Livre\u0301e", "livrée", "" })
+            {
+                var repo = Small(); repo.Scenarios.Clear();
+                True(Load(repo, s => s["Steps"]![0]!["Status"] = status).Anomalies.Any(a => a.Code == "publication-dans-fichier") && repo.Scenarios.Count == 0, "refusé : " + status);
+            }
+            foreach (var change in new Action<JsonNode>[] { s => s["Steps"] = null, s => s["Steps"]![0]!["After"] = new JsonObject { ["ScenarioId"] = null }, s => s["Steps"]![0]!["Changes"]!.AsArray().Add(null), s => s["Envisioned"]!["env"]!["Properties"] = JsonNode.Parse("[null]") })
+            {
+                var repo = Small(); repo.Scenarios.Clear();
+                True(Load(repo, change).Anomalies.Count == 1 && repo.Scenarios.Count == 0, "vide refusé");
+            }
+            var ok = Small(); ok.Scenarios.Clear();
+            Equal(0, Load(ok, _ => { }).Anomalies.Count);
+            True(ok.Journal.Single(j => j.Action == "Décision reprise d'un fichier") is { TargetId: "s", TargetKind: "scenario" }, "tracée");
         });
 
         Test("Disque en échec : ni mémoire ni écriture suivante ne gardent la publication, et le journal du suivant est complet", () =>
@@ -436,12 +546,18 @@ public static class StepPublishingTests
                 var disk = new JsonFileStore(file).Load();
                 True(!disk.Objects.ContainsKey("env") && disk.Objects["app"].Name == "Renommée", "seule l'écriture suivante est là");
                 True(disk.Journal.Any(j => j.Action == "Publication non enregistrée") && disk.Journal[^1] is { User: "paul", TargetId: "app" }, "journal complet");
+                store.SaveFails = true;
+                Throws<IOException>(() => ws.Write(r => { r.Objects["app"].Name = "Perdue"; r.Log("paul", "Objet modifié", JournalKinds.Object, "app", null); return 0; }), "écriture simple");
+                store.SaveFails = false;
+                Equal("Renommée", ws.Read((r, _) => r.Objects["app"].Name), "mémoire rendue");
+                Throws<InvalidOperationException>(() => ws.Write<int>(r => { r.Objects["app"].Name = "À moitié"; throw new InvalidOperationException(); }), "commande interrompue");
+                Equal("Renommée", ws.Read((r, _) => r.Objects["app"].Name), "rien à moitié");
                 Try();
                 True(new JsonFileStore(file).Load().Objects.ContainsKey("env"), "puis elle passe");
                 store.SaveFails = true;
-                Throws<IOException>(() => ws.Undo("vera", true), "annulation");
+                Throws<IOException>(() => ws.Undo("vera", true, "e1"), "annulation");
                 store.SaveFails = false;
-                True(ws.Read((r, _) => r.Objects.ContainsKey("env")) && ws.Undo("vera") is null && ws.Undo("vera", true) is not null, "l'annulation reste possible, au valideur");
+                True(ws.Read((r, _) => r.Objects.ContainsKey("env")) && ws.Undo("vera", false, "e1") is null && ws.Undo("vera", true, "e1") is not null, "l'annulation reste possible, au valideur");
             }
             finally { Directory.Delete(folder, true); }
         });

@@ -88,6 +88,9 @@ public static class CmdbExport
                     if (change.ElementId != null) ids.Add(change.ElementId);
                     if (change.ReplacementId != null) ids.Add(change.ReplacementId);
                 }
+                // 042 : un élément du plan reconnu à la publication vit sous l'identifiant de sa fiche.
+                foreach (var (plan, real) in scenarios.SelectMany(s => Projection.Aliases(repo, s)))
+                    if (ids.Contains(plan)) ids.Add(real);
             }
             ids.Remove(project);
         }

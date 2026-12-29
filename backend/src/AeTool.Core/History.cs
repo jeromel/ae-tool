@@ -173,8 +173,7 @@ public static class ChangeSet
     /// sur la fiche (N9). Sans définition, la clé, comme avant.
     /// </summary>
     public static string PropertyLabel(Metamodel m, string key) => m.Property(key)?.Label is { Length: > 0 } label
-        ? (label == key ? PropertyLabels.LabelOf(key) ?? key : label)
-        : key;
+        && label != key ? label : PropertyLabels.LabelOf(key) ?? CatalogueModel.LabelOf(key) ?? key;
 
     private static IEnumerable<string> PropertyKeys(IReadOnlyList<(string Key, string? Value)>? before, IReadOnlyList<(string Key, string? Value)> after) =>
         after.Select(p => p.Key).Concat(before?.Select(p => p.Key) ?? Enumerable.Empty<string>()).Distinct();

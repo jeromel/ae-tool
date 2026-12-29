@@ -127,6 +127,7 @@ public static class ScenarioEdits
     public static ScenarioRefusal? UpdateEnvisioned(Repository repo, Scenario s, string objectId, EnvisionedInput input)
     {
         if (!s.Envisioned.TryGetValue(objectId, out var o)) return ScenarioRefusal.Missing();
+        if (TrajectoryChangePolicy.Incomplete(input.Properties)) return ScenarioRefusal.Invalid(TrajectoryChangePolicy.IncompleteError);
         if (input.TypeKey is { } t) { if (repo.Metamodel.Type(t) is null) return ScenarioRefusal.Invalid("Type inconnu."); o.TypeKey = t; }
         if (input.Name is { Length: > 0 } n) o.Name = n.Trim();
         if (input.Documentation is not null) o.Documentation = input.Documentation;

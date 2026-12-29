@@ -18,7 +18,8 @@ Le projet est terminé. Qu'est-ce qui a vraiment été fait, et que doit montrer
 
 ## Conséquences
 
-- Le fichier passe au schéma 17. Un ancien exécutable l'ouvre en lecture seule.
+- Le fichier passe au schéma 17. Un ancien exécutable l'ouvre en lecture seule. Revenir à une version antérieure du code passe donc par la sauvegarde prise avant la montée.
+- Un scénario déjà décidé peut venir d'un fichier. Le journal l'inscrit alors comme décision reprise, sans attestation dans l'outil.
 - Un fichier de trajectoires ne peut ni déclarer une étape livrée, ni apporter un constat, ni remplacer un scénario publié.
 - Le constat ne figure ni dans les vues, ni dans l'extrait hors ligne, ni dans les exports d'une vue. L'export JSON de l'administrateur et les sauvegardes le contiennent.
 - Le scénario garde « Retenu » après sa dernière publication. L'état se lit sur chaque étape.
@@ -26,18 +27,20 @@ Le projet est terminé. Qu'est-ce qui a vraiment été fait, et que doit montrer
 
 ## Limites
 
-- « Annuler » vaut pour la même personne, encore valideur, tant que rien n'a été écrit depuis. Ensuite, seule une restauration par l'administrateur revient en arrière, et elle efface aussi le travail fait entre-temps.
+- « Annuler » vise une étape ou une décision nommée. Il vaut pour la même personne, encore valideur, tant que rien n'a été écrit depuis. Ensuite, seule une restauration par l'administrateur revient en arrière, et elle efface aussi le travail fait entre-temps.
 - La même personne peut rédiger, retenir et publier. L'outil le signale et l'inscrit au journal, il ne l'empêche pas.
-- Une valeur écrite ici sur une fiche d'Archi est suivie pendant les imports d'Archi, de l'urbanisation et du catalogue. Une synchronisation CMDB ou draw.io qui la remplace n'est pas signalée. Une saisie manuelle faite après la publication met fin à ce suivi.
-- La règle du maître suit le code actuel (014). La décision 017 la simplifiera en changeant une seule fonction.
+- Une valeur écrite ici sur une fiche d'Archi est suivie pendant tous les imports de fichiers et les synchronisations CMDB. Si l'un d'eux la remplace, la correction redevient à faire, dans l'outil qui l'a remplacée. Une saisie manuelle faite après la publication met fin à ce suivi.
+- La règle du maître suit le code actuel (014). La décision 017 la changera à plusieurs endroits et devra reprendre les demandes déjà enregistrées pour Archi.
+- Si le remplaçant a déjà un flux du même type vers la même application sous un autre nom, la projection n'en montre qu'un et la publication garde les deux. L'aperçu les montre. Arbitrage attendu.
 - Aucune donnée réelle avant l'avis du RSSI. Archi et une CMDB réelle restent à essayer (S4).
 
 ## Limites acceptées par le propriétaire
 
-Le 29 décembre 2026, trois points sont acceptés.
+Le 29 décembre 2026, quatre points sont acceptés.
 
 - Une copie de scénario faite par un contributeur laisse voir les lignes non réalisées, sans motif ni valeur.
-- Le remplacement d'une valeur écrite ici sur une fiche d'Archi n'est pas toujours signalé, voir Limites. À revoir avec les essais réels de S4.
+- Le remplacement d'une valeur écrite ici sur une fiche d'Archi n'est pas toujours signalé. Depuis, draw.io et la CMDB sont suivis aussi. Reste la saisie manuelle, voir Limites.
 - Une publication bloque les autres écritures environ 4 secondes sur un référentiel de 53 Mo.
+- Une même personne peut rédiger, retenir et publier. L'outil l'inscrit au journal.
 
-**Revue non réalisée.** Le rôle architecte n'a pas été consulté sur cette décision, et le rôle sécurité a donné son avis avant le code sans relire le résultat.
+**Relectures après livraison.** L'architecte, la sécurité et l'UX ont relu le code livré le 29 décembre 2026. La décision est gardée. Leurs corrections sont intégrées.

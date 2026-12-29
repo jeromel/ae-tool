@@ -83,6 +83,9 @@ public static class OfflineTests
             True(entry.User == "paul" && entry.Changes!.Count == 2 && entry.Detail!.Contains("non vérifié : Camille"), "trace");
             var mark = Regex.Match(entry.Detail!, "extrait ([0-9a-f]{8})").Value;
             True(mark.Length > 0 && after.Journal.Any(j => j.Action == "Scénario emporté hors ligne" && j.Detail!.Contains(mark)), "départ et retour reliés");
+            Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/annulation").StatusCode, "le contributeur annule son retour");
+            var undone = Load(rig);
+            True(undone.Journal[^1] is { Action: "Modification annulée", TargetKind: "scenario", TargetId: "s", Detail: "Retour hors ligne" }, "tracé sur le scénario");
         });
 
         Test("Retour refusé sans écriture : fichier étranger, altéré, enrichi, trop gros, échu ou scénario fermé", () =>

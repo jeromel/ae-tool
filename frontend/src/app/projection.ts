@@ -1,5 +1,6 @@
 import { Component, Injectable, computed, inject, input, signal } from '@angular/core';
 import { Api, enterEtat } from './api';
+import { Unsaved } from './unsaved';
 
 export interface EtatItem { id: string; kind: string; name: string; typeLabel: string; layerLabel: string; mark: string; }
 export interface EtatSummary {
@@ -18,6 +19,7 @@ export interface EtatSummary {
 @Injectable({ providedIn: 'root' })
 export class ProjectionState {
   private api = inject(Api);
+  private unsaved = inject(Unsaved);
   readonly etat = this.api.etat;
   readonly summary = signal<EtatSummary | null>(null);
   readonly error = signal('');
@@ -36,11 +38,11 @@ export class ProjectionState {
   }
 
   enter(scenarioId: string, stepId: string, label: string, goto?: string): void {
-    enterEtat({ scenarioId, stepId, label }, goto);
+    if (this.unsaved.discard()) enterEtat({ scenarioId, stepId, label }, goto);
   }
 
   leave(): void {
-    enterEtat(null);
+    if (this.unsaved.discard()) enterEtat(null);
   }
 }
 

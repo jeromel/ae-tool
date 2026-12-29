@@ -143,7 +143,11 @@ public sealed class SourceService
             // Une lecture achevée après une modification du profil ne peut pas appliquer les nouvelles règles.
             if (run.MappingVersion != null && run.MappingVersion != FieldOrigin.Version(profile)) return null;
             if (run.Token != request.ReportToken) throw new ReportChangedException();
-            var result = _ws.Write(repo => Reconciler.Apply(repo, profile, run.Report, run.Records, request, user));
+            var result = _ws.Write(repo =>
+            {
+                using var published = MasterRequest.Importing(repo, string.IsNullOrWhiteSpace(profile.Label) ? profile.Key : profile.Label);
+                return Reconciler.Apply(repo, profile, run.Report, run.Records, request, user);
+            });
             _store.Save(profile);
             var report = _ws.Read((repo, _) => Reconciler.Compare(repo, profile, run.Records));
             report.Issues = run.Report.Issues;

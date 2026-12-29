@@ -79,7 +79,7 @@ interface Pick { id: string; name: string; }
       @for (s of scenarios(); track s.id) {
         <div class="scenario" [class.editing]="editing(s)">
           <header>
-            <h3>{{ s.name }}</h3>
+            <h3 [id]="'scenario-' + s.id" tabindex="-1" style="outline: none">{{ s.name }}</h3>
             @if (editing(s)) {
               <select (change)="setStatus(s, $any($event.target).value)" aria-label="Statut du scénario">
                 <option value="Brouillon" [selected]="s.status === 'Brouillon'">Brouillon</option>
@@ -103,7 +103,7 @@ interface Pick { id: string; name: string; }
             }
           </header>
           @if (canEdit() && s.status === 'Brouillon') { <app-offline-panel [scenario]="s" (saved)="reload()" /> }
-          @if (canPublish() && s.status === 'Proposé' && !editing(s)) { <app-verdict-panel [scenario]="s" (saved)="reload()" /> }
+          @if (canPublish() && s.status === 'Proposé' && !editing(s)) { <app-verdict-panel [scenario]="s" (saved)="decided(s)" /> }
           @if (s.envisioned.length) {
             <p class="small" style="margin: 8px 0 0">Objets envisagés :
               @for (e of s.envisioned; track e.id) { <span class="chip" style="margin-right: 4px">{{ e.name }} · {{ e.typeLabel }}</span> }
@@ -115,7 +115,7 @@ interface Pick { id: string; name: string; }
                 <header>
                   <h4>{{ st.order }}. {{ st.name }}@if (st.date) { <span class="muted small"> · {{ st.date }}</span> }
                     @if (st.status !== 'Prévue') { <span class="chip">{{ st.status }}</span> }
-                    @if (st.awaiting) { <span class="chip warn" title="Une partie de cette étape est réalisée, mais l'outil qui tient la donnée ne la montre pas encore.">Mise à jour attendue</span> }</h4>
+                    @if (st.awaiting) { <span class="chip warn">Mise à jour attendue</span> }</h4>
                   @if (editing(s)) {
                     <span class="edit-actions right">
                       <button type="button" class="ghost" (click)="renameStep(s, st)">Renommer l'étape</button>
@@ -127,6 +127,7 @@ interface Pick { id: string; name: string; }
                     </span>
                   }
                 </header>
+                @if (st.awaiting) { <p class="muted small" style="margin: 4px 0 0">Une partie de cette étape est réalisée, mais l'outil d'origine ne la montre pas encore. L'existant affiché ici n'est donc pas à jour sur ces points.</p> }
                 <ul>
                   @for (c of st.changes; track c.id) {
                     <li><span class="sym" aria-hidden="true">{{ symbol(c.op) }}</span><span class="sr">{{ spoken(c.op) }}</span> {{ c.label }}@if (c.note) { <span class="muted small"> — {{ c.note }}</span> }
@@ -315,6 +316,12 @@ export class ProjectTrajectories {
   publishable = (s: Scenario, st: Step) => (s.status === 'Retenu' && st.status === 'Prévue' && st.changes.length > 0) || !!st.published;
 
   comparisonId = signal<string | null>(null);
+
+  /** Le panneau de décision disparaît : le clavier revient sur le titre du scénario. */
+  async decided(s: Scenario): Promise<void> {
+    await this.load(this.projectId());
+    setTimeout(() => document.getElementById('scenario-' + s.id)?.focus());
+  }
 
   reload(): void { void this.load(this.projectId()); }
 

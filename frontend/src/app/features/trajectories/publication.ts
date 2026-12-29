@@ -5,15 +5,15 @@ export interface Row { changeId: string; canDiffer: boolean; fields: Field[]; }
 export interface Sheet { rows: Row[]; warnings: string[]; flowTypes: string[]; }
 export interface FieldChange { field: string; before: string | null; after: string | null; }
 export interface Effect { kind: string; id: string; label: string; action: string; changeId: string | null; changes: FieldChange[]; }
-export interface MasterRequest { elementId: string; label: string; master: string; field: string | null; current?: string | null; wanted: string | null; done?: boolean; here?: boolean; superseded?: boolean; }
-export interface SameNamed { plannedId: string; name: string; changeId: string; cards: { id: string; name: string; source: string; status: string }[]; }
+export interface MasterRequest { elementId: string; label: string; master: string; field: string | null; current?: string | null; wanted: string | null; done?: boolean; here?: boolean; superseded?: boolean; object?: boolean; }
+export interface SameNamed { plannedId: string; name: string; changeId: string; cards: { id: string; name: string; source: string; status: string; hint: string }[]; }
 export interface Plan {
   effects: Effect[]; requests: MasterRequest[]; problems: { changeId: string | null; message: string }[]; identities: SameNamed[];
   warnings: string[]; notes: string[]; cancelled: boolean; token: string;
 }
 export interface Published {
-  on: string; by: string; at: string; unplanned: number; requests: MasterRequest[];
-  lines: { changeId: string; verdict: Verdict; name: string | null; values: { key: string; value: string | null }[] | null; reason: string | null }[];
+  on: string; by: string; at: string; unplanned: { id: string; label: string; note: string }[]; requests: MasterRequest[];
+  lines: { changeId: string; verdict: Verdict; name: string | null; values: { key: string; value: string | null }[] | null; reason: string | null; objectId: string | null }[];
 }
 export interface Line { verdict: Verdict | null; values: Record<string, string>; reason: string; }
 export interface Flow { source: { id: string; name: string } | null; target: { id: string; name: string } | null; name: string; protocol: string; note: string; }
@@ -48,10 +48,13 @@ const many = (n: number, one: string, more = one + 's') => `${n} ${n > 1 ? more 
 export function balance(p: Plan): string {
   if (p.problems.length) return `${many(p.problems.length, 'point')} à corriger avant de publier`;
   if (p.cancelled) return 'Rien n’a été réalisé : l’étape sera annulée et l’existant ne change pas';
-  return `${many(p.effects.length, 'écriture')} dans l’existant · ${many(p.requests.filter((r) => !r.here).length, 'correction')} à reporter chez leur maître`;
+  return `${many(p.effects.length, 'écriture')} dans l’existant · ${many(p.requests.filter((r) => !r.here).length, 'correction')} à faire dans l’outil d’origine`;
 }
 
 export const toCarry = (requests: MasterRequest[]): MasterRequest[] => requests.filter((r) => !r.done);
+
+/** Le mot du bouton choisi, partout où un écart se relit. */
+export const verdictText = (v: Verdict): string => v === 'conforme' ? 'comme prévu' : v === 'différent' ? 'autrement' : 'non réalisé';
 
 /** Liste à coller dans une demande, groupée par outil maître. */
 export function asText(requests: MasterRequest[]): string {

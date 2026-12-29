@@ -194,7 +194,7 @@ public static class TrajectoryEndpoints
             ChangeOps.Remove => $"Retrait de « {Name(c.ElementId)} » ({TypeOf(c.ElementId)})",
             ChangeOps.Modify => $"Modification de « {Name(c.ElementId)} » : "
                                 + string.Join(" ; ", new[] { c.NewName is null ? null : $"nom → {c.NewName}" }
-                                    .Concat((c.Set ?? new()).Select(v => $"{v.Key} = {(string.IsNullOrEmpty(v.Value) ? "(effacé)" : v.Value)}")).Where(x => x is not null)),
+                                    .Concat((c.Set ?? new()).Select(v => $"{ChangeSet.PropertyLabel(meta, v.Key)} = {(string.IsNullOrEmpty(v.Value) ? "(effacé)" : v.Value)}")).Where(x => x is not null)),
             ChangeOps.Replace => $"Remplacement de « {Name(c.ElementId)} » par « {Name(c.ReplacementId)} »",
             _ => c.Op,
         };
@@ -206,7 +206,7 @@ public static class TrajectoryEndpoints
             s.Id, s.ProjectId, s.Name, s.Description, s.Status, s.Motif, Role = ScenarioRoles.Of(repo, s), Start = start,
             s.CreatedBy, s.CreatedAt, s.UpdatedBy, s.UpdatedAt,
             DateIssues = Milestones.DateIssues(repo, s),
-            Envisioned = s.Envisioned.Values.OrderBy(o => o.Name).Select(o => new { o.Id, o.Name, o.TypeKey, TypeLabel = meta.Type(o.TypeKey)?.Label ?? o.TypeKey, o.Properties }),
+            Envisioned = s.Envisioned.Values.OrderBy(o => o.Name).Select(o => new { o.Id, o.Name, o.TypeKey, TypeLabel = meta.Type(o.TypeKey)?.Label ?? o.TypeKey, Properties = o.Properties.Select(p => new { p.Key, p.Value }).ToList() }).ToList(),
             Steps = s.Steps.OrderBy(x => x.Order).Select(x =>
             {
                 List<ProjectionIssue> issues;
@@ -220,10 +220,10 @@ public static class TrajectoryEndpoints
                     EffectiveDate = Milestones.DateOf(repo, x).Date, AfterLabel = Milestones.DateOf(repo, x).AfterLabel,
                     Changes = x.Changes.Select(c => new { c.Id, c.Op, c.Target, Label = Label(c), c.ElementId, c.ReplacementId, c.Note,
                                                            ServerReplacement = x.Status == "Prévue" && ServerReplacement.CanCompare(repo, s, c),
-                                                           Issue = issues.FirstOrDefault(i => i.ChangeId == c.Id)?.Message }),
+                                                           Issue = issues.FirstOrDefault(i => i.ChangeId == c.Id)?.Message }).ToList(),
                     Issues = issues,
                 };
-            }),
+            }).ToList(),
         };
     }
 }

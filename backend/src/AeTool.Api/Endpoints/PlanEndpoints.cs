@@ -76,9 +76,9 @@ public static class PlanEndpoints
 
         // E2 : ce que « Annuler » annulerait (204 : rien), puis l'annulation (409 : rien à annuler, ou quelqu'un a écrit depuis).
         api.MapGet("/plan/annulation", (Workspace ws, HttpRequest req) =>
-            ws.Undoable(User(req)) is { } u ? Results.Ok(new { u.Label, u.At, u.ProcessId, u.StepId }) : Results.NoContent());
-        api.MapPost("/plan/annulation", (Workspace ws, HttpRequest req, string? etape) =>
-            ws.Undo(User(req), ValidationEndpoints.IsValidator(req), etape) is { } label ? Results.Ok(new { Label = label })
+            ws.Undoable(User(req)) is { } u ? Results.Ok(new { u.Label, u.At, u.ProcessId, u.StepId, u.ScenarioId }) : Results.NoContent());
+        api.MapPost("/plan/annulation", (Workspace ws, HttpRequest req, string? etape, string? scenario) =>
+            ws.Undo(User(req), ValidationEndpoints.IsValidator(req), etape, scenario) is { } label ? Results.Ok(new { Label = label })
                 : Results.Conflict(new { problems = new[] { "Rien à annuler : la dernière modification a déjà été annulée, ou le référentiel a changé depuis." } }));
     }
 

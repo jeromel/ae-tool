@@ -36,7 +36,6 @@ public static class UrbaImporter
 
     public static ImportReport Import(Stream xlsx, Repository repo, string user = "import")
     {
-        using var published = MasterRequest.Importing(repo);
         var report = new ImportReport { Source = "Classeur d'urbanisation (Excel)" };
         Dictionary<string, List<string?[]>> book;
         try { book = XlsxReader.Read(xlsx); }
