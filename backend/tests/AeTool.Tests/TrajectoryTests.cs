@@ -71,8 +71,12 @@ public static class TrajectoryTests
             Equal(ProjectionMarks.Removed, p.Marks["id-r6"], "la relation du retiré part avec lui");
             True(p.Repo.Objects["id-legacy"].Archived && !repo.Objects["id-legacy"].Archived, "archivé dans la projection seulement");
             Equal(ProjectionMarks.Removed, p.Marks["id-itsm"]);
-            // ITSM-SUITE -> REPORTING-SERVICE (flux) : le portail a déjà ce flux depuis l'étape 1, l'ancien est retiré.
-            Equal(ProjectionMarks.Removed, p.Marks["id-r3"]);
+            // ITSM-SUITE -> REPORTING-SERVICE : le portail a un autre flux vers la même application, sous un autre nom. Les deux restent (042).
+            Equal("env-portail", p.Repo.Relationships["id-r3"].SourceId); Equal(ProjectionMarks.Modified, p.Marks["id-r3"]);
+            // Même nom : c'est le même flux, l'ancien est retiré.
+            repo.Scenarios["scn-1"].Steps[0].Changes[1].Relation!.Name = repo.Relationships["id-r3"].Name;
+            var same = Projection.Build(repo, "scn-1", "etp-2");
+            Equal(ProjectionMarks.Removed, same.Marks["id-r3"]);
             // ITSM-SUITE réalise la capacité : la relation passe au portail.
             Equal("env-portail", p.Repo.Relationships["id-r1"].SourceId); Equal(ProjectionMarks.Modified, p.Marks["id-r1"]);
             Equal("id-itsm", repo.Relationships["id-r1"].SourceId, "existant intact");

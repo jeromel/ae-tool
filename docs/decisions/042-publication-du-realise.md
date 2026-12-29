@@ -31,7 +31,7 @@ Le projet est terminé. Qu'est-ce qui a vraiment été fait, et que doit montrer
 - La même personne peut rédiger, retenir et publier. L'outil le signale et l'inscrit au journal, il ne l'empêche pas.
 - Une valeur écrite ici sur une fiche d'Archi est suivie pendant tous les imports de fichiers et les synchronisations CMDB. Si l'un d'eux la remplace, la correction redevient à faire, dans l'outil qui l'a remplacée. Une saisie manuelle faite après la publication met fin à ce suivi.
 - La règle du maître suit le code actuel (014). La décision 017 la changera à plusieurs endroits et devra reprendre les demandes déjà enregistrées pour Archi.
-- Si le remplaçant a déjà un flux du même type vers la même application sous un autre nom, la projection n'en montre qu'un et la publication garde les deux. L'aperçu les montre. Arbitrage attendu.
+- Si le remplaçant a déjà un flux du même type vers la même application sous un autre nom, le scénario et la publication gardent les deux. Arbitrage du propriétaire, 29 décembre 2026.
 - Aucune donnée réelle avant l'avis du RSSI. Archi et une CMDB réelle restent à essayer (S4).
 
 ## Limites acceptées par le propriétaire

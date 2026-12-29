@@ -543,14 +543,15 @@ public static class Projection
             if (!Alive(c.ElementId)) { Issue("avertissement", "sans-effet", $"« {NameOf(c.ElementId)} » est déjà absent : le remplacement est sans effet.", s, c); return; }
             if (!Bring(c.ReplacementId)) { Issue("erreur", "objet-introuvable", "Le remplaçant n'existe pas à cette étape.", s, c); return; }
             var from = c.ElementId; var to = c.ReplacementId;
-            // Les relations de l'objet remplacé sont reportées sur le remplaçant, sauf celles qu'il porte déjà.
+            // Les relations de l'objet remplacé sont reportées sur le remplaçant, sauf celles qu'il porte déjà sous le même nom.
             foreach (var r in p.Relationships.Values.Where(r => !r.Archived && (r.SourceId == from || r.TargetId == from)).Select(r => r.Id).ToList())
             {
                 var rel = p.Relationships[r];
                 var src = rel.SourceId == from ? to : rel.SourceId;
                 var tgt = rel.TargetId == from ? to : rel.TargetId;
                 if (src == tgt) continue;
-                var twin = p.Relationships.Values.Any(x => !x.Archived && x.Id != r && x.TypeKey == rel.TypeKey && x.SourceId == src && x.TargetId == tgt);
+                var twin = p.Relationships.Values.Any(x => !x.Archived && x.Id != r && x.TypeKey == rel.TypeKey && x.SourceId == src && x.TargetId == tgt
+                    && Text.Key(x.Name) == Text.Key(rel.Name));
                 if (twin) { Retire(r); continue; }
                 var e = EditableRelation(r)!;
                 e.SourceId = src; e.TargetId = tgt;
