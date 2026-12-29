@@ -2,7 +2,15 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Reprise · 4d en cours
+## Reprise · 4d livré, S2 à cadrer
+
+**4d** · Page d’un projet → scénario proposé → « Consigner la décision du comité », puis sur une étape « Constater et publier ». Règles dans [042](decisions/042-publication-du-realise.md). Le fichier passe au schéma 17, un ancien exécutable l’ouvre en lecture seule.
+
+**Preuve** · `python3 outils/recette-publication.py` et domaine de tests serveur `Realise`.
+
+**Relevés à traiter** · Une écriture simple (`Workspace.Write`) garde encore la modification en mémoire si l’enregistrement échoue. Corrigé seulement pour les écritures annulables, l’annulation, la publication et la qualification Archi. Sur un gros référentiel (53 Mo), une publication bloque les autres écritures environ 4 secondes.
+
+## Reprise · 3d livré
 
 **Point du 28 décembre 2026 après `8b597dd`** · Pour préparer une revue, ouvrir Vues, régler le zoom puis choisir Réglages avancés → Exporter le cadrage en PNG hors édition. [Exemple fictif Hydréane](export-cadrage.png). Le fichier local contient le dessin cadré sans menus, légende ni infobulles. Il reste à protéger après téléchargement.
 
@@ -22,7 +30,7 @@
 
 ## Reprise · 3c vérifié
 
-Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`. Fichiers réservés pour 4d : `AeTool.Application/Trajectories`, `AeTool.Application/Projects/FieldReturns.cs`, `TrajectoryEndpoints.cs`, `project-trajectories.ts` et `features/trajectories`.
+Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`.
 
 **Parcours livré** · Administration → Métamodèle → Types d’objets. Créer un type, régler la forme et le pictogramme, enregistrer. « Créer un objet de ce type » ouvre le formulaire avec le type et son aperçu. « Voir les objets de ce type » ouvre le référentiel filtré. [Capture de la création](type-personnalise.png).
 
@@ -87,13 +95,13 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-4c est vérifié. Cadrer 4d avec l’urbaniste puis la sécurité : écarts d’objets et de flux, validation du réalisé, publication dans l’existant avec historique. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+Les seize jalons produit sont vérifiés. Cadrer S2 avec la sécurité : détecter la remise simultanée d’un ancien dossier et de son ancien trousseau. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 
 Relais du 2026-12-28 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
 
-Réservation de 3d levée. Fichiers réservés pour 4d : `AeTool.Application/Trajectories`, `AeTool.Application/Projects/FieldReturns.cs`, `TrajectoryEndpoints.cs`, `project-trajectories.ts` et `features/trajectories`.
+Réservations de 3d et 4d levées. Aucun fichier réservé.
 
 Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée par le propriétaire le 28 décembre 2026.
 
@@ -101,3 +109,6 @@ Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée 
 
 1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
 2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.
+3. 042 : une copie de scénario faite par un contributeur laisse voir quelles lignes n’ont pas été réalisées, sans motif ni valeur. À accepter ou à fermer.
+4. 042 : durée de blocage acceptable à la publication sur un gros référentiel.
+5. 042 : limite du suivi d’une valeur écrite ici sur une fiche d’Archi (synchronisation CMDB ou saisie manuelle après publication). À accepter ou à traiter.

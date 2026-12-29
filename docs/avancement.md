@@ -7,13 +7,13 @@
 | 1 · Référentiel | 4/4 | Maintenir les quatre parcours en non-régression |
 | 2 · CMDB et projets | 4/4 | Essayer le raccordement réel avec la DSI, suivi en S4 |
 | 3 · Modélisation | 4/4 | Maintenir les recettes de dessin en non-régression |
-| 4 · Trajectoires | 3/4 | Publier le réalisé dans l’existant, sous contrôle et avec historique |
+| 4 · Trajectoires | 4/4 | Maintenir les parcours P1, aller-retour et publication en non-régression |
 | A · Architecture initiale | 3/3 | Maintenir les tests de navigation à chaque livraison |
 | S · Sécurité ajoutée | 1/4 | Tester le retour simultané des données et des clés |
 
-**Produit · 15/16 jalons vérifiés, 3/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
+**Produit · 16/16 jalons vérifiés, 4/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
 
-**Jalon en cours · 4d.** Examiner les écarts, valider le réalisé et le publier dans l’existant avec historique.
+**Jalon en cours · S2.** Les seize jalons produit sont vérifiés sur données fictives. La version n’est pas close : restent S2, S3, S4 et les écarts du cahier des charges.
 
 ## Règles de lecture
 
@@ -43,7 +43,7 @@ Les références aux tests backend renvoient au [projet de tests](../backend/tes
 | 4a | Comparer des étapes et variantes, remplacer un serveur et vérifier les applications et flux sans modifier l’existant | Vérifié | TrajectoryTests et P1, remplacement avec retrait dans la projection |
 | 4b | Consigner une décision, la réexaminer et retrouver son historique | Vérifié | [Registre](decisions/033-registre-des-decisions.md) et DecisionTests, concurrence et historique |
 | 4c | Emporter uniquement le périmètre projet, modifier hors ligne puis rapporter les changements | Vérifié | [Aller-retour d’un scénario](../outils/recette-aller-retour.py) hors ligne sur Hydréane, OfflineTests et [041](decisions/041-aller-retour-projet.md) acceptée par le propriétaire le 29 décembre 2026. Données fictives seulement jusqu’à l’avis du RSSI |
-| 4d | Examiner les écarts d’objets et de flux, valider le réalisé et publier dans l’existant avec historique | Partiel | FieldReturnTests vérifie nom et IP dans le scénario. Reste la publication contrôlée du réalisé |
+| 4d | Examiner les écarts d’objets et de flux, valider le réalisé et publier dans l’existant avec historique | Vérifié | [Décider, constater, publier, annuler et réimporter](../outils/recette-publication.py) sur Hydréane, StepPublishingTests et [042](decisions/042-publication-du-realise.md), arbitrages du propriétaire le 29 décembre 2026. Données fictives seulement. Archi et CMDB réelles suivies en S4 |
 | A1 | Maintenir les dépendances orientées vers le domaine et démontrer une commande via un port transactionnel | Vérifié | [Tests des dépendances](../frontend/tests/architecture.test.ts) et commande ActDecision, 3d93575 |
 | A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés, isoler invariants, cas d’usage, stockage et HTTP | Vérifié | [Matrice des parcours et limites](decisions/034-migration-modulaire.md#vérification-da2-sur-les-parcours-engagés). [Registre](../backend/tests/AeTool.Tests/DecisionTests.cs), [trajectoires](../backend/tests/AeTool.Tests/TrajectoryTests.cs) et [frontières](../frontend/tests/architecture.test.ts). Compatibilité sans migration. |
 | A3 | Uniformiser la navigation et les composants Angular réutilisables des parcours, vérifier la lisibilité à 1920 × 1080 | Vérifié | [Navigation](../outils/recette-navigation.py) et [recette Chromium](../outils/recette-a3.py) sur Hydréane à 1 920 × 1 080. Retour clavier sur projet, registre et portefeuille. Contrôle des repères visibles et du débordement horizontal sur sept vues. Profils lecteur, métier et publication statique simulés côté interface uniquement. |
@@ -73,3 +73,4 @@ R1 fixe les identifiants, intitulés et résultats attendus. Pour changer le pé
 | 73e5554 | 2d, 3c et 3d vérifiés, lots 2 et 3 clos. Intégration confiée par le propriétaire à l’équipe Claude, avec l’équivalence d’EV-02 et la clôture de 2d sur données fictives. 817/817 tests serveur, 275/275 tests interface sous Linux et recettes Chromium. Contre-vérification qualité et sécurité de 3d, corrections contrôlées par la coordination. | 14/16 | 3/3 | 1/4 |
 | 0104990 | 4c construit et contre-vérifié, compteur inchangé. Extrait chiffré limité au scénario, retour trié ligne à ligne, existant intact. Avis urbaniste et sécurité avant code, contre-vérification qualité, corrections contrôlées par la coordination. Aucun brouillon atteint par un scénario proposé, journal retiré du résumé d’accueil. 824/824 tests serveur, 277/277 tests interface sous Linux et recettes Chromium. | 14/16 | 3/3 | 1/4 |
 | 36996e6 | 4c vérifié. Le propriétaire accepte les champs modifiables, l’export par un contributeur, les 30 jours et l’exclusion des données réelles. Preuves du point précédent, aucun code changé. | 15/16 | 3/3 | 1/4 |
+| dce0e14 | 4d vérifié, lot 4 clos. Décision du comité attestée, écarts d’objets et de flux, aperçu exact, publication, annulation, corrections à porter suivies jusqu’à l’import. Avis urbaniste et sécurité avant code, quatre passes de contre-vérification qualité, dernière favorable. 839/839 tests serveur, 279/279 tests interface sous Linux et recette Chromium. Recette humaine, Archi et CMDB réelles non faites. | 16/16 | 3/3 | 1/4 |

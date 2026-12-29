@@ -13,7 +13,7 @@
 | 1, référentiel | **Livré**, avec une dérogation et trois exigences partielles | base relationnelle (ET-04, dérogation maintenue par la décision 011) ; filtres enregistrés (EF-03) ; export Excel (EF-04) ; fraîcheur par propriétaire (EF-53) |
 | 2, CMDB et projets | **Livré** sur données fictives | raccordement à la CMDB réelle, suivi en S4 |
 | 3, modélisation | **Livré** | ouverture dans Archi d'une vue composée, à essayer |
-| 4, trajectoires | Non commencé | scénarios, steps, journal des décisions (EF-30 à 36, EF-54) |
+| 4, trajectoires | Vérifié sur données fictives, [suivi](avancement.md) | scénarios, steps, journal des décisions (EF-30 à 36, EF-54) |
 
 ## Besoins exprimés après le cahier des charges (15 novembre 2026)
 
@@ -46,7 +46,7 @@
 | EF-22 Adhérences | Couvert | objets partagés et objets directement liés |
 | EF-23 Matrice des adhérences | Couvert | |
 | EF-24 Avis d'architecture | Non fait | |
-| EF-30 à EF-36 Scénarios et steps | Non fait | lot 4 |
+| EF-30 à EF-36 Scénarios et steps | Parcours principal couvert | jalons 4a à 4d du [suivi](avancement.md), détail de chaque exigence à revoir pour la clôture de version |
 | EF-40 Accueil par profil | Couvert | questions et chiffres selon le profil choisi |
 | EF-41 Matrices croisées | Couvert | par relation ou par imbrication dans une vue |
 | EF-42 Graphe de dépendances navigable | Partiel | relations navigables et analyse d'impact à profondeur réglable ; pas de dessin de graphe |
