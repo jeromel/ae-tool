@@ -215,6 +215,8 @@ public static class TrajectoryEndpoints
                 return new
                 {
                     x.Id, x.Name, x.Order, x.Date, x.Status, x.Description, x.After,
+                    // 042 : le lecteur sait que l'existant attend une mise à jour, sans en lire le contenu.
+                    Awaiting = x.Publication?.Requests.Any(r => !r.Done(repo)) ?? false, Published = x.Publication is not null,
                     EffectiveDate = Milestones.DateOf(repo, x).Date, AfterLabel = Milestones.DateOf(repo, x).AfterLabel,
                     Changes = x.Changes.Select(c => new { c.Id, c.Op, c.Target, Label = Label(c), c.ElementId, c.ReplacementId, c.Note,
                                                            ServerReplacement = x.Status == "Prévue" && ServerReplacement.CanCompare(repo, s, c),

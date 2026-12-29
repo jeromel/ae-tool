@@ -89,6 +89,14 @@ public sealed class LeakTargets
                 foreach (var a in new[] { o.Get(AccessPoints.Address)!, AccessPoints.HostOf(o.Get(AccessPoints.Address)!) }.Where(a => a.Length >= MinLength))
                     t.Names.TryAdd(a, $"adresse interne de {o.Name}");
         foreach (var r in viewpointOnly.Relationships.Values) Values(source.Relationships[r.Id].Properties, r.Properties, r.Name ?? r.Id);
+        // 042 : le constat d'une étape est réservé aux valideurs. Ses textes et ses valeurs propres ne sortent jamais.
+        foreach (var p in source.Scenarios.Values.SelectMany(s => s.Steps).Select(s => s.Publication).OfType<StepPublication>())
+        {
+            foreach (var text in p.Lines.Select(l => l.Reason).Concat(p.Unplanned.Values).OfType<string>().Where(x => x.Length >= 12)) t.Names.TryAdd(text, "motif du constat d'une étape");
+            // Une valeur portée depuis dans l'existant se lit sur la fiche : seul ce qui reste à porter est cherché.
+            foreach (var r in p.Requests.Where(r => !r.Done(source) && r.Wanted != r.Planned && r.Wanted is { Length: >= MinLength } w && !vocabulary.Contains(w) && !keptNames.Contains(w)))
+                t.Values.TryAdd(r.Wanted!, $"correction en attente de {r.Label}");
+        }
         return t;
     }
 }

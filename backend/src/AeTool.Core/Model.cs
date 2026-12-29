@@ -11,7 +11,7 @@ public sealed class PropertyValue
     public string Key { get; set; } = "";
     public string? Value { get; set; }
 
-    internal PropertyValue Copy() => (PropertyValue)MemberwiseClone();
+    public PropertyValue Copy() => (PropertyValue)MemberwiseClone();
 }
 
 /// <summary>Apparence d'un élément : portée par le type, redéfinissable pour un objet précis.</summary>
@@ -82,7 +82,7 @@ public sealed class ArchObject
         else existing.Value = value;
     }
 
-    internal ArchObject Copy()
+    public ArchObject Copy()
     {
         var copy = (ArchObject)MemberwiseClone();
         copy.Properties = Properties.Select(p => p.Copy()).ToList();
@@ -112,7 +112,7 @@ public sealed class Relationship
     /// <summary>D'où vient le type, comme pour un objet : null = la matrice.</summary>
     public string? TypeOrigin { get; set; }
 
-    internal Relationship Copy()
+    public Relationship Copy()
     {
         var copy = (Relationship)MemberwiseClone();
         copy.Properties = Properties.Select(p => p.Copy()).ToList();
@@ -317,7 +317,7 @@ public sealed class Repository : IDecisionBook
         Journal.Add(new JournalEntry { At = at, User = user, Action = "Décision " + action, TargetKind = DecisionRegister.Kind, TargetId = id });
 
 
-    public const int CurrentSchemaVersion = 16;
+    public const int CurrentSchemaVersion = 17;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;

@@ -382,6 +382,17 @@ choix de solution et les échéances se consultent dans le pilotage du projet. L
 
 Le retour est accepté pendant 30 jours. Il ne modifie que ce brouillon. Pour demander un objet ou un flux de plus, écrivez-le dans une note. Utilisez des données fictives jusqu'à l'avis du RSSI ([041](decisions/041-aller-retour-projet.md)).
 
+### Publier ce qui a vraiment été réalisé
+
+Il faut le rôle valideur.
+
+1. Quand le comité a tranché, ouvrez le projet et cliquez sur **Consigner la décision du comité** sous le scénario proposé. Choisissez « Retenu » ou « Écarté » et donnez le motif.
+2. Une fois l'étape réalisée, cliquez sur **Constater et publier**. Indiquez la date, puis répondez pour chaque changement : comme prévu, autrement ou non réalisé.
+3. Cliquez sur **Voir l'effet exact**. L'outil montre chaque écriture dans l'existant et ce qui doit être corrigé dans Archi ou dans la CMDB.
+4. Cliquez sur **Publier dans l'existant**. L'étape passe à « Livrée ».
+
+Les corrections à porter ailleurs restent listées sous **Voir le constat** jusqu'au prochain import qui les montre. Vous pouvez annuler la publication tant que personne n'a rien modifié depuis. [Aperçu avant écriture](publication-apercu.png) et [constat publié](publication-constat.png) sur l'exemple fictif. La règle complète est dans la [décision 042](decisions/042-publication-du-realise.md).
+
 ## 7. Se protéger d'une erreur
 
 **Administration › Sauvegardes** : une sauvegarde automatique par jour d'activité et avant chaque opération risquée,

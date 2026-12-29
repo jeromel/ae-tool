@@ -95,6 +95,7 @@ public static class AppHost
         ProjectEndpoints.Map(api);
         AeTool.Api.Endpoints.TrajectoryEndpoints.Map(api);
         AeTool.Api.Endpoints.OfflineEndpoints.Map(api);
+        PublicationEndpoints.Map(api);
         AeTool.Api.Endpoints.FieldReturnEndpoints.Map(api);
         PortfolioEndpoints.Map(api);
         ExchangeEndpoints.Map(api);

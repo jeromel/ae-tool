@@ -1,3 +1,4 @@
+using AeTool.Application.Trajectories;
 using AeTool.Application.Qualification;
 using AeTool.Application.Decisions;
 using System.Text.Json.Serialization.Metadata;
@@ -48,6 +49,7 @@ public static class BackupReasons
     public const string MatrixReapplied = "matrice-reappliquee";
     public const string BeforeRestore = "avant-restauration";
     public const string Reset = "remise-a-zero";
+    public const string Publication = "publication-etape";
 }
 
 /// <summary>État partagé de l'application : un référentiel en mémoire, protégé par un verrou, sauvegardé après chaque écriture.</summary>
@@ -251,8 +253,9 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
             DailyBackup();
             _store.Backup(_repo, BackupReasons.ArchiImport, Now());
             ArchObject.StampEntries(candidate, _clock.GetUtcNow().UtcDateTime);
-            _store.Save(candidate);
+            var (current, journal) = (_repo, _repo.Journal.Count);
             _repo = candidate;
+            SaveOr(() => _repo = current, journal, null);
             _writes++;
             _analyzer = null;
             _projections.Clear();
@@ -294,7 +297,7 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
     // ------------------------------------------------------------ Annuler la dernière modification (EV-18, E2)
 
     /// <summary>La dernière modification annulable : qui, quoi, l'état d'avant, et le numéro de l'écriture qui l'a faite.</summary>
-    private sealed record UndoSlot(string User, string Label, byte[] Before, long Write, DateTime At, string? ProcessId);
+    private sealed record UndoSlot(string User, string Label, byte[] Before, long Write, DateTime At, string? ProcessId, List<PublishEffect>? Published = null, string? ScenarioId = null, string? StepId = null);
     private UndoSlot? _undo;
     /// <summary>Compte des écritures du référentiel (pas du journal seul : une connexion n'empêche pas d'annuler).</summary>
     private long _writes;
@@ -312,12 +315,13 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
     /// commande échoue en cours de route, l'état d'avant est rendu et rien n'est sauvegardé. Si elle aboutit sans rien faire
     /// (<paramref name="done"/> faux), il n'y a rien à annuler.
     /// </summary>
-    public T WriteUndoable<T>(Func<Repository, T> command, Func<T, bool> done, string user, Func<T, string> label, Func<T, string?> processId)
+    public T WriteUndoable<T>(Func<Repository, T> command, Func<T, bool> done, string user, Func<T, string> label, Func<T, string?> processId, string? scenarioId = null)
     {
         lock (_gate)
         {
             RefuseIfReadOnly();
             var before = JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions);
+            var journal = _repo.Journal.Count;
             T result;
             _writes++;
             try
@@ -339,8 +343,64 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
             }
             _analyzer = null; _projections.Clear(); _scoped.Clear();
             ArchObject.StampEntries(_repo, DateTime.UtcNow);
-            _store.Save(_repo);
-            if (done(result)) _undo = new UndoSlot(user, label(result), before, _writes, Now(), processId(result));
+            SaveOr(() => Rewind(before), journal, null);
+            if (done(result)) _undo = new UndoSlot(user, label(result), before, _writes, Now(), processId(result), null, scenarioId);
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Enregistre, ou rend l'état d'avant : une écriture perdue ne doit pas réapparaître avec la suivante. Les lignes de
+    /// journal déjà sur le disque gardent leur place, et la dernière dit que rien n'a été enregistré.
+    /// </summary>
+    private void SaveOr(Action restore, int journalCount, JournalEntry? failure)
+    {
+        try { _store.Save(_repo); }
+        catch
+        {
+            var journal = _repo.Journal;
+            restore();
+            _repo.Journal = journal;
+            var keep = Math.Clamp(_store.PersistedJournalCount, journalCount, journal.Count);
+            journal.RemoveRange(keep, journal.Count - keep);
+            _analyzer = null; _projections.Clear(); _scoped.Clear();
+            if (keep > journalCount || failure is not null)
+            {
+                journal.Add(failure ?? new JournalEntry { At = DateTime.UtcNow, User = journal.Count > 0 ? journal[^1].User : "", Action = "Modification non enregistrée" });
+                try { _store.SaveJournal(_repo); } catch (Exception) { /* écrite avec la prochaine sauvegarde */ }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// 042 : publier une étape. Le calcul se fait sur des copies ; la sauvegarde n'est prise qu'une fois les contrôles passés, et
+    /// rien n'entre en mémoire qui ne soit aussi sur le disque.
+    /// </summary>
+    public PublishPlan? Publish(string scenarioId, string stepId, string user, Func<Repository, DateTime, PublishPlan?> plan)
+    {
+        ScopeClosedException.ThrowIfBusiness();
+        lock (_gate)
+        {
+            RefuseIfReadOnly();
+            var result = plan(_repo, _clock.GetUtcNow().UtcDateTime);
+            if (result is null) return null;
+            DailyBackup();
+            _store.Backup(_repo, BackupReasons.Publication, Now());
+            var before = JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions);
+            var journal = _repo.Journal.Count;
+            try { result.Write(_repo); }
+            catch
+            {
+                Rewind(before);
+                _repo.Journal.RemoveRange(journal, _repo.Journal.Count - journal);
+                throw;
+            }
+            _analyzer = null; _projections.Clear(); _scoped.Clear();
+            ArchObject.StampEntries(_repo, _clock.GetUtcNow().UtcDateTime);
+            SaveOr(() => Rewind(before), journal, new JournalEntry { At = DateTime.UtcNow, User = user, Action = "Publication non enregistrée", TargetKind = "scenario", TargetId = scenarioId });
+            _writes++;
+            _undo = new UndoSlot(user, "Publication d'une étape", before, _writes, Now(), null, result.Effects, scenarioId, stepId);
             return result;
         }
     }
@@ -438,27 +498,35 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
     }
 
     /// <summary>Ce que « Annuler » annulerait pour cet utilisateur, ou null : rien, ou quelqu'un a écrit depuis.</summary>
-    public (string Label, DateTime At, string? ProcessId)? Undoable(string user)
+    public (string Label, DateTime At, string? ProcessId, string? StepId)? Undoable(string user)
     {
-        lock (_gate) return _undo is { } u && u.User == user && u.Write == _writes ? (u.Label, u.At, u.ProcessId) : null;
+        lock (_gate) return _undo is { } u && u.User == user && u.Write == _writes ? (u.Label, u.At, u.ProcessId, u.StepId) : null;
     }
 
     /// <summary>
     /// Annule la dernière modification de cet utilisateur, si personne n'a écrit depuis : l'état d'avant est rendu, le journal
     /// n'est pas rembobiné (il garde la modification et son annulation). Renvoie ce qui a été annulé, ou null.
     /// </summary>
-    public string? Undo(string user)
+    public string? Undo(string user, bool validator = false, string? stepId = null)
     {
         lock (_gate)
         {
-            if (_undo is not { } u || u.User != user || u.Write != _writes) return null;
+            if (_undo is not { } u || u.User != user || u.Write != _writes || u.ScenarioId is not null && !validator || stepId is not null && stepId != u.StepId) return null;
             RefuseIfReadOnly();
+            var (current, journal) = (_repo, _repo.Journal.Count);
             Rewind(u.Before);
+            if (u.Published is { } effects)
+            {
+                foreach (var e in effects)
+                    _repo.Log(user, "Publication annulée", e.Kind, e.Id, e.Changes.Select(c => c with { Before = c.After, After = c.Before }).ToList(), u.Label);
+                _repo.Log(user, "Publication annulée", "scenario", u.ScenarioId, null, $"{effects.Count} écriture(s) reprise(s)");
+            }
+            else if (u.ScenarioId is not null) _repo.Log(user, "Décision annulée", "scenario", u.ScenarioId, null, u.Label);
+            else _repo.Log(user, "Modification annulée (vue en couloirs)", JournalKinds.Object, u.ProcessId, null, u.Label);
+            ArchObject.StampEntries(_repo, DateTime.UtcNow);
+            SaveOr(() => _repo = current, journal, null);
             _undo = null;
             _writes++;
-            _repo.Log(user, "Modification annulée (vue en couloirs)", JournalKinds.Object, u.ProcessId, null, u.Label);
-            ArchObject.StampEntries(_repo, DateTime.UtcNow);
-            _store.Save(_repo);
             return u.Label;
         }
     }

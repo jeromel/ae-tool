@@ -37,6 +37,7 @@ Domain("VueProjet", () => ProjectPageTests.Run());
 Domain("Registre", () => DecisionTests.Run());
 Domain("Avis", () => OpinionBasisTests.Run());
 Domain("HorsLigne", () => OfflineTests.Run());
+Domain("Realise", () => StepPublishingTests.Run());
 Domain("Construction", () => BuildGuardTests.Run());
 Domain("Spaces", () => SpacesTests.Run());
 Domain("Drawing", () => DrawingTests.Run());

@@ -31,6 +31,9 @@ public static class TrajectoryImporter
         var incoming = file.Scenarios.Select(kv => { kv.Value.Id = string.IsNullOrEmpty(kv.Value.Id) ? kv.Key : kv.Value.Id; return kv.Value; }).ToList();
         var byId = incoming.ToDictionary(s => s.Id);
         var accepted = new List<Scenario>();
+        // Un scénario publié, et ceux dont il part, gardent la trace de ce qui est entré dans l'existant.
+        var published = repo.Scenarios.Values.Where(s => s.Steps.Any(x => x.Publication is not null))
+            .SelectMany(s => Projection.ScenariosOf(repo, s)).Select(s => s.Id).ToHashSet();
         foreach (var s in incoming)
         {
             if (!repo.Objects.TryGetValue(s.ProjectId, out var project) || project.Archived || !repo.Metamodel.IsA(project.TypeKey, Roles.Project))
@@ -41,6 +44,18 @@ public static class TrajectoryImporter
             if (!ScenarioStatus.All.Contains(s.Status))
             {
                 report.Error("statut-inconnu", $"Scénario « {s.Name} » : statut « {s.Status} » inconnu. Scénario non chargé.", s.Id);
+                continue;
+            }
+            // 042 : seul l'outil publie. Un fichier ne peut ni déclarer une étape livrée ni apporter un constat.
+            if (s.Status == ScenarioStatus.Done || s.Steps.Any(x => x.Status == StepStatus.Delivered))
+            {
+                report.Error("publication-dans-fichier", $"Scénario « {s.Name} » : une étape livrée se publie dans l'outil, pas par un fichier. Scénario non chargé.", s.Id);
+                continue;
+            }
+            foreach (var x in s.Steps) x.Publication = null;
+            if (published.Contains(s.Id))
+            {
+                report.Warn("scenario-publie", $"Scénario « {s.Name} » : déjà publié, en tout ou partie. La version de l'outil est gardée.", s.Id);
                 continue;
             }
             var unknown = Unknown(repo, s, byId).ToList();
@@ -57,7 +72,7 @@ public static class TrajectoryImporter
         {
             changed = false;
             foreach (var s in accepted.ToList())
-                if (s.StartScenarioId is { } start && accepted.All(a => a.Id != start) && !(repo.Scenarios.ContainsKey(start) && !byId.ContainsKey(start)))
+                if (s.StartScenarioId is { } start && accepted.All(a => a.Id != start) && !(repo.Scenarios.ContainsKey(start) && (!byId.ContainsKey(start) || published.Contains(start))))
                 {
                     report.Error("depart-absent", $"Scénario « {s.Name} » : le scénario dont il part n'est pas chargé. Scénario non chargé.", s.Id);
                     accepted.Remove(s); changed = true;
@@ -73,7 +88,7 @@ public static class TrajectoryImporter
 
         // Remplacement par projet : les scénarios des projets du fichier sont retirés, puis ceux du fichier sont posés.
         var projects = accepted.Select(s => s.ProjectId).ToHashSet();
-        var removed = repo.Scenarios.Values.Where(s => projects.Contains(s.ProjectId)).Select(s => s.Id).ToHashSet();
+        var removed = repo.Scenarios.Values.Where(s => projects.Contains(s.ProjectId) && !published.Contains(s.Id)).Select(s => s.Id).ToHashSet();
         foreach (var id in removed) repo.Scenarios.Remove(id);
         var now = DateTime.UtcNow;
         foreach (var s in accepted)

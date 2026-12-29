@@ -305,6 +305,7 @@ public static class CatalogueImporter
 
     public static ImportReport Apply(Stream xlsx, string fileName, Repository repo, string user, IReadOnlyDictionary<string, CatalogueDecision>? decisions)
     {
+        using var published = MasterRequest.Importing(repo);
         var report = new ImportReport { Source = $"Catalogue des données et des flux ({fileName})" };
         var analysis = new CatalogueAnalysis { File = fileName };
         Book book;

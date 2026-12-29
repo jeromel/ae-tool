@@ -8,6 +8,8 @@ import { changeSpoken, changeSymbol, stepSummary } from '../trajectory-reading';
 import { FieldReturn } from './field-return';
 import { DuplicateServer, ServerComparisonPanel } from '../features/trajectories/server-replacement';
 import { OfflinePanel } from '../features/trajectories/offline-panel';
+import { PublicationPanel } from '../features/trajectories/publication-panel';
+import { VerdictPanel } from '../features/trajectories/verdict-panel';
 import type { Envisioned, Change, Scenario, Step } from '../features/trajectories/scenario';
 
 type Op = 'ajout-objet' | 'ajout-lien' | 'retrait' | 'modification' | 'remplacement';
@@ -22,13 +24,13 @@ interface Pick { id: string; name: string; }
  */
 @Component({
   selector: 'app-project-trajectories',
-  imports: [Sym, ObjectSearch, FieldReturn, DuplicateServer, ServerComparisonPanel, OfflinePanel],
+  imports: [Sym, ObjectSearch, FieldReturn, DuplicateServer, ServerComparisonPanel, OfflinePanel, PublicationPanel, VerdictPanel],
   styles: `
     .scenario { border: 1px solid var(--line, #d9e2e4); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
     .scenario header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .scenario h3 { margin: 0; font-size: 17px; }
     .steps { display: grid; gap: 10px; margin-top: 10px; }
-    .step { background: var(--surface); border-radius: 8px; padding: 10px 12px; }
+    .step { min-width: 0; background: var(--surface); border-radius: 8px; padding: 10px 12px; }
     .step header h4 { margin: 0; font-size: 14.5px; }
     .step ul { margin: 8px 0 0; padding-left: 18px; }
     .step li { margin: 3px 0; }
@@ -96,9 +98,12 @@ interface Pick { id: string; name: string; }
               </span>
             } @else if (canEdit() && editable(s)) {
               <button type="button" class="ghost right" (click)="startEdit(s)">Modifier</button>
+            } @else if (canEdit()) {
+              <button type="button" class="ghost right" (click)="copy(s)">Copier</button>
             }
           </header>
           @if (canEdit() && s.status === 'Brouillon') { <app-offline-panel [scenario]="s" (saved)="reload()" /> }
+          @if (canPublish() && s.status === 'Proposé' && !editing(s)) { <app-verdict-panel [scenario]="s" (saved)="reload()" /> }
           @if (s.envisioned.length) {
             <p class="small" style="margin: 8px 0 0">Objets envisagés :
               @for (e of s.envisioned; track e.id) { <span class="chip" style="margin-right: 4px">{{ e.name }} · {{ e.typeLabel }}</span> }
@@ -108,7 +113,9 @@ interface Pick { id: string; name: string; }
             @for (st of s.steps; track st.id) {
               <div class="step">
                 <header>
-                  <h4>{{ st.order }}. {{ st.name }}@if (st.date) { <span class="muted small"> · {{ st.date }}</span> }</h4>
+                  <h4>{{ st.order }}. {{ st.name }}@if (st.date) { <span class="muted small"> · {{ st.date }}</span> }
+                    @if (st.status !== 'Prévue') { <span class="chip">{{ st.status }}</span> }
+                    @if (st.awaiting) { <span class="chip warn" title="Une partie de cette étape est réalisée, mais l'outil qui tient la donnée ne la montre pas encore.">Mise à jour attendue</span> }</h4>
                   @if (editing(s)) {
                     <span class="edit-actions right">
                       <button type="button" class="ghost" (click)="renameStep(s, st)">Renommer l'étape</button>
@@ -150,6 +157,10 @@ interface Pick { id: string; name: string; }
                 }
                 @if (!editing(s)) {
                   <footer><a href="" (click)="view(s, st); $event.preventDefault()">Voir le SI à cette étape →</a></footer>
+                }
+
+                @if (canPublish() && !editing(s) && publishable(s, st)) {
+                  <app-publication-panel [scenario]="s" [step]="st" (saved)="reload()" />
                 }
 
                 @if (form()?.stepId === st.id) {
@@ -298,6 +309,10 @@ export class ProjectTrajectories {
     return this.canEdit() && this.session.can('valideur') && s.status === 'Brouillon' && step.status === 'Prévue'
       && change.op === 'remplacement' && !change.issue && s.envisioned.some(o => o.id === change.replacementId);
   }
+
+  // Droit serveur : AccessRules.cs, décider, constater et publier → valideur.
+  canPublish = computed(() => this.canEdit() && this.session.can('valideur') && !this.session.business());
+  publishable = (s: Scenario, st: Step) => (s.status === 'Retenu' && st.status === 'Prévue' && st.changes.length > 0) || !!st.published;
 
   comparisonId = signal<string | null>(null);
 

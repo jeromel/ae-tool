@@ -213,6 +213,8 @@ public sealed class ProjectScope
             if (c.ReplacementId is { } rep) set.Add(rep);
             if (c.Relation is not null) set.Add(c.Id);
         }
+        // 042 : un élément du plan reconnu dans l'existant y porte un autre identifiant.
+        foreach (var p in s.Steps.Select(x => x.Publication).OfType<StepPublication>()) set.UnionWith(p.Aliases.Values);
         return set;
     }
 

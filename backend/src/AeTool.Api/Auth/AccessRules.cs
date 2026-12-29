@@ -48,6 +48,8 @@ public static class AccessRules
             var action = p.Split('/') is { Length: 5 } parts ? parts[4] : null;
             return action is null or "signaler" ? Roles.Contributor : Roles.Validator;
         }
+        // 042 : décider d'un scénario, constater et publier une étape. Par segments exacts : un identifiant peut porter ces mots.
+        if (p.Split('/') is ["", "api", "scenarios", _, "verdict"] or ["", "api", "scenarios", _, "etapes", _, "publication", ..]) return Roles.Validator;
         if (read) return Roles.Reader;
 
         if (IsUnder(p, "/api/groups") || IsUnder(p, "/api/objects") || IsUnder(p, "/api/relationships") || IsUnder(p, "/api/projects") || IsUnder(p, "/api/portfolio"))

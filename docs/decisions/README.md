@@ -46,3 +46,4 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [039](039-avis-d-architecture-et-comparaison-planifiee.md) | Avis d'architecture distinct de la décision, dans le dossier du projet ; comparaison planifiée des sources, sans application | Acceptée, en construction |
 | [040](040-dessin-dans-l-outil.md) | Dessin dans l'outil et échange de fichiers à la place d'un éditeur draw.io intégré (EV-02) | Acceptée |
 | [041](041-aller-retour-projet.md) | Emporter un scénario en brouillon, le modifier hors ligne et trier le retour | Acceptée |
+| [042](042-publication-du-realise.md) | Constater le réalisé d'une étape et le publier dans l'existant | Acceptée |

@@ -87,7 +87,7 @@ public static class ObjectEndpoints
         // Historique avant/après d'un objet : les plus récentes d'abord.
         api.MapGet("/objects/{id}/history", (Workspace ws, string id) => ws.Read((repo, _) =>
             repo.Objects.ContainsKey(id)
-                ? Results.Ok(repo.Journal.Where(e => e.TargetId == id).Reverse().Take(200).ToList())
+                ? Results.Ok(repo.Journal.Where(e => e.TargetId == id && e.TargetKind != "scenario").Reverse().Take(200).ToList())
                 : Results.NotFound()));
 
         api.MapPost("/objects", (Workspace ws, ObjectInput input, HttpRequest req) => ws.Write(repo =>
@@ -231,16 +231,7 @@ public static class ObjectEndpoints
             return Results.NoContent();
         }));
 
-        static string? CheckPort(Metamodel meta, string type, string? port)
-        {
-            if (port is null) return null;
-            if (!meta.CanSetFlowPort(type)) return "Le port doit être une propriété technique d’un flux.";
-            if (port.Trim().Length == 0) return null;
-            return System.Text.RegularExpressions.Regex.IsMatch(port.Trim(), @"^(?:(?:TCP|UDP) )?[0-9]{1,5}$",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase)
-                && int.Parse(port.Trim().Split(' ')[^1]) is >= 1 and <= 65535
-                ? null : "Saisissez un port de 1 à 65535, éventuellement précédé de TCP ou UDP.";
-        }
+        static string? CheckPort(Metamodel meta, string type, string? port) => AeTool.Application.Trajectories.StepPublishing.PortProblem(meta, type, port);
         static void SetPort(Metamodel meta, Relationship r, string? port)
         {
             if (port is null) return;
