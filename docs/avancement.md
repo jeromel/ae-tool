@@ -9,7 +9,7 @@
 | 3 · Modélisation | 4/4 | Maintenir les recettes de dessin en non-régression |
 | 4 · Trajectoires | 4/4 | Maintenir les parcours P1, aller-retour et publication en non-régression |
 | A · Architecture initiale | 3/3 | Maintenir les tests de navigation à chaque livraison |
-| S · Sécurité ajoutée | 2/4 | Tester le retour simultané des données et des clés |
+| S · Sécurité ajoutée | 2/4 | Qualifier Windows sur le poste témoin et la reprise sur un second poste |
 
 **Produit · 16/16 jalons vérifiés, 4/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
 
