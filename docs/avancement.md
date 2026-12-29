@@ -9,11 +9,11 @@
 | 3 · Modélisation | 4/4 | Maintenir les recettes de dessin en non-régression |
 | 4 · Trajectoires | 4/4 | Maintenir les parcours P1, aller-retour et publication en non-régression |
 | A · Architecture initiale | 3/3 | Maintenir les tests de navigation à chaque livraison |
-| S · Sécurité ajoutée | 1/4 | Tester le retour simultané des données et des clés |
+| S · Sécurité ajoutée | 2/4 | Tester le retour simultané des données et des clés |
 
 **Produit · 16/16 jalons vérifiés, 4/4 lots entièrement clos.** Les compteurs A et S restent séparés. Chaque jalon compte une fois, quelle que soit sa charge. Ces nombres ne mesurent ni le temps consommé ni le temps restant.
 
-**Jalon en cours · S2.** Les seize jalons produit sont vérifiés sur données fictives. La version n’est pas close : restent S2, S3, S4 et les écarts du cahier des charges.
+**Jalon en cours · S3.** Les seize jalons produit sont vérifiés sur données fictives. La version n’est pas close : restent S3, S4 et les écarts du cahier des charges.
 
 ## Règles de lecture
 
@@ -48,7 +48,7 @@ Les références aux tests backend renvoient au [projet de tests](../backend/tes
 | A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés, isoler invariants, cas d’usage, stockage et HTTP | Vérifié | [Matrice des parcours et limites](decisions/034-migration-modulaire.md#vérification-da2-sur-les-parcours-engagés). [Registre](../backend/tests/AeTool.Tests/DecisionTests.cs), [trajectoires](../backend/tests/AeTool.Tests/TrajectoryTests.cs) et [frontières](../frontend/tests/architecture.test.ts). Compatibilité sans migration. |
 | A3 | Uniformiser la navigation et les composants Angular réutilisables des parcours, vérifier la lisibilité à 1920 × 1080 | Vérifié | [Navigation](../outils/recette-navigation.py) et [recette Chromium](../outils/recette-a3.py) sur Hydréane à 1 920 × 1 080. Retour clavier sur projet, registre et portefeuille. Contrôle des repères visibles et du débordement horizontal sur sept vues. Profils lecteur, métier et publication statique simulés côté interface uniquement. |
 | S1 | Protéger les fichiers internes, journal, annexes et sauvegardes et vérifier restauration et rotation sur données fictives | Vérifié | [Pilote local](stockage-protege.md) et StorageTests sous Linux |
-| S2 | Détecter la remise simultanée d’un ancien dossier et de son ancien trousseau | Partiel | 4033b6b refuse la substitution du fichier seul. Le retour simultané reste à traiter |
+| S2 | Détecter la remise simultanée d’un ancien dossier et de son ancien trousseau | Vérifié | 0bf8c41 ferme l’outil jusqu’à une reprise sur la machine, sous Linux. Retour de toute la machine non détecté, limite acceptée et affichée. [043](decisions/043-retour-a-un-ancien-etat.md) |
 | S3 | Qualifier Windows sur le poste témoin et reprendre après rotation sur un second poste avec comptes et droits | Partiel | Banc Linux et reprise locale vérifiés. Windows, seuils et second poste à éprouver |
 | S4 | Vérifier avec les outils tiers les échanges autorisés et l’absence de données hors périmètre | Partiel | Tests internes et ZIP contrôlés. Restent les essais réels prévus par [038](decisions/038-confidentialite-poste.md) et l’arbitrage sur le rapport de fouille. S’y ajoutent le raccordement CMDB réel et l’ouverture dans Archi d’une vue composée |
 
@@ -75,3 +75,4 @@ R1 fixe les identifiants, intitulés et résultats attendus. Pour changer le pé
 | 36996e6 | 4c vérifié. Le propriétaire accepte les champs modifiables, l’export par un contributeur, les 30 jours et l’exclusion des données réelles. Preuves du point précédent, aucun code changé. | 15/16 | 3/3 | 1/4 |
 | dce0e14 | 4d vérifié, lot 4 clos. Décision du comité attestée, écarts d’objets et de flux, aperçu exact, publication, annulation, corrections à porter suivies jusqu’à l’import. Avis urbaniste et sécurité avant code, quatre passes de contre-vérification qualité, dernière favorable. 839/839 tests serveur, 279/279 tests interface sous Linux et recette Chromium. Recette humaine, Archi et CMDB réelles non faites. | 16/16 | 3/3 | 1/4 |
 | c7543b9 | 4d relu après livraison, compteur inchangé. Architecte, sécurité et UX ont relu 4c et 4d, décisions 041 et 042 gardées, corrections intégrées. Deux passes de contre-vérification qualité, dernière favorable, trois retouches d’une ligne contrôlées ensuite par la coordination. 847/847 tests serveur, 279/279 tests interface sous Linux et recette Chromium. Recette humaine, Archi et CMDB réelles non faites. | 16/16 | 3/3 | 1/4 |
+| 0bf8c41 | S2 vérifié. Cadrage urbaniste, sécurité et architecte, cinq choix du propriétaire. Première relecture refusée par la sécurité et la qualité, seconde favorable des deux. Dernières retouches mineures contrôlées par la coordination. 861/861 tests serveur, 279/279 tests interface sous Linux et recette Chromium avec arrêts brutaux. Windows et annuaire Microsoft réel non essayés. | 16/16 | 3/3 | 2/4 |
