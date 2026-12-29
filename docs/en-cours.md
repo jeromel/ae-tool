@@ -2,7 +2,7 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Reprise · 4c à confirmer par le propriétaire
+## Reprise · 4d en cours
 
 **Point du 28 décembre 2026 après `8b597dd`** · Pour préparer une revue, ouvrir Vues, régler le zoom puis choisir Réglages avancés → Exporter le cadrage en PNG hors édition. [Exemple fictif Hydréane](export-cadrage.png). Le fichier local contient le dessin cadré sans menus, légende ni infobulles. Il reste à protéger après téléchargement.
 
@@ -22,7 +22,7 @@
 
 ## Reprise · 3c vérifié
 
-Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`. Aucun fichier réservé.
+Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`. Fichiers réservés pour 4d : `AeTool.Application/Trajectories`, `AeTool.Application/Projects/FieldReturns.cs`, `TrajectoryEndpoints.cs`, `project-trajectories.ts` et `features/trajectories`.
 
 **Parcours livré** · Administration → Métamodèle → Types d’objets. Créer un type, régler la forme et le pictogramme, enregistrer. « Créer un objet de ce type » ouvre le formulaire avec le type et son aperçu. « Voir les objets de ce type » ouvre le référentiel filtré. [Capture de la création](type-personnalise.png).
 
@@ -87,13 +87,13 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-4c est construit et contre-vérifié. Le propriétaire confirme les quatre choix de la décision [041](decisions/041-aller-retour-projet.md) : champs modifiables, rôle contributeur, 30 jours, données fictives jusqu’à l’avis du RSSI. Ensuite, passer 4c à « Vérifié » et cadrer 4d. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+4c est vérifié. Cadrer 4d avec l’urbaniste puis la sécurité : écarts d’objets et de flux, validation du réalisé, publication dans l’existant avec historique. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 
 Relais du 2026-12-28 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
 
-Réservation de 3d levée. Aucun fichier réservé.
+Réservation de 3d levée. Fichiers réservés pour 4d : `AeTool.Application/Trajectories`, `AeTool.Application/Projects/FieldReturns.cs`, `TrajectoryEndpoints.cs`, `project-trajectories.ts` et `features/trajectories`.
 
 Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée par le propriétaire le 28 décembre 2026.
 

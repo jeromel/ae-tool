@@ -1,6 +1,6 @@
 # 041 · Emporter un scénario, le modifier hors ligne et trier le retour
 
-Construite pour le jalon 4c, sur données fictives. Les choix de rôle, de champs, de protection et de durée attendent la confirmation du propriétaire.
+Acceptée par le propriétaire du produit le 29 décembre 2026, sur données fictives.
 
 ## Contexte
 
