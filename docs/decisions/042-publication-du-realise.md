@@ -31,3 +31,13 @@ Le projet est terminé. Qu'est-ce qui a vraiment été fait, et que doit montrer
 - Une valeur écrite ici sur une fiche d'Archi est suivie pendant les imports d'Archi, de l'urbanisation et du catalogue. Une synchronisation CMDB ou draw.io qui la remplace n'est pas signalée. Une saisie manuelle faite après la publication met fin à ce suivi.
 - La règle du maître suit le code actuel (014). La décision 017 la simplifiera en changeant une seule fonction.
 - Aucune donnée réelle avant l'avis du RSSI. Archi et une CMDB réelle restent à essayer (S4).
+
+## Limites acceptées par le propriétaire
+
+Le 29 décembre 2026, trois points sont acceptés.
+
+- Une copie de scénario faite par un contributeur laisse voir les lignes non réalisées, sans motif ni valeur.
+- Le remplacement d'une valeur écrite ici sur une fiche d'Archi n'est pas toujours signalé, voir Limites. À revoir avec les essais réels de S4.
+- Une publication bloque les autres écritures environ 4 secondes sur un référentiel de 53 Mo.
+
+**Revue non réalisée.** Le rôle architecte n'a pas été consulté sur cette décision, et le rôle sécurité a donné son avis avant le code sans relire le résultat.

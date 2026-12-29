@@ -109,6 +109,4 @@ Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée 
 
 1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
 2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.
-3. 042 : une copie de scénario faite par un contributeur laisse voir quelles lignes n’ont pas été réalisées, sans motif ni valeur. À accepter ou à fermer.
-4. 042 : durée de blocage acceptable à la publication sur un gros référentiel.
-5. 042 : limite du suivi d’une valeur écrite ici sur une fiche d’Archi (synchronisation CMDB ou saisie manuelle après publication). À accepter ou à traiter.
+3. 041 et 042 : le rôle architecte n’a pas été consulté. Relecture à décider, avec celle de la sécurité sur le code final de 042.
