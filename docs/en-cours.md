@@ -2,6 +2,10 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Reprise · S3 à essayer sur Windows
+
+**S3** · Le propriétaire lance [la recette Windows](recette-windows.md) sur deux postes et transmet deux fichiers de résultat. Script `outils/recette-windows.ps1`, essayé seulement sous Linux avec PowerShell 7. S3 reste « Partiel » jusqu’aux résultats réels. Restent ensuite les seuils à fixer et le contrôle des droits Windows par l’outil.
+
 ## Reprise · S2 livré
 
 **S2** · Un ancien dossier remis avec son ancien trousseau ferme l’outil. La reprise se fait sur la machine. Règles dans [043](decisions/043-retour-a-un-ancien-etat.md), marche à suivre dans [le guide du stockage protégé](stockage-protege.md).

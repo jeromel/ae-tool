@@ -18,7 +18,7 @@ Le pilote utilise ASP.NET Core Data Protection avec une finalité distincte pour
 
 ## Premier essai
 
-Sur un volume chiffré, préparer deux répertoires locaux vides, disjoints et privés, sans liens symboliques. Restreindre les deux au compte d’exécution (sous Unix, mode 700). Utiliser un profil de lancement dédié, une écoute locale et l’authentification nominative habituelle. Exemple de paramètres pour Windows, à ajouter à la commande de démarrage de l’API.
+Sur un volume chiffré, préparer deux répertoires locaux vides, disjoints et privés, sans liens symboliques. Restreindre les deux au compte d’exécution (sous Unix, mode 700). Sous Windows, un dossier créé à la racine de `C:\` est souvent modifiable par les autres comptes du poste : retirer l’héritage des droits, ou choisir un dossier de son profil local. Pour un essai guidé et automatisé, suivre [la recette Windows](recette-windows.md). Utiliser un profil de lancement dédié, une écoute locale et l’authentification nominative habituelle. Exemple de paramètres pour Windows, à ajouter à la commande de démarrage de l’API.
 
 ```text
 --DataPath=C:\AE-Test\donnees\referentiel.ae

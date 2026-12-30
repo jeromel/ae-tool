@@ -68,11 +68,12 @@ catch (StorageRefusedException e) when (!Portable.Current)
     Console.Error.WriteLine(e.Message);
     return 1;
 }
-catch (InvalidDataException e) when (!Portable.Current)
+catch (InvalidDataException e)
 {
     // Dossier protégé incomplet, altéré ou dépareillé : une consigne, pas une trace technique.
     Console.Error.WriteLine($"L'outil ne s'ouvre pas : {e.Message}");
-    Console.Error.WriteLine("N'effacez rien. Conservez le dossier de données et le trousseau, puis reprenez une copie complète des deux dans des dossiers séparés.");
+    Console.Error.WriteLine("N'effacez rien. Conservez le dossier de données et le trousseau, puis reprenez une copie complète des deux dans des dossiers séparés. Si l'un des deux vient d'une autre copie, ils ne vont pas ensemble.");
+    if (Portable.Current && !Console.IsInputRedirected) { Console.Error.WriteLine("Appuyez sur Entrée pour fermer cette fenêtre."); Console.ReadLine(); }
     return 1;
 }
 catch (Exception e) when (Portable.Current && (Portable.PortTakenMessage(e, urls) ?? (e as InvalidOperationException)?.Message) is { } message)
