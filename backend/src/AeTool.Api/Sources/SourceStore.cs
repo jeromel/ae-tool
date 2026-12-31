@@ -6,6 +6,9 @@ using Microsoft.AspNetCore.DataProtection;
 
 namespace AeTool.Api.Sources;
 
+// Référence pour une exécution planifiée, révision persistée pour lier les lectures au profil configuré.
+internal sealed record SourceSnapshot(SourceProfile Profile, object Revision, Guid ProfileRevision);
+
 /// <summary>
 /// Profils des sources externes, dans sources.json du dossier de données (écriture atomique).
 /// Le secret de chaque source (mot de passe ou jeton) n'y est jamais en clair : il est chiffré par ASP.NET Core Data Protection.
@@ -16,6 +19,8 @@ public sealed class SourceStore
     private sealed class StoredSource
     {
         public SourceProfile Profile { get; set; } = new();
+        // Un profil ancien reçoit une révision en mémoire, persistée à la prochaine sauvegarde.
+        public Guid ProfileRevision { get; set; } = Guid.NewGuid();
         public string? ProtectedSecret { get; set; }
         /// <summary>Décision 019, point 3 : origine (schéma, hôte, port) pour laquelle le secret a été saisi.</summary>
         public string? SecretOrigin { get; set; }
@@ -34,7 +39,8 @@ public sealed class SourceStore
     public const string SecretClearedNotice = "L'adresse de la source a changé : le mot de passe ou le jeton d'accès enregistré a été effacé, pour ne pas l'envoyer à un autre serveur. Saisissez-le à nouveau.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly object _gate = new();
+    // Sérialise également les mutations du profil avec le dépôt et l’application des rapports.
+    internal object Gate { get; } = new();
     private readonly string _path;
     private readonly PrivateFiles _files;
     private readonly IDataProtector _protector;
@@ -83,29 +89,41 @@ public sealed class SourceStore
 
     public List<SourceProfile> List()
     {
-        lock (_gate) return _sources.Values.OrderBy(s => s.Profile.Key, StringComparer.Ordinal).Select(s => Copy(s.Profile)).ToList();
+        lock (Gate) return _sources.Values.OrderBy(s => s.Profile.Key, StringComparer.Ordinal).Select(s => Copy(s.Profile)).ToList();
     }
 
     public SourceProfile? Get(string key)
     {
-        lock (_gate) return _sources.TryGetValue(key, out var s) ? Copy(s.Profile) : null;
+        lock (Gate) return _sources.TryGetValue(key, out var s) ? Copy(s.Profile) : null;
     }
 
     // La référence du profil change à chaque écriture, même si seul le secret change.
-    internal (SourceProfile Profile, object Revision)? Snapshot(string key)
+    internal SourceSnapshot? Snapshot(string key)
     {
-        lock (_gate) return _sources.TryGetValue(key, out var item) ? (Copy(item.Profile), item.Profile) : null;
+        lock (Gate) return _sources.TryGetValue(key, out var item) ? new(Copy(item.Profile), item.Profile, item.ProfileRevision) : null;
+    }
+
+    internal bool IsCurrent(SourceSnapshot snapshot)
+    {
+        lock (Gate) return _sources.TryGetValue(snapshot.Profile.Key, out var item)
+            && item.ProfileRevision == snapshot.ProfileRevision;
+    }
+
+    internal SavedRun? CurrentReport(string key, SourceRuns runs)
+    {
+        lock (Gate) return _sources.TryGetValue(key, out var item) && runs.Get(key) is { } run
+            && run.ProfileRevision == item.ProfileRevision && run.Report.ProfileKey == key ? run : null;
     }
 
     internal T IfCurrent<T>(string key, object revision, Func<T> action, T stale)
     {
-        lock (_gate) return _sources.TryGetValue(key, out var item) && ReferenceEquals(item.Profile, revision)
+        lock (Gate) return _sources.TryGetValue(key, out var item) && ReferenceEquals(item.Profile, revision)
             ? action() : stale;
     }
 
     public bool HasSecret(string key)
     {
-        lock (_gate) return _sources.TryGetValue(key, out var s) && s.ProtectedSecret is not null;
+        lock (Gate) return _sources.TryGetValue(key, out var s) && s.ProtectedSecret is not null;
     }
 
     /// <summary>
@@ -114,7 +132,7 @@ public sealed class SourceStore
     /// </summary>
     public string? Secret(string key)
     {
-        lock (_gate)
+        lock (Gate)
         {
             if (!_sources.TryGetValue(key, out var s) || s.ProtectedSecret is null) return null;
             if (s.SecretOrigin != Origin(s.Profile)) return null;
@@ -132,11 +150,23 @@ public sealed class SourceStore
     /// l'origine du profil. Décision 019, point 3 : si l'origine change sans que le secret soit ressaisi, il est effacé.
     /// Renvoie vrai dans ce cas, pour que la réponse le dise.
     /// </summary>
-    public bool Put(SourceProfile profile, string? secret)
+    public bool Put(SourceProfile profile, string? secret) => Put(profile, secret, out _);
+
+    internal bool Put(SourceProfile profile, string? secret, out bool changed)
     {
-        lock (_gate)
+        lock (Gate)
         {
             var stored = _sources.GetValueOrDefault(profile.Key) ?? new StoredSource();
+            var old = stored.Profile;
+            changed = secret is not null || old.Key != profile.Key || old.Kind != profile.Kind || old.Label != profile.Label
+                || old.Connection.Count != profile.Connection.Count || old.Connection.Any(c => profile.Connection.GetValueOrDefault(c.Key) != c.Value)
+                || FieldOrigin.Version(old) != FieldOrigin.Version(profile) || !old.IgnoredIds.SequenceEqual(profile.IgnoredIds);
+            if (changed)
+            {
+                stored.ProfileRevision = Guid.NewGuid();
+                profile.LastRunAt = null;
+                profile.LastRunBy = null;
+            }
             if (stored.Profile.Kind == SourceProfile.KindApi && (profile.Kind != SourceProfile.KindApi ||
                 ComparisonWorker.Scope(profile) != ComparisonWorker.Scope(stored.Profile)))
                 ForgetSchedule(profile.Key);
@@ -161,11 +191,23 @@ public sealed class SourceStore
     }
 
     /// <summary>Enregistre un profil modifié (lignes ignorées, dernier rapprochement) sans toucher au secret.</summary>
-    public void Save(SourceProfile profile) => Put(profile, null);
+    internal void Save(SourceProfile profile)
+    {
+        lock (Gate)
+        {
+            var stored = _sources[profile.Key];
+            var copy = Copy(stored.Profile);
+            copy.IgnoredIds = [.. profile.IgnoredIds];
+            copy.LastRunAt = profile.LastRunAt;
+            copy.LastRunBy = profile.LastRunBy;
+            stored.Profile = copy;
+            Persist();
+        }
+    }
 
     public bool Delete(string key)
     {
-        lock (_gate)
+        lock (Gate)
         {
             if (!_sources.ContainsKey(key)) return false;
             ForgetSchedule(key);

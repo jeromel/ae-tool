@@ -93,24 +93,30 @@ public static class CatalogueEndpoints
         // Comptage : lit la source (fichier reçu ou API) et range les postes par profil d'après le champ pivot.
         api.MapPost("/sources/{key}/postes", async (string key, string? name, SourceStore store, SourceService service, Workspace ws, HttpRequest req, CancellationToken ct) =>
         {
-            if (store.Get(key) is not { } profile) return Results.NotFound();
+            if (store.Snapshot(key) is not { } snapshot) return Results.NotFound();
+            var profile = snapshot.Profile;
             if (profile.Workstations is not { } settings || string.IsNullOrWhiteSpace(settings.PivotField))
                 return Results.BadRequest(new { error = "Réglez d'abord le comptage des postes : le champ qui porte le code du profil de poste." });
             try
             {
-                var table = await service.ReadAsync(profile, req.ContentLength is 0 ? null : await Body(req), name, SourceService.MaxRecords, ct);
-                if (table.Rows.Count > 0 && !table.Rows.Any(r => r.ContainsKey(settings.PivotField)))
-                    return Results.BadRequest(new { error = $"Le champ pivot « {settings.PivotField} » est absent des éléments lus. Colonnes reçues : {string.Join(", ", table.Columns.Take(30))}." });
-                var census = ws.Write(repo =>
+                var table = await service.ReadAsync(snapshot, req.ContentLength is 0 ? null : await Body(req), name, SourceService.MaxRecords, ct);
+                // Le champ pivot peut avoir changé sans invalider les rapprochements de cette source.
+                return store.IfCurrent<IResult>(key, snapshot.Revision, () =>
                 {
-                    var c = WorkstationCounter.Count(repo, table.Rows, settings, key, profile.Mapping.IdField, profile.Mapping.NameField, User(req));
-                    repo.Workstations = c;
-                    repo.Log(User(req), "Comptage des postes de travail", null,
-                        $"{profile.Label} : {c.Read} poste(s) lu(s), {c.ByProfile.Values.Sum(x => x.Total)} rattaché(s), {c.Unclassified.Total} sans profil, {c.UnknownCodes.Values.Sum(x => x.Total)} avec un code inconnu");
-                    return c;
-                });
-                return Results.Ok(new { census, truncated = table.Truncated, issues = table.Issues });
+                    if (table.Rows.Count > 0 && !table.Rows.Any(r => r.ContainsKey(settings.PivotField)))
+                        return Results.BadRequest(new { error = $"Le champ pivot « {settings.PivotField} » est absent des éléments lus. Colonnes reçues : {string.Join(", ", table.Columns.Take(30))}." });
+                    var census = ws.Write(repo =>
+                    {
+                        var c = WorkstationCounter.Count(repo, table.Rows, settings, key, profile.Mapping.IdField, profile.Mapping.NameField, User(req));
+                        repo.Workstations = c;
+                        repo.Log(User(req), "Comptage des postes de travail", null,
+                            $"{profile.Label} : {c.Read} poste(s) lu(s), {c.ByProfile.Values.Sum(x => x.Total)} rattaché(s), {c.Unclassified.Total} sans profil, {c.UnknownCodes.Values.Sum(x => x.Total)} avec un code inconnu");
+                        return c;
+                    });
+                    return Results.Ok(new { census, truncated = table.Truncated, issues = table.Issues });
+                }, Results.Conflict(new { error = "Le profil de la source a changé. Relancez le comptage." }));
             }
+            catch (SourceChangedException e) { return Results.Conflict(new { error = e.Message }); }
             catch (SourceAccessException e) { return Results.Json(new { error = e.Message }, statusCode: StatusCodes.Status502BadGateway); }
         });
     }

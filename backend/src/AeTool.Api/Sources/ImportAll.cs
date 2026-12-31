@@ -266,9 +266,9 @@ public sealed class ImportAll
                                         : new(i, e.Nature, label, e.Path, Imported, null, report, null, toDecide.Take(MaxListed).ToList(), toDecide.Count);
 
         byte[]? bytes = null;
-        var profile = e.Nature == Source ? _sources.Get(e.SourceKey ?? "") : null;
-        if (e.Nature == Source && profile is null) return Fail("source externe retirée depuis : retirez-la de la liste.");
-        if (profile is null || profile.Kind == SourceProfile.KindFile)
+        var snapshot = e.Nature == Source ? _sources.Snapshot(e.SourceKey ?? "") : null;
+        if (e.Nature == Source && snapshot is null) return Fail("source externe retirée depuis : retirez-la de la liste.");
+        if (snapshot is null || snapshot.Profile.Kind == SourceProfile.KindFile)
         {
             var (read, error) = Read(e.Nature, e.Path);
             if (read is null) return Fail(error!);
@@ -321,7 +321,7 @@ public sealed class ImportAll
                 default:
                 {
                     // Une source externe se rapproche sans rien écrire : les décisions se prennent sur sa page.
-                    var run = await _service.RunAsync(profile!, bytes is null ? null : new MemoryStream(bytes), bytes is null ? null : name, user, ct);
+                    var run = await _service.RunAsync(snapshot!, bytes is null ? null : new MemoryStream(bytes), bytes is null ? null : name, user, ct);
                     var counts = run.Report.Counts;
                     var open = run.Report.Lines.Where(l => l.Status is "proposé" or "nouveau" or "ambigu").ToList();
                     return new(i, e.Nature, label, e.Path, Imported, null, null, counts, open.Take(MaxListed).Select(l => new ToDecide(l.ExternalId, l.Name, l.Status)).ToList(), open.Count)
@@ -330,6 +330,7 @@ public sealed class ImportAll
             }
         }
         catch (InvalidDataException x) { return Fail(x.Message); }
+        catch (SourceChangedException x) { return Fail(x.Message); }
         catch (SourceAccessException x) { return Fail(x.Message); }
     }
 

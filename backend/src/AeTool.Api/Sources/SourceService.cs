@@ -39,6 +39,8 @@ public static class SourceServices
 /// <summary>Le rapport vu par l'utilisateur n'est plus le dernier : rien n'a été appliqué.</summary>
 public sealed class ReportChangedException() : Exception(SourceService.ReportChanged);
 
+public sealed class SourceChangedException() : Exception("Le profil de la source a changé. Relancez le rapprochement avant de décider.");
+
 /// <summary>Orchestration : lire la source, rapprocher, appliquer. La source n'est jamais modifiée.</summary>
 public sealed class SourceService
 {
@@ -48,36 +50,48 @@ public sealed class SourceService
     private readonly SourceStore _store;
     private readonly SourceRuns _runs;
     private readonly RestSourceClient _api;
-    private readonly object _applyGate = new();
 
     public SourceService(Workspace ws, SourceStore store, SourceRuns runs, RestSourceClient api)
     { _ws = ws; _store = store; _runs = runs; _api = api; }
 
-    /// <summary>Lit la source : le fichier reçu, ou l'API (une seule page si maxRecords est petit).</summary>
-    public async Task<SourceTable> ReadAsync(SourceProfile profile, Stream? file, string? fileName, int maxRecords, CancellationToken ct)
+    // Vérifier le profil et prendre son secret en une seule opération avant de sortir du verrou.
+    private string? Secret(SourceSnapshot snapshot)
     {
+        lock (_store.Gate)
+        {
+            if (!_store.IsCurrent(snapshot)) throw new SourceChangedException();
+            return _store.Secret(snapshot.Profile.Key);
+        }
+    }
+
+    /// <summary>Lit la source : le fichier reçu, ou l'API (une seule page si maxRecords est petit).</summary>
+    internal async Task<SourceTable> ReadAsync(SourceSnapshot snapshot, Stream? file, string? fileName, int maxRecords, CancellationToken ct)
+    {
+        var profile = snapshot.Profile;
         if (profile.Kind == SourceProfile.KindApi)
-            return await _api.FetchAsync(profile.Connection, _store.Secret(profile.Key), maxRecords, ct);
+            return await _api.FetchAsync(profile.Connection, Secret(snapshot), maxRecords, ct);
         if (file is null || file.Length == 0) throw new SourceAccessException("Aucun fichier reçu : envoyez le fichier dans le corps de la requête.");
         return TabularReader.Read(file, fileName);
     }
 
-    public async Task<(bool Ok, long? Total, string Message)> TestAsync(SourceProfile profile, CancellationToken ct)
+    internal async Task<(bool Ok, long? Total, string Message)> TestAsync(SourceSnapshot snapshot, CancellationToken ct)
     {
         try
         {
-            var total = await _api.ProbeAsync(profile.Connection, _store.Secret(profile.Key), ct);
+            var total = await _api.ProbeAsync(snapshot.Profile.Connection, Secret(snapshot), ct);
             return (true, total, total is null ? "Connexion réussie." : $"Connexion réussie : {total} élément(s) disponibles.");
         }
         catch (SourceAccessException e) { return (false, null, e.Message); }
     }
 
     // Aucun appel à Apply, Write ou Persist ici. Une lecture manuelle terminée entre-temps reste prioritaire.
-    internal async Task<ComparisonDetail> CompareOnlyAsync(SourceProfile profile, object revision,
+    internal async Task<ComparisonDetail> CompareOnlyAsync(SourceSnapshot snapshot,
         Func<bool> stillDue, CancellationToken ct)
     {
+        var profile = snapshot.Profile;
+        var revision = snapshot.Revision;
         var key = profile.Key;
-        var before = _runs.Get(key);
+        var before = _store.CurrentReport(key, _runs);
         var secret = _store.IfCurrent(key, revision, () => _store.Secret(key), null);
         if (secret == null || _ws.ReadCurrent((repo, _) => SourceValidator.MappingError(profile.Mapping, repo.Metamodel)) != null)
             return ComparisonDetail.InvalidSettings;
@@ -87,16 +101,17 @@ public sealed class SourceService
         var records = SourceRecords.From(table.Rows, profile.Mapping);
         if (records.Issues.Count != 0 || records.Records.Count == 0) return ComparisonDetail.Incomplete;
         ct.ThrowIfCancellationRequested();
-        lock (_applyGate)
+        lock (_store.Gate)
         {
+            if (!_store.IsCurrent(snapshot)) return ComparisonDetail.Superseded;
             var report = _ws.ReadCurrent((repo, _) => Reconciler.Compare(repo, profile, records.Records));
-            var next = new SavedRun { Report = report, Records = records.Records, RowsRead = table.Rows.Count,
+            var next = new SavedRun { ProfileRevision = snapshot.ProfileRevision, Report = report, Records = records.Records, RowsRead = table.Rows.Count,
                 SourceTotal = table.Total, MappingVersion = FieldOrigin.Version(profile) };
             var same = before != null && SourceRuns.Equivalent(before, next);
             ct.ThrowIfCancellationRequested();
             return _store.IfCurrent(key, revision, () =>
             {
-                if (!ReferenceEquals(before, _runs.Get(key)) || !stillDue()) return ComparisonDetail.Superseded;
+                if (!ReferenceEquals(before, _store.CurrentReport(key, _runs)) || !stillDue()) return ComparisonDetail.Superseded;
                 if (!same || before!.ConfirmedAt != null)
                     _runs.PutScheduled(key, next, same ? before!.Token : null);
                 if (report.Missing.Count == 0 && report.Lines.All(l => l.Status == LineStatus.Ignored ||
@@ -106,25 +121,27 @@ public sealed class SourceService
         }
     }
 
-    public async Task<SavedRun> RunAsync(SourceProfile profile, Stream? file, string? fileName, string user, CancellationToken ct)
+    internal async Task<SavedRun> RunAsync(SourceSnapshot snapshot, Stream? file, string? fileName, string user, CancellationToken ct)
     {
-        var table = await ReadAsync(profile, file, fileName, MaxRecords, ct);
+        var profile = snapshot.Profile;
+        var table = await ReadAsync(snapshot, file, fileName, MaxRecords, ct);
         var set = SourceRecords.From(table.Rows, profile.Mapping);
         // La source est lue hors du verrou. La comparaison et le dépôt du rapport y entrent : ils ne croisent pas une application.
-        lock (_applyGate)
+        lock (_store.Gate)
         {
             // Des lignes ont pu être ignorées ou rétablies pendant la lecture.
-            if (_store.Get(profile.Key) is { } current) profile.IgnoredIds = current.IgnoredIds;
+            if (!_store.IsCurrent(snapshot)) throw new SourceChangedException();
+            profile = _store.Get(profile.Key)!;
             var report = _ws.Read((repo, _) => Reconciler.Compare(repo, profile, set.Records));
             report.Issues = table.Issues.Concat(set.Issues).ToList();
             if (table.Truncated)
                 report.Notes.Add((table.Issues.Any(i => i.Code == RestSourceClient.Unproven) ? "Rien n'établit que la source a été lue en entier" : "Lecture partielle de la source")
                     + " : la liste des objets disparus n'est pas fiable.");
-            var run = new SavedRun { MappingVersion = FieldOrigin.Version(profile), Report = report, Records = set.Records, SourceName = fileName, RowsRead = table.Rows.Count, SourceTotal = table.Total, Truncated = table.Truncated };
+            var run = new SavedRun { ProfileRevision = snapshot.ProfileRevision, MappingVersion = FieldOrigin.Version(profile), Report = report, Records = set.Records, SourceName = fileName, RowsRead = table.Rows.Count, SourceTotal = table.Total, Truncated = table.Truncated };
             _runs.Put(profile.Key, run);
             profile.LastRunAt = DateTime.UtcNow;
             profile.LastRunBy = user;
-            Persist(profile);
+            _store.Save(profile);
             return run;
         }
     }
@@ -135,13 +152,12 @@ public sealed class SourceService
     /// </summary>
     public (ApplyResult Result, SavedRun Run)? Apply(string key, ApplyRequest request, string user)
     {
-        lock (_applyGate)
+        lock (_store.Gate)
         {
             var profile = _store.Get(key);
-            var run = _runs.Get(key);
-            if (profile is null || run is null) return null;
-            // Une lecture achevée après une modification du profil ne peut pas appliquer les nouvelles règles.
-            if (run.MappingVersion != null && run.MappingVersion != FieldOrigin.Version(profile)) return null;
+            if (profile is null) return null;
+            var run = _store.CurrentReport(key, _runs);
+            if (run is null || run.MappingVersion != FieldOrigin.Version(profile)) throw new SourceChangedException();
             if (run.Token != request.ReportToken) throw new ReportChangedException();
             var result = _ws.Write(repo =>
             {
@@ -154,21 +170,11 @@ public sealed class SourceService
             report.Notes = run.Report.Notes;
             var updated = new SavedRun
             {
-                MappingVersion = FieldOrigin.Version(profile), Report = report, Records = run.Records, SourceName = run.SourceName, RowsRead = run.RowsRead,
+                ProfileRevision = run.ProfileRevision, MappingVersion = FieldOrigin.Version(profile), Report = report, Records = run.Records, SourceName = run.SourceName, RowsRead = run.RowsRead,
                 SourceTotal = run.SourceTotal, Truncated = run.Truncated, ConfirmedAt = run.ConfirmedAt,
             };
             _runs.Put(key, updated);
             return (result, updated);
         }
-    }
-
-    // Le profil peut avoir été modifié (PUT) pendant la lecture : on ne réécrit que la date et l'auteur du dernier rapprochement.
-    private void Persist(SourceProfile read)
-    {
-        var current = _store.Get(read.Key);
-        if (current is null) return;
-        current.LastRunAt = read.LastRunAt;
-        current.LastRunBy = read.LastRunBy;
-        _store.Save(current);
     }
 }

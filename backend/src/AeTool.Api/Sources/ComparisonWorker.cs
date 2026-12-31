@@ -131,7 +131,7 @@ public sealed class ComparisonWorker(SourceStore profiles, ComparisonScheduleSto
         {
             detail = profiles.Snapshot(key) is { } snapshot && snapshot.Profile.Kind == SourceProfile.KindApi
                 && Scope(snapshot.Profile) == expected.AccountScope
-                ? await service.CompareOnlyAsync(snapshot.Profile, snapshot.Revision,
+                ? await service.CompareOnlyAsync(snapshot,
                     () => Current(schedules.Read()) && !linked.IsCancellationRequested, linked.Token)
                 : ComparisonDetail.InvalidSettings;
         }

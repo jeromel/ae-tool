@@ -27,7 +27,10 @@ public static class SourceEndpoints
             worker.Configure(key, input));
 
         g.MapGet("", (SourceStore store, SourceRuns runs) =>
-            store.List().Select(p => SourceView.Of(p, store.HasSecret(p.Key), runs.Get(p.Key) is not null, withIgnored: false)));
+        {
+            lock (store.Gate)
+                return store.List().Select(p => SourceView.Of(p, store.HasSecret(p.Key), store.CurrentReport(p.Key, runs) is not null, withIgnored: false)).ToList();
+        });
 
         g.MapGet("/templates", () => new[]
         {
@@ -36,53 +39,62 @@ public static class SourceEndpoints
         });
 
         g.MapGet("/{key}", (string key, SourceStore store, SourceRuns runs) =>
-            store.Get(key) is { } p ? Results.Ok(SourceView.Of(p, store.HasSecret(key), runs.Get(key) is not null, withIgnored: true)) : Results.NotFound());
+        {
+            lock (store.Gate)
+                return store.Get(key) is { } p ? Results.Ok(SourceView.Of(p, store.HasSecret(key), store.CurrentReport(key, runs) is not null, withIgnored: true)) : Results.NotFound();
+        });
 
         g.MapPut("/{key}", (string key, SourceInput input, SourceStore store, SourceRuns runs, Workspace ws, HttpRequest req, SourceDestinations destinations) =>
         {
-            var existing = store.Get(key);
-            var (profile, error) = ws.Read((repo, _) => SourceValidator.Build(key, input, existing, repo.Metamodel));
-            if (profile is null) return Results.BadRequest(new { error });
-            // Décision 019 : hôte hors de la liste des destinations permises, refusé dès l'enregistrement.
-            if (profile.Kind == SourceProfile.KindApi && !destinations.Allows(new Uri(profile.Connection["url"])))
-                return Results.BadRequest(new { error = SourceDestinations.Refused });
-            var changedMapping = existing != null && FieldOrigin.Version(existing) != FieldOrigin.Version(profile);
-            var cleared = store.Put(profile, input.Secret);
-            if (changedMapping) runs.Delete(key);
-            ws.Write(repo =>
+            lock (store.Gate)
             {
-                if (changedMapping)
-                    foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
-                repo.Log(User(req), existing is null ? "Source externe créée" : "Source externe modifiée", null,
-                    $"{profile.Label} ({profile.Key})" + (cleared ? " ; secret effacé : l'origine de l'adresse a changé" : ""));
-                return 0;
-            });
-            return Results.Ok(SourceView.Of(profile, store.HasSecret(key), runs.Get(key) is not null, withIgnored: true)
-                with { Notice = cleared ? SourceStore.SecretClearedNotice : null });
+                var existing = store.Get(key);
+                var (profile, error) = ws.Read((repo, _) => SourceValidator.Build(key, input, existing, repo.Metamodel));
+                if (profile is null) return Results.BadRequest(new { error });
+                // Décision 019 : hôte hors de la liste des destinations permises, refusé dès l'enregistrement.
+                if (profile.Kind == SourceProfile.KindApi && !destinations.Allows(new Uri(profile.Connection["url"])))
+                    return Results.BadRequest(new { error = SourceDestinations.Refused });
+                var changedMapping = existing != null && FieldOrigin.Version(existing) != FieldOrigin.Version(profile);
+                var cleared = store.Put(profile, input.Secret, out var changed);
+                if (changed) runs.Delete(key);
+                ws.Write(repo =>
+                {
+                    if (changedMapping)
+                        foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
+                    repo.Log(User(req), existing is null ? "Source externe créée" : "Source externe modifiée", null,
+                        $"{profile.Label} ({profile.Key})" + (cleared ? " ; secret effacé : l'origine de l'adresse a changé" : ""));
+                    return 0;
+                });
+                return Results.Ok(SourceView.Of(profile, store.HasSecret(key), store.CurrentReport(key, runs) is not null, withIgnored: true)
+                    with { Notice = cleared ? SourceStore.SecretClearedNotice : null });
+            }
         });
 
         g.MapDelete("/{key}", (string key, SourceStore store, SourceRuns runs, Workspace ws, HttpRequest req) =>
         {
-            if (!SourceValidator.IsValidKey(key) || store.Get(key) is not { } profile) return Results.NotFound();
-            store.Delete(key);
-            runs.Delete(key);
-            // Les liens déjà posés sur les objets restent : ils servent si la source est recréée.
-            ws.Write(repo =>
+            lock (store.Gate)
             {
-                foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
-                repo.Log(User(req), "Source externe retirée", null, $"{profile.Label} ({profile.Key})");
-                return 0;
-            });
-            return Results.NoContent();
+                if (!SourceValidator.IsValidKey(key) || store.Get(key) is not { } profile) return Results.NotFound();
+                store.Delete(key);
+                runs.Delete(key);
+                // Les liens déjà posés sur les objets restent : ils servent si la source est recréée.
+                ws.Write(repo =>
+                {
+                    foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
+                    repo.Log(User(req), "Source externe retirée", null, $"{profile.Label} ({profile.Key})");
+                    return 0;
+                });
+                return Results.NoContent();
+            }
         });
 
-        g.MapPost("/{key}/test", async (string key, SourceStore store, SourceService service, CancellationToken ct) =>
-        {
-            if (store.Get(key) is not { } profile) return Results.NotFound();
-            if (profile.Kind != SourceProfile.KindApi) return Results.BadRequest(new { error = "Le test de connexion ne concerne que les sources lues par API." });
-            var (ok, total, message) = await service.TestAsync(profile, ct);
-            return Results.Ok(new { ok, total, message });
-        });
+        g.MapPost("/{key}/test", (string key, SourceStore store, SourceService service, CancellationToken ct) =>
+            WithSource(key, store, async snapshot =>
+            {
+                if (snapshot.Profile.Kind != SourceProfile.KindApi) return Results.BadRequest(new { error = "Le test de connexion ne concerne que les sources lues par API." });
+                var (ok, total, message) = await service.TestAsync(snapshot, ct);
+                return Results.Ok(new { ok, total, message });
+            }));
 
         g.MapPost("/{key}/simulate", (string key, Simulation input, SourceStore store, Workspace ws) =>
         {
@@ -95,9 +107,10 @@ public static class SourceEndpoints
         });
 
         g.MapPost("/{key}/preview", (string key, string? name, SourceStore store, SourceService service, HttpRequest req, CancellationToken ct) =>
-            WithSource(key, store, async profile =>
+            WithSource(key, store, async snapshot =>
             {
-                var table = await service.ReadAsync(profile, await BodyOrNull(req), name, ReadSize(profile), ct);
+                var profile = snapshot.Profile;
+                var table = await service.ReadAsync(snapshot, await BodyOrNull(req), name, ReadSize(profile), ct);
                 var set = SourceRecords.From(table.Rows, profile.Mapping);
                 return Results.Ok(new
                 {
@@ -112,14 +125,14 @@ public static class SourceEndpoints
             }));
 
         g.MapPost("/{key}/run", (string key, string? name, string? status, int? skip, int? take, SourceStore store, SourceService service, HttpRequest req, CancellationToken ct) =>
-            WithSource(key, store, async profile =>
+            WithSource(key, store, async snapshot =>
             {
-                var run = await service.RunAsync(profile, await BodyOrNull(req), name, User(req), ct);
+                var run = await service.RunAsync(snapshot, await BodyOrNull(req), name, User(req), ct);
                 return Results.Ok(ReportView(run, status, skip, take));
             }));
 
-        g.MapGet("/{key}/report", (string key, string? status, int? skip, int? take, SourceRuns runs) =>
-            runs.Get(key) is { } run ? Results.Ok(ReportView(run, status, skip, take)) : Results.NotFound(new { error = "Aucun rapprochement n'a encore été lancé pour cette source." }));
+        g.MapGet("/{key}/report", (string key, string? status, int? skip, int? take, SourceStore store, SourceRuns runs) =>
+            store.CurrentReport(key, runs) is { } run ? Results.Ok(ReportView(run, status, skip, take)) : Results.NotFound(new { error = "Aucun rapprochement n'a encore été lancé pour cette source." }));
 
         g.MapPost("/{key}/apply", (string key, ApplyRequest request, SourceService service, HttpRequest req) =>
         {
@@ -135,6 +148,7 @@ public static class SourceEndpoints
                     ? Results.Ok(new { result = applied.Result, report = ReportView(applied.Run, null, null, null) })
                     : Results.NotFound(new { error = "Source inconnue ou aucun rapprochement lancé : lancez d'abord un rapprochement." });
             }
+            catch (SourceChangedException e) { return Results.Conflict(new { error = e.Message }); }
             catch (ReportChangedException e) { return Results.Conflict(new { error = e.Message }); }
         });
     }
@@ -146,10 +160,11 @@ public static class SourceEndpoints
     private static async Task<Stream?> BodyOrNull(HttpRequest req) => req.ContentLength is 0 ? null : await Body(req);
 
     /// <summary>Retrouve le profil, exécute l'action et traduit les échecs d'accès à la source en 502 sans détail technique.</summary>
-    private static async Task<IResult> WithSource(string key, SourceStore store, Func<SourceProfile, Task<IResult>> action)
+    private static async Task<IResult> WithSource(string key, SourceStore store, Func<SourceSnapshot, Task<IResult>> action)
     {
-        if (store.Get(key) is not { } profile) return Results.NotFound();
-        try { return await action(profile); }
+        if (store.Snapshot(key) is not { } snapshot) return Results.NotFound();
+        try { return await action(snapshot); }
+        catch (SourceChangedException e) { return Results.Conflict(new { error = e.Message }); }
         catch (SourceAccessException e) { return Results.Json(new { error = e.Message }, statusCode: StatusCodes.Status502BadGateway); }
     }
 

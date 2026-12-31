@@ -13,6 +13,7 @@ public sealed class SavedRun
     /// avant cette règle prend l'empreinte de son fichier : la même à chaque redémarrage, sans rien écrire.
     /// </summary>
     public string Token { get; set; } = "";
+    public Guid? ProfileRevision { get; set; }
     public string? MappingVersion { get; set; }
     public ReconciliationReport Report { get; set; } = new();
     public List<SourceRecord> Records { get; set; } = new();
@@ -43,7 +44,7 @@ public sealed class SourceRuns
             using var stream = new CryptoStream(Stream.Null, sha, CryptoStreamMode.Write);
             var report = run.Report;
             JsonSerializer.Serialize(stream, new {
-                run.MappingVersion, run.Records, run.SourceName, run.RowsRead, run.SourceTotal, run.Truncated,
+                run.ProfileRevision, run.MappingVersion, run.Records, run.SourceName, run.RowsRead, run.SourceTotal, run.Truncated,
                 report.ProfileKey, report.Counts, report.Lines, report.Missing, report.UnlinkedCount,
                 report.Unlinked, report.Issues, report.Notes
             }, Json);

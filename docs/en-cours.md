@@ -2,6 +2,12 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Reprise · Corrections de l’audit d0057d1
+
+Les étapes ci-dessous restent dans les quatre lots de R1. Voir [044](decisions/044-fiabilite.md).
+
+- 2d · Révision des profils de lecture. Tests SourcesApi réussis pour le changement d’URL, la réponse tardive, le champ pivot des postes et le redémarrage. Suite ciblée interrompue sans bilan final. Reprendre ensuite les exports, les extraits et la publication.
+
 ## Reprise · S3 à essayer sur Windows
 
 **S3** · Le propriétaire lance [la recette Windows](recette-windows.md) sur deux postes et transmet deux fichiers de résultat. Script `outils/recette-windows.ps1`, essayé seulement sous Linux avec PowerShell 7. S3 reste « Partiel » jusqu’aux résultats réels. Restent ensuite les seuils à fixer et le contrôle des droits Windows par l’outil.

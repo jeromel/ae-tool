@@ -685,6 +685,30 @@ public static class SourcesApiTests
             Equal(token, Token(server.GetJson(path + "/report")), "rapport manuel conservé");
         });
 
+        Test("comparaison planifiée : la réponse du profil remplacé ne crée aucun rapport", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string key = "test-plan";
+            const string path = "/api/sources/" + key;
+            ScheduleSource(server, key, raw.BaseUrl);
+            using var asked = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            raw.Reply = _ => { asked.Set(); release.Wait(20_000); return RawSource.Page(RawSource.One, 1); };
+            var job = Task.Run(() => RunScheduled(server, key));
+            try
+            {
+                True(asked.Wait(20_000), "lecture planifiée lancée");
+                var connection = JsonDocument.Parse(ProfileJson("projet", raw.BaseUrl + "/autre", null)).RootElement.GetProperty("connection");
+                Ok(server, HttpMethod.Put, path, JsonSerializer.Serialize(new { label = "CMDB par API", connection }));
+            }
+            finally { release.Set(); }
+            job.GetAwaiter().GetResult();
+            Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, path + "/report").Status, "lecture périmée écartée");
+            RunScheduled(server, key);
+            True(Token(server.GetJson(path + "/report")) is { Length: > 0 }, "nouvelle lecture disponible");
+        });
+
         Test("comparaison planifiée : expiration à 90 jours sans supprimer les rapports manuels", () =>
         {
             using var server = ServerWithModel();
@@ -851,6 +875,119 @@ public static class SourcesApiTests
             Ok(server, HttpMethod.Post, path + "/apply", Body(Token(applied.GetProperty("report"))));
         });
 
+        Test("source remplacée à mappage constant : aucun projet de l’ancien rapport ne peut être créé", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string path = "/api/sources/projets";
+            var project = TypeOf(server, "id-prj1");
+            var profile = ProfileJson(project, raw.BaseUrl, Secret);
+            Ok(server, HttpMethod.Put, path, profile);
+            raw.Reply = _ => RawSource.Page(RawSource.One.Replace("SRV-APP-01", "Projet A"), 1);
+            var report = Ok(server, HttpMethod.Post, path + "/run");
+            var seen = Token(report);
+            True(!report.TryGetProperty("profileRevision", out _), "révision interne");
+            Ok(server, HttpMethod.Put, path, ProfileJson(project, raw.BaseUrl, null));
+            Equal(seen, Token(server.GetJson(path + "/report")), "profil identique, jeton conservé");
+            var before = Objects(server).GetRawText();
+            string Create(string? token) => JsonSerializer.Serialize(new
+            {
+                reportToken = token, decisions = new[] { new { externalId = "501", action = "creer" } },
+            });
+            var changed = Ok(server, HttpMethod.Put, path, ProfileJson(project, raw.BaseUrl + "/autre", null));
+            True(changed.GetProperty("hasSecret").GetBoolean(), "secret conservé à origine constante");
+            True(!changed.GetProperty("hasReport").GetBoolean(), "rapport retiré au changement de chemin");
+            Equal(HttpStatusCode.NotFound, Send(server, HttpMethod.Get, path + "/report").Status);
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Post, path + "/apply", Create(seen)).Status);
+            Equal(before, Objects(server).GetRawText(), "aucun projet créé");
+            raw.Reply = _ => RawSource.Page(RawSource.One.Replace("SRV-APP-01", "Projet B"), 1);
+            var current = Token(Ok(server, HttpMethod.Post, path + "/run"));
+            Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Post, path + "/apply", Create(seen)).Status);
+            Ok(server, HttpMethod.Post, path + "/apply", Create(current));
+            var names = Objects(server).EnumerateObject().Select(o => o.Value.GetProperty("Name").GetString()).ToList();
+            True(names.Contains("Projet B") && !names.Contains("Projet A"), "seul le projet relu est créé");
+        });
+
+        Test("lecture en vol : remplacer le secret écarte la réponse tardive sans écraser le nouveau rapport", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string path = "/api/sources/cmdb-api";
+            var type = TypeOf(server, "id-srv");
+            Ok(server, HttpMethod.Put, path, ProfileJson(type, raw.BaseUrl, Secret));
+            using var asked = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            raw.Reply = _ => { asked.Set(); release.Wait(20_000); return RawSource.Page(RawSource.One, 1); };
+            var late = Task.Run(() => Send(server, HttpMethod.Post, path + "/run"));
+            string? current;
+            try
+            {
+                True(asked.Wait(20_000), "lecture A lancée");
+                Ok(server, HttpMethod.Put, path, ProfileJson(type, raw.BaseUrl, "autre-secret-fictif"));
+                raw.Reply = _ => RawSource.Page(RawSource.Two, 2);
+                current = Token(Ok(server, HttpMethod.Post, path + "/run"));
+            }
+            finally { release.Set(); }
+            Equal(HttpStatusCode.Conflict, late.GetAwaiter().GetResult().Status, "lecture A refusée");
+            Equal(current, Token(server.GetJson(path + "/report")), "rapport B conservé");
+        });
+
+        Test("comptage des postes : un changement de champ pivot en vol empêche toute écriture", () =>
+        {
+            using var raw = new RawSource();
+            using var server = ServerWithModel(raw.Destination);
+            const string path = "/api/sources/cmdb-api";
+            Ok(server, HttpMethod.Put, path, ProfileJson(TypeOf(server, "id-srv"), raw.BaseUrl, Secret));
+            void Pivot(string field) => Ok(server, HttpMethod.Put, path, JsonSerializer.Serialize(new
+            {
+                label = "CMDB par API", workstations = new { pivotField = field },
+            }));
+            Pivot("SERIAL_NUMBER");
+            var token = Token(Ok(server, HttpMethod.Post, path + "/run"));
+            var before = server.GetJson("/api/postes").GetRawText();
+            using var asked = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            raw.Reply = _ => { asked.Set(); release.Wait(20_000); return RawSource.Page(RawSource.One, 1); };
+            var late = Task.Run(() => Send(server, HttpMethod.Post, path + "/postes"));
+            try
+            {
+                True(asked.Wait(20_000), "comptage lancé");
+                Pivot("NETWORK_IDENTIFIER");
+            }
+            finally { release.Set(); }
+            Equal(HttpStatusCode.Conflict, late.GetAwaiter().GetResult().Status, "comptage refusé");
+            Equal(before, server.GetJson("/api/postes").GetRawText(), "comptage inchangé");
+            Equal(token, Token(server.GetJson(path + "/report")), "rapport de rapprochement inchangé");
+        });
+
+        Test("redémarrage : un rapport sans révision vérifiable exige une nouvelle lecture", () =>
+        {
+            using var first = ServerWithModel();
+            const string path = "/api/sources/cmdb";
+            Ok(first, HttpMethod.Put, path, FileProfile(TypeOf(first, "id-srv"), TypeOf(first, "id-itsm")));
+            var seen = Token(Ok(first, HttpMethod.Post, path + "/run?name=parc.csv", Csv));
+            var file = Path.Combine(first.DataDirectory, "rapprochement-cmdb.json");
+            var legacy = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            // Simuler une interruption après remplacement du profil, avant le retrait de l'ancien rapport.
+            Ok(first, HttpMethod.Put, path, """{"label":"Autre source"}""");
+            File.WriteAllText(file, legacy.ToJsonString());
+            using (var restarted = new ApiTests.Server("--DataPath", Path.Combine(first.DataDirectory, "referentiel.json")))
+            {
+                Equal(HttpStatusCode.NotFound, Send(restarted, HttpMethod.Get, path + "/report").Status);
+                Equal(HttpStatusCode.Conflict, Send(restarted, HttpMethod.Post, path + "/apply",
+                    JsonSerializer.Serialize(new { reportToken = seen, acceptProposals = true })).Status);
+            }
+            True(legacy.Remove("profileRevision"), "révision enregistrée");
+            File.WriteAllText(file, legacy.ToJsonString());
+            using var second = new ApiTests.Server("--DataPath", Path.Combine(first.DataDirectory, "referentiel.json"));
+            True(!second.GetJson(path).GetProperty("hasReport").GetBoolean(), "ancien rapport masqué");
+            Equal(HttpStatusCode.NotFound, Send(second, HttpMethod.Get, path + "/report").Status);
+            var request = JsonSerializer.Serialize(new { reportToken = seen, acceptProposals = true });
+            Equal(HttpStatusCode.Conflict, Send(second, HttpMethod.Post, path + "/apply", request).Status);
+            Ok(second, HttpMethod.Post, path + "/run?name=parc.csv", Csv);
+            True(second.GetJson(path).GetProperty("hasReport").GetBoolean(), "nouvelle lecture disponible");
+        });
+
         Test("lecture et application croisées : l'application n'attend pas la source, la lecture tient compte des décisions prises entre-temps", () =>
         {
             using var raw = new RawSource();
@@ -898,7 +1035,7 @@ public static class SourcesApiTests
             Equal(true, Ok(second, HttpMethod.Post, "/api/sources/cmdb-api/test").GetProperty("ok").GetBoolean(), "secret déchiffré par le nouveau processus");
         });
 
-        Test("rapport enregistré avant les identifiants : le même identifiant à chaque redémarrage, sans écriture, et il permet d'appliquer", () =>
+        Test("rapport lié au profil mais sans jeton : identifiant stable à chaque redémarrage et application possible", () =>
         {
             using var first = ServerWithModel();
             foreach (var key in new[] { "cmdb", "parc" })
