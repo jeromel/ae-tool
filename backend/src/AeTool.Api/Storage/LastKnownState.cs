@@ -52,17 +52,30 @@ public sealed class LastKnownState
         {
             if (OperatingSystem.IsWindows()) Directory.CreateDirectory(directory);
             else Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            StoragePermissions.RequirePrivate(new DirectoryInfo(directory), "dossier du repère");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new StorageRefusedException($"Le dossier du repère du dernier état connu ne peut pas être créé. Préciser un dossier local accessible avec {Setting}.");
         }
-        // Avant tout suivi : sinon le premier démarrage passerait et tous les suivants resteraient fermés.
-        if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(directory) & Shared) != 0)
-            throw new StorageRefusedException($"D’autres comptes peuvent écrire dans le dossier du repère. Le réserver au compte qui lance l’outil (chmod 700), ou en choisir un autre avec {Setting}.");
         var data = Path.TrimEndingDirectorySeparator(paths.Directory);
         if (OperatingSystem.IsWindows()) data = data.ToUpperInvariant();
-        return new(Path.Combine(directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data)))[..32].ToLowerInvariant() + ".json"));
+        var path = Path.Combine(directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data)))[..32].ToLowerInvariant() + ".json");
+        if (new FileInfo(path + ".lock").LinkTarget is not null)
+            throw new StorageRefusedException("Lien interdit pour le verrou du repère.");
+        if (OperatingSystem.IsWindows())
+            foreach (var name in new[] { path, path + ".lock", path + ".tmp" })
+            {
+                FileSystemInfo item;
+                try { item = File.GetAttributes(name).HasFlag(FileAttributes.Directory) ? new DirectoryInfo(name) : new FileInfo(name); }
+                catch (FileNotFoundException) { continue; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw new StorageRefusedException("Stockage protégé · accès au repère invérifiable.");
+                }
+                StoragePermissions.RequirePrivate(item, "repère, temporaire ou verrou");
+            }
+        return new(path);
     }
 
     /// <summary>Un seul processus par dossier : tenu tant que l'outil tourne, refusé sinon.</summary>

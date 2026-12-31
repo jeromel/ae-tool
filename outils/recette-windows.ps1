@@ -321,7 +321,7 @@ function Examiner-Poste {
     $nuage = @($env:OneDrive, $env:OneDriveCommercial, $env:OneDriveConsumer) | Where-Object { $_ -and $Dossier.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }
     Exiger 'Dossier hors synchronisation OneDrive' (-not $nuage)
     Verifier 'Dossier de recette réservé au compte' (-not (Ouvert-AuxAutres $Dossier))
-    # L'outil ne contrôle pas encore ces droits sous Windows : constat pour le repère, qui vit ici en usage normal.
+    # Vérifier aussi le profil parent du repère, au-delà du contrôle du stockage protégé.
     Verifier 'Profil local non modifiable par d''autres comptes' (-not (Ouvert-AuxAutres ([Environment]::GetFolderPath('LocalApplicationData')) -EnEcriture))
 }
 

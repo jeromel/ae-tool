@@ -16,6 +16,14 @@
 
 Le pilote utilise ASP.NET Core Data Protection avec une finalité distincte pour les sauvegardes. Le trousseau dédié doit rester hors du dossier de données et hors de toute racine web ou synchronisation. Sous Windows, DPAPI le lie au compte. Hors Windows, les clés sur disque restent en clair et dépendent des permissions et du chiffrement du volume. La copie des clés et du dossier ensemble peut suffire à lire les données. Un processus exécuté sous le compte autorisé peut accéder au contenu.
 
+## Contrôle des droits à l’ouverture du pilote
+
+Le contrôle s’applique au stockage protégé sur poste individuel, y compris au transfert depuis ou vers un dossier protégé. Il laisse les droits en place. En cas de refus, conserver les fichiers et faire vérifier les permissions par l’exploitation. Ne pas supprimer le repère ni réinitialiser le stockage. Le stockage standard ne bénéficie pas de ce contrôle.
+
+- Sous Windows, le contrôle porte sur les dossiers des données et des clés, leur contenu, le dossier du repère, le repère concerné, son temporaire et son verrou. Le propriétaire et les autorisations sont vérifiés par identifiant de sécurité. Le pilote accepte le compte courant, SYSTEM et les administrateurs locaux. Les entrées spéciales CREATOR OWNER et OWNER RIGHTS sont tolérées pour un propriétaire vérifié. Toute autorisation à un autre compte ou groupe, même héritée ou compensée par un refus, peut bloquer le démarrage. Faire confirmer cette liste par le RSSI avant déploiement.
+- Sous Unix, réserver les trois dossiers au compte d’exécution (mode 700). Un dossier créé en 755 peut désormais empêcher l’ouverture. Faire contrôler aussi le propriétaire. Le mode seul ne prouve pas son identité.
+- Le contrôle a lieu à l’ouverture. Il ne surveille pas en continu les changements de permissions. Vérifier également les répertoires parents, le chiffrement du volume, les copies et les emplacements synchronisés.
+
 ## Premier essai
 
 Sur un volume chiffré, préparer deux répertoires locaux vides, disjoints et privés, sans liens symboliques. Restreindre les deux au compte d’exécution (sous Unix, mode 700). Sous Windows, un dossier créé à la racine de `C:\` est souvent modifiable par les autres comptes du poste : retirer l’héritage des droits, ou choisir un dossier de son profil local. Pour un essai guidé et automatisé, suivre [la recette Windows](recette-windows.md). Utiliser un profil de lancement dédié, une écoute locale et l’authentification nominative habituelle. Exemple de paramètres pour Windows, à ajouter à la commande de démarrage de l’API.

@@ -2,6 +2,14 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Reprise · S3, contrôle des droits après 052a373
+
+**Livré sur la branche Codex.** L’ouverture du [stockage protégé](stockage-protege.md) et les transferts contrôlent maintenant les permissions avant lecture du contenu. Aucun changement automatique des permissions. L’urbaniste a demandé le refus en cas de doute. La revue sécurité a conduit à contrôler aussi le temporaire du repère, le verrou et l’accès avant inventaire. Mission SOFIA `droits-s3` vérifiée, deux rôles.
+
+**Preuves.** Compilation .NET 10 Release sans avertissement et 49/49 tests Storage et Continuite sous Linux. Test Unix de refus des dossiers accessibles à des tiers et du lien de verrou. Aucun essai Windows dans cette livraison. Les dossiers Unix auparavant ouverts en 755 devront être réservés au compte de l’outil.
+
+**Suite.** Exécuter la [recette Windows](recette-windows.md) avec deux postes et vérifier le test « S3 Windows ». Inclure le refus des droits hérités d’un tiers et vérifier les fichiers nouvellement créés si les droits ne se propagent pas. Confirmer les exceptions système avec le RSSI, mesurer les temps et fixer les seuils avec l’exploitation. S3 reste partiel, S4 reste ouvert. Aucune modification du suivi R1. Fichiers libérés.
+
 ## Reprise · Audit d0057d1 corrigé sur la branche Codex
 
 Le travail de Claude à d0057d1 est inclus. Aucun fichier réservé. Les points suivants sont des commits de reprise dans les lots existants. [Choix et limites dans la décision 044](decisions/044-fiabilite.md).
@@ -22,7 +30,7 @@ Le travail de Claude à d0057d1 est inclus. Aucun fichier réservé. Les points 
 
 ## Reprise · S3 à essayer sur Windows
 
-**S3** · Le propriétaire lance [la recette Windows](recette-windows.md) sur deux postes et transmet deux fichiers de résultat. Script `outils/recette-windows.ps1`, essayé seulement sous Linux avec PowerShell 7. S3 reste « Partiel » jusqu’aux résultats réels. Restent ensuite les seuils à fixer et le contrôle des droits Windows par l’outil.
+**S3** · Le propriétaire lance [la recette Windows](recette-windows.md) sur deux postes et transmet deux fichiers de résultat. Script `outils/recette-windows.ps1`, essayé seulement sous Linux avec PowerShell 7. S3 reste « Partiel » jusqu’aux résultats réels. Restent ensuite les seuils à fixer et la validation du contrôle des droits sur Windows.
 
 ## Reprise · S2 livré
 
@@ -30,7 +38,7 @@ Le travail de Claude à d0057d1 est inclus. Aucun fichier réservé. Les points 
 
 **Preuve S2** · `python3 outils/recette-retour.py` et domaine de tests serveur `Continuite`.
 
-**Hors S2, à traiter** · Les droits du dossier de données ne sont pas contrôlés à l’ouverture, seuls ceux du trousseau et du repère le sont.
+**Complément S3** · Le contrôle du dossier de données a été ajouté après 052a373. La qualification Windows reste ouverte.
 
 ## Reprise · 4d livré
 

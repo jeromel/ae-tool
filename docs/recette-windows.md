@@ -98,6 +98,8 @@ Le script montre chaque dossier et attend `oui` avant de l’effacer avec son ce
 - Les écrans : le script parle directement à l’outil. Ouvrir ensuite l’application dans Edge reste utile.
 - La ressaisie des secrets des sources, couverte par les tests automatiques.
 - Les seuils acceptables de temps et de mémoire. Ils sont à fixer par le propriétaire du produit et l’exploitation à partir des mesures.
-- Les droits Windows des dossiers en usage normal : l’outil ne les vérifie pas lui-même. Le script constate seulement ceux de la recette et du profil.
+- Les permissions propres à votre installation réelle. Le démarrage du [stockage protégé](stockage-protege.md) contrôle désormais les dossiers de la recette. Vérifier aussi les parents et le profil avec l’exploitation.
+
+Sur une copie de développement isolée sous Windows, exécuter `dotnet run --project backend/tests/AeTool.Tests -c Release -- --domaine Storage,Continuite`. Vérifier que la ligne « S3 Windows » est présente et réussie. Le test ajoute une autorisation à un identifiant sans utilisateur dans ses seuls dossiers temporaires. Il attend un refus puis une réouverture après retrait. Le test Unix ne valide pas cette vérification Windows.
 
 Le script a été essayé sous Linux avec PowerShell 7, sur ses parties communes. **Rien n’est encore prouvé sous Windows.**

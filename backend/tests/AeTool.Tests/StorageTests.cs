@@ -27,7 +27,11 @@ public static class StorageTests
         public string Repository => System.IO.Path.Combine(Path, "referentiel.json");
         public string Journal => System.IO.Path.Combine(Path, "journal.jsonl");
         public string Backups => System.IO.Path.Combine(Path, "sauvegardes");
-        public Dir() => Directory.CreateDirectory(Path);
+        public Dir()
+        {
+            if (OperatingSystem.IsWindows()) Directory.CreateDirectory(Path);
+            else Directory.CreateDirectory(Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
         public JsonFileStore Store(int keep = 40, int daily = 30) => new(Repository, keep, daily);
         public Workspace Workspace(Clock clock, int keep = 40, int daily = 30) => new(Store(keep, daily), clock);
         public string[] JournalLines() => File.Exists(Journal) ? File.ReadAllLines(Journal).Where(l => l.Length > 0).ToArray() : Array.Empty<string>();

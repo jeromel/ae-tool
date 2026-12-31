@@ -189,13 +189,14 @@ public sealed class PrivateFiles
         StartTracking(known?.Resumes ?? []);
     }
 
-    internal static void RejectLinks(DirectoryInfo folder)
+    internal static void RejectLinks(DirectoryInfo folder, string? privateRole = null)
     {
         foreach (var item in folder.EnumerateFileSystemInfos())
         {
             if (item.Attributes.HasFlag(FileAttributes.ReparsePoint) || item.LinkTarget != null)
                 throw new InvalidOperationException("Lien ou jonction interdit dans le stockage protégé.");
-            if (item is DirectoryInfo child) RejectLinks(child);
+            if (privateRole is not null && OperatingSystem.IsWindows()) StoragePermissions.RequirePrivate(item, privateRole);
+            if (item is DirectoryInfo child) RejectLinks(child, privateRole);
         }
     }
 

@@ -125,9 +125,68 @@ public static class ContinuityTests
         throw new Exception(message + " : l'outil aurait dû rester fermé.");
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void WindowsPermissions()
+    {
+        // SID nul : aucune autorisation accordée à un utilisateur du poste.
+        var rule = new System.Security.AccessControl.FileSystemAccessRule(
+            new System.Security.Principal.SecurityIdentifier("S-1-0-0"),
+            System.Security.AccessControl.FileSystemRights.Read,
+            System.Security.AccessControl.AccessControlType.Allow);
+        using var post = new Post();
+        foreach (var name in new[] { post.Data, post.Keys, post.Marks, post.File, post.Mark, post.Mark + ".tmp", post.Mark + ".lock" })
+        {
+            if (!Directory.Exists(name) && !File.Exists(name)) File.WriteAllText(name, "");
+            void Set(bool add)
+            {
+                System.Security.AccessControl.FileSystemSecurity acl = Directory.Exists(name)
+                    ? new DirectoryInfo(name).GetAccessControl() : new FileInfo(name).GetAccessControl();
+                if (add) acl.AddAccessRule(rule); else acl.RemoveAccessRuleSpecific(rule);
+                if (acl is System.Security.AccessControl.DirectorySecurity d) new DirectoryInfo(name).SetAccessControl(d);
+                else new FileInfo(name).SetAccessControl((System.Security.AccessControl.FileSecurity)acl);
+            }
+            var before = post.Print();
+            Set(true);
+            try { post.Open(); throw new Exception("Droits trop larges acceptés"); }
+            catch (StorageRefusedException e) { True(e.Message.Contains("accès trop larges"), e.Message); }
+            Equal(before, post.Print(), "contenu préservé");
+            Set(false);
+            post.Open();
+        }
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static void UnixPermissions()
+    {
+        using var post = new Post(false);
+        foreach (var folder in new[] { post.Data, post.Keys, post.Marks })
+        {
+            var original = File.GetUnixFileMode(folder);
+            var mode = original | UnixFileMode.GroupRead | UnixFileMode.OtherExecute;
+            File.SetUnixFileMode(folder, mode);
+            try { post.Open(true); throw new Exception("Dossier partagé accepté"); }
+            catch (StorageRefusedException e) { True(e.Message.Contains("chmod 700"), e.Message); }
+            Equal(mode, File.GetUnixFileMode(folder), "droits inchangés");
+            True(!Directory.EnumerateFileSystemEntries(post.Data).Any() &&
+                !Directory.EnumerateFileSystemEntries(post.Keys).Any(), "aucune initialisation");
+            File.SetUnixFileMode(folder, original);
+        }
+        post.Open(true);
+        var target = Path.Combine(post.Root, "absent");
+        File.CreateSymbolicLink(post.Mark + ".lock", target);
+        try { post.Open(); throw new Exception("Lien de verrou accepté"); }
+        catch (StorageRefusedException e) { True(e.Message.Contains("verrou"), e.Message); }
+        True(!File.Exists(target), "cible inchangée");
+    }
+
     public static void Run()
     {
         Console.WriteLine("Continuité : coupure, retour en arrière, reprise");
+
+        if (OperatingSystem.IsWindows())
+            Test("S3 Windows : un droit tiers empêche la réouverture", WindowsPermissions);
+        else
+            Test("S3 Unix : les dossiers privés et le verrou sont vérifiés avant écriture", UnixPermissions);
 
         Test("Coupure pendant un enregistrement : à chaque point l'outil rouvre, avec l'ancien ou le nouvel état entier", () =>
         {

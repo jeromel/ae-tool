@@ -28,8 +28,8 @@ public static class StorageTransfer
         CheckRoots(roots);
         if (!File.Exists(source.RepositoryFile)) throw new InvalidDataException("Source absente.");
         // Outil arrêté des deux côtés, pour toute la durée du transfert.
-        using var sourceHold = protectedSource ? LastKnownState.For(source, config["SourceStorage:KeyDirectory"]!, config).Hold() : null;
-        var destination = LastKnownState.For(target, destinationKeys, config);
+        using var sourceHold = protectedSource ? ProtectedStore.CheckedWitness(source, config["SourceStorage:KeyDirectory"]!, config).Hold() : null;
+        var destination = ProtectedStore.CheckedWitness(target, destinationKeys, config);
         using var targetHold = destination.Hold();
         var before = Inventory(source.Directory);
         var marker = Path.Combine(source.Directory, ".ae-protected");

@@ -22,7 +22,7 @@ public sealed class ProtectedStore : IRepositoryStore
     /// <summary>Verrou d'un dossier protégé, à prendre avant de l'ouvrir ; nul pour l'installation standard.</summary>
     internal static IDisposable? Hold(DataPaths paths, IConfiguration config) =>
         config["Storage:KeyDirectory"] is { Length: > 0 } keys && Path.IsPathFullyQualified(keys) && Path.GetFileName(paths.RepositoryFile) == FileName
-            ? LastKnownState.For(paths, keys, config).Hold() : null;
+            ? CheckedWitness(paths, keys, config).Hold() : null;
 
     internal static IRepositoryStore Open(DataPaths paths, IConfiguration config, string? originalName, bool legacySource, StorageOpening opening = StorageOpening.Normal)
     {
@@ -37,14 +37,14 @@ public sealed class ProtectedStore : IRepositoryStore
         if (Path.GetFileName(paths.RepositoryFile) != FileName || string.IsNullOrWhiteSpace(keys) || !Path.IsPathFullyQualified(keys))
             throw new InvalidOperationException("Stockage protégé · préciser le chemin de referentiel.ae et un dossier de clés absolu séparé.");
         return new ProtectedStore(paths, new DirectoryInfo(keys), init, keep, daily, originalName, legacySource, thumbprint,
-            LastKnownState.For(paths, keys, config), opening);
+            CheckedWitness(paths, keys, config), opening);
     }
 
-    private ProtectedStore(DataPaths paths, DirectoryInfo keys, bool init, int keep, int daily, string? original, bool legacy, string? thumbprint,
-        LastKnownState witness, StorageOpening opening)
+    // Avant le verrou et l’inventaire d’un transfert, puis de nouveau à l’ouverture.
+    internal static LastKnownState CheckedWitness(DataPaths paths, string keyDirectory, IConfiguration config)
     {
-        _path = paths.RepositoryFile;
         var data = new DirectoryInfo(paths.Directory);
+        var keys = new DirectoryInfo(keyDirectory);
         static bool Inside(DirectoryInfo child, DirectoryInfo parent) =>
             (Path.TrimEndingDirectorySeparator(child.FullName) + Path.DirectorySeparatorChar).StartsWith(
                 Path.TrimEndingDirectorySeparator(parent.FullName) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
@@ -55,13 +55,17 @@ public sealed class ProtectedStore : IRepositoryStore
             return false;
         }
         if (!data.Exists || !keys.Exists || Inside(keys, data) || Inside(data, keys) || Linked(keys) || Linked(data))
-            throw new InvalidOperationException("Deux dossiers privés existants, séparés et sans lien sont requis.");
-        if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(keys.FullName) &
-            (UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
-             UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
-            throw new InvalidOperationException("Réserver le dossier des clés au compte d’exécution.");
-        PrivateFiles.RejectLinks(data);
-        PrivateFiles.RejectLinks(keys);
+            throw new StorageRefusedException("Deux dossiers privés existants, séparés et sans lien sont requis.");
+        StoragePermissions.CheckTree(data, "données");
+        StoragePermissions.CheckTree(keys, "trousseau");
+        return LastKnownState.For(paths, keyDirectory, config);
+    }
+
+    private ProtectedStore(DataPaths paths, DirectoryInfo keys, bool init, int keep, int daily, string? original, bool legacy, string? thumbprint,
+        LastKnownState witness, StorageOpening opening)
+    {
+        _path = paths.RepositoryFile;
+        var data = new DirectoryInfo(paths.Directory);
         var marker = Path.Combine(data.FullName, Marker);
         if (init)
         {
