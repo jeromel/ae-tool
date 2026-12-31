@@ -1,7 +1,8 @@
 # Prise en main
 
-Le chemin le plus court pour se servir de l'outil : le lancer, y mettre le référentiel, régler son métamodèle,
-puis faire vivre les données. Compter une heure pour tout parcourir.
+Commencez par **Référentiel → Tous les objets**. Recherchez une application ou un projet, ouvrez sa fiche et suivez ses relations. Le lien de retour retrouve la liste filtrée.
+
+Les cartographies présentent les objets du référentiel. Vous pouvez aussi créer une fiche directement si vos droits le permettent. L’import Archi est une source possible.
 
 ## 1. Lancer
 
@@ -68,6 +69,47 @@ Chaque page devient une vue, rangée dans **Vues › Schémas draw.io**. Les obj
 le même fichier met à jour ses vues sans doublon, même si un objet a été renommé entre-temps ; une page retirée du
 fichier archive sa vue. L'export Archi complet n'emporte pas ces vues (Archi reste maître des siennes) ; le bouton
 « Exporter vers Archi » d'une vue draw.io l'y fait passer.
+
+### Comparer le contenu et la disposition au retour de draw.io
+
+Dans **Vues**, ouvrir une vue issue de draw.io en tant qu’administrateur du référentiel complet, sur l’existant. Déplier **Retour draw.io · contenu et mise en page**.
+
+1. Cliquer sur **Exporter la copie .drawio**. Cette copie reconstruit une page avec ses formes, ses groupes et ses liens. Les styles sont simplifiés. Conserver le BPMN original pour continuer la modélisation.
+2. Ouvrir la copie dans draw.io et déplacer ou redimensionner les formes. Enregistrer en XML UTF-8, compressé ou non, sans changer l’identifiant de la page ou des formes.
+3. Revenir sur la même vue avec le même compte, choisir le fichier et cliquer sur **Comparer sans modifier**. Comparer la version exportée, le référentiel actuel et les valeurs de retour. Pour les positions, chaque colonne donne les coordonnées de la page (X, Y) puis la largeur et la hauteur en pixels.
+4. Cocher les positions à reprendre. Une position modifiée différemment des deux côtés exige un choix individuel. Lorsqu’un groupe et ses enfants sont déplacés ensemble, les sélectionner ensemble. La validation met à jour la disposition de cette vue et laisse les autres positions intactes.
+
+5. Examiner les lignes de contenu individuellement. Les noms et les propriétés des fiches liées sont communs à toutes leurs vues. La sélection groupée ne coche que des positions et tailles sans conflit. Une autorité définie sur un champ ou des sources en désaccord le protègent.
+6. Cocher les créations nécessaires aux liens. Les nouvelles formes reconnues peuvent être liées à une fiche existante ou créer un objet proposé à la validation. Une relation ne peut être retenue sans ses deux extrémités. En cas de sélection incomplète, corriger les choix avant de réessayer.
+
+**Propriétés**. Dans les données d’une forme liée, ajouter une entrée nommée `ae.prop.<clé>` avec la clé exacte du métamodèle. Par exemple, pour une propriété texte déclarée sous la clé `suivi`, utiliser `ae.prop.suivi`. Les valeurs initiales restent côté serveur. Les propriétés inconnues, réservées au catalogue, les liens documentaires et les valeurs incompatibles ne sont pas repris. L’absence de valeur dans le dessin ne supprime aucune propriété.
+
+**Séquences BPMN**. Pour une séquence identifiée comme telle dans la vue, modifier le libellé de la flèche pour proposer une condition ou la rattacher à une autre étape. Une relation partagée ou modifiée localement peut bloquer cette opération. Un retrait dans la copie ne provoque aucun archivage. Pour revoir les suppressions, les affectations déduites des couloirs et les cas ambigus, passer par l’import et la qualification du BPMN original.
+
+Les versions initiales sont compressées dans le sous-dossier `drawio-exports` des données, par compte, modèle et vue. Deux exports identiques réutilisent la même copie. Protéger ce dossier comme le référentiel. En mode ouvert, tous les utilisateurs partagent le compte anonyme.
+
+Pour essayer avec Hydréane, importer `facturation-cible.drawio` puis déplacer la note sur la reprise de l’historique dans la copie exportée. Vérifier qu’une seule ligne est proposée. Pour essayer les créations, ajouter deux tâches BPMN nommées « Contrôler la facture » et « Valider le montant » avec une flèche de séquence « Conforme ». Vérifier les trois propositions de contenu avant de les valider.
+
+### Reprendre les modifications d’un dessin Archi sans réimporter tout le modèle
+
+Dans **Administration › Imports › Retour contrôlé d’un modèle Archi**, cliquer sur **Exporter pour Archi**. Le serveur conserve une copie compressée du XML téléchargé. Le début du nom de fichier et la date permettent de retrouver cette version. Le lien d’export classique reste un téléchargement simple. Importer le fichier dans Archi, modifier le modèle puis exporter un second XML Open Exchange en UTF-8. Conserver les identifiants du modèle et des éléments.
+
+1. Sélectionner la version initiale enregistrée et charger uniquement le XML de retour. Pour un ancien export, choisir **Charger un XML initial…** et fournir les deux fichiers. Cliquer sur **Comparer sans modifier**.
+2. Comparer les trois valeurs de chaque ligne. Si seul le référentiel a changé, sa valeur est conservée. Si les deux outils ont abouti à la même valeur, il n’y a rien à traiter.
+3. Sélectionner les modifications souhaitées. Les conflits et les suppressions se cochent individuellement. Les champs protégés, notamment ceux dont une source fait foi ou dont les sources se contredisent, restent inchangés.
+4. Cliquer sur **Appliquer la sélection**. Si les écarts ont changé entre-temps, relancer la comparaison. Les modifications sont journalisées par objet.
+
+Les copies sont réservées aux administrateurs et classées par compte et modèle. En mode ouvert, tous les utilisateurs partagent le compte anonyme. Elles restent dans le sous-dossier `archi-exports` des données, hors des sauvegardes internes du référentiel. Protéger ce dossier comme le référentiel. Utiliser **Supprimer la copie** lorsque le retour est terminé. Cette action laisse le référentiel et les fichiers téléchargés intacts.
+
+Les noms et propriétés des objets actifs communs de type stable se traitent champ par champ. Les changements de type et de description de ces objets restent hors du retour contrôlé.
+
+**Changements de structure**. Chaque création ou archivage d’objet, chaque création, remplacement ou archivage de relation ou de vue se coche individuellement. La sélection groupée des champs les laisse de côté. Une absence dans le fichier de retour ne suffit jamais à archiver un élément. Utiliser un modèle complet et vérifier les retraits avant validation.
+
+Par exemple, pour une application ajoutée dans une nouvelle vue, cocher l’application et la vue ensemble ou intégrer l’application en premier. Pour déplacer une relation vers une autre application, vérifier aussi les vues qui dessinent cette relation. Une sélection qui laisserait une dépendance manquante ou une connexion incohérente est refusée en entier.
+
+Les changements de structure concurrents et les dispositions locales sont protégés. Examiner le motif affiché sur la ligne. Pour qualifier de nouveaux éléments, lever un doute sur un doublon ou préciser le type, utiliser l’assistant de qualification. Les relations et les vues sont remplacées en bloc, sans fusion fine des formes ou des propriétés. Les dossiers de classement ne sont pas repris.
+
+L’import classique du modèle reste indépendant et peut écraser des valeurs ou archiver des éléments absents.
 
 ### Rapporter dans le modèle Archi ce qui a été créé ici
 
@@ -321,14 +363,44 @@ Sur la fiche d'un projet, la section **Trajectoires** décrit comment le SI évo
 Le SI projeté est en lecture seule : rien de ce qu'on y voit ne modifie le référentiel. Quand l'existant a bougé
 depuis la saisie d'un changement (une propriété déjà modifiée, un objet déjà retiré), le changement est signalé sous
 l'étape au lieu d'être appliqué en silence. Un lecteur ne voit que les scénarios proposés, pas les brouillons. Les
-dates, la comparaison des scénarios, la décision du comité et la bascule vers l'existant viennent dans les incréments
-suivants (voir la spécification EV-03).
+choix de solution et les échéances se consultent dans le pilotage du projet. La bascule vers l’existant reste distincte.
+
+### Préparer une bascule et enregistrer le constat
+
+1. Dans **Trajectoires**, créez un scénario puis cliquez sur **Modifier**. Sur une étape prévue du brouillon, choisissez **Dupliquer un serveur** et donnez au remplaçant un nom distinct.
+2. **Prévoir le remplacement** transfère les liens dans la projection et y retire l’ancien serveur. Pour une coexistence, ajoutez plutôt un objet et ses liens. Le nouveau serveur reçoit une identité neuve. Vérifiez séparément ses propriétés, son code matériel et son adressage. Si une interface technique est liée, traitez d’abord ce lien dans le scénario.
+3. **Comparer les serveurs** montre les applications et les flux de l’existant et de l’étape entière. Un port absent reste inconnu, même si une écoute est déclarée.
+4. Comme valideur, cliquez sur **Examiner le retour terrain**. Vérifiez le nom. La propriété texte d’infrastructure `adresse-ip` est proposée si le métamodèle l’autorise et si elle est modifiable. Utilisez **Appliquer les écarts au scénario** ou confirmez la conformité. En cas de conflit, rouvrez la comparaison.
+5. Le constat daté apparaît dans l’historique du remplacement (50 derniers retours) et le journal. Les corrections s’ajoutent au plan. Cette saisie manuelle ne publie rien dans le SI existant et ne synchronise aucune CMDB.
+
+### Travailler hors ligne sur un scénario
+
+1. Sur un scénario en brouillon, cliquez sur **Emporter hors ligne**. Pour un scénario proposé ou décidé, faites-en d'abord une copie. Notez le mot de passe, il ne s'affiche qu'une fois.
+2. Relisez les descriptions et les notes : elles partent avec le fichier. Transmettez le fichier et le mot de passe par deux canaux différents.
+3. Ouvrez le fichier dans un navigateur, sans connexion. Modifiez les dates, les descriptions, les noms d'objets envisagés et les notes, puis **Enregistrer le fichier de retour**. Fermer la page sans enregistrer perd la saisie.
+4. Dans la page du projet, **Rapporter un retour** compare chaque ligne au départ et à aujourd'hui. Cochez ce que vous reprenez. Un conflit signale que le scénario a aussi changé depuis le départ.
+
+Le retour est accepté pendant 30 jours. Il ne modifie que ce brouillon. Pour demander un objet ou un flux de plus, écrivez-le dans une note. Utilisez des données fictives jusqu'à l'avis du RSSI ([041](decisions/041-aller-retour-projet.md)).
+
+### Publier ce qui a vraiment été réalisé
+
+Il faut le rôle valideur.
+
+1. Quand le comité a tranché, ouvrez le projet et cliquez sur **Consigner la décision du comité** sous le scénario proposé. Choisissez « Retenu » ou « Écarté » et donnez le motif.
+2. Une fois l'étape réalisée, cliquez sur **Constater et publier**. Indiquez la date, puis répondez pour chaque changement : comme prévu, autrement ou non réalisé.
+3. Cliquez sur **Voir l'effet exact**. L'outil montre chaque écriture dans l'existant et ce qui doit être corrigé dans Archi ou dans la CMDB.
+4. Cliquez sur **Publier dans l'existant**. L'étape passe à « Livrée ».
+
+Les corrections à faire dans l’outil d’origine restent listées sous **Voir le constat** jusqu'au prochain import qui les montre. Vous pouvez annuler la publication tant que personne n'a rien modifié depuis. [Aperçu avant écriture](publication-apercu.png) et [constat publié](publication-constat.png) sur l'exemple fictif. La règle complète est dans la [décision 042](decisions/042-publication-du-realise.md).
 
 ## 7. Se protéger d'une erreur
 
 **Administration › Sauvegardes** : une sauvegarde automatique par jour d'activité et avant chaque opération risquée,
 « Sauvegarder maintenant » à la demande, restauration en deux clics, elle-même réversible.
 **Administration › Journal** : tout ce qui a été fait, par qui, avec l'avant et l'après.
+
+Une restauration rend au scénario ses valeurs sauvegardées. Les événements plus récents restent au journal.
+Pour vérifier une reprise ou protéger aussi les comptes et les sources, consulter le [guide d’exploitation](exploitation.md#3-restaurer).
 
 ## 8. Où trouver quoi
 
@@ -344,3 +416,45 @@ suivants (voir la spécification EV-03).
 | ouvrir l'outil à un collègue | Administration › Utilisateurs |
 
 Pour installer l'outil sur un serveur : [installation.md](installation.md). Pour l'exploiter : [exploitation.md](exploitation.md).
+
+## Préparer une revue de projet
+
+Dans **Projets et adhérences**, ouvrir **Pilotage** sur la ligne voulue. Le bouton **Tableau de bord du projet** est également disponible dans le dossier. Imprimer chaque vue séparément après chargement.
+
+### Vision et impacts — préparation de la phase A
+
+1. Lire avec le commanditaire la finalité du projet. Elle reprend la documentation de sa fiche. Le responsable provient du référentiel.
+2. Examiner les objectifs, résultats attendus, parties prenantes, capacités et contraintes. Les cartes utilisent les relations directes visibles dans les deux sens et la correspondance ArchiMate des types. La présence d'un lien ne vaut pas approbation. Pour enrichir la vue, relier les objets au projet dans la source qui les maîtrise.
+3. Déplier les barres pour retrouver les objets. Un objet figurant dans une vue peut simplement servir de contexte. Dans le dossier, qualifier son impact ou le marquer hors périmètre. Revenir au tableau de bord pour relire les chiffres.
+
+Le pourcentage indique la part des impacts visibles dont la nature est renseignée, hors objets exclus. Il ne mesure ni l'avancement ni la couverture réelle du SI. Sans objet dans le périmètre, le tableau affiche un tiret.
+
+### Options et trajectoire — préparation de la phase E
+
+Comparer les scénarios hors brouillons et les motifs. Une cible déduite reste à confirmer. Suivre les jalons, les changements et les alertes, puis ouvrir les projets à coordonner pour examiner les objets communs et les liens. Une adhérence suggère une discussion, elle ne prouve pas une dépendance de calendrier. La page détaillée du projet permet de comparer les architectures par jalon.
+
+Cette seconde vue se consulte sur l'existant avec accès à l'infrastructure. Certaines publications peuvent ne pas embarquer toutes les données nécessaires. Les lots, livrables, écarts et états sont des objets directement liés. Le chef de projet doit encore faire valider le périmètre, les bénéfices mesurables, les risques, les coûts, les ressources et les responsabilités avant lancement. Ces synthèses s'inspirent de TOGAF et ne constituent pas une validation complète des phases A et E.
+
+## Retrouver dans Archi un serveur déjà chargé depuis la CMDB
+
+Dans **Imports**, choisissez le fichier XML Archi. Si un objet du même type porte le même nom ou un alias reconnu dans une autre source, l’import classique attend votre décision. Ouvrez la fiche proposée et vérifiez le code matériel. Deux machines peuvent avoir le même nom.
+
+- **Relier** conserve la fiche existante et son identifiant CMDB. Les relations et les vues Archi pointent vers cette fiche.
+- **Créer une fiche distincte** convient si les deux objets sont réellement différents.
+- **En attente** permet de libérer une fiche déjà sélectionnée. Une fiche ne peut être retenue qu’une fois dans cette revue.
+
+Cliquez sur **Confirmer et importer** une fois toutes les lignes traitées. Si vous avez un doute, annulez. Aucun objet du lot en attente ne sera ajouté. Le rattachement est mémorisé pour les mêmes identifiants de modèle et d’élément Archi. Un changement de type incompatible nécessite une vérification.
+
+## Regrouper deux fiches déjà présentes
+
+Dans **Qualité du référentiel → Doublons possibles**, recherchez le code matériel et comparez les deux fiches. Un administrateur peut choisir **Comparer deux fiches, même sans nom commun**. Sélectionnez d’abord la fiche Archi, puis une fiche externe active du même type. Recherchez par nom ou code matériel. Les deux fiches peuvent déjà être rattachées à plusieurs instances. Vérifiez les références et les provenances puis confirmez explicitement l’identité en cas de noms différents. Vous pouvez aussi maintenir les fiches distinctes avec une trace au journal, ou reporter sans écrire. Vérifiez que le dessin désigne bien cet équipement précis. Un poste générique ne doit pas être fusionné avec un poste individuel.
+
+L’aperçu indique les propriétés supplémentaires, les relations et les occurrences à rediriger. **Confirmer la fusion** conserve l’identifiant Archi, transfère le code externe et la provenance, puis archive la fiche externe. Les deux historiques restent rattachés à leurs identifiants d’origine avec une entrée de renvoi. La fiche consolidée retourne au statut **Proposé**.
+
+Si les valeurs divergent, consultez les sources avant toute correction. Si les données ont changé depuis l’aperçu, relancez l’examen. Dans **Références projet à rediriger**, vérifiez les impacts et les étapes indiquées. Un impact conserve sa qualification et son commentaire. Pour un scénario en brouillon indépendant, une étape prévue peut suivre la fiche conservée pour une modification, un retrait, un remplacement ou les extrémités d’un flux à créer. Les valeurs de référence relevées avant le changement restent intactes.
+
+Si les deux fiches ont un impact sur un même projet, choisissez avec son responsable la qualification à retenir, projet par projet. Les commentaires et les vues sont réunis, le choix est journalisé. Une référence contradictoire pour la même instance, des autorités incompatibles ou un scénario utilisant les deux fiches bloquent la fusion. Elle est aussi bloquée pour une référence dans un scénario sorti du brouillon, un scénario enchaîné par son point de départ ou une étape déjà engagée. Les autres références non prises en charge nécessitent une vérification. Le contrôle conservateur peut aussi repérer un identifiant dans un texte libre.
+
+## Reprendre un import par lot
+
+Dans **Imports**, ouvrez les cas à décider depuis le dernier compte rendu. Pour un dessin ou un catalogue, ce lien désigne une ligne et la version du fichier analysée pendant ce lot. En cas de changement du fichier ou du paramétrage, de nouveau lot ou d’ancien rapport sans jeton, relancez « Tout importer » et utilisez le nouveau compte rendu. Une version draw.io suggérée demande une décision dans l’assistant avant intégration.

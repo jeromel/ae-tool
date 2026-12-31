@@ -269,6 +269,9 @@ public static class WorkflowApiTests
             Equal(HttpStatusCode.Forbidden, Code(rig.Reader.Get("/api/journal")), "lecteur");
             Equal(HttpStatusCode.Forbidden, Code(rig.Contributor.Get("/api/journal")), "contributeur");
             Equal(HttpStatusCode.OK, Code(rig.Validator.Get("/api/journal")), "valideur");
+            foreach (var client in new[] { rig.Reader, rig.Contributor })
+                True(!client.GetJson("/api/summary").TryGetProperty("journal", out var hidden) || hidden.ValueKind == JsonValueKind.Null, "accueil sans journal");
+            True(rig.Validator.GetJson("/api/summary").GetProperty("journal").GetArrayLength() > 0, "accueil d'un valideur");
             var all = rig.Validator.GetJson("/api/journal?limit=500");
             True(all.GetProperty("total").GetInt32() >= 3, "total");
             True(all.GetProperty("users").EnumerateArray().Any(u => u.GetString() == "paul"), "liste des auteurs");
@@ -333,11 +336,32 @@ public static class WorkflowApiTests
             rig.Contributor.Put($"/api/objects/{id}", new { name = "Version 2" });
             rig.NewObject("Autre");
             Equal(true, rig.Admin.GetJson("/api/admin/backups").EnumerateArray().Any(b => b.GetProperty("name").GetString() == name), "dans la liste");
+            foreach (var client in new[] { rig.Reader, rig.Contributor, rig.Validator })
+            {
+                Equal(HttpStatusCode.Forbidden, Code(client.Get("/api/admin/backups/" + name)), "téléchargement réservé");
+                Equal(HttpStatusCode.Forbidden, Code(client.Post($"/api/admin/backups/{name}/restore")), "restauration réservée");
+            }
             var download = rig.Admin.Get("/api/admin/backups/" + name);
             Equal(HttpStatusCode.OK, download.StatusCode, "téléchargement");
             var bytes = download.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
             Equal((byte)0x1f, bytes[0], "signature gzip, octet 1");
             Equal((byte)0x8b, bytes[1], "signature gzip, octet 2");
+            // Repartir du téléchargement seul, sans le référentiel ni le journal du serveur.
+            var target = Directory.CreateTempSubdirectory("ae-reprise-");
+            try
+            {
+                var store = new AeTool.Api.Storage.JsonFileStore(Path.Combine(target.FullName, "referentiel.json"));
+                var backups = target.CreateSubdirectory("sauvegardes");
+                File.WriteAllBytes(Path.Combine(backups.FullName, name), bytes);
+                var workspace = new AeTool.Api.Workspace(store, TimeProvider.System);
+                Equal(name, workspace.Restore(name, "secours")?.Name);
+                var reopened = store.Load();
+                Equal("Version 1", reopened.Objects[id].Name);
+                Equal(1, reopened.ActiveObjects.Count(), "aucune modification postérieure à la copie");
+                True(reopened.Journal.Any(j => j.TargetId == id), "historique de création récupéré");
+                Equal("Sauvegarde restaurée", reopened.Journal.Last().Action);
+            }
+            finally { target.Delete(true); }
             foreach (var bad in new[] { "..%2F..%2Freferentiel.json", "..%5Creferentiel.json", "referentiel.json", "inconnue.json.gz", "referentiel-20250101-000000-auto.json.gz" })
             {
                 Equal(HttpStatusCode.NotFound, Code(rig.Admin.Get("/api/admin/backups/" + bad)), "téléchargement de " + bad);
@@ -556,7 +580,8 @@ public static class WorkflowApiTests
             var processId = created.GetProperty("processId").GetString();
             var first = created.GetProperty("stepId").GetString();
             Equal(HttpStatusCode.OK, rig.Contributor.Post("/api/plan/application", new { processId, step = new { name = "Clore" } }).StatusCode, "deuxième étape");
-            int Count() => rig.Contributor.GetJson($"/api/processus/{processId}").ToString().Split("\"Instruire").Length - 1;
+            int Count() => rig.Contributor.GetJson($"/api/processus/{processId}").GetProperty("columns").EnumerateArray()
+                .Count(c => c.GetProperty("name").GetString()!.StartsWith("Instruire", StringComparison.Ordinal));
             var body = new { processId, at = new { afterStepId = first }, text = "Instruire\nInstruire encore" };
             Equal(HttpStatusCode.Forbidden, rig.Reader.Post("/api/plan/insertion/simulation", body).StatusCode, "lecteur refusé");
             var sim = Client.Json(rig.Contributor.Post("/api/plan/insertion/simulation", body));

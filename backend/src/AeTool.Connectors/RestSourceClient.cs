@@ -8,10 +8,15 @@ using AeTool.Core;
 
 namespace AeTool.Connectors;
 
+public enum SourceFailure { AccessDenied, InvalidSettings, Transient, Limit }
+
 /// <summary>Échec d'accès à une source, avec un message présentable à l'utilisateur : aucun détail technique, jamais de secret.</summary>
 public sealed class SourceAccessException : Exception
 {
-    public SourceAccessException(string message) : base(message) { }
+    public SourceFailure Failure { get; }
+
+    public SourceAccessException(string message) : this(message, SourceFailure.Transient) { }
+    public SourceAccessException(string message, SourceFailure failure) : base(message) => Failure = failure;
 }
 
 /// <summary>
@@ -27,7 +32,11 @@ public sealed partial class RestSourceClient
     public const int MaxPageBytes = 20 * 1024 * 1024;
     /// <summary>Message S5 (taille), libellé de Colbert revu par Camille.</summary>
     public const string PageTooLarge = "La source a renvoyé une page de plus de 20 Mo. Réduisez la taille de page dans les réglages de la source.";
+    private const string ReadTooLarge = "La lecture de la source dépasse la limite de volume autorisée.";
+    public const string Interrupted = "La réponse de la source a été interrompue avant la fin : relancez la lecture.";
     public const string IdColumn = "@id";
+    /// <summary>Anomalie : la source ne dit pas s'il reste des lignes, et ne permet pas de le vérifier.</summary>
+    public const string Unproven = "completude-non-etablie";
     /// <summary>Réglages reconnus dans Connection ; tout autre réglage est ignoré à l'enregistrement.</summary>
     public static readonly string[] ConnectionKeys =
         { "url", "query", "pageSize", "pageSizeParam", "offsetParam", "itemsField", "totalField", "nextField", "idField", "authMode", "login" };
@@ -97,79 +106,123 @@ public sealed partial class RestSourceClient
     {
         Check(connection, secret);
         var page = await GetPageAsync(PageUrl(connection, 1), connection, secret, ct);
-        return page.Total;
+        return page!.Total;
     }
 
     /// <summary>
     /// Lit les enregistrements de la ressource, page après page, et les aplatit en lignes.
-    /// S'arrête à maxRecords ou à MaxPages ; la table est alors marquée tronquée.
+    /// S'arrête à maxRecords ou à MaxPages ; la table est alors marquée tronquée. Elle l'est aussi quand la source rend moins
+    /// de lignes qu'annoncé, ou quand rien n'établit que tout a été lu (<see cref="Unproven"/>) : ni total ni suite, ou lignes
+    /// déjà lues revenues dans une autre page. Un identifiant en double dans une même page n'est pas une répétition de page.
+    /// Si <paramref name="maxBytes"/> est fourni, la lecture est refusée quand les corps des pages dépassent ce plafond cumulé.
     /// </summary>
-    public async Task<SourceTable> FetchAsync(IReadOnlyDictionary<string, string> connection, string? secret, int maxRecords, CancellationToken ct)
+    public async Task<SourceTable> FetchAsync(IReadOnlyDictionary<string, string> connection, string? secret, int maxRecords, CancellationToken ct, long? maxBytes = null)
     {
         Check(connection, secret);
+        if (maxBytes is < 0) throw new ArgumentOutOfRangeException(nameof(maxBytes));
         var size = PageSize(connection);
         var table = new SourceTable();
         var columns = new List<string>();
         var seenColumns = new HashSet<string>();
         var url = PageUrl(connection, size);
-        string? previousFirstId = null;
-        var fetched = 0;
+        var seenRows = new HashSet<string>();
+        // Lignes reçues, répétitions comprises : c'est le décalage à demander. Les répétitions, elles, ne rapprochent pas du total.
+        var received = 0;
+        var repeated = 0;
+        // Vrai dès que le lien de page suivante a été reconnu : son absence annonce alors la fin.
+        var linked = false;
+        // Vrai si la page demandée n'a été annoncée ni par un lien ni par un total qui la contienne : on vérifie s'il reste des lignes.
+        var unannounced = false;
 
         for (var pageNumber = 1; ; pageNumber++)
         {
             if (pageNumber > 1 && MinInterval > TimeSpan.Zero) await Task.Delay(MinInterval, ct);
-            var page = await GetPageAsync(url, connection, secret, ct);
-            table.Total = page.Total ?? table.Total;
+            var page = await GetPageAsync(url, connection, secret, ct, unannounced, maxBytes);
+            if (page is null) { MarkGap(table, received, repeated); break; }
+            maxBytes -= page.ByteCount;
+            // Au-delà de la fin, certaines API annoncent zéro : une page vide ne remplace pas le total déjà lu.
+            if (page.Rows.Count > 0 || table.Total is null) table.Total = page.Total ?? table.Total;
+            linked |= page.LinkKnown;
+            if (page.Rows.Count == 0)
+            {
+                if (received - repeated < table.Total) MarkGap(table, received, repeated);
+                else if (page.NextOffset is not null)
+                {
+                    table.Truncated = true;
+                    table.Issues.Add(new SourceIssue("avertissement", "lecture-incomplete", "La source annonce une suite mais a renvoyé une page vide."));
+                }
+                break;
+            }
+            // API sans lien de page suivante : on retente avec le décalage ; si elle l'ignore, elle renvoie des lignes déjà lues.
+            var keys = page.Rows.Select(r => r.GetValueOrDefault(IdColumn) ?? JsonSerializer.Serialize(r)).ToList();
+            var again = keys.Count(seenRows.Contains);
+            seenRows.UnionWith(keys);
+            if (page.NextOffset is null && again == page.Rows.Count)
+            {
+                if (table.Total is null || repeated > 0) { MarkGap(table, received, repeated); break; }
+                table.Truncated = true;
+                table.Issues.Add(new SourceIssue("avertissement", "pagination-non-prise-en-charge",
+                    $"Cette API ne tient pas compte du décalage : seules les {table.Rows.Count} premières lignes ont été lues."));
+                break;
+            }
             foreach (var row in page.Rows)
             {
                 if (table.Rows.Count >= maxRecords) break;
                 table.Rows.Add(row);
                 foreach (var key in row.Keys) if (seenColumns.Add(key)) columns.Add(key);
             }
-            fetched += page.Rows.Count;
-            if (page.Rows.Count == 0) break;
-            var firstId = page.Rows[0].GetValueOrDefault(IdColumn);
+            received += page.Rows.Count;
+            repeated += again;
 
-            var more = page.NextOffset is not null || (page.Total is { } t && fetched < t);
+            // Sans total ni lien reconnu, même une page courte peut être plafonnée par le serveur (039).
+            var more = page.NextOffset is not null || (table.Total is { } t ? received - repeated < t : !linked);
             if (table.Rows.Count >= maxRecords)
             {
-                table.Truncated = more || table.Rows.Count < fetched;
+                table.Truncated = more || table.Rows.Count < received;
                 break;
             }
             if (!more) break;
-            // API sans lien de page suivante : on retente avec le décalage ; si elle l'ignore, la première ligne se répète.
-            if (page.NextOffset is null && firstId is not null && firstId == previousFirstId)
-            {
-                table.Truncated = true;
-                table.Issues.Add(new SourceIssue("avertissement", "pagination-non-prise-en-charge",
-                    $"Cette API ne tient pas compte du décalage : seules les {fetched - page.Rows.Count} premières lignes ont été lues."));
-                table.Rows.RemoveRange(table.Rows.Count - page.Rows.Count, page.Rows.Count);
-                break;
-            }
             if (pageNumber >= MaxPages)
             {
                 table.Truncated = true;
                 table.Issues.Add(new SourceIssue("avertissement", "limite-pages", $"Lecture arrêtée après {MaxPages} pages."));
                 break;
             }
-            previousFirstId = firstId;
-            url = PageUrl(connection, size, page.NextOffset ?? fetched);
+            unannounced = page.NextOffset is null && !(received < table.Total);
+            url = PageUrl(connection, size, page.NextOffset ?? received);
         }
+        // Lu jusqu'au bout, mais les pages se chevauchent et aucun total ne permet de vérifier que rien n'a été sauté.
+        if (repeated > 0 && table.Total is null && !table.Truncated) MarkGap(table, received, repeated);
         table.Columns = columns;
         return table;
     }
 
-    private void Check(IReadOnlyDictionary<string, string> connection, string? secret)
+    /// <summary>Lecture partielle si la source a rendu moins de lignes qu'annoncé ; sinon, complétude non établie.</summary>
+    private static void MarkGap(SourceTable table, int received, int repeated)
     {
-        if (Validate(connection) is { } problem) throw new SourceAccessException(problem);
-        // Décision 019 : contrôlée à chaque appel aussi, la configuration a pu rétrécir depuis l'enregistrement.
-        if (!_destinations.Allows(new Uri(Setting(connection, "url")!))) throw new SourceAccessException(SourceDestinations.Refused);
-        if (string.IsNullOrEmpty(secret)) throw new SourceAccessException("Aucun mot de passe ou jeton n'est enregistré pour cette source.");
+        var partial = received < table.Total;
+        table.Truncated = true;
+        table.Issues.Add(new SourceIssue("avertissement", partial ? "lecture-incomplete" : Unproven, repeated > 0
+            ? (table.Total is { } total ? $"La source annonce {total} ligne(s)" : "La source n'annonce pas de total")
+                + $" : {received} reçue(s), dont {repeated} déjà lue(s) dans une page précédente. Il en manque peut-être. Si la source le permet, demandez un tri par identifiant dans les paramètres de la requête."
+            : partial ? $"La source annonce {table.Total} ligne(s) mais n'en a renvoyé que {received}."
+            : $"La source n'annonce ni total ni page suivante et ne permet pas de lire au-delà des {received} premières lignes : il en reste peut-être. Réglez le champ du total ou celui de la page suivante."));
     }
 
-    private sealed record Page(List<Dictionary<string, string?>> Rows, long? Total, int? NextOffset);
+    private void Check(IReadOnlyDictionary<string, string> connection, string? secret)
+    {
+        if (Validate(connection) is { } problem) throw new SourceAccessException(problem, SourceFailure.InvalidSettings);
+        // Décision 019 : contrôlée à chaque appel aussi, la configuration a pu rétrécir depuis l'enregistrement.
+        if (!_destinations.Allows(new Uri(Setting(connection, "url")!))) throw new SourceAccessException(SourceDestinations.Refused, SourceFailure.AccessDenied);
+        if (string.IsNullOrEmpty(secret)) throw new SourceAccessException("Aucun mot de passe ou jeton n'est enregistré pour cette source.", SourceFailure.InvalidSettings);
+    }
 
-    private async Task<Page> GetPageAsync(Uri url, IReadOnlyDictionary<string, string> connection, string? secret, CancellationToken ct)
+    /// <summary>LinkKnown : le champ du lien de page suivante est présent dans la réponse, même vide.</summary>
+    private sealed record Page(List<Dictionary<string, string?>> Rows, long? Total, int? NextOffset, bool LinkKnown, int ByteCount);
+
+    /// <summary>Lit une page. Null si la source refuse le décalage d'une page qu'elle n'a pas annoncée (<paramref name="unannounced"/>).</summary>
+    private async Task<Page?> GetPageAsync(Uri url, IReadOnlyDictionary<string, string> connection, string? secret, CancellationToken ct,
+        bool unannounced = false, long? remainingBytes = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -182,10 +235,14 @@ public sealed partial class RestSourceClient
         {
             // En flux : l'en-tête d'abord, puis le corps compté au fil de la lecture (Content-Length absent ou mensonger compris).
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if (unannounced && response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound
+                or HttpStatusCode.RequestedRangeNotSatisfiable or HttpStatusCode.UnprocessableEntity) return null;
             ThrowIfRefused(response.StatusCode);
-            if (response.Content.Headers.ContentLength > MaxPageBytes) throw new SourceAccessException(PageTooLarge);
-            var json = await ReadBounded(response.Content, timeout.Token);
-            return Parse(json, connection);
+            var byteLimit = (int)Math.Min(remainingBytes ?? MaxPageBytes, MaxPageBytes);
+            var limitMessage = byteLimit < MaxPageBytes ? ReadTooLarge : PageTooLarge;
+            if (response.Content.Headers.ContentLength > byteLimit) throw new SourceAccessException(limitMessage, SourceFailure.Limit);
+            var (json, byteCount) = await ReadBounded(response.Content, byteLimit, limitMessage, timeout.Token);
+            return Parse(json, connection, byteCount);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -194,62 +251,76 @@ public sealed partial class RestSourceClient
         catch (HttpRequestException e) when (e.InnerException is SourceAccessException refused)
         {
             // Refus du contrôle de l'adresse jointe (ConnectCallback) : son message, sans l'adresse résolue.
-            throw new SourceAccessException(refused.Message);
+            throw new SourceAccessException(refused.Message, SourceFailure.AccessDenied);
         }
         catch (HttpRequestException)
         {
             throw new SourceAccessException("La source est injoignable : vérifiez l'adresse et le réseau.");
         }
+        catch (IOException)
+        {
+            // Connexion coupée pendant la lecture du corps (HttpIOException comprise).
+            throw new SourceAccessException(Interrupted);
+        }
     }
 
-    /// <summary>Lit le corps sans dépasser <see cref="MaxPageBytes"/> : au-delà, la lecture s'arrête et la page est refusée.</summary>
-    private static async Task<string> ReadBounded(HttpContent content, CancellationToken ct)
+    /// <summary>Lit au plus un octet au-delà du plafond pour distinguer une limite atteinte d'une limite dépassée.</summary>
+    private static async Task<(string Json, int ByteCount)> ReadBounded(HttpContent content, int byteLimit, string limitMessage, CancellationToken ct)
     {
         await using var stream = await content.ReadAsStreamAsync(ct);
         using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int n;
-        while ((n = await stream.ReadAsync(chunk, ct)) > 0)
+        var chunk = new byte[Math.Min(81920, byteLimit + 1)];
+        var bytesRead = 0;
+        while (true)
         {
-            if (buffer.Length + n > MaxPageBytes) throw new SourceAccessException(PageTooLarge);
-            buffer.Write(chunk, 0, n);
+            var remainingBytes = byteLimit - bytesRead;
+            var count = await stream.ReadAsync(chunk.AsMemory(0, Math.Min(chunk.Length, remainingBytes + 1)), ct);
+            if (count == 0) break;
+            if (count > remainingBytes) throw new SourceAccessException(limitMessage, SourceFailure.Limit);
+            buffer.Write(chunk, 0, count);
+            bytesRead += count;
         }
         var charset = content.Headers.ContentType?.CharSet;
         Encoding encoding;
         try { encoding = string.IsNullOrEmpty(charset) ? Encoding.UTF8 : Encoding.GetEncoding(charset.Trim('"')); }
         catch (ArgumentException) { encoding = Encoding.UTF8; }
-        return encoding.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+        return (encoding.GetString(buffer.GetBuffer(), 0, bytesRead), bytesRead);
     }
 
     private static void ThrowIfRefused(HttpStatusCode status)
     {
         if ((int)status is >= 200 and < 300) return;
-        throw new SourceAccessException(status switch
+        var (message, failure) = status switch
         {
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Identifiants refusés par la source.",
-            HttpStatusCode.NotFound => "Ressource introuvable : vérifiez l'adresse.",
-            HttpStatusCode.TooManyRequests => "Limite d'appels de la source atteinte : réessayez dans une minute.",
-            _ => "La source a répondu par une erreur.",
-        });
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => ("Identifiants refusés par la source.", SourceFailure.AccessDenied),
+            HttpStatusCode.NotFound => ("Ressource introuvable : vérifiez l'adresse.", SourceFailure.InvalidSettings),
+            HttpStatusCode.TooManyRequests => ("Limite d'appels de la source atteinte : réessayez dans une minute.", SourceFailure.Transient),
+            _ when (int)status is >= 300 and < 500 && status != HttpStatusCode.RequestTimeout => ("La source a répondu par une erreur.", SourceFailure.InvalidSettings),
+            _ => ("La source a répondu par une erreur.", SourceFailure.Transient),
+        };
+        throw new SourceAccessException(message, failure);
     }
 
     // ---------- Lecture de la réponse ----------
 
-    private static Page Parse(string json, IReadOnlyDictionary<string, string> c)
+    private static Page Parse(string json, IReadOnlyDictionary<string, string> c, int byteCount)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            var items = Items(root, Setting(c, "itemsField")) ?? throw new SourceAccessException("Réponse de la source illisible : liste d'éléments introuvable.");
+            var items = Items(root, Setting(c, "itemsField")) ?? throw new SourceAccessException("Réponse de la source illisible : liste d'éléments introuvable.", SourceFailure.InvalidSettings);
             var idField = Setting(c, "idField");
             var rows = items.EnumerateArray().Where(r => r.ValueKind == JsonValueKind.Object).Select(r => Flatten(r, idField)).ToList();
             var total = root.ValueKind == JsonValueKind.Object && Setting(c, "totalField") is { } tf ? Counter(root, tf) : null;
-            var next = root.ValueKind == JsonValueKind.Object && Setting(c, "nextField") is { } nf ? NextOffset(root, nf, OffsetParam(c)) : null;
-            return new Page(rows, total, next);
+            var nextField = root.ValueKind == JsonValueKind.Object ? Setting(c, "nextField") : null;
+            var next = nextField is not null ? NextOffset(root, nextField, OffsetParam(c)) : null;
+            var linkKnown = nextField is not null && root.TryGetProperty(nextField, out var link) && link.ValueKind is JsonValueKind.String or JsonValueKind.Null;
+            return new Page(rows, total, next, linkKnown, byteCount);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
+            // InvalidOperationException : texte dont l'encodage est invalide.
             throw new SourceAccessException("Réponse de la source illisible.");
         }
     }
@@ -264,10 +335,14 @@ public sealed partial class RestSourceClient
         return null;
     }
 
-    /// <summary>Les compteurs sont souvent des chaînes dans les réponses ; un nombre JSON est aussi accepté.</summary>
+    /// <summary>
+    /// Les compteurs sont souvent des chaînes dans les réponses ; un nombre JSON est aussi accepté. Une valeur qui n'est pas un
+    /// compte (« inconnu », -1) vaut total non annoncé ; un champ d'une autre nature (booléen, objet, liste) rend la réponse illisible.
+    /// </summary>
     private static long? Counter(JsonElement root, string name)
     {
-        if (!root.TryGetProperty(name, out var v)) return null;
+        if (!root.TryGetProperty(name, out var v) || v.ValueKind == JsonValueKind.Null) return null;
+        if (v.ValueKind is not (JsonValueKind.Number or JsonValueKind.String)) throw new SourceAccessException("Réponse de la source illisible : total non reconnu.", SourceFailure.InvalidSettings);
         var text = v.ValueKind == JsonValueKind.Number ? v.GetRawText() : v.GetString();
         return long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
     }
@@ -281,7 +356,7 @@ public sealed partial class RestSourceClient
         if (!root.TryGetProperty(field, out var next) || next.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(next.GetString())) return null;
         var match = Regex.Match(next.GetString()!, $@"[?&]{Regex.Escape(offsetParam)}=(\d+)");
         if (match.Success && int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var offset)) return offset;
-        throw new SourceAccessException("Réponse de la source illisible : lien de page suivante non reconnu.");
+        throw new SourceAccessException("Réponse de la source illisible : lien de page suivante non reconnu.", SourceFailure.InvalidSettings);
     }
 
     /// <summary>

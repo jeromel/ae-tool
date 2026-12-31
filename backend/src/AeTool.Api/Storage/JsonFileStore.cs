@@ -10,6 +10,8 @@ namespace AeTool.Api.Storage;
 public interface IRepositoryStore
 {
     Repository Load();
+    /// <summary>Préfixe déjà écrit indépendamment du fichier principal, même si sa sauvegarde échoue.</summary>
+    int PersistedJournalCount => 0;
     /// <summary>Écrit les entrées de journal en attente, puis le référentiel.</summary>
     void Save(Repository repository);
     /// <summary>N'écrit que les entrées de journal en attente (événements de comptes, sans toucher au référentiel).</summary>
@@ -39,6 +41,7 @@ public sealed class JsonFileStore : IRepositoryStore
     private readonly JournalFile _journal;
     private readonly BackupStore _backups;
     private int _journalWritten;
+    public int PersistedJournalCount => _journalWritten;
     // Vrai tant que le fichier du journal ne contient pas tout ce qui est en mémoire (ancien référentiel qui portait son journal).
     private bool _journalNeedsRewrite;
 

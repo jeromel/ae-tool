@@ -1,3 +1,5 @@
+using AeTool.Application.Projects;
+using AeTool.Application.Sources;
 using AeTool.Connectors;
 using AeTool.Core;
 using static AeTool.Tests.Harness;
@@ -12,8 +14,64 @@ public static class ProjectPageTests
     public static void Run()
     {
         Console.WriteLine("Vue projet (031a)");
+        Test("A2 : les impacts et la notation se qualifient sans HTTP, sans mutation après refus", () =>
+        {
+            var repo = Imported(out _, Fixtures.Model(withLegacy: true));
+            repo.Objects["id-proj"] = new ArchObject { Id = "id-proj", TypeKey = "projet", Name = "Migration" };
+            var before = repo.Journal.Count;
+            var count = repo.Impacts.Count;
+            var rejected = PlanningCommands.Qualify(repo, "id-proj", "id-srv", "inconnue", null, "alice");
+            True(rejected.Error != null && rejected.Value is null, "nature refusée");
+            Equal(count, repo.Impacts.Count, "aucun impact créé");
+            var invalid = new Assessment { Cm = 5 };
+            True(PlanningCommands.Rate(repo, "id-srv", invalid, "alice").Error != null, "criticité refusée");
+            invalid.Cm = 3;
+            invalid.Evidences = [new Evidence { Value = "0,5" }, new Evidence { Value = "2" }];
+            True(PlanningCommands.Rate(repo, "id-srv", invalid, "alice").Error != null, "preuve refusée");
+            Equal("0,5", invalid.Evidences[0].Value, "aucune normalisation partielle");
+            Equal(before, repo.Journal.Count, "aucun journal après refus");
+            var result = PlanningCommands.Qualify(repo, "id-proj", "id-srv", "Évolution", "Migration", "alice");
+            Equal("Évolution", result.Value!.Nature, "qualification");
+            Equal(before + 1, repo.Journal.Count, "une seule trace");
+            PlanningCommands.Qualify(repo, "id-proj", "id-srv", "Évolution", "Migration", "alice");
+            Equal(before + 1, repo.Journal.Count, "aucune trace en double");
+            invalid.Evidences.RemoveAt(1);
+            True(PlanningCommands.Rate(repo, "id-srv", invalid, "alice").Value != null, "notation acceptée");
+            Equal("0.5", invalid.Evidences[0].Value, "décimale normalisée");
+        });
+        Test("Vision projet : liens visibles dans les deux sens, sans doublons ni objets archivés", () =>
+        {
+            var repo = new Repository();
+            repo.Objects["P"] = new ArchObject { Id = "P", TypeKey = "projet" };
+            repo.Objects["G"] = new ArchObject { Id = "G", TypeKey = "objectif", Name = "Délai" };
+            repo.Objects["S"] = new ArchObject { Id = "S", TypeKey = "partie-prenante" };
+            repo.Objects["X"] = new ArchObject { Id = "X", TypeKey = "objectif", Archived = true };
+            foreach (var id in new[] { "G", "X", "hors-vue" })
+                repo.Relationships[id] = new Relationship { Id = id, SourceId = "P", TargetId = id };
+            repo.Relationships["retour"] = new Relationship { Id = "retour", SourceId = "G", TargetId = "P" };
+            repo.Relationships["entrant"] = new Relationship { Id = "entrant", SourceId = "S", TargetId = "P" };
+            var links = AeTool.Application.Projects.ProjectVision.Read(repo, "P");
+            Equal(2, links.Count, "visibles");
+            Equal("Goal", links.Single(x => x.Id == "G").Concept, "objectif");
+            repo.Relationships["entrant"].Archived = true;
+            Equal(1, AeTool.Application.Projects.ProjectVision.Read(repo, "P").Count, "lien archivé");
+        });
+
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
+
+        Test("Export CMDB Hydréane : écarts cumulés à J2, hors relations, sans modifier l’existant", () =>
+        {
+            var repo = Itsm(dir);
+            var profile = SourceProfile.FileTemplate();
+            var delta = CmdbExport.Prepare(repo, profile, new ExportRequest([], Project, "delta", ["@change", "@name"], S3, J2));
+            Equal(2, delta.Rows.Count, "deux objets");
+            True(delta.Rows.Any(r => r[0] == ProjectionMarks.Added && r[1] == "VPN site à site"), "ajout de J1");
+            True(delta.Rows.Any(r => r[0] == ProjectionMarks.Modified), "modification");
+            var current = CmdbExport.Prepare(repo, profile, new ExportRequest([], Project, "current", ["@name"]));
+            var target = CmdbExport.Prepare(repo, profile, new ExportRequest([], Project, "target", ["@name"], S3, J2));
+            True(current.Rows.All(r => r[0] != "VPN site à site") && target.Rows.Any(r => r[0] == "VPN site à site"), "VPN uniquement en cible");
+        });
 
         Test("rôles déduits : S2 retenu provisoire jusqu'à J2 (la première étape de S3), S3 retenu cible, S1 écarté sans rôle", () =>
         {
@@ -193,6 +251,16 @@ public static class ProjectPageTests
             Equal(3, repo.Scenarios.Values.Count(x => x.ProjectId == Project), "toujours trois, sous leurs nouveaux identifiants");
             True(repo.Scenarios.Keys.All(k => !k.StartsWith("scn-itsm-")), "les anciens sont partis");
             Equal(4, report.Counts[TrajectoryImporter.Category].Archived, "quatre retirés");
+        });
+
+        Test("import des trajectoires : une variante proposée ou décidée ne se charge pas si elle part d'un brouillon", () =>
+        {
+            var repo = Itsm(dir);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "trajectoires-prj-itsm.json")))!;
+            node["Scenarios"]!["scn-itsm-s2"]!["Status"] = ScenarioStatus.Draft;
+            var report = TrajectoryImporter.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(node.ToJsonString())), repo, "test");
+            True(repo.Scenarios.ContainsKey("scn-itsm-s2") && !repo.Scenarios.ContainsKey("scn-itsm-s3"), "S3 part de S2");
+            True(System.Text.Json.JsonSerializer.Serialize(report).Contains("depart-brouillon"), "refus dit au rapport");
         });
 
         Test("import des trajectoires : un identifiant inconnu est signalé, son scénario n'est pas chargé, aucun objet n'est créé", () =>

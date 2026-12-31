@@ -10,6 +10,8 @@ public sealed class PropertyValue
 {
     public string Key { get; set; } = "";
     public string? Value { get; set; }
+
+    public PropertyValue Copy() => (PropertyValue)MemberwiseClone();
 }
 
 /// <summary>Apparence d'un élément : portée par le type, redéfinissable pour un objet précis.</summary>
@@ -22,6 +24,8 @@ public sealed class Visual
     public string? Icon { get; set; }       // clé du pictogramme (application, acteur, noeud…) ; vide = celui du type
     /// <summary>Gabarit du rendu soigné : carte | rond | zone. Vide = gabarit par défaut du type.</summary>
     public string? Template { get; set; }
+
+    internal Visual Copy() => (Visual)MemberwiseClone();
 }
 
 public sealed class ArchObject
@@ -77,6 +81,15 @@ public sealed class ArchObject
         if (existing is null) Properties.Add(new PropertyValue { Key = key, Value = value });
         else existing.Value = value;
     }
+
+    public ArchObject Copy()
+    {
+        var copy = (ArchObject)MemberwiseClone();
+        copy.Properties = Properties.Select(p => p.Copy()).ToList();
+        copy.VisualOverride = VisualOverride?.Copy();
+        copy.ExternalRefs = new(ExternalRefs, ExternalRefs.Comparer);
+        return copy;
+    }
 }
 
 public sealed class Relationship
@@ -98,6 +111,13 @@ public sealed class Relationship
     public string? ArchimateType { get; set; }
     /// <summary>D'où vient le type, comme pour un objet : null = la matrice.</summary>
     public string? TypeOrigin { get; set; }
+
+    public Relationship Copy()
+    {
+        var copy = (Relationship)MemberwiseClone();
+        copy.Properties = Properties.Select(p => p.Copy()).ToList();
+        return copy;
+    }
 }
 
 /// <summary>
@@ -154,7 +174,7 @@ public sealed class DiagramStyle
 /// <summary>Occurrence graphique : un même objet peut en avoir plusieurs, il n'est jamais dupliqué.</summary>
 public sealed class DiagramNode
 {
-    /// <summary>Forme d'un élément de dessin sans objet (« ellipse », « losange », « arrondi ») : un dessin draw.io garde ses formes.</summary>
+    /// <summary>Forme d’un élément dans le dessin source (« ellipse », « losange », « arrondi ») : un dessin draw.io garde ses formes.</summary>
     public string? Shape { get; set; }
     public string Id { get; set; } = "";
     public string Kind { get; set; } = "Element"; // Element | Label | Container
@@ -197,6 +217,9 @@ public sealed record Box(int X, int Y, int W, int H);
 
 public sealed class Diagram
 {
+    /// <summary>Source d'une vue dessinée dans l'outil : son contenu s'y modifie.</summary>
+    public const string DrawnHere = "saisie";
+
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string? Documentation { get; set; }
@@ -204,6 +227,8 @@ public sealed class Diagram
     public List<PropertyValue> Properties { get; set; } = new();
     public List<DiagramNode> Nodes { get; set; } = new();
     public List<DiagramConnection> Connections { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? DrawioLinks { get; set; }
     public string Source { get; set; } = "saisie";
     public bool Archived { get; set; }
     /// <summary>
@@ -278,9 +303,21 @@ public sealed class JournalEntry
 }
 
 /// <summary>Tout l'état de l'outil. Sérialisable en un seul fichier JSON (réversibilité, exigence ED-01).</summary>
-public sealed class Repository
+public sealed class Repository : IDecisionBook
 {
-    public const int CurrentSchemaVersion = 13;
+    ArchDecision? IDecisionBook.ById(string id) => Decisions.GetValueOrDefault(id);
+    ArchDecision? IDecisionBook.ByToken(string token) => Decisions.Values.FirstOrDefault(d => d.CreationToken == token);
+    bool IDecisionBook.HasObject(string id) => Objects.ContainsKey(id);
+    string? IDecisionBook.OpinionProject(string id, bool requireCurrent) =>
+        Opinions.TryGetValue(id, out var opinion) &&
+        (opinion.Status == "rendu" || (!requireCurrent && opinion.Status == "remplace"))
+            ? opinion.ProjectId : null;
+    void IDecisionBook.AddDecision(ArchDecision decision) => Decisions.Add(decision.Id, decision);
+    void IDecisionBook.RecordAction(string id, string action, string user, DateTime at) =>
+        Journal.Add(new JournalEntry { At = at, User = user, Action = "Décision " + action, TargetKind = DecisionRegister.Kind, TargetId = id });
+
+
+    public const int CurrentSchemaVersion = 17;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -307,6 +344,11 @@ public sealed class Repository
     /// à ce que recopie `ReadScope.Project` sans une décision qui définisse sa valeur réduite (033 §1, règle durable).
     /// </summary>
     public Dictionary<string, ArchDecision> Decisions { get; set; } = new();
+    public Dictionary<string, ArchitectureOpinion> Opinions { get; set; } = new();
+    /// <summary>Règle par objet représentant un groupe. Les membres sont recalculés à la lecture.</summary>
+    public Dictionary<string, GroupRule> DynamicGroups { get; set; } = new();
+    /// <summary>Observations CMDB par objet et champ, hors projections et exports de dessins.</summary>
+    public Dictionary<string, Dictionary<string, FieldOrigin>> FieldOrigins { get; set; } = new();
     /// <summary>
     /// Vrai si le fichier vient d'une version plus récente de l'outil (033 §7) : il s'ouvre en lecture seule, pour qu'un
     /// exe plus ancien n'efface pas ce qu'il ne connaît pas à sa première écriture.

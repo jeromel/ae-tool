@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Api } from '../../api';
-import { TypePreview } from './glyph-preview';
+import { TypePreview } from '../../type-preview';
 import { Removal } from './removal';
 import { MetaStore, plain } from './store';
 import { TypeDetail } from './type-detail';

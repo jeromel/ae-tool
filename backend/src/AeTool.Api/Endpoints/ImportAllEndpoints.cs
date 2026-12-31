@@ -38,9 +38,11 @@ public static class ImportAllEndpoints
         g.MapGet("", (ImportAll all) => all.Last is { } run ? Results.Ok(run) : Results.NoContent());
 
         // Le fichier d'une ligne, pour rouvrir ses cas « à décider » dans l'écran d'import du catalogue ou de draw.io.
-        g.MapGet("/fichier/{index:int}", (int index, ImportAll all) =>
+        g.MapGet("/fichier/{index:int}", (int index, string? reprise, ImportAll all, HttpResponse response) =>
         {
-            var (bytes, name, error) = all.ReadFile(index);
+            response.Headers.CacheControl = "no-store";
+            var (bytes, name, error, stale) = all.ReadFile(index, reprise);
+            if (stale) return Results.Conflict(new { error });
             return bytes is null ? Results.NotFound(new { error }) : Results.File(bytes, "application/octet-stream", name);
         });
     }

@@ -1,3 +1,5 @@
+import { ElementType } from '../design-system/molecules/element-type';
+import { ProjectHeader } from './project-header';
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -14,15 +16,13 @@ import {
  * s'édite pas, et s'imprime en A3 paysage, les jalons de P4 côte à côte.
  */
 @Component({
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [ElementType, ProjectHeader, RouterLink, NgTemplateOutlet],
   styles: [`
     .sheet { max-width: 1400px; font-size: .92rem; }
-    .commands { display: flex; gap: 8px; margin-bottom: 10px; }
     .restricted { display: none; font-weight: 800; letter-spacing: .08em; font-size: .8rem; }
     .statique .restricted { display: block; }
     .p1 { border-bottom: 1px solid var(--line-fort); padding-bottom: 8px; margin-bottom: 10px; }
     .p1 .line { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
-    .p1 h1 { margin: 0; font-size: 1.35rem; }
     .p1 .meta { color: var(--muted); white-space: nowrap; }
     .p1 .unset { color: var(--muted); font-style: italic; opacity: .8; }
     .p1 .doc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0; }
@@ -63,7 +63,6 @@ import {
     @media print {
       .sheet { max-width: none; font-size: 9pt; }
       .restricted { display: block; }
-      .p1 h1 { font-size: 11pt; }
       /* La coupe à trois lignes (-webkit-box) ne se fragmente pas à l'impression : une hauteur bornée la remplace. */
       .p1 .doc { display: block; max-height: 3.9em; }
       .screen-map, .p4 .controls .seg { display: none !important; }
@@ -83,18 +82,16 @@ import {
     @if (error()) { <p class="error">{{ error() }}</p> }
     @if (page(); as p) {
       <div class="sheet" [class.statique]="!!session.statique()">
-        <div class="commands no-print">
+        <app-project-header active="page" [id]="p.project.id" [name]="p.project.name">
           <button type="button" class="btn ghost" (click)="print()">Imprimer (A3)</button>
           @if (canExport()) { <button type="button" class="btn ghost" (click)="exportZip()" [disabled]="busy()">Exporter</button> }
-          @if (!session.statique()) { <a class="btn ghost" [routerLink]="['/projets', p.project.id]">Ouvrir les trajectoires</a> }
-        </div>
+        </app-project-header>
         @if (exportError()) { <p class="error no-print">{{ exportError() }}</p> }
 
         <!-- P1 -->
         <header class="p1">
           <div class="restricted">DIFFUSION RESTREINTE</div>
           <div class="line">
-            <h1>{{ p.project.name }}</h1>
             <span class="meta">{{ meta() }}@if (missing()) { <span class="unset">{{ meta() ? ' · ' : '' }}{{ missing() }}</span> }</span>
           </div>
           @if (p.project.documentation) { <p class="doc" [title]="p.project.documentation">{{ p.project.documentation }}</p> }
@@ -244,16 +241,17 @@ import {
             <h2><span class="code">P5</span>Changements ({{ p.changes.length }})
               <button type="button" class="copy no-print" (click)="copy()">{{ copied() ? 'Copié' : 'Copier' }}</button></h2>
             <table class="changes">
-              <thead><tr><th>Jalon</th><th>Action</th><th>Objet</th><th>Scénario</th></tr></thead>
+              <thead><tr><th>Jalon</th><th>Action</th><th>Type</th><th>Élément</th><th>Scénario</th></tr></thead>
               <tbody>
                 @for (r of rows(); track r.changeId) {
                   <tr>
                     <td>{{ r.milestone }}</td>
                     <td class="act" [class]="'act ' + signClass(r.sign)">{{ r.sign }} {{ r.word }}</td>
+                    <td><app-element-type [label]="r.typeLabel" [concept]="r.concept" /></td>
                     <td>@if (r.elementId && !session.statique()) { <a [routerLink]="['/objets', r.elementId]">{{ r.element }}</a> } @else { {{ r.element }} }</td>
                     <td>{{ r.scenario }}</td>
                   </tr>
-                } @empty { <tr><td colspan="4" class="muted">Aucun changement.</td></tr> }
+                } @empty { <tr><td colspan="5" class="muted">Aucun changement.</td></tr> }
               </tbody>
             </table>
           </section>

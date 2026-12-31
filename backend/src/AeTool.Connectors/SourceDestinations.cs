@@ -99,6 +99,8 @@ public sealed class SourceDestinations
         return new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
+            // Connexion directe : à travers un proxy, ConnectCallback ne contrôlerait que l'adresse du proxy, pas celle de la source.
+            UseProxy = false,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             ConnectCallback = async (context, ct) =>
             {

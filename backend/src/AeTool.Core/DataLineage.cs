@@ -10,14 +10,15 @@ public sealed record LineageData(string Id, string Name, string TypeLabel, strin
 public sealed record LineageApp(string Id, string Name, string? Code, string? Zone, string? Status, List<string> Roles, List<string> HostIds, List<string> ProfileIds, bool External);
 public sealed record LineageStep(string TechnicalId, int? Order, string? Status);
 public sealed record LineageFlow(string Id, string? Code, string Name, string SourceId, string TargetId, List<string> DataIds, string? Kind,
-    string? Frequency, string? Mode, string? Lifecycle, string? Status, List<LineageStep> Steps);
+    string? Frequency, string? Mode, string? Lifecycle, string? Status, List<LineageStep> Steps, string? DestinationPort = null);
 public sealed record LineageTechnical(string Id, string Name, string? Code, string? Step, string? Protocol, string? Format, string? Orchestration,
     string? Zone, string? Account, string? Monitoring, string? Status, string? AppId, string? AppName, List<string> HostIds);
 public sealed record LineageHost(string Id, string Name, string TypeLabel, string Kind, List<string> Details, string? Location, string Usage,
     List<string> AppIds, List<string> Files);
 public sealed record LineageProfile(string Id, string Name, string? Code, List<string> AppIds, int? Workstations, Dictionary<string, int>? BySite);
+public sealed record LineageSymbol(string TypeLabel, string? Icon);
 public sealed record Lineage(LineageFocus Focus, List<LineageData> Data, List<LineageApp> Applications, List<LineageFlow> Flows,
-    List<LineageTechnical> Technical, List<LineageHost> Hosts, List<LineageProfile> Profiles, List<string> Gaps, DateTime? CensusAt);
+    List<LineageTechnical> Technical, List<LineageHost> Hosts, List<LineageProfile> Profiles, List<string> Gaps, DateTime? CensusAt, Dictionary<string, LineageSymbol>? Symbols = null);
 
 public sealed class LineageReader
 {
@@ -264,7 +265,7 @@ public sealed class LineageReader
             }).OrderBy(a => a.Name).ToList(),
             flows.Select(f => new LineageFlow(f.Id, P(f, CatalogueModel.Code), f.Name ?? $"{Obj(f.SourceId)!.Name} → {Obj(f.TargetId)!.Name}", f.SourceId, f.TargetId,
                 Carried(f), P(f, CatalogueModel.FlowKind), P(f, CatalogueModel.FlowFrequency), P(f, CatalogueModel.FlowMode), PropertyLabels.ValueLabel(CatalogueModel.Lifecycle, P(f, CatalogueModel.Lifecycle)),
-                P(f, CatalogueModel.InfoStatus), Steps(f))).OrderBy(f => f.Code ?? "~").ThenBy(f => f.Name).ToList(),
+                P(f, CatalogueModel.InfoStatus), Steps(f), _meta.DestinationPort(f))).OrderBy(f => f.Code ?? "~").ThenBy(f => f.Name).ToList(),
             technical.Select(t =>
             {
                 var o = Obj(t)!;
@@ -290,6 +291,11 @@ public sealed class LineageReader
                 return new LineageProfile(p, o.Name, code, Neighbours(p).Where(appSet.Contains).ToList(), census is null ? null : count?.Total ?? 0, count?.BySite);
             }).OrderBy(p => p.Name).ToList(),
             new List<string>(), census?.At);
+        var visible = result.Data.Select(x => x.Id).Concat(result.Applications.Select(x => x.Id))
+            .Concat(result.Technical.Select(x => x.Id)).Concat(result.Hosts.Select(x => x.Id))
+            .Concat(result.Profiles.Select(x => x.Id));
+        result = result with { Symbols = visible.Distinct().Select(Obj).OfType<ArchObject>()
+            .ToDictionary(o => o.Id, o => new LineageSymbol(Label(o), _meta.EffectiveVisual(o).Icon)) };
         Gaps(result, storing, focus);
         return result;
     }

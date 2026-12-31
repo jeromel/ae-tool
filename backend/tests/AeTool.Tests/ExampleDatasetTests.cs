@@ -14,6 +14,77 @@ public static class ExampleDatasetTests
         var repo = new Repository();
         ImportReport archi = new(), urba = new();
 
+        Test("Réconciliation BPMN : une condition remplacée exige un retrait explicite, à jour et autorisé", () =>
+        {
+            const string file = "qualification.drawio";
+            var v1 = File.ReadAllText(Path.Combine(dir, file));
+            var v2 = v1.Replace("value=\"Oui\"", "value=\"Accord client\"");
+            static MemoryStream Read(string xml) => new(System.Text.Encoding.UTF8.GetBytes(xml));
+            foreach (var mode in new[] { "conserver", "archiver", "archi", "obsolète", "partagé" })
+            {
+                var model = new Repository();
+                DrawioImporter.Apply(Read(v1), file, model, "test", null);
+                var count = model.ActiveObjects.Count();
+                var a = DrawioImporter.Analyse(Read(v2), file, model);
+                var choice = a.Withdrawals.Single();
+                Equal("modifié", a.Items.Single(i => i.Label == "Accord client").Change);
+                True(choice.Label.Contains("Oui"), "ancienne condition");
+                var old = model.Relationships[choice.RelationId];
+                if (mode == "archi") old.Source = ArchimateExchange.SourceTag;
+                if (mode == "obsolète") old.Documentation = "Modifié entre-temps";
+                if (mode == "partagé") model.Diagrams["autre"] = new Diagram { Id = "autre", Connections = [new DiagramConnection { RelationshipId = old.Id }] };
+                var latest = DrawioImporter.Analyse(Read(v2), file, model).Withdrawals.Single();
+                if (mode == "archi") Equal("À retirer dans Archi", latest.Blocked);
+                if (mode == "partagé") True(latest.Blocked != null, "autre vue");
+                var report = DrawioImporter.Apply(Read(v2), file, model, "test", null,
+                    withdraw: mode == "conserver" ? [] : [mode == "obsolète" ? choice.Token : latest.Token]);
+                Equal(mode == "archiver", old.Archived, mode);
+                Equal(count, model.ActiveObjects.Count(), "aucun objet retiré");
+                var rejected = mode is "archi" or "obsolète" or "partagé";
+                Equal(rejected, report.Anomalies.Any(x => x.Code == "retrait-obsolete"), mode);
+                Equal(!rejected, model.ActiveRelationships.Any(r => r.Name == "Accord client"), "aucune écriture en cas de refus");
+                if (!rejected) Equal(0, DrawioImporter.Analyse(Read(v2), file, model).Withdrawals.Count, "rejeu");
+            }
+        });
+
+        Test("Réconciliation BPMN : étape supprimée du dessin, seuls les liens sélectionnés sont archivés", () =>
+        {
+            const string file = "qualification.drawio";
+            var model = new Repository();
+            using var stream = File.OpenRead(Path.Combine(dir, file));
+            DrawioImporter.Apply(stream, file, model, "test", null);
+            var xml = System.Xml.Linq.XDocument.Load(Path.Combine(dir, file));
+            foreach (var node in xml.Descendants("mxCell").Where(n => new[] { "id", "source", "target" }.Any(k => (string?)n.Attribute(k) == "fix")).ToList()) node.Remove();
+            MemoryStream Read() => new(System.Text.Encoding.UTF8.GetBytes(xml.ToString()));
+            var a = DrawioImporter.Analyse(Read(), file, model);
+            Equal(4, a.Withdrawals.Count, "deux passages, une composition et une affectation");
+            var link = a.Withdrawals.Single(w => model.Relationships[w.RelationId].ArchimateType == "Composition");
+            var report = DrawioImporter.Apply(Read(), file, model, "test", null, withdraw: [link.Token]);
+            Equal(1, report.For("Relations").Archived);
+            True(model.ActiveObjects.Any(o => o.Name == "Corriger la facture"), "étape conservée");
+        });
+
+        Test("Hydréane BPMN : deux issues, retour à la vérification et sortie accessible", () =>
+        {
+            var model = new Repository();
+            using var stream = File.OpenRead(Path.Combine(dir, "qualification.drawio"));
+            DrawioImporter.Apply(stream, "qualification.drawio", model, "test", null);
+            var id = model.ActiveObjects.Single(o => o.Name == "Facturer les consommations").Id;
+            var process = new StepGrid(model).Process(id)!;
+            True(process.Ordered, "la correction revient à une décision qui mène à une fin");
+            Equal(6, process.Columns.Count, "événements et jonction compris");
+            var gate = process.Columns.Single(c => c.Gateway == "exclusive");
+            Equal("Non,Oui", string.Join(",", gate.Passages.Select(p => p.Condition).Order()), "issues");
+            Equal(2, process.Columns.Count(c => c.Rank == gate.Rank + 1), "même rang après le choix");
+            var back = process.Columns.SelectMany(c => c.Passages).Single(p => p.IsReturn);
+            Equal("Vérifier la facture", back.TargetName);
+            True(process.Columns.All(c => c.Next == null && c.Branched), "aucun faux passage linéaire");
+            model.Relationships[back.RelationId].Archived = true;
+            True(new StepGrid(model).Process(id)!.Ordered, "deux fins possibles");
+            model.Relationships[gate.Passages.First().RelationId].Archived = true;
+            True(!new StepGrid(model).Process(id)!.Ordered, "étape isolée");
+        });
+
         Test("jeu Hydréane : import du modèle Archi sans anomalie ni concept non transcodé", () =>
         {
             using var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"));
@@ -24,10 +95,32 @@ public static class ExampleDatasetTests
             // P7, lots 1 à 4 : +89 étapes, +28 services, +7 objets métier ; les 19 processus de tête ont leur vue pleine.
             // + HYDROVISION assainissement et son service (règle de Colbert : deux instances qui tombent séparément).
             // 031 : le projet PRJ-ITSM et le relais de messagerie interne (+2), le rattachement du projet et l'envoi du relais (+2).
-            Equal(624, repo.ActiveObjects.Count(), "objets");
-            Equal(1520, repo.ActiveRelationships.Count(), "relations");
-            Equal(58, repo.ActiveDiagrams.Count(), "vues");
+            // ITSM : sept fiches liées au projet et une vue de quatre applications.
+            Equal(632, repo.ActiveObjects.Count(), "objets");
+            Equal(1531, repo.ActiveRelationships.Count(), "relations");
+            Equal(59, repo.ActiveDiagrams.Count(), "vues");
             Equal(0, repo.Objects.Values.Count(o => o.TypeKey == "autre"), "objets non classés");
+        });
+        Test("jeu Hydréane : les deux flux et le port déclaré du service", () =>
+        {
+            var reader = new SpaceReader(repo, new Analyzer(repo));
+            var rows = reader.Flows(includeServers: true);
+            var symbols = new LineageReader(repo).Read("id-base-fineo", false).Symbols!;
+            Equal("bdd", symbols["id-base-fineo"].Icon, "base identifiée par le sous-type");
+            Equal("application", symbols["id-bb67328581d75a34b04840953308a3d1"].Icon, "application émettrice");
+            Equal("TCP 1433", rows.Single(r => r.Id == "id-flux-base-fineo").ListeningPorts, "service SQL");
+            Equal("Serveurs", rows.Single(r => r.Id == "id-flux-serveurs-fin").Kind, "flux de machines explicite");
+            True(reader.Flows().All(r => r.Id != "id-flux-serveurs-fin"), "le flux technique ne double pas le catalogue");
+        });
+        Test("jeu Hydréane : le projet ITSM donne accès aux contrôles et aux applications à vérifier", () =>
+        {
+            const string project = "id-hyd-prj-itsm";
+            var vision = AeTool.Application.Projects.ProjectVision.Read(repo, project);
+            Equal(3, vision.Count(v => v.Concept == "Deliverable"), "fiches de préparation");
+            True(vision.Any(v => v.Concept == "Requirement" && v.Name.Contains("RSSI")), "exigence du RSSI");
+            var impacts = new Analyzer(repo).ImpactsOf(project).ToList();
+            Equal(4, impacts.Count, "applications à tester");
+            True(impacts.All(i => i.Nature == ImpactNature.ToQualify), "aucune validation supposée");
         });
         Test("jeu Hydréane, EV-06 : chaînes par étapes, ordre, colonne « Toute la chaîne », chaîne sans étapes (C1, C2)", () =>
         {
@@ -178,10 +271,12 @@ public static class ExampleDatasetTests
             var cd = new StepGrid(copy).Process(dictId)!;
             var collecte = cd.Columns.SelectMany(c => c.Steps).Single(c => c.Name == "Collecte des documents");
             True(!collecte.Automatic && collecte.Layers[StepGrid.Who].Single().Name == "Agent réseau", "marquée et affectée : l'acteur est affiché");
-            Equal(3, cd.Warnings.Count, "trois contrôles : les deux posés, et l'étape 4 sans acteur");
+            Equal(2, cd.Warnings.Count, "les deux contrôles sur les acteurs");
             True(cd.Warnings[0].Contains("Collecte des documents") && cd.Warnings[0].Contains("automatique"), "contrôle : automatique avec un acteur");
             True(cd.Warnings[1].Contains("Pré-analyse automatique") && cd.Warnings[1].Contains("pas d'acteur"), "contrôle : étape sans acteur");
-            True(cd.Warnings[2].Contains("Contrôle → contact") && cd.Warnings[2].Contains("ne se suivent pas"), "contrôle : rupture entre deux étapes non consécutives");
+            True(cd.Columns.SelectMany(c => c.Steps).SelectMany(c => c.Passages)
+                .Any(p => p.Rupture == "Contrôle → contact" && p.TargetId == "id-hyd-dict-contacter"), "rupture visible sur la branche directe");
+
         });
         Test("jeu Hydréane, EV-13 fidélité : les mots de l'image sont les noms des relations ; pictogrammes ; outil mobile ; contrôle", () =>
         {

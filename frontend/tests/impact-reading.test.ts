@@ -1,7 +1,7 @@
 // Tests de impact-reading.ts (maquette « analyse d'impact selon l'objet, et qui sert qui »), hors navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type Nature, type ReachedItem, carriers, cellRank, countersOf, natureOf, readingOf, servesTable, subjectOf } from '../src/app/impact-reading.ts';
+import { type Nature, type ReachedItem, carriers, impactRange, cellRank, countersOf, natureOf, readingOf, servesTable, subjectOf } from '../src/app/impact-reading.ts';
 
 /**
  * « Gestion des contrats », capacité, en amont : Contrats Web et GED Juridique la portent ; srv-bdd-03 sert les deux ;
@@ -153,4 +153,9 @@ test('libellés : le compteur dit ce qu\'il compte, le bloc replié dit ce qu\'i
   assert.equal(countersOf('porte', reached, types)[1].label, 'objets techniques en dessous');
   assert.equal(readingOf('porte').table!.others, 'Reliés plus loin, sans la porter');
   assert.equal(readingOf('technique').table!.others, 'Reliés plus loin');
+});
+
+test('La limite de parcours est inclusive et accordée à la distance', () => {
+  assert.equal(impactRange(1), 'jusqu’à 1 relation');
+  assert.equal(impactRange(5), 'jusqu’à 5 relations');
 });

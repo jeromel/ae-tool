@@ -3,7 +3,7 @@
     "scn-itsm-s1": {
       "Id": "scn-itsm-s1",
       "ProjectId": "id-hyd-prj-itsm",
-      "Name": "S1 · SMTPS mutualisé de la plateforme SaaS",
+      "Name": "S1 · Utiliser le service partagé de l’éditeur",
       "Status": "Écarté",
       "Description": "L'éditeur envoie nos courriels depuis son relais SMTPS partagé entre ses clients.",
       "Motif": "Envoi pour notre domaine depuis une infrastructure partagée : refusé par la sécurité.",
@@ -23,7 +23,7 @@
       "Steps": [
         {
           "Id": "etp-itsm-s1-j1",
-          "Name": "J1 · mise en service",
+          "Name": "J1 · Ouvrir le nouveau centre de services",
           "Order": 1,
           "Date": "2027-03-01",
           "Changes": [
@@ -93,7 +93,7 @@
     "scn-itsm-s2": {
       "Id": "scn-itsm-s2",
       "ProjectId": "id-hyd-prj-itsm",
-      "Name": "S2 · SMTPS sur le relais interne, par le VPN",
+      "Name": "S2 · Envoyer les confirmations par le relais interne",
       "Status": "Retenu",
       "Description": "Les courriels partent de notre relais interne, joint par un VPN site à site avec l'éditeur.",
       "Motif": "Nos courriels partent de notre infrastructure, en attendant la fin de la migration de la messagerie.",
@@ -108,7 +108,7 @@
       "Steps": [
         {
           "Id": "etp-itsm-s2-j1",
-          "Name": "J1 · mise en service",
+          "Name": "J1 · Ouvrir le nouveau centre de services",
           "Order": 1,
           "Date": "2027-03-01",
           "Changes": [
@@ -299,16 +299,16 @@
     "scn-itsm-s3": {
       "Id": "scn-itsm-s3",
       "ProjectId": "id-hyd-prj-itsm",
-      "Name": "S3 · SMTPS de la Messagerie collaborative",
+      "Name": "S3 · Confier les envois à la messagerie collaborative",
       "Status": "Retenu",
       "Description": "Variante de S2 : après la migration, les courriels partent de la Messagerie collaborative.",
-      "Motif": "Cible : un seul service d'envoi, celui de la Messagerie collaborative.",
+      "Motif": "Une seule messagerie à maintenir. Vérifier la réception des tickets avant de retirer le relais.",
       "StartScenarioId": "scn-itsm-s2",
       "StartStepId": "etp-itsm-s2-j1",
       "Steps": [
         {
           "Id": "etp-itsm-s3-j2",
-          "Name": "J2 · fin de la migration de la messagerie",
+          "Name": "J2 · Basculer les envois après la migration",
           "Order": 2,
           "After": {
             "ScenarioId": "scn-migration-messagerie",

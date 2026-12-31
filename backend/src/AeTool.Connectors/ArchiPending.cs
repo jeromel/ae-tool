@@ -52,7 +52,7 @@ public sealed class ArchiPending
         };
         if (p.NeverImported) return p;
 
-        foreach (var o in repo.ActiveObjects.Where(o => o.Source != archi).OrderBy(o => o.Name, StringComparer.CurrentCulture))
+        foreach (var o in repo.ActiveObjects.Where(o => o.Source != archi && !ArchimateExchange.Bound(o, repo.ModelId)).OrderBy(o => o.Name, StringComparer.CurrentCulture))
         {
             if (o.ValidationStatus == Validation.Validated) p.Objects.Add(o);
             else if (o.ValidationStatus == Validation.Proposed) p.ExcludedProposed++;
@@ -63,7 +63,7 @@ public sealed class ArchiPending
         // jusqu'à ce que plus rien ne bouge, pour qu'une relation vers une relation qui attend attende aussi.
         var sent = p.Objects.Select(o => o.Id).ToHashSet();
         bool InArchi(string id) =>
-            repo.Objects.TryGetValue(id, out var o) ? !o.Archived && o.Source == archi
+            repo.Objects.TryGetValue(id, out var o) ? !o.Archived && (o.Source == archi || ArchimateExchange.Bound(o, repo.ModelId))
             : repo.Relationships.TryGetValue(id, out var r) && !r.Archived && r.Source == archi;
         var candidates = repo.ActiveRelationships.Where(r => r.Source != archi).ToList();
         // Validation des relations (décision de Colbert, 29/11) : une relation dont l'objet source n'est pas « Validé »

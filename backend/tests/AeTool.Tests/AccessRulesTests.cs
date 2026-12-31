@@ -121,6 +121,8 @@ public static class AccessRulesTests
             Expect(Roles.Administrator, "PUT", "/api/metamodel/scoring");
             Expect(Roles.Administrator, "POST", "/api/metamodel/import");
             Expect(Roles.Administrator, "POST", "/api/import/archimate");
+            Expect(Roles.Administrator, "GET", "/api/import/archimate/exports");
+            Expect(Roles.Administrator, "DELETE", "/api/import/archimate/exports/id");
             Expect(Roles.Administrator, "POST", "/api/import/urba");
         });
 

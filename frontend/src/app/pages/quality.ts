@@ -1,8 +1,17 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { CoveragePanel } from '../features/quality/coverage-panel';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import { isIsolated, isOrphan } from '../space-filters';
+
+import { IdentityMergePanel } from '../features/quality/identity-merge-panel';
+
+interface IdentityGroup {
+  label: string;
+  type: string;
+  items: { id: string; name: string; source: string; refs: string[]; incoming: number; outgoing: number }[];
+}
 
 const CODE_LABELS: Record<string, string> = {
   'type-inconnu': 'Type inconnu',
@@ -17,10 +26,60 @@ const CODE_LABELS: Record<string, string> = {
 
 /** Qualité du référentiel : ce qui manque pour que les espaces répondent, avec un lien vers chaque liste à traiter. */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, IdentityMergePanel, CoveragePanel],
+  styles: `
+    .review-grid > .card { min-width:0; overflow:auto }
+    summary { cursor:pointer; font-weight:700; color:var(--accent) }
+    @media screen and (min-width:1450px) {
+      .review-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; margin-bottom:12px }
+      .review-grid > .card { margin:0; max-height:44vh }
+    }
+  `,
   template: `
     <h1>Qualité du référentiel</h1>
-    <p class="lead">Une vue générée ne vaut que par les relations et les propriétés du référentiel. Cette page liste ce qui manque, par ordre d'effet sur les espaces.</p>
+    <p class="lead">Vérifiez les données manquantes et leurs conséquences sur les analyses.</p>
+    @if (!session.statique() && !session.apercu()) { <ae-coverage /> }
+    <details class="card">
+      <summary>Doublons possibles · {{ identityError() ? 'Vérification indisponible' : identities()?.length ?? 'Vérification en cours…' }}</summary>
+      @if (canMerge()) { <ae-identity-merge (merged)="refresh()" /> }
+      @if (identityError()) {
+        <p>Impossible de vérifier les fiches. <button class="btn" (click)="loadIdentities()">Réessayer</button></p>
+      } @else if (identities(); as groups) {
+        @if (groups.length) {
+          <p>Ces fiches actives de même type partagent un nom ou un alias. Comparez les identifiants et les relations avant de conclure. Aucune fusion automatique.</p>
+          <label>Rechercher <input type="search" placeholder="Nom, type, code matériel…" (input)="identitySearch.set($any($event.target).value)" /></label>
+          <div style="max-height:42vh; overflow:auto">
+            @for (group of filteredIdentities(); track group) {
+              <h3>{{ group.label }} · {{ group.type }}</h3>
+              <table>
+                <tr><th>Fiche</th><th>Source et références</th><th>Liens entrants</th><th>Liens sortants</th></tr>
+                @for (item of group.items; track item.id) {
+                  <tr>
+                    <td><a [routerLink]="['/objets', item.id]">{{ item.name }}</a><br><small>{{ item.id }}</small></td>
+                    <td>{{ item.source || 'Source inconnue' }} @for (ref of item.refs; track ref) { <div>{{ ref }}</div> }</td>
+                    <td>{{ item.incoming }}</td><td>{{ item.outgoing }}</td>
+                  </tr>
+                }
+              </table>
+              @if (canMerge()) {
+                @for (a of group.items; track a.id) {
+                  @if (a.source === 'archi') {
+                    @for (b of group.items; track b.id) {
+                      @if (b.source !== 'archi' && b.refs.length) {
+                        <button class="btn" [disabled]="panel()?.busy()" (click)="panel()?.preview(a.id,b.id)">
+                          Examiner la fusion de {{ b.id }} vers {{ a.id }}
+                        </button>
+                      }
+                    }
+                  }
+                }
+              }
+            } @empty { <p>Aucun groupe pour cette recherche.</p> }
+          </div>
+        } @else { <p>Aucun nom ou alias commun détecté entre fiches actives du même type, hors groupes dynamiques.</p> }
+      }
+    </details>
+    <div class="review-grid">
     <div class="card">
       <h2>À traiter</h2>
       <table>
@@ -70,6 +129,8 @@ const CODE_LABELS: Record<string, string> = {
         <div class="card" id="responsables">
           <h2>Responsable métier sans organisation</h2>
           <p class="muted small">Le responsable de ces applications ou processus est écrit en texte. Ce texte ne désigne aucune organisation du référentiel, ou en désigne plusieurs : une vue « ce dont une organisation est responsable » ne les retient pas. Faites-en un autre nom de la bonne organisation : la vue les retiendra au calcul suivant.</p>
+          <details>
+            <summary>Examiner les responsables ({{ o.groups.length }})</summary>
           @for (g of o.groups; track g.text) {
             <div style="border-top: 1px solid var(--line); padding: 8px 0">
               <p style="margin: 0 0 6px"><b>« {{ g.text }} »</b>
@@ -91,6 +152,7 @@ const CODE_LABELS: Record<string, string> = {
               }
             </div>
           }
+          </details>
           @if (aliasMessage()) { <div class="note small" role="status" style="margin-top: 8px">{{ aliasMessage() }}</div> }
         </div>
       }
@@ -127,6 +189,7 @@ const CODE_LABELS: Record<string, string> = {
         <p class="muted">Chargement…</p>
       }
     </div>
+    </div>
     <div class="card flush">
       <div class="tools"><h2 style="margin: 0">Complétude par type d'objet</h2></div>
       <div class="scroll tall" style="--above: 520px">
@@ -134,7 +197,7 @@ const CODE_LABELS: Record<string, string> = {
           <tr><th>Type</th><th class="num">Objets</th><th class="num">Documentés</th><th class="num">Avec propriétés</th><th class="num">Sans relation</th><th class="num">Dans aucune vue</th></tr>
           @for (q of quality(); track q.typeKey) {
             <tr>
-              <td>{{ q.label }}</td><td class="num">{{ q.count }}</td>
+              <td>@if (!session.apercu() && !session.statique()) { <a routerLink="/referentiel" [queryParams]="{type:q.typeKey}">{{ q.label }}</a> } @else { {{ q.label }} }</td><td class="num">{{ q.count }}</td>
               <td class="num">{{ pct(q.documented, q.count) }}</td><td class="num">{{ pct(q.withProperties, q.count) }}</td>
               <td class="num">{{ q.orphans }}</td><td class="num">{{ q.notInDiagram }}</td>
             </tr>
@@ -145,11 +208,28 @@ const CODE_LABELS: Record<string, string> = {
   `,
 })
 export class QualityPage {
+  private coverage = viewChild(CoveragePanel);
   private api = inject(Api);
   session = inject(Session);
   catalogue = signal<any>(null);
   busy = signal(false);
   message = signal('');
+  panel = viewChild(IdentityMergePanel);
+  canMerge = computed(() => this.session.can('administrateur') && !this.session.statique()
+    && !this.session.apercu() && !this.session.business() && !this.api.etat);
+  identities = signal<IdentityGroup[] | null>(null);
+  identityError = signal(false);
+  identitySearch = signal('');
+  filteredIdentities = computed(() => {
+    const query = this.identitySearch().trim().toLowerCase();
+    return this.identities()?.filter(g => !query || [g.label, g.type,
+      ...g.items.flatMap(i => [i.name, i.id, i.source, ...i.refs])].join(' ').toLowerCase().includes(query)) ?? [];
+  });
+  async loadIdentities() {
+    this.identityError.set(false);
+    try { this.identities.set(await this.api.get<IdentityGroup[]>('/quality/identities')); }
+    catch { this.identityError.set(true); }
+  }
   quality = signal<any[]>([]);
   conformity = signal<any>(null);
   /** Nature de constat retenue pour filtrer la liste ; vide = toutes. */
@@ -182,7 +262,11 @@ export class QualityPage {
     ];
   });
 
-  constructor() {
+  constructor() { this.refresh(); }
+
+  refresh() {
+    void this.coverage()?.load();
+    void this.loadIdentities();
     this.api.get('/quality/conformity').then((c) => this.conformity.set(c));
     this.api.get('/catalogue/qualite').then((c) => this.catalogue.set(c));
     this.api.get('/quality').then((q) => this.quality.set(q));
@@ -215,8 +299,10 @@ export class QualityPage {
     this.busy.set(true);
     try {
       await this.api.post(`/objects/${encodeURIComponent(orgId)}/autres-noms`, { name: text });
+      void this.loadIdentities();
       this.aliasMessage.set(`« ${text} » est désormais un autre nom de ${org.name}.`);
       await this.loadOwners();
+      void this.coverage()?.load();
     } catch (e) {
       this.aliasMessage.set((e as Error).message);
     } finally {
@@ -229,6 +315,7 @@ export class QualityPage {
     try {
       const r = await this.api.post<{ count: number; names: string[] }>('/catalogue/partages/reclasser', {});
       this.message.set(r.count ? `${r.count} nœud(s) reclassé(s) en partages de fichiers : ${r.names.join(', ')}. Le prochain export vers Archi porte la propriété asset.subtype.` : 'Aucun nœud à reclasser.');
+      void this.coverage()?.load();
       this.catalogue.set(await this.api.get('/catalogue/qualite'));
     } catch (e) {
       this.message.set((e as Error).message);

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization.Metadata;
 using System.Text;
 using System.Text.Json;
 using AeTool.Connectors;
@@ -8,10 +9,28 @@ namespace AeTool.Api.Endpoints;
 
 /// <summary>Imports (Archi, classeur d'urbanisation) et exports.</summary>
 /// <param name="SameDrawing">EV-05 R3 : réponse à « Même dessin ? », par identifiant de page (absente : la suggestion).</param>
-public sealed record DrawioImportInput(string? Name, string? Content, Dictionary<string, DrawioDecision>? Decisions, Dictionary<string, bool>? SameDrawing = null);
+public sealed record DrawioImportInput(string? Name, string? Content, Dictionary<string, DrawioDecision>? Decisions, Dictionary<string, bool>? SameDrawing = null, string[]? Withdraw = null);
 
 public static class ExchangeEndpoints
 {
+    // Exclus des échanges uniquement. Le stockage et ses sauvegardes restent complets.
+    private static readonly JsonSerializerOptions ExportOptions = new()
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers = { info =>
+            {
+                if (info.Type == typeof(Repository))
+                    info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(Repository.Opinions)));
+                if (info.Type == typeof(ArchDecision))
+                    info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(ArchDecision.OpinionId)));
+                if (info.Type == typeof(DecisionEvent))
+                    info.Properties.Single(p => p.Name == nameof(DecisionEvent.Changes)).Get =
+                        item => ((DecisionEvent)item).Changes?.Where(c => c.Field != DecisionRegister.OpinionChangeField).ToList();
+            } }
+        }
+    };
+    public sealed record Resolution(string Content, string Token, Dictionary<string,string?> Choices);
     /// <summary>Nom de fichier affiché et gardé sur les vues : sans chemin, et jamais vide.</summary>
     private static string FileName(string? name)
     {
@@ -47,8 +66,32 @@ public static class ExchangeEndpoints
         };
     }
 
+    internal static byte[] ExportXml(Repository repo, string? diagram = null)
+    {
+        var doc = ArchimateExchange.Export(repo, diagram is null ? null : new[] { diagram });
+        using var ms = new MemoryStream();
+        using (var writer = System.Xml.XmlWriter.Create(ms, new System.Xml.XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) }))
+            doc.Save(writer);
+        return ms.ToArray();
+    }
+
     public static void Map(RouteGroupBuilder api)
     {
+        ArchiReturnEndpoints.Map(api);
+        DrawingLayoutEndpoints.Map(api);
+        api.MapPost("/import/archimate/resolve", (Workspace ws, HttpRequest req, Resolution input) =>
+        {
+            if (ScopeContext.View != null || ProjectionContext.Current != null) return Results.StatusCode(403);
+            byte[] xml;
+            try { xml = Convert.FromBase64String(input.Content ?? ""); }
+            catch (FormatException) { return Results.BadRequest(new { error = "Fichier XML illisible." }); }
+            var report = ws.Import(repo => ArchimateExchange.Import(new MemoryStream(xml), repo, User(req),
+                new IdentityAnswers(input.Token, input.Choices)), BackupReasons.ArchiImport);
+            if (report.Counts.Count == 0 && report.Anomalies.FirstOrDefault(a => a.Severity == "erreur") is { } problem)
+                return Results.Conflict(new { error = problem.Message });
+            return Results.Ok(report);
+        });
+
         api.MapPost("/import/archimate", async (Workspace ws, HttpRequest req) =>
         {
             var body = await Body(req);
@@ -110,18 +153,14 @@ public static class ExchangeEndpoints
             catch (FormatException) { return Results.BadRequest(new { error = "Contenu du fichier illisible." }); }
             if (bytes.Length == 0) return Results.BadRequest(new { error = "Fichier vide." });
             var name = FileName(input.Name);
-            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions, input.SameDrawing), BackupReasons.DrawioImport));
+            return Results.Ok(ws.Import(repo => DrawioImporter.Apply(new MemoryStream(bytes), name, repo, User(req), input.Decisions, input.SameDrawing, explicitOnly: true, withdraw: input.Withdraw, validator: ValidationEndpoints.IsValidator(req)), BackupReasons.DrawioImport));
         });
 
         api.MapGet("/import/reports", (Workspace ws) => ws.Reports);
 
         api.MapGet("/export/archimate", (Workspace ws, string? diagram) => ws.Read((repo, _) =>
         {
-            var doc = ArchimateExchange.Export(repo, diagram is null ? null : new[] { diagram });
-            using var ms = new MemoryStream();
-            using (var writer = System.Xml.XmlWriter.Create(ms, new System.Xml.XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) }))
-                doc.Save(writer);
-            return Results.File(ms.ToArray(), "application/xml", diagram is null ? "referentiel-archimate.xml" : "vue-archimate.xml");
+            return Results.File(ExportXml(repo, diagram), "application/xml", diagram is null ? "referentiel-archimate.xml" : "vue-archimate.xml");
         }));
 
         // Export B, « Pas encore dans Archi » (maquette de Camille, décisions 014 et 015) : l'état, puis le fichier. Sous
@@ -143,19 +182,30 @@ public static class ExchangeEndpoints
         }));
 
         api.MapGet("/export/json", (Workspace ws) => ws.Read((repo, _) =>
-            Results.File(JsonSerializer.SerializeToUtf8Bytes(repo), "application/json", "referentiel-complet.json")));
+            Results.File(JsonSerializer.SerializeToUtf8Bytes(repo, ExportOptions), "application/json", "referentiel-complet.json")));
 
-        api.MapGet("/export/objects.csv", (Workspace ws) => ws.Read((repo, _) =>
-        {
-            static string Csv(string? v) => CsvCell.Escape(v);
-            var keys = repo.ActiveObjects.SelectMany(o => o.Properties.Select(p => p.Key)).Distinct().OrderBy(k => k).ToList();
-            var sb = new StringBuilder();
-            sb.AppendLine(string.Join(";", new[] { "id", "type", "couche", "nom", "source", "statut" }.Concat(keys).Select(Csv)));
-            foreach (var o in repo.ActiveObjects.OrderBy(o => o.TypeKey).ThenBy(o => o.Name))
-                sb.AppendLine(string.Join(";", new[] { o.Id, o.TypeKey, repo.Metamodel.LayerOf(o.TypeKey), o.Name, o.Source, o.ValidationStatus }
-                    .Concat(keys.Select(k => o.Get(k))).Select(Csv)));
-            // BOM UTF-8 pour une ouverture directe dans Excel.
-            return Results.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", "objets.csv");
-        }));
+        api.MapGet("/export/objects.csv", (Workspace ws, HttpResponse response, string? type, string? layer, string? q, string? status) =>
+            Export(ws, response, type, layer, q, status, excel: false));
+        api.MapGet("/export/objects.xlsx", (Workspace ws, HttpResponse response, string? type, string? layer, string? q, string? status) =>
+            Export(ws, response, type, layer, q, status, excel: true));
     }
+
+    private static IResult Export(Workspace ws, HttpResponse response, string? type, string? layer, string? q, string? status, bool excel) =>
+        ws.Read<IResult>((repo, _) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            var rows = ObjectSelection.Rows(ObjectSelection.Filter(repo, type, layer, q, status), repo);
+            if (excel)
+            {
+                try
+                {
+                    return Results.File(XlsxWriter.Write(rows),
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "objets.xlsx");
+                }
+                catch (InvalidDataException e) { return Results.BadRequest(new { error = e.Message }); }
+            }
+            var sb = new StringBuilder();
+            foreach (var row in rows) sb.AppendLine(CsvCell.Line(row));
+            return Results.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", "objets.csv");
+        });
 }

@@ -1,0 +1,125 @@
+# Travail en cours sur cette branche
+
+État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
+
+## Reprise · S3 à essayer sur Windows
+
+**S3** · Le propriétaire lance [la recette Windows](recette-windows.md) sur deux postes et transmet deux fichiers de résultat. Script `outils/recette-windows.ps1`, essayé seulement sous Linux avec PowerShell 7. S3 reste « Partiel » jusqu’aux résultats réels. Restent ensuite les seuils à fixer et le contrôle des droits Windows par l’outil.
+
+## Reprise · S2 livré
+
+**S2** · Un ancien dossier remis avec son ancien trousseau ferme l’outil. La reprise se fait sur la machine. Règles dans [043](decisions/043-retour-a-un-ancien-etat.md), marche à suivre dans [le guide du stockage protégé](stockage-protege.md).
+
+**Preuve S2** · `python3 outils/recette-retour.py` et domaine de tests serveur `Continuite`.
+
+**Hors S2, à traiter** · Les droits du dossier de données ne sont pas contrôlés à l’ouverture, seuls ceux du trousseau et du repère le sont.
+
+## Reprise · 4d livré
+
+**4d** · Page d’un projet → scénario proposé → « Consigner la décision du comité », puis sur une étape « Constater et publier ». Règles dans [042](decisions/042-publication-du-realise.md). Le fichier passe au schéma 17, un ancien exécutable l’ouvre en lecture seule.
+
+**Preuve** · `python3 outils/recette-publication.py` et domaine de tests serveur `Realise`.
+
+**Relectures** · Architecte, sécurité et UX ont relu 4c et 4d après livraison. Corrections intégrées. Une écriture dont l’enregistrement échoue ne reste plus en mémoire.
+
+**Relevés à traiter** · « Mise à jour attendue » peut disparaître trop tôt après une saisie manuelle sur un lien, jusqu’au prochain import. Une lecture REST dont le total annoncé égale la taille de page est crue complète. La décision du comité s’annule par l’API, sans bouton à l’écran. Après un refus de quitter, le sélecteur « SI regardé » garde l’étape choisie. Si la déconnexion acceptée échoue, la saisie n’est plus protégée. Un motif égal à un libellé composé par le serveur (« Chez l’éditeur ») bloque encore l’export Projet. Sur un gros référentiel (53 Mo), une publication bloque les autres écritures environ 4 secondes.
+
+## Reprise · 3d livré
+
+**Point du 28 décembre 2026 après `8b597dd`** · Pour préparer une revue, ouvrir Vues, régler le zoom puis choisir Réglages avancés → Exporter le cadrage en PNG hors édition. [Exemple fictif Hydréane](export-cadrage.png). Le fichier local contient le dessin cadré sans menus, légende ni infobulles. Il reste à protéger après téléchargement.
+
+**Preuves** · Sur base fictive, Chromium à 1 920 × 1 080. [Disposition](../outils/recette-disposition.py) vérifie déplacement, redimensionnement, annulation, sauvegarde, rechargement et retour à l’origine. [Image](../outils/recette-image.py) compare une carte à deux zooms et vérifie dimensions, absence d’appel HTTP pendant l’export et échec de conversion sans téléchargement. Angular et regroupement statique réussis avec dépassement initial de 3,41 ko. 269 tests interface réussis. L’export en lecture restreinte et depuis le paquet autonome reste à vérifier.
+
+**Composer une vue** · Vues → Nouvelle vue. Chercher un objet et l’ajouter ou le glisser, créer un objet absent, relier deux formes avec une relation permise par le métamodèle, ranger une forme dans une autre, aligner, annuler un déplacement. Un objet ou une relation créé ici rejoint le référentiel. Seules les vues créées dans l’outil se composent. Celles d’Archi et de draw.io gardent leur maître. [Capture](composer-vue.png)
+
+**Étape de scénario** · La vue montre aussi les objets et relations que l’étape ajoute, sans les enregistrer dans la vue. Un objet ajouté sans lien avec le dessin n’y figure pas. [Capture](vue-etape.png)
+
+**Exports** · Réglages avancés → PNG, SVG ou PDF A4 du cadrage, vérifiés aussi dans le paquet autonome au périmètre métier et pour un lecteur. Le PDF contient une image, son texte ne se sélectionne pas.
+
+**Limites** · Par vue, 1 000 formes, 2 000 liens et 8 niveaux d’imbrication. Une vue renvoyée par Archi se modifie ensuite dans Archi, comme les objets (014 et 015). L’ouverture des exports dans Archi reste à vérifier.
+
+**Preuve** · `python3 outils/recette-dessin.py` sous Chromium, données fictives, et domaine de tests serveur `Composition`.
+
+**Clôture** · 2d, 3c et 3d vérifiés au [suivi](avancement.md) le 28 décembre 2026. EV-02 par équivalence ([040](decisions/040-dessin-dans-l-outil.md)). Prochain jalon 4c.
+
+## Reprise · 3c vérifié
+
+Base de cette reprise Codex `8aa5f9a`, dernier état Claude contrôlé `48639c2`.
+
+**Parcours livré** · Administration → Métamodèle → Types d’objets. Créer un type, régler la forme et le pictogramme, enregistrer. « Créer un objet de ce type » ouvre le formulaire avec le type et son aperçu. « Voir les objets de ce type » ouvre le référentiel filtré. [Capture de la création](type-personnalise.png).
+
+**Preuve** · Compilation Angular et statique réussie (avertissement initial de 3,41 ko), 269 tests unitaires. Sur base temporaire vide, Chromium a vérifié la forme et le pictogramme sur le formulaire, le pictogramme et le type en liste, puis le pictogramme en fiche. La recette Avis passe avec le même lanceur isolé.
+
+**Diagramme** · Vues → Réglages avancés → Rendu → Selon le métamodèle. Les cartes utilisent le pictogramme, les couleurs et la forme fournis par le serveur. Les zones et gabarits ronds conservent leur fonction de regroupement ou de disque. Le choix du rendu ne modifie aucun objet. [Capture du flux fictif](rendu-personnalise.png).
+
+**Preuve complémentaire** · Après la création du type, la recette importe un XML ArchiMate synthétique et requalifie un SystemSoftware via l’API. Chromium vérifie la forme hexagonale, le pictogramme, le port TCP 15432 saisi dans le XML, le retour au rendu lisible, la conservation du choix de couleurs Archi et le passage en ellipse avec couleur personnalisée après rechargement. Aucune valeur de port déduite par le produit.
+
+**Preuve draw.io** · [Trois captures du même objet et procédure](representations.md). Le dessin lié conserve la forme et les couleurs dès l’import. Dans le rendu d’origine, changer la palette conserve la géométrie. Le rendu par type applique la forme individuelle, puis celle du type après réinitialisation. Un ancien dessin dont la forme a été perdue nécessite un réimport contrôlé.
+
+**Contrôles** · `python3 outils/recette-types.py` et `python3 outils/recette-ecoutes.py --isole` réussis dans Chromium. Sur Hydréane, contrôles du flux TCP 1433, du récepteur et de sa saisie, des serveurs, des changements projet et du réglage. Compilation Release .NET 10 et 104/104 tests ciblés (Drawio, Editing, MetamodelApi, Views, Scope, Construction, Layout, Api). Compilation Angular, regroupement statique et 269/269 tests unitaires. Les suites serveur non concernées ne sont pas rejouées ici.
+
+
+## Lot 2 · 2d vérifié sur données fictives
+
+Constaté en simulation sur données fictives. Aucun raccordement réel.
+
+| Sujet | État |
+|---|---|
+| Import, rejeu, modification et conflit entre sources par API | Fonctionne |
+| Projets par le client générique, avec le type `projet` | [Recette automatisée](../outils/recette-2d-projets.py) sur API fictive, y compris après redémarrage |
+| Lecture incomplète signalée, disparus dits non fiables | Livré, répétitions entre pages comprises. Page plafonnée traitée en bfc9a7a. Sans total ni lien reconnu, une page courte ne prouve plus la fin. Une ligne supprimée chez la source entre deux pages reste un faux disparu sans trace |
+| « Tout importer » signale une source à vérifier | Livré |
+| Réponse interrompue ou total mal formé, message clair | Livré |
+| Application liée au rapport affiché, sinon 409 | Livré |
+| Connexion directe aux sources, sans proxy (019, précision) | Livré, proxy Windows non essayé |
+| Comparaison planifiée | Service, onglet Planification et accès depuis À traiter livrés en simulation |
+| Avis d’architecture EF-24 | [API et règles de rendu](avis-architecture.md) ajoutées avec le schéma 16. Le registre de décisions et son import par « Tout importer » existent déjà. Écran, impression et liaison à la décision du comité vérifiés sur Hydréane. |
+
+[Matrice par parcours](matrice-produit.md) · [Capture du dossier Hydréane](avis-hydreane.png)
+
+La recette `python3 outils/recette-avis.py` a vérifié dans Chromium (1 920 × 1 080) trois comptes locaux distincts, un avis défavorable, une décision indépendante, sa date et son instance après rechargement, le PDF et l’export JSON. La recette crée une base fictive temporaire. Compilation Angular et regroupement statique réussis avec avertissement de taille initiale (503,41 ko pour un seuil de 500 ko). 269 tests unitaires de l’interface réussis. Aucun raccordement de production.
+
+Avis d’architecture, étape serveur terminée. Compilation Release .NET 10 sous Linux sans avertissement. 126/126 tests ciblés réussis sur données fictives (Avis, Registre, Construction, AccessRules, Scope, OpenApi, Storage, Views). Contrôle SOFIA réussi pour urbaniste, développement et sécurité. Le pilote protégé requiert les [précautions de migration](stockage-protege.md).
+
+Comparaison planifiée vérifiée sur Linux au commit e7c07d9. Compilation Release .NET 10, 145/145 tests ciblés (RestSourceClient, SourcesApi, Storage, ComparisonSchedule, AccessRules, OpenApi, Scope), 269/269 tests interface, compilation Angular et recette Chromium à 1920 × 1080 avec redémarrage. La suite serveur complète reste à rejouer après intégration.
+
+Planification éteinte par défaut. Première échéance à J+1 ou J+7 après activation, un seul rattrapage, reprise des erreurs passagères le lendemain et suspension après trois échecs. Refus ou configuration invalide suspendent immédiatement le compte. L’état séparé suit le transfert et la rotation des clés. Le serveur actif vérifie les échéances chaque minute et traite une source à la fois (30 minutes, 200 Mio). Avec Bearer, faute d’identité vérifiable, la suspension est commune aux jetons de la même origine. Une lecture vide ou incomplète préserve le dernier rapport valable. Un rapport automatique expire après 90 jours sans confirmation. Les rapports manuels sont exclus de cette expiration. Seul un utilisateur applique les écarts.
+
+Vérification antérieure sur Linux, code de Claude repris à `48639c2` et recette Codex `aa6bf02`. Suite serveur .NET 10 réussie (780/780), interface (269/269), compilation Angular et regroupement statique réussis. Contre-vérification indépendante du parcours projet avant ajout du redémarrage, puis vérification du redémarrage par la coordination.
+
+## Preuve reproductible des projets par API
+
+Depuis la racine, avec le SDK .NET 10 et Python 3.11 ou supérieur, exécuter sur un poste de test :
+
+```sh
+dotnet build backend/src/AeTool.Api -c Release
+python3 outils/recette-2d-projets.py
+```
+
+La recette lance une API AE Tool temporaire et un service de projets fictif en boucle locale. Elle vérifie la comparaison sans écriture, la création, le rejeu sans doublon et le refus HTTP 409 d’un rapport remplacé. La liste et le dossier affichent le même identifiant et le statut attendu. Après redémarrage de l’API, le projet est conservé et la comparaison ne montre aucun écart. Aucun compte de production requis. Ce test ne couvre ni Planner ni Gouti.
+
+Avec l’interface compilée, Playwright Python et Chromium installés, ajouter `--interface` à la commande Python pour vérifier l’activation au clavier, le retour depuis « À traiter » et la désactivation.
+
+## Bilan du lot 2 et relais
+
+Suite serveur complète sur la première compilation intégrée, avant ajout de l’instance et de la date à la restitution du comité et du dernier test CMDB. Les 805 tests ont réussi. Les contrôles ciblés ci-dessous couvrent les dernières modifications.
+
+- Sur le code de l’écran final, 70/70 tests du registre, des avis, des droits, de la publication, de la construction et d’OpenAPI réussis. Les deux recettes Chromium ont été rejouées avec succès. Les 76/76 tests ciblés des sources incluent le cas « aucun écart », le cas vide et la panne HTTP 503. Le test supplémentaire ne modifie aucun comportement métier.
+- Le serveur générique de test démontre le cycle du connecteur. La connexion à une CMDB réelle reste à vérifier sous contrôle de la DSI. Planner et Gouti restent après 2d selon 039. Ne communiquer ni clé ni extraction réelle dans le relais.
+
+## Prochaine action
+
+Les seize jalons produit sont vérifiés. S2 est livré. Restent S3 et S4, qui demandent un poste Windows et des échanges réels. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+
+## Fichiers réservés
+
+Relais du 2026-12-28 sur `codex/architecture-pilote` après interruption de Claude. Dernier commit repris de `claude/funny-hopper-bqy9qr` : `48639c2`. Les fichiers de cette livraison sont libérés. Vérifier les deux branches et les éventuels travaux locaux avant de reprendre les travaux.
+
+Réservations de 3d et 4d levées. Aucun fichier réservé.
+
+Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée par le propriétaire le 28 décembre 2026.
+
+## Arbitrages attendus du propriétaire
+
+1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
+2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.

@@ -66,7 +66,7 @@ public static class ScopeContext
     {
         var p = path.ToLowerInvariant().TrimEnd('/');
         bool Under(string prefix) => p == prefix || p.StartsWith(prefix + "/", StringComparison.Ordinal);
-        if (Under("/api/scenarios") || Under("/api/trajectoires")) return true;
+        if (Under("/api/retours-terrain") || Under("/api/scenarios") || Under("/api/trajectoires")) return true;
         // Plan de création (vue en couloirs) : il lit l'existant sans le filtre, et un lecteur ne modifie rien (SEC-01 point 9).
         if (Under("/api/plan")) return true;
         // Liste de travail de l'accès à distance (023, points 4 et 11) : c'est l'assemblage qui fait la carte.
@@ -74,6 +74,7 @@ public static class ScopeContext
         // Page « À traiter » (032 §2 point 1) : une liste de travail, absente de toute vue.
         if (Under("/api/a-traiter") || p == "/api/a-traiter.csv") return true;
         // Registre des décisions (033 §4 point 2) : absent de toute vue, aperçu et export, même pour l'administrateur en aperçu.
+        if (Under("/api/avis")) return true;
         if (Under("/api/decisions")) return true;
         // Comptes rendus d'import : servis tels quels, ils citent des objets (formes d'un dessin, profils de poste codés).
         if (Under("/api/import")) return true;

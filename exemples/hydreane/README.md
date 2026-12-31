@@ -8,7 +8,7 @@ rien anonymiser.
 
 | Fichier | Contenu |
 |---|---|
-| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 622 éléments, 1518 relations, 58 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Traitement d'une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
+| `hydreane-referentiel.xml` | modèle Archi au format d'échange Open Group (ArchiMate 3.1) : 632 éléments, 1531 relations, 59 vues ; partages de fichiers, profils de poste, VM et grappes sous-typés par la propriété `asset.subtype` ; étapes des chaînes « Du raccordement à la facture » et « De l'incident à la remise en service », processus « Traitement d'une déclaration de travaux » en 5 phases et 13 étapes, avec tâches, acteurs, outils (services applicatifs), données produites et 5 ruptures déclarées (EV-13, d'après l'image de référence du PO) ; « Souscrire un abonnement », « Relever les compteurs », « Facturer les consommations » et « Recouvrer les impayés » (P7, lot 1), puis « Intervenir sur une fuite », « Organiser l'astreinte », « Planifier la maintenance préventive » et « Programmer le renouvellement des réseaux » (lot 2), « Produire et traiter l'eau », « Surveiller la qualité de l'eau », « Gérer une non-conformité sanitaire », « Déclarer l'autosurveillance » et « Traiter les eaux usées » (lot 3), « Passer un marché », « Payer les fournisseurs », « Établir la paie », « Délivrer les habilitations » et « Traiter une réclamation » (lot 4) : les 19 processus de tête, tous en étapes avec tâches, acteurs, outils, données et ruptures ; chaque rupture porte sa nature (`rupture.nature`), son outil de départ et d'arrivée, DICT Express hébergé chez son éditeur (EV-06) |
 | `hydreane-catalogue-donnees-flux.xlsx` | catalogue des données et des flux : 23 applications, 18 objets de données, 87 attributs, 30 flux applicatifs, 11 flux techniques, 57 liens de traçabilité, listes de référence |
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
@@ -132,3 +132,88 @@ potable (usines, réservoirs, stations de pompage) ; « HYDROVISION assainisseme
 station de Valrive, sert les étapes de « Traiter les eaux usées ». L'impact d'un automate d'usine n'atteint donc pas la
 station d'épuration.
 
+
+## Démonstration guidée du changement d’outil de support
+
+Importer le modèle Archi, le catalogue puis les trajectoires du projet comme indiqué plus haut.
+Depuis **Accueil → Projets**, ouvrir **2027-Outil de gestion des services IT en SaaS**.
+Les quatre applications sont à vérifier. Les dix tickets sont un objectif de test. Aucune recette n’est présumée réussie.
+
+| Acteur | Question en réunion | Parcours |
+|---|---|---|
+| Agence | Vais-je recevoir le numéro de mon incident ? | Objectif et impacts → Accueil des agences → retour au projet |
+| Équipe applicative | Quelles applications tester ? | Objectif et impacts → Centre de services IT → Analyse d’impact |
+| Chef de projet | Que faut-il préparer pour le 1er mars 2027 ? | Choix et calendrier → Support → protocole des dix tickets |
+| RSSI | Qui peut envoyer des confirmations en notre nom ? | Choix et calendrier → RSSI → exigence de contrôle des expéditeurs |
+| Exploitation | Comment revenir en arrière en septembre ? | Choix et calendrier → Exploitation → test de repli |
+| Direction | Quelles preuves demander avant le feu vert ? | Choix et calendrier → DSI → conditions de mise en service |
+| Architecte | Que se passe-t-il si la migration prend du retard ? | Choix et calendrier → Projets à coordonner → Migration de la messagerie |
+
+La vue métier restreinte ne donne pas accès aux scénarios. Le profil de questions choisi sur l’accueil ne modifie aucun droit.
+
+## Vérifier les flux et les écoutes
+
+Dans **Flux → Entre applications**, filtrer sur « Base FINEO ». Ouvrir le récepteur pour retrouver l’écoute TCP 1433 sur sa fiche. Dans **Flux → Entre serveurs**, retrouver la relation déclarée de VM-FACT-01 vers VM-FIN-01. Les deux relations sont documentées séparément. La présence d’une écoute sur Base FINEO ne prouve pas qu’un accès est autorisé.
+
+Pour actualiser un exemple déjà chargé, réimporter le modèle XML dans une copie de travail et examiner les écarts avant validation.
+
+Le flux applicatif et le flux entre machines déclarent chacun leur port de destination sur la relation. Ouvrir le parcours de Base FINEO pour retrouver TCP 1433 sur la flèche. La colonne des écoutes reste indépendante du port du flux.
+
+## Qualifier un dessin de facturation
+
+Ouvrir `qualification.drawio` après chargement du référentiel Hydréane. Dans le couloir **Comptabilité**, suivre **Vérifier la facture** jusqu’à **Conforme ?**. La branche **Oui** mène à l’envoi. La branche **Non** passe par la correction avant une nouvelle vérification.
+
+- Examiner les deux propriétés du rectangle **VM-FACT-01** (`environnement=PRD` et `categorie=VM`). Comparer la proposition de type avec la fiche existante avant de décider du rattachement.
+- Pour **LIB-PDF**, comparer le composant applicatif ArchiMate avec la propriété `nature=bibliothèque`. Un profil adapté peut proposer le type Bibliothèque.
+- Laisser **Édition** en attente faute d’indice et conserver la légende dans le dessin seul.
+
+Dans **Importer un dessin → Qualifier par règles**, charger le profil `qualification.json`. Le profil utilise les types du métamodèle initial. Il propose Serveur pour les deux rectangles de production portant la catégorie VM. **VM-FACT-ARCHIVE** permet de préparer une création. **VM-FACT-01** a déjà une fiche dans le jeu initial. Le profil propose aussi Processus pour la tâche de vérification du couloir Comptabilité. Ne retenir cette dernière proposition que si ce niveau de détail doit figurer au référentiel.
+
+Dans **Administration → Imports → Préqualifier un modèle Archi**, choisir `hydreane-referentiel.xml` puis le même profil. Retenir la proposition Base de données pour **Base FINEO**, télécharger la copie XML, la recharger et masquer les types déjà marqués. L’import complet du modèle reste une opération séparée.
+
+## Groupe dynamique « PC bureautiques DRH »
+
+Ce parcours utilise les fiches individuelles de `hydreane-groupes.csv`. Les six lignes ne portent aucun code de groupe. Le fichier de comptage agrégé `hydreane-cmdb-postes.csv` reste indépendant.
+
+1. Dans les sources, créer un profil fichier « Parc ». Choisir **Code matériel** comme identifiant stable et **Nom** comme libellé. Associer la catégorie **Poste de travail** au type **Équipement informatique**.
+2. Associer les colonnes Direction, Usage et Statut à trois propriétés du référentiel, par exemple `parc.direction`, `parc.usage` et `parc.statut`. Comparer puis valider la création des six fiches dans un référentiel de démonstration.
+3. Ouvrir la fiche qui représente le groupe, importée depuis Archi ou créée localement. Choisir **Groupe dynamique** puis **Configurer le groupe**. Retenir le type des membres, puis **Tous les critères** avec Direction égale à DRH, Usage égal à Bureautique et Statut égal à En service.
+4. Simuler. Sur ces six fiches, PC-RH-101 et PC-RH-106 correspondent. PC-RH-103 reste à qualifier car son usage manque. PC-RH-105 est réformé. Enregistrer puis ouvrir une fiche membre et revenir au groupe.
+5. Pour vérifier le recalcul, remplacer DRH par DAF pour HYD-101 dans une copie du CSV. Synchroniser les fiches liées avec le même profil, puis rouvrir le groupe. Seul PC-RH-106 correspond encore.
+
+Une exception manuelle s'applique aux objets actifs du type choisi. Un groupe ne contient aucun autre groupe. Une fiche peut appartenir à plusieurs groupes. Les liens dessinés sur le groupe restent portés par ce dernier. L'appartenance ne prouve ni l'autorisation ni l'observation d'un flux réseau.
+
+## Arbitrer une direction entre deux sources
+
+Après avoir créé les six postes du parcours précédent, importer `hydreane-affectations.csv` avec un second profil fichier « Inventaire des affectations ». Utiliser **Code inventaire** comme identifiant, **Poste** comme nom et **Famille** comme catégorie. Associer la catégorie complète à **Équipement informatique** et la colonne **Direction utilisatrice** à la même propriété `parc.direction` que le premier profil. Vérifier les deux rapprochements proposés avant de les appliquer.
+
+Sur la fiche PC-RH-101, ouvrir **Origine des valeurs** avec un compte administrateur du référentiel complet. Déplier **Direction**. Le parc (HYD-101) fournit DRH, l’inventaire (INV-401) DAF. La valeur DRH reste en place tant que les deux sources actives divergent en mode automatique.
+
+- Choisir l’inventaire applique DAF immédiatement et fait sortir le poste du groupe bureautique DRH à la prochaine lecture.
+- Geler la valeur locale conserve la valeur de la fiche face aux synchronisations CMDB. Une édition manuelle reste possible.
+- Revenir en mode automatique conserve la valeur courante jusqu’à la prochaine synchronisation. Une colonne présente mais vide peut effacer une propriété. Pour le nom, le paramètre de maîtrise du profil continue de s’appliquer.
+
+Le panneau conserve la dernière observation de chaque profil par champ, avec la catégorie et la version du mappage. La date indique le dernier changement d’observation. Les imports précédant cette fonctionnalité ne sont pas reconstitués. Une nouvelle synchronisation est nécessaire. Le journal de la fiche conserve les modifications de valeur et les arbitrages.
+
+## Simuler des catégories et des conversions CMDB
+
+Dans **Administration → Sources**, ouvrir un profil fichier puis son onglet **Correspondances**. Charger un aperçu de `hydreane-transcodage.csv`. Les cinq lignes sont fictives.
+
+1. Choisir **Code** pour l’identifiant, **Nom** pour le libellé et **Catégorie** pour la nature.
+2. Associer `Informatique/Postes` à **Équipement informatique** et `Informatique/Serveurs` à **Serveur** en cochant **Descendants** pour les deux. Une correspondance exacte est prioritaire, puis la branche la plus précise. Le séparateur est `/`. Une règle sur `Postes` ne couvre pas `Postes mobiles`.
+3. Reprendre **Affectation** dans `parc.direction`. Choisir le dernier segment du chemin et traduire « Ressources humaines » en « DRH » et « Finances » en « DAF ».
+4. Reprendre **État** dans `parc.statut`. Choisir les majuscules et traduire « ACTIF » en « En service ». Une valeur sans traduction garde le résultat de la transformation, par exemple « STOCK ».
+5. Cliquer sur **Simuler les correspondances**. Vérifier les trois équipements et les deux serveurs. La simulation utilise au plus cinq lignes, sans écrire dans le référentiel. Enregistrer puis lancer le rapprochement complet et vérifier les propositions avant de les appliquer.
+6. Sur un autre profil, choisir **Lister les autres profils** puis **Copier dans le brouillon**. Seules les correspondances sont reprises. Les réglages de connexion, les secrets et la maîtrise du nom restent propres au profil cible.
+
+Une conversion s’applique à la comparaison, à la création et à la synchronisation. **Origine des valeurs** permet de comparer la valeur brute et le résultat. Un changement de mappage impose un nouveau rapprochement avant application.
+
+### Préparer un changement en CMDB
+
+Après import des trajectoires de PRJ-ITSM, ouvrir la fiche du projet en tant qu’administrateur, sur l’existant et sans restriction de périmètre. Sélectionner **Exporter un CSV pour la CMDB** puis un profil défini dans **Sources externes**. Pour un essai, un profil fichier avec les colonnes Code et Nom suffit.
+
+1. Comparer **Projet · existant** et **Projet · cible** au jalon J2 de S3. Le VPN apparaît dans la cible.
+2. Choisir **Projet · écarts** au même jalon et conserver le nom. L’aperçu indique le VPN site à site ajouté et le Centre de services IT modifié depuis l’existant. Les changements de relations sont exclus.
+3. Vérifier les champs vides avant de télécharger. Un code absent signifie que le profil ne fournit aucun identifiant lié à cet objet. Les propriétés utilisent les valeurs consolidées sans inversion des transformations d’import.
+
+Pour préparer un lot indépendant d’un projet, ouvrir le même assistant dans **Sources externes** et choisir **Sélection d’objets**. Le téléchargement est journalisé. L’import du fichier dans la CMDB reste une opération séparée.

@@ -13,16 +13,7 @@ public static class ObjectEndpoints
     {
         api.MapGet("/objects", (Workspace ws, string? type, string? layer, string? q, string? status, int? limit) => ws.Read((repo, _) =>
         {
-            var query = repo.ActiveObjects;
-            if (!string.IsNullOrEmpty(type)) query = query.Where(o => o.TypeKey == type);
-            if (!string.IsNullOrEmpty(layer)) query = query.Where(o => repo.Metamodel.LayerOf(o.TypeKey) == layer);
-            if (!string.IsNullOrEmpty(status)) query = query.Where(o => o.ValidationStatus == status);
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                var needle = UrbaImporter.Normalize(q);
-                query = query.Where(o => UrbaImporter.Normalize(o.Name).Contains(needle)
-                                         || o.Properties.Any(p => p.Value is not null && UrbaImporter.Normalize(p.Value).Contains(needle)));
-            }
+            var query = ObjectSelection.Filter(repo, type, layer, q, status);
             var all = query.OrderBy(o => o.Name).ToList();
             return new { Total = all.Count, Items = all.Take(limit ?? 300).Select(o => Dto.Brief(repo, o)) };
         }));
@@ -35,6 +26,7 @@ public static class ObjectEndpoints
             object Rel(Relationship r, string otherId, bool outgoing) => new
             {
                 r.Id, r.TypeKey, TypeLabel = repo.Metamodel.RelType(r.TypeKey)?.Label ?? r.TypeKey, r.Name,
+                DestinationPort = repo.Metamodel.DestinationPort(r),
                 Verb = RelationVerbs.Verb(repo.Metamodel.RelType(r.TypeKey), r.TypeKey, r.AccessType, outgoing),
                 Concept = repo.Metamodel.RelConceptOf(r.TypeKey),
                 Other = repo.Objects.TryGetValue(otherId, out var other) ? Dto.Brief(repo, other) : null,
@@ -49,6 +41,7 @@ public static class ObjectEndpoints
                 // EV-05 R4 (condition de Colbert) : chaque autre nom, avec sa provenance quand il vient d'un dessin.
                 Aliases = CreationPlan.Aliases(o).Select(a => new { Name = a, Origin = AliasOrigin(repo, o.Id, a) }).ToList(),
                 EffectiveVisual = repo.Metamodel.EffectiveVisual(o),
+                VisualShapes = DrawingDefaults.Shapes,
                 Properties = PropertyLabels.MergeOwner(PropertyLabels.MergeSources(o.Properties.Select(p =>
                 {
                     var def = repo.Metamodel.Property(p.Key);
@@ -94,7 +87,7 @@ public static class ObjectEndpoints
         // Historique avant/après d'un objet : les plus récentes d'abord.
         api.MapGet("/objects/{id}/history", (Workspace ws, string id) => ws.Read((repo, _) =>
             repo.Objects.ContainsKey(id)
-                ? Results.Ok(repo.Journal.Where(e => e.TargetId == id).Reverse().Take(200).ToList())
+                ? Results.Ok(repo.Journal.Where(e => e.TargetId == id && e.TargetKind is not ("scenario" or JournalKinds.Decision or JournalKinds.Account)).Reverse().Take(200).ToList())
                 : Results.NotFound()));
 
         api.MapPost("/objects", (Workspace ws, ObjectInput input, HttpRequest req) => ws.Write(repo =>
@@ -117,6 +110,7 @@ public static class ObjectEndpoints
         {
             if (!repo.Objects.TryGetValue(id, out var o)) return Results.NotFound();
             if (input.TypeKey is not null && repo.Metamodel.Type(input.TypeKey) is null) return Results.BadRequest(new { error = $"Type inconnu : {input.TypeKey}" });
+            if (input.Properties?.Any(p => p?.Key is null) == true) return InvalidValues(["Une propriété est vide."]);
             // Une donnée a un seul maître : ce qui vient d'Archi ou d'une source externe ne se modifie pas ici.
             if (Mastery.Violations(repo.Metamodel, o, input.Name, input.Documentation, input.Properties) is { Count: > 0 } mastered)
                 return Results.BadRequest(new { error = string.Join(" ", mastered), problems = mastered });
@@ -238,12 +232,22 @@ public static class ObjectEndpoints
             return Results.NoContent();
         }));
 
+        static string? CheckPort(Metamodel meta, string type, string? port) => AeTool.Application.Trajectories.StepPublishing.PortProblem(meta, type, port);
+        static void SetPort(Metamodel meta, Relationship r, string? port)
+        {
+            if (port is null) return;
+            r.Properties.RemoveAll(p => p.Key == meta.Settings.FlowPortKey);
+            if (port.Trim().Length > 0) r.Properties.Add(new PropertyValue { Key = meta.Settings.FlowPortKey, Value = port.Trim().ToUpperInvariant() });
+        }
+
         api.MapPost("/relationships", (Workspace ws, RelationshipInput input, HttpRequest req) => ws.Write(repo =>
         {
             if (!repo.Objects.TryGetValue(input.SourceId, out var s) || !repo.Objects.TryGetValue(input.TargetId, out var t))
                 return Results.BadRequest(new { error = "Source ou cible inconnue." });
             if (repo.Metamodel.CheckRelationship(input.TypeKey, s.TypeKey, t.TypeKey) is string problem) return Results.BadRequest(new { error = problem });
             var r = new Relationship { Id = StableIds.Relation(repo, input.TypeKey, s.Id, t.Id, input.Name), TypeKey = input.TypeKey, SourceId = s.Id, TargetId = t.Id, Name = input.Name };
+            if (CheckPort(repo.Metamodel, r.TypeKey, input.DestinationPort) is string issue) return Results.BadRequest(new { error = issue });
+            SetPort(repo.Metamodel, r, input.DestinationPort);
             repo.Relationships[r.Id] = r;
             repo.Log(User(req), "Relation créée", JournalKinds.Relationship, r.Id, ChangeSet.Between(repo.Metamodel, null, ChangeSet.Capture(repo, r)), $"{s.Name} -[{r.TypeKey}]-> {t.Name}");
             OnRelationChange(repo, r, Validation.RelationAdded, null, RelationPhrase(repo, r), req);
@@ -262,11 +266,14 @@ public static class ObjectEndpoints
                 else if (repo.Metamodel.RelType(input.TypeKey) is null) return Results.BadRequest(new { error = $"Type de relation inconnu : {input.TypeKey}" });
             }
             if (PropertyProblems(repo.Metamodel, input.Properties, null) is { Count: > 0 } problems) return InvalidValues(problems);
+            var portValue = input.DestinationPort ?? input.Properties?.FirstOrDefault(p => p.Key == repo.Metamodel.Settings.FlowPortKey)?.Value;
+            if (CheckPort(repo.Metamodel, input.TypeKey ?? r.TypeKey, portValue) is string issue) return Results.BadRequest(new { error = issue });
             var before = ChangeSet.Capture(repo, r);
             var phraseBefore = RelationPhrase(repo, r);
             if (input.Name is not null) r.Name = string.IsNullOrWhiteSpace(input.Name) ? null : input.Name.Trim();
             if (input.TypeKey is not null && input.TypeKey != r.TypeKey) { r.TypeKey = input.TypeKey; r.TypeOrigin = TypeOrigins.Manual; }
             if (input.Properties is not null) r.Properties = input.Properties;
+            SetPort(repo.Metamodel, r, portValue);
             var changes = ChangeSet.Between(repo.Metamodel, before, ChangeSet.Capture(repo, r));
             if (changes.Count > 0)
             {
@@ -364,7 +371,7 @@ public static class ObjectEndpoints
     /// Valeurs de propriétés non conformes à leur définition (liste, nombre, date, booléen). Seules les valeurs modifiées
     /// sont contrôlées : un ancien écart n'empêche pas d'enregistrer autre chose.
     /// </summary>
-    private static List<string> PropertyProblems(Metamodel m, List<PropertyValue>? values, ArchObject? current) =>
+    private static List<string> PropertyProblems(Metamodel m, List<PropertyValue>? values, ArchObject? current) => values?.Any(v => v?.Key is null) == true ? ["Une propriété est vide."] :
         (values ?? new List<PropertyValue>())
             .Where(v => current is null || current.Get(v.Key) != v.Value)
             .Select(v => ShippedProperties.Reserved.Contains(v.Key) && !string.IsNullOrEmpty(v.Value)

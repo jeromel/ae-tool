@@ -1,3 +1,6 @@
+using AeTool.Api.Sources;
+using AeTool.Application.Sources;
+using Microsoft.Extensions.Configuration;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -43,6 +46,244 @@ public static class StorageTests
     public static void Run()
     {
         Console.WriteLine("Stockage : journal séparé, écriture sûre, sauvegardes");
+
+        Test("039 : sans état aucune lecture, état inconnu jamais écrasé", () =>
+        {
+            using var dir = new Dir();
+            var paths = new DataPaths(dir.Repository);
+            var store = new ComparisonScheduleStore(paths);
+            var file = paths.File(ComparisonScheduleStore.FileName);
+            True(store.Read().Sources.IsEmpty && !File.Exists(file), "désactivé sans écriture");
+            const string unknown = """{"version":2,"sources":{},"suspensions":{}}""";
+            File.WriteAllText(file, unknown);
+            try { store.Update(_ => ComparisonScheduleState.Empty); throw new Exception("État ignoré"); }
+            catch (InvalidDataException) { }
+            Equal(unknown, File.ReadAllText(file));
+        });
+
+        Test("Transfert hors ligne puis rotation : journal, comptes, historique, archives et source intacte", () =>
+        {
+            using var source = new Dir();
+            using var target = new Dir();
+            using var keys = new Dir();
+            using var rotated = new Dir();
+            using var newKeys = new Dir();
+            foreach (var dir in new[] { keys, newKeys, target, rotated })
+                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(dir.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            static string ProtectedPath(Dir dir) => Path.Combine(dir.Path, ProtectedStore.FileName);
+            static IConfiguration Settings(string from, Dir to, Dir keys, Dir? previous = null) =>
+                new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Source"] = from, ["DataPath"] = ProtectedPath(to), ["Storage:KeyDirectory"] = keys.Path,
+                    ["SourceStorage:KeyDirectory"] = previous?.Path
+                }).Build();
+            var repo = Imported(out _);
+            repo.Log("test", "Transfert fictif");
+            var standard = source.Store();
+            standard.Save(repo);
+            var contents = File.ReadAllBytes(source.Repository);
+            var users = new AeTool.Api.Auth.JsonUserStore(Path.Combine(source.Path, "utilisateurs.json"));
+            users.Write(list =>
+            {
+                list.Add(new() { Id = "a", Login = "admin", Role = "administrateur", PasswordHash = "exemple" });
+                list.Add(new() { Id = "b", Login = "lecteur", Disabled = true, ReadScope = "metier" });
+                return true;
+            });
+            File.WriteAllText(Path.Combine(source.Path, "sources.json"), """[{"profile":{"key":"parc"},"protectedSecret":"ancien","secretOrigin":"https://example.org"}]""");
+            var now = DateTimeOffset.UtcNow;
+            var schedules = new ComparisonScheduleStore(new DataPaths(source.Repository));
+            schedules.Update(s => ComparisonSchedule.Configure(s, "parc", SourceProfile.KindApi, "compte-fictif", ComparisonCadence.Daily, now));
+            schedules.Update(s => ComparisonSchedule.RecordOutcome(s, "parc", ComparisonOutcome.AccessDenied, now.AddDays(1)));
+            var xml = new ArchiExportStore(new DataPaths(source.Repository)).Save("test", repo, "<model/>"u8.ToArray());
+            standard.Backup(repo, "test", DateTime.UtcNow);
+            standard.Backup(repo, "auto", DateTime.UtcNow);
+            var first = Settings(source.Repository, target, keys);
+            var second = Settings(ProtectedPath(target), rotated, newKeys, keys);
+            var report = StorageTransfer.Run(first);
+            Equal(2, report.Backups, "toutes les sauvegardes");
+            Equal(2, report.Accounts, "comptes");
+            True(contents.SequenceEqual(File.ReadAllBytes(source.Repository)), "source intacte");
+            Equal(report, StorageTransfer.Run(second), "rotation");
+            var paths = new DataPaths(ProtectedPath(rotated));
+            var store = ProtectedStore.Open(paths, second);
+            var restored = store.Load();
+            True(restored.Journal.Any(e => e.Action == "Transfert fictif"), "journal");
+            Equal("<model/>", new ArchiExportStore(paths).Read("test", restored, xml.Id), "identité logique du dessin");
+            var reader = new AeTool.Api.Auth.JsonUserStore(paths.File("utilisateurs.json"), paths.Files).All().Single(u => u.Id == "b");
+            True(reader.Disabled && reader.ReadScope == "metier", "état et périmètre");
+            True(!paths.Files.Text(paths.File("sources.json")).Contains("ancien"), "secret à ressaisir");
+            var schedule = new ComparisonScheduleStore(paths).Read();
+            Equal(ComparisonOutcome.AccessDenied, schedule.Suspensions["compte-fictif"]);
+            True(!ComparisonSchedule.DueSources(schedule, now.AddDays(20)).Any(), "arrêt conservé après rotation");
+            True(!Encoding.UTF8.GetString(File.ReadAllBytes(paths.File(ComparisonScheduleStore.FileName))).Contains("compte-fictif"),
+                "état protégé après transfert");
+            True(store.Backups().All(b => store.ReadBackup(store.BackupPath(b.Name)!).Objects.Count == repo.Objects.Count), "archives relues");
+            try { StorageTransfer.Run(first); throw new Exception("Écrasement de cible"); }
+            catch (InvalidOperationException) { }
+        });
+
+        Test("Transfert interrompu : une sauvegarde illisible ne publie pas la destination", () =>
+        {
+            using var source = new Dir();
+            using var target = new Dir();
+            using var keys = new Dir();
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(keys.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var repo = new Repository();
+            repo.Log("test", "exemple");
+            var store = source.Store();
+            store.Save(repo);
+            var b = store.Backup(repo, "test", DateTime.UtcNow);
+            File.WriteAllText(store.BackupPath(b.Name)!, "tronqué");
+            File.WriteAllText(Path.Combine(source.Path, "utilisateurs.json"), """[{"Id":"a","Login":"admin","Role":"administrateur","PasswordHash":"exemple"}]""");
+            var path = Path.Combine(target.Path, ProtectedStore.FileName);
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+              { ["Source"] = source.Repository, ["DataPath"] = path, ["Storage:KeyDirectory"] = keys.Path }).Build();
+            try { StorageTransfer.Run(config); throw new Exception("Transfert accepté"); }
+            catch (InvalidDataException) { }
+            True(File.Exists(path), "interruption après écriture");
+            try { ProtectedStore.Open(new DataPaths(path), config); throw new Exception("Publication partielle"); }
+            catch (InvalidDataException) { }
+        });
+
+        Test("Protection des rapprochements et des historiques de dessin dans le dossier du pilote", () =>
+        {
+            using var data = new Dir();
+            using var keys = new Dir();
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(keys.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var paths = new DataPaths(Path.Combine(data.Path, ProtectedStore.FileName));
+            ProtectedStore.Open(paths, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Storage:KeyDirectory"] = keys.Path, ["Storage:InitializeProtected"] = "true"
+            }).Build());
+            const string sample = "TEST-FICTIF-RESERVE";
+            new AeTool.Api.Sources.SourceRuns(paths).Put("cmdb", new() { SourceName = sample });
+            var users = new AeTool.Api.Auth.JsonUserStore(paths.File("utilisateurs.json"), paths.Files);
+            users.Write(list => { list.Add(new() { Login = sample }); return 1; });
+            Equal(sample, new AeTool.Api.Auth.JsonUserStore(paths.File("utilisateurs.json"), paths.Files).All().Single().Login, "comptes protégés");
+            var drawings = new DrawingExportStore(paths);
+            var repo = new Repository();
+            var version = drawings.Save("admin", repo, Encoding.UTF8.GetBytes(sample));
+            Equal(sample, drawings.Read("admin", repo, version.Id), "lecture du dessin");
+            Equal(sample, new AeTool.Api.Sources.SourceRuns(paths).Get("cmdb")!.SourceName, "relecture");
+            foreach (var f in Directory.GetFiles(data.Path, "*", SearchOption.AllDirectories))
+                True(!Encoding.UTF8.GetString(File.ReadAllBytes(f)).Contains(sample), "aucune donnée de rapprochement en clair");
+        });
+
+        Test("Instantané courant : version explicite unique et parité avec la lecture classique", () =>
+        {
+            foreach (var json in new[] { "{}", "[]", "{\"SchemaVersion\":1}", "{\"SchemaVersion\":99999}",
+                "{\"SchemaVersion\":1,\"SchemaVersion\":" + Repository.CurrentSchemaVersion + "}",
+                "{\"Objects\":{},\"SchemaVersion\":null}", "{\"SchemaVersion\":" + Repository.CurrentSchemaVersion + "}{}" })
+            {
+                var refused = false;
+                try { RepositoryUpgrader.ReadCurrentSnapshot(Encoding.UTF8.GetBytes(json)); }
+                catch (Exception e) when (e is InvalidDataException or JsonException) { refused = true; }
+                True(refused, "instantané incompatible refusé");
+            }
+            var repo = new Repository();
+            repo.Metamodel.Transcoding.TypeMarkerProperty = "ae:type";
+            repo.Metamodel.Settings.ListeningPortsKey = "ecoutes-locales";
+            repo.Metamodel.Settings.FlowPortKey = "port-local";
+            repo.Metamodel.PropertyDefinitions.RemoveAll(p => p.Key is ShippedProperties.FlowPort or ShippedProperties.ListeningPorts);
+            foreach (var omitListening in new[] { false, true })
+            foreach (var omitFlow in new[] { false, true })
+            {
+                var root = JsonSerializer.SerializeToNode(repo)!.AsObject();
+                var settings = root["Metamodel"]!["Settings"]!.AsObject();
+                if (omitListening) settings.Remove("ListeningPortsKey");
+                if (omitFlow) settings.Remove("FlowPortKey");
+                var bytes = JsonSerializer.SerializeToUtf8Bytes(root);
+                var classic = RepositoryUpgrader.Read(new MemoryStream(bytes), out _);
+                var fast = RepositoryUpgrader.ReadCurrentSnapshot(bytes);
+                True(JsonSerializer.Serialize(classic) == JsonSerializer.Serialize(fast), "mêmes règles et valeurs");
+                Equal(omitListening, fast.Metamodel.Property(ShippedProperties.ListeningPorts) != null);
+                Equal(omitFlow, fast.Metamodel.Property(ShippedProperties.FlowPort) != null);
+            }
+        });
+
+        Test("Pilote protégé : réouverture, copie, restauration et refus sans repli", () =>
+        {
+            using var data = new Dir();
+            using var keys = new Dir();
+            using var other = new Dir();
+            using var otherKeys = new Dir();
+            foreach (var dir in new[] { data, keys, other, otherKeys })
+                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(dir.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var path = Path.Combine(data.Path, ProtectedStore.FileName);
+            static IRepositoryStore Open(Dir dir, Dir key, bool init = false) =>
+                ProtectedStore.Open(new DataPaths(Path.Combine(dir.Path, ProtectedStore.FileName)),
+                    new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Storage:KeyDirectory"] = key.Path,
+                        ["Storage:InitializeProtected"] = init.ToString()
+                    }).Build());
+            static void Refused(Action action)
+            {
+                try { action(); }
+                catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException) { return; }
+                throw new Exception("Le stockage aurait dû refuser l’opération.");
+            }
+            Refused(() => Open(data, data, true));
+            Refused(() => Open(data, keys));
+            var store = Open(data, keys, true);
+            var ws = new Workspace(store, new Clock());
+            AddObject(ws, "id-x", "CONFIDENTIEL-TEST");
+            ws.Append(new JournalEntry { Action = "MARQUEUR-JOURNAL" });
+            var backup = store.Backup(store.Load(), "test", DateTime.UtcNow);
+            var file = store.BackupPath(backup.Name)!;
+            True(file.EndsWith(".gz.ae"), "nom du téléchargement");
+            foreach (var f in Directory.GetFiles(data.Path, "*", SearchOption.AllDirectories))
+            {
+                var raw = Encoding.UTF8.GetString(File.ReadAllBytes(f));
+                True(!raw.Contains("CONFIDENTIEL-TEST") && !raw.Contains("MARQUEUR-JOURNAL"), "marqueurs absents");
+            }
+            using var copy = new Dir();
+            using var rescue = new Dir();
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(rescue.Path, File.GetUnixFileMode(keys.Path));
+            foreach (var f in Directory.GetFiles(data.Path)) File.Copy(f, Path.Combine(copy.Path, Path.GetFileName(f)));
+            Directory.CreateDirectory(copy.Backups);
+            File.Copy(file, Path.Combine(copy.Backups, backup.Name));
+            Refused(() => Open(copy, rescue));
+            foreach (var f in Directory.GetFiles(keys.Path)) File.Copy(f, Path.Combine(rescue.Path, Path.GetFileName(f)));
+            // 043 : un autre emplacement se confirme sur la machine, une fois.
+            Refused(() => Open(copy, rescue));
+            Equal(StateResume.Done, StateResume.Run(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                { ["Storage:KeyDirectory"] = rescue.Path, ["Raison"] = "copie" }).Build(), new DataPaths(Path.Combine(copy.Path, ProtectedStore.FileName)), _ => { }));
+            var recovered = Open(copy, rescue);
+            Equal("CONFIDENTIEL-TEST", recovered.Load().Objects["id-x"].Name, "copie et secours séparé");
+            True(recovered.ReadBackup(recovered.BackupPath(backup.Name)!).Journal.Any(e => e.Action == "MARQUEUR-JOURNAL"), "historique du secours");
+            var reopened = Open(data, keys);
+            True(reopened.Load().Journal.Any(e => e.Action == "MARQUEUR-JOURNAL"), "journal conservé");
+            Equal("CONFIDENTIEL-TEST", reopened.ReadBackup(file).Objects["id-x"].Name, "sauvegarde lisible");
+            var snapshot = File.ReadAllBytes(path);
+            Refused(() => Open(data, keys, true));
+            Refused(() => ProtectedStore.Open(new DataPaths(data.Repository), new ConfigurationBuilder().Build()));
+            Refused(() => Open(data, otherKeys));
+            Open(other, otherKeys, true);
+            Refused(() => Open(data, otherKeys));
+            True(snapshot.SequenceEqual(File.ReadAllBytes(path)), "aucun écrasement");
+            AddObject(ws, "id-y", "après");
+            ws.Restore(backup.Name, "test");
+            True(!store.Load().Objects.ContainsKey("id-y"), "restauration effective");
+            var current = File.ReadAllBytes(path);
+            File.WriteAllBytes(path, snapshot);
+            Refused(() => store.Load());
+            Refused(() => Open(data, keys));
+            True(snapshot.SequenceEqual(File.ReadAllBytes(path)), "ancien instantané valide refusé après redémarrage");
+            File.WriteAllBytes(path, current);
+            Open(data, keys);
+            File.WriteAllBytes(file, current);
+            Refused(() => ws.Restore(backup.Name, "test"));
+            True(current.SequenceEqual(File.ReadAllBytes(path)), "sauvegarde substituée refusée");
+            current[^1] ^= 1;
+            File.WriteAllBytes(path, current);
+            Refused(() => Open(data, keys));
+            Refused(() => store.Save(new Repository()));
+            True(current.SequenceEqual(File.ReadAllBytes(path)), "altération sans écrasement");
+            File.Move(path, path + ".tmp");
+            Refused(() => Open(data, keys));
+            True(!File.Exists(path), "aucune recréation à vide");
+        });
 
         Test("le journal n'est plus dans le fichier du référentiel : il est dans journal.jsonl, relu au démarrage", () =>
         {
@@ -343,6 +584,30 @@ public static class StorageTests
             using (var gz = new GZipStream(File.Create(path), CompressionLevel.Optimal)) gz.Write(Encoding.UTF8.GetBytes(root.ToJsonString()));
             ws.Restore(info.Name, "adm");
             Equal("Validé", ws.Read((repo, _) => repo.Objects["o1"].ValidationStatus), "migration des statuts appliquée à la restauration");
+        });
+
+        Test("restauration refusée pour un schéma futur, sans modifier le disque ni le journal", () =>
+        {
+            using var d = new Dir();
+            var ws = d.Workspace(new Clock());
+            AddObject(ws, "o1", "A");
+            var info = ws.Backup("manuelle", "ann");
+            AddObject(ws, "o2", "B");
+            var path = Path.Combine(d.Backups, info.Name);
+            JsonNode root;
+            using (var gz = new GZipStream(File.OpenRead(path), CompressionMode.Decompress)) root = JsonNode.Parse(gz)!;
+            root["SchemaVersion"] = Repository.CurrentSchemaVersion + 1;
+            using (var gz = new GZipStream(File.Create(path), CompressionMode.Compress)) JsonSerializer.Serialize(gz, root);
+            var journal = File.ReadAllBytes(d.Journal);
+            var graph = File.ReadAllBytes(d.Repository);
+            var refused = false;
+            try { ws.Restore(info.Name, "adm"); }
+            catch (ReadOnlyRepositoryException) { refused = true; }
+            True(refused, "version future refusée");
+            True(ws.Read((repo, _) => repo.Objects.ContainsKey("o2")), "état courant maintenu");
+            True(graph.SequenceEqual(File.ReadAllBytes(d.Repository)), "graphe inchangé");
+            True(journal.SequenceEqual(File.ReadAllBytes(d.Journal)), "journal inchangé");
+            True(!d.BackupNames().Any(n => n.Contains("-avant-restauration")), "aucune écriture de précaution");
         });
 
         Test("sauvegarde illisible : la restauration échoue et rien n'est modifié", () =>

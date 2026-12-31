@@ -20,6 +20,8 @@ interface Status {
   journalEntries: number;
   authMode: string;
   covered: string[];
+  protectedSnapshot: boolean;
+  witnessLate: boolean;
 }
 
 const REASONS: Record<string, string> = {
@@ -43,6 +45,15 @@ const REASONS: Record<string, string> = {
     @if (message()) { <div class="note" role="status">{{ message() }}</div> }
 
     @if (status(); as s) {
+      @if (s.protectedSnapshot) {
+        <div class="note"><b>Pilote sur données fictives · référentiel, journal et sauvegardes chiffrés</b>
+          <p>Le dossier protège aussi les comptes, les sources, les ateliers d’import et les historiques de dessin. La sauvegarde téléchargée contient uniquement le référentiel et le journal. Gardez son nom et conservez les clés à part. Les exports destinés aux outils tiers restent à protéger.</p>
+          <p>Au démarrage, l'outil reste fermé si ce dossier est plus ancien que le dernier état connu sur ce poste. <b>Un retour en arrière de toute la machine n'est pas détecté.</b></p>
+          @if (s.witnessLate) { <p role="alert"><b>Contrôle en retard.</b> Le dernier enregistrement est sûr, mais l'outil n'a pas pu noter qu'il est le plus récent. Vérifiez l'espace disque et les droits du compte qui lance l'outil. Le prochain enregistrement réessaiera.</p> }
+        </div>
+      } @else {
+        <p class="note">Le référentiel, le journal et les sauvegardes sont lisibles hors du volume protégé. Dans ce mode, le retour à un ancien dossier n'est pas détecté. Limitez les accès aux copies téléchargées.</p>
+      }
       <div class="stats">
         <div class="stat"><b>{{ s.backupCount }}</b><span>sauvegarde(s) conservée(s)</span></div>
         <div class="stat"><b class="date">{{ s.lastBackup ? (s.lastBackup.at | date: 'dd/MM HH:mm') : 'aucune' }}</b><span>dernière sauvegarde</span></div>
@@ -52,6 +63,11 @@ const REASONS: Record<string, string> = {
       </div>
     }
 
+    @if (!status()) {
+      @if (error()) {
+        <p role="status">État du stockage indisponible. <button (click)="load()">Réessayer</button></p>
+      } @else { <p role="status">Lecture de l’état du stockage…</p> }
+    } @else {
     <div class="card flush">
       <div class="tools">
         <button type="button" [disabled]="busy()" (click)="backupNow()">Sauvegarder maintenant</button>
@@ -60,7 +76,7 @@ const REASONS: Record<string, string> = {
       @if (restoring(); as name) {
         <div class="confirm" role="alertdialog" aria-label="Confirmer la restauration">
           <b>Restaurer {{ name }} ?</b>
-          <p>Le référentiel actuel sera remplacé par le contenu de cette sauvegarde. Une sauvegarde de précaution de l'état actuel est prise juste avant, et le journal est conservé en entier : la restauration y sera tracée.</p>
+          <p>Le référentiel actuel sera remplacé. Les comptes, les profils de sources et les ateliers ne seront pas restaurés. Une sauvegarde de précaution de l'état actuel est prise juste avant, et le journal est conservé en entier : la restauration y sera tracée.</p>
           <button type="button" [disabled]="busy()" (click)="restore(name)">Oui, restaurer</button>
           <button type="button" class="ghost" (click)="restoring.set(null)">Annuler</button>
         </div>
@@ -84,6 +100,7 @@ const REASONS: Record<string, string> = {
       </div>
     </div>
 
+    }
     @if (status(); as s) {
       <div class="card">
         <h2>Fichiers du dossier de données</h2>
@@ -139,11 +156,13 @@ export class BackupsPage {
   }
 
   async load(): Promise<void> {
+    this.error.set('');
     try {
       const [backups, status] = await Promise.all([this.api.get<Backup[]>('/admin/backups'), this.api.get<Status>('/admin/status')]);
       this.backups.set(backups);
       this.status.set(status);
     } catch (e) {
+      this.status.set(null);
       this.error.set((e as Error).message);
     }
   }

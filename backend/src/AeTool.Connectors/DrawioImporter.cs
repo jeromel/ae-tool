@@ -18,6 +18,12 @@ public sealed class DrawioItem
     /// <summary>« objet » ou « relation ».</summary>
     public string Kind { get; set; } = "objet";
     public string Label { get; set; } = "";
+    public string? Shape { get; set; }
+    public string? Container { get; set; }
+    public string? BpmnKind { get; set; }
+    public string? Condition { get; set; }
+    public string? Gateway { get; set; }
+    public Dictionary<string, string>? Properties { get; set; }
     public string? Concept { get; set; }
     /// <summary>Comment le concept a été reconnu : forme, couleur, donnée de la forme, style du lien.</summary>
     public string? ConceptHow { get; set; }
@@ -81,6 +87,7 @@ public sealed class DrawioAnalysis
     public string File { get; set; } = "";
     public List<DrawioPageSummary> Pages { get; set; } = new();
     public List<DrawioVersion> Versions { get; set; } = new();
+    public List<DrawioWithdrawal> Withdrawals { get; } = new();
     public List<DrawioRemoved> Removed { get; set; } = new();
     public List<DrawioItem> Items { get; set; } = new();
     public List<Anomaly> Anomalies { get; set; } = new();
@@ -222,17 +229,30 @@ public static class DrawioImporter
     /// <summary>R3 : nouveau, modifié ou inchangé par rapport à la vue précédente ; la case « désigne aussi » relue ; les retirées.</summary>
     private static void Compare(DrawioPage page, Diagram previous, Dictionary<string, DrawioItem> items, Repository repo, DrawioAnalysis result)
     {
+        DrawioReconciliation.Compare(repo, previous, items, result);
         var before = Elements(previous);
+        var edges = previous.Connections.DistinctBy(c => c.Id).ToDictionary(c => c.Id);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (cellId, item) in items)
         {
-            if (cellId.Contains('>')) continue; // affectation déduite d'un couloir : pas un élément dessiné
+            if (item.BpmnKind is "Composition" or "Assignment") continue; // affectation déduite d'un couloir : pas un élément dessiné
             var slug = Text.Slug(cellId);
             seen.Add(slug);
             if (!before.TryGetValue(slug, out var b)) { item.Change = "nouveau"; continue; }
             var cell = page.Cells.First(c => c.Id == cellId);
-            item.Change = SameLabel(b, item.Kind == "objet" ? Name(cell) : cell.Label.Trim()) ? "inchangé" : "modifié";
-            if (item.Change == "modifié") item.Previous = b.Label;
+            var changed = b.Link != cell.Edge || !SameLabel(b, cell.Edge ? LinkLabel(cell, page) : Name(cell));
+            if (cell.Edge && edges.TryGetValue(previous.Id + "-" + slug, out var edge))
+            {
+                changed |= edge.SourceNodeId != previous.Id + "-" + Text.Slug(cell.Source ?? "")
+                    || edge.TargetNodeId != previous.Id + "-" + Text.Slug(cell.Target ?? "");
+                if (item.BpmnKind != null && b.ElementId is { } old && old != item.TargetId)
+                    changed = true;
+            }
+            // Un dessin seul ne doit pas devenir une création silencieuse au rejeu.
+            if (!changed && b.ElementId == null && item.Proposal != DrawioItem.Drawing)
+                changed = true;
+            if (item.Change != "modifié") item.Change = changed ? "modifié" : "inchangé";
+            if (item.Change == "modifié") item.Previous ??= b.Label;
             // La note sous la forme est la mémoire de « désigne aussi un autre objet » (Colbert, 03/12).
             if (b.AlsoOther && item.Proposal == DrawioItem.Link) item.AlsoOther = true;
         }
@@ -244,7 +264,7 @@ public static class DrawioImporter
         result.Removed.Add(new DrawioRemoved(page.Id, previous.Name, gone.Where(g => !g.Value.Link).Select(g => Shown(g.Value)).ToList(), gone.Count(g => g.Value.Link)));
     }
 
-    private static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null,
+    public static DrawioAnalysis Analyse(List<DrawioPage> pages, string fileName, Repository repo, IReadOnlyDictionary<string, DrawioDecision>? decisions = null,
         IReadOnlyDictionary<string, bool>? sameDrawing = null)
     {
         var meta = repo.Metamodel;
@@ -255,6 +275,7 @@ public static class DrawioImporter
         var byAlias = repo.ActiveObjects.SelectMany(o => CreationPlan.Aliases(o).Select(a => (Key: Text.Key(a), Alias: a, Object: o)))
             .GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.ToList());
 
+        var replaced = new HashSet<string>();
         foreach (var page in pages)
         {
             var cells = page.Cells.ToDictionary(c => c.Id, c => c, StringComparer.Ordinal);
@@ -262,6 +283,7 @@ public static class DrawioImporter
             var links = page.Cells.Where(c => c.Edge).ToList();
             result.Pages.Add(new DrawioPageSummary(page.Id, page.Name, shapes.Count, links.Count));
             var target = Target(page, fileName, repo, sameDrawing);
+            replaced.Add(target.ViewId);
             if (target.Question is not null) result.Versions.Add(target.Question);
             var refKey = target.Ref;
             var items = new Dictionary<string, DrawioItem>();
@@ -270,6 +292,10 @@ public static class DrawioImporter
             foreach (var c in shapes)
             {
                 var item = new DrawioItem { Key = page.Id + "/" + c.Id, Page = page.Name, Kind = "objet", Label = Name(c) };
+                item.Properties = c.Data;
+                if (c.Parent is not null && cells.TryGetValue(c.Parent, out var parent) && parent.Vertex) item.Container = Name(parent);
+                item.Shape = c.StyleValue("shape") ?? (c.Has("swimlane") ? "swimlane" :
+                    c.Has("text") ? "text" : ShapeOf(c) ?? "rectangle");
                 items[c.Id] = item;
                 var (concept, how, explicitType) = ConceptOf(c, meta);
                 item.Concept = concept; item.ConceptHow = how;
@@ -280,6 +306,8 @@ public static class DrawioImporter
                 if (bpmn != BpmnKind.None)
                 {
                     bpmnKinds[c.Id] = bpmn;
+                    item.BpmnKind = bpmn.ToString();
+                    if (bpmn == BpmnKind.Gateway) item.Gateway = DrawioBpmn.Gateway(c);
                     if (ProposeBpmn(item, c, bpmn, refKey, repo, transcoder, byName)) continue;
                     // Une forme BPMN portant un identifiant explicite suit la règle générale ci-dessous.
                 }
@@ -334,14 +362,19 @@ public static class DrawioImporter
             {
                 if (e.Source is null || e.Target is null || !items.TryGetValue(e.Source, out var from) || !items.TryGetValue(e.Target, out var to)) continue;
                 var concept = DrawioConcepts.Relation(e);
-                // Entre formes BPMN, une flèche est un flux de séquence (déclenchement), des pointillés partant d'un rond un flux de message.
-                if (bpmnKinds.ContainsKey(e.Source) || bpmnKinds.ContainsKey(e.Target)) concept = DrawioBpmn.Relation(e);
+                string? flow = null;
+                var bpmnLink = bpmnKinds.ContainsKey(e.Source) || bpmnKinds.ContainsKey(e.Target);
+                if (bpmnLink)
+                    (concept, flow) = DrawioBpmn.Relation(e, bpmnKinds.GetValueOrDefault(e.Source), bpmnKinds.GetValueOrDefault(e.Target), cells);
                 var item = new DrawioItem
                 {
                     Key = page.Id + "/" + e.Id, Page = page.Name, Kind = "relation", Label = LinkLabel(e, page),
                     Concept = concept?.Concept, ConceptHow = concept?.How, SourceKey = from.Key, TargetKey = to.Key,
                 };
                 items[e.Id] = item;
+                item.BpmnKind = flow;
+                if (bpmnLink && flow is null) { item.Reason = "lien BPMN à qualifier"; continue; }
+                if (flow == "Sequence" && item.Label.Length > 0) item.Condition = item.Label;
                 var fromId = from.Proposal == DrawioItem.Link ? from.TargetId : null;
                 var toId = to.Proposal == DrawioItem.Link ? to.TargetId : null;
                 if (concept is not null)
@@ -355,7 +388,7 @@ public static class DrawioImporter
                 {
                     var existing = repo.ActiveRelationships.Where(r => r.SourceId == fromId && r.TargetId == toId
                         || (concept is null || concept.Concept == "Association") && r.SourceId == toId && r.TargetId == fromId).ToList();
-                    var typed = item.TypeKey is null ? existing : existing.Where(r => r.TypeKey == item.TypeKey).ToList();
+                    var typed = item.TypeKey is null ? existing : existing.Where(r => r.TypeKey == item.TypeKey && SameFlow(item, r)).ToList();
                     // Les candidats d'abord : la relation proposée doit figurer dans la liste « Avec » (défaut 5 du 30/11).
                     item.Candidates = typed.Select(r => new DrawioCandidate(r.Id, r.Name ?? meta.RelType(r.TypeKey)?.Label ?? r.TypeKey, meta.RelType(r.TypeKey)?.Label)).ToList();
                     if (typed.Count == 1)
@@ -374,33 +407,44 @@ public static class DrawioImporter
                 }
                 else item.Reason = !endsKnown ? "une extrémité reste du dessin" : concept is null ? "lien sans concept ArchiMate (flèche ordinaire)" : "lien ordinaire entre deux formes sans concept";
             }
-            // Une tâche posée dans un couloir : le rôle du couloir est affecté au processus de la tâche.
-            foreach (var (taskId, kind) in bpmnKinds.Where(k => k.Value == BpmnKind.Task))
+            string? ResolvedType(DrawioItem i) => i.TargetId is { } linked ? repo.Objects[linked].TypeKey : i.TypeKey;
+            foreach (var (id, kind) in bpmnKinds.Where(k => k.Value is BpmnKind.Task or BpmnKind.Gateway or BpmnKind.Event))
             {
-                var lane = DrawioBpmn.Lane(cells[taskId], cells);
-                if (lane is null || !bpmnKinds.TryGetValue(lane.Id, out var laneKind) || laneKind != BpmnKind.Lane) continue;
-                var (role, task) = (items[lane.Id], items[taskId]);
-                if (role.Proposal == DrawioItem.Drawing || task.Proposal == DrawioItem.Drawing) continue;
-                var item = new DrawioItem
+                var step = items[id];
+                if (step.Proposal == DrawioItem.Drawing) continue;
+                if (kind == BpmnKind.Task && DrawioBpmn.Lane(cells[id], cells) is { } lane && items.GetValueOrDefault(lane.Id) is { BpmnKind: "Lane" } role)
+                    Suggest(lane.Id, role, "Assignment", "tâche posée dans le couloir");
+                if (DrawioBpmn.Pool(cells[id], cells) is { } pool && items.GetValueOrDefault(pool.Id) is { BpmnKind: "Pool" } process
+                    && ResolvedType(process) is { } type && meta.ConceptOf(type) == "BusinessProcess")
+                    Suggest(pool.Id, process, "Composition", "étape du processus de la pool");
+
+                void Suggest(string parentId, DrawioItem parent, string concept, string reason)
                 {
-                    Key = page.Id + "/" + lane.Id + ">" + taskId, Page = page.Name, Kind = "relation", Label = $"{role.Label} → {task.Label}",
-                    Concept = "Assignment", ConceptHow = "tâche posée dans le couloir", SourceKey = role.Key, TargetKey = task.Key,
-                };
-                var choice = transcoder.RelationType("Assignment", Array.Empty<ArchiProperty>(),
-                    role.TargetId is { } r ? repo.Objects[r].TypeKey : role.TypeKey, task.TargetId is { } t ? repo.Objects[t].TypeKey : task.TypeKey);
-                item.TypeKey = choice.TypeKey; item.TypeLabel = meta.RelType(choice.TypeKey)?.Label ?? choice.TypeKey;
-                var existing = role.Proposal == DrawioItem.Link && task.Proposal == DrawioItem.Link
-                    ? repo.ActiveRelationships.FirstOrDefault(x => x.SourceId == role.TargetId && x.TargetId == task.TargetId && x.TypeKey == item.TypeKey) : null;
-                if (existing is not null) { item.Proposal = DrawioItem.Link; item.TargetId = existing.Id; item.Reason = "affectation déjà au référentiel";
-                    item.Candidates = new() { new DrawioCandidate(existing.Id, item.Label, item.TypeLabel) }; }
-                else { item.Proposal = DrawioItem.Create; item.Reason = "affectation déduite : la tâche est dans le couloir de ce rôle"; }
-                items[lane.Id + ">" + taskId] = item;
+                    if (parent.Proposal == DrawioItem.Drawing || parent.TargetId != null && parent.TargetId == step.TargetId) return;
+                    var key = parentId + ">" + id;
+                    var choice = transcoder.RelationType(concept, Array.Empty<ArchiProperty>(), ResolvedType(parent), ResolvedType(step));
+                    var existing = parent.TargetId != null && step.TargetId != null
+                        ? repo.ActiveRelationships.FirstOrDefault(x => x.SourceId == parent.TargetId && x.TargetId == step.TargetId && x.TypeKey == choice.TypeKey) : null;
+                    var item = new DrawioItem
+                    {
+                        Key = page.Id + "/" + key, Page = page.Name, Kind = "relation", Label = $"{parent.Label} → {step.Label}",
+                        Concept = concept, BpmnKind = concept, ConceptHow = reason, SourceKey = parent.Key, TargetKey = step.Key,
+                        TypeKey = choice.TypeKey, TypeLabel = meta.RelType(choice.TypeKey)?.Label ?? choice.TypeKey,
+                        Proposal = existing == null ? DrawioItem.Create : DrawioItem.Link, TargetId = existing?.Id, Reason = reason,
+                    };
+                    if (existing != null) item.Candidates.Add(new DrawioCandidate(existing.Id, item.Label, item.TypeLabel));
+                    items.TryAdd(key, item);
+                }
             }
             if (target.Previous is not null) Compare(page, target.Previous, items, repo, result);
             result.Items.AddRange(items.Values);
             foreach (var e in links.Where(e => e.Source is null || e.Target is null))
                 result.Anomalies.Add(new Anomaly("avertissement", "lien-flottant", $"Page « {page.Name} » : un lien n'est pas accroché à deux formes ; il reste du dessin.", page.Id + "/" + e.Id));
         }
+        foreach (var previous in repo.ActiveDiagrams.Where(d => d.Source == SourceTag && !replaced.Contains(d.Id)
+            && DrawioMemory.Get(d, FileProperty) == fileName))
+            Compare(new DrawioPage { Id = DrawioMemory.Get(previous, DrawioMemory.PageIdProperty) ?? previous.Id },
+                previous, new(), repo, result);
         foreach (var item in result.Items.Where(i => i.ConceptHow == DrawioConcepts.Guessed))
             result.Anomalies.Add(new Anomaly("avertissement", "couche-supposee",
                 $"« {item.Label} » : la couleur de la forme ne dit pas sa couche ; {item.Concept} est supposé. Vérifiez le type proposé.", item.Key));
@@ -409,20 +453,25 @@ public static class DrawioImporter
 
     /// <summary>
     /// Proposition pour une forme BPMN. Rend faux quand la forme porte un identifiant explicite : la règle générale s'applique.
-    /// Par défaut on ne lie que ce qui existe déjà au référentiel ; seul un couloir nommé propose de créer son rôle.
     /// </summary>
     private static bool ProposeBpmn(DrawioItem item, DrawioCell c, BpmnKind kind, string refKey, Repository repo, Transcoder transcoder,
                                     Dictionary<string, List<ArchObject>> byName)
     {
         if (IdKeys.Any(k => c.Data.ContainsKey(k))) return false;
         var meta = repo.Metamodel;
-        var concept = DrawioBpmn.Concept(kind);
-        item.Concept = concept; item.ConceptHow = DrawioBpmn.Label(kind);
-        item.TypeKey = concept is null || kind == BpmnKind.Gateway ? null : transcoder.ElementType(concept, Raw(c)).TypeKey;
-        item.TypeLabel = item.TypeKey is null ? null : meta.Type(item.TypeKey)?.Label ?? item.TypeKey;
-        if (kind == BpmnKind.Gateway)
+        var concept = item.Gateway switch
         {
-            item.Reason = "passerelle BPMN (jonction ArchiMate) : elle oriente le déroulement, ce n'est pas un objet du référentiel";
+            "exclusive" or "inclusive" => "OrJunction",
+            "parallèle" => "AndJunction",
+            "indéterminée" => null,
+            _ => DrawioBpmn.Concept(kind),
+        };
+        item.Concept = concept; item.ConceptHow = DrawioBpmn.Label(kind);
+        item.TypeKey = concept is null ? null : transcoder.ElementType(concept, Raw(c)).TypeKey;
+        item.TypeLabel = item.TypeKey is null ? null : meta.Type(item.TypeKey)?.Label ?? item.TypeKey;
+        if (item.Gateway == "indéterminée")
+        {
+            item.Reason = "passerelle BPMN : nature de la jonction à préciser";
             return true;
         }
         var remembered = repo.ActiveObjects.FirstOrDefault(o => o.ExternalRefs.TryGetValue(refKey, out var cell) && cell == c.Id);
@@ -437,20 +486,20 @@ public static class DrawioImporter
         if (matches.Count == 1) { Propose(item, DrawioItem.Link, matches[0], $"{DrawioBpmn.Label(kind)} : même nom qu'un objet du référentiel", meta); return true; }
         item.Candidates = matches.Select(o => new DrawioCandidate(o.Id, o.Name, meta.Type(o.TypeKey)?.Label)).ToList();
         if (matches.Count > 1) { item.Reason = $"{matches.Count} objets portent ce nom : à choisir"; return true; }
-        if (kind == BpmnKind.Lane && item.TypeKey is not null)
+        if (item.TypeKey is not null && meta.Type(item.TypeKey) is not null)
         {
             item.Proposal = DrawioItem.Create;
-            item.Reason = "couloir BPMN : aucun rôle ni acteur de ce nom, création du rôle proposée";
-            return true;
+            item.Reason = $"{DrawioBpmn.Label(kind)} : création proposée";
         }
-        item.Reason = kind switch
-        {
-            BpmnKind.Task => "tâche BPMN sans processus du même nom : le détail reste dans le dessin",
-            BpmnKind.Pool => "pool BPMN sans processus ni acteur du même nom",
-            _ => $"{DrawioBpmn.Label(kind)} sans objet du même nom au référentiel",
-        };
         return true;
     }
+
+    private static bool SameFlow(DrawioItem item, Relationship relation) => item.BpmnKind switch
+    {
+        "Sequence" => (relation.Properties.FirstOrDefault(p => p.Key == ShippedProperties.Condition)?.Value ?? relation.Name ?? "") == (item.Condition ?? ""),
+        "Read" or "Write" => string.Equals(relation.AccessType, item.BpmnKind, StringComparison.OrdinalIgnoreCase),
+        _ => true,
+    };
 
     /// <summary>Une forme prend le choix de l'utilisateur ; un objet introuvable ou archivé laisse la proposition de l'analyse.</summary>
     private static void Decide(DrawioItem item, DrawioDecision d, Repository repo, Metamodel meta)
@@ -538,7 +587,7 @@ public static class DrawioImporter
     // ------------------------------------------------------------------ application
 
     public static ImportReport Apply(Stream file, string fileName, Repository repo, string user, IReadOnlyDictionary<string, DrawioDecision>? decisions,
-        IReadOnlyDictionary<string, bool>? sameDrawing = null)
+        IReadOnlyDictionary<string, bool>? sameDrawing = null, bool explicitOnly = false, IReadOnlyCollection<string>? withdraw = null, bool validator = false)
     {
         var report = new ImportReport { Source = $"Dessin draw.io « {fileName} »" };
         List<DrawioPage> pages;
@@ -547,6 +596,31 @@ public static class DrawioImporter
         // Où va chaque page : calculé avant toute écriture, comme l'analyse que l'utilisateur a vue.
         var targets = pages.ToDictionary(p => p.Id, p => Target(p, fileName, repo, sameDrawing));
         var analysis = Analyse(pages, fileName, repo, decisions, sameDrawing);
+        // Une décision ancienne doit rester valable lorsque le dessin est effectivement importé.
+        if (explicitOnly && decisions is not null)
+        {
+            var current = analysis.Items.ToDictionary(i => i.Key);
+            foreach (var (key, decision) in decisions)
+            {
+                if (decision?.Action == DrawioItem.Drawing) continue;
+                if (decision is null || !current.TryGetValue(key, out var item) ||
+                    decision.Action == DrawioItem.Link && (decision.TargetId is null ||
+                        !item.Candidates.Any(c => c.Id == decision.TargetId)) ||
+                    decision.Action == DrawioItem.Create && (item.Kind == "objet"
+                        ? repo.Metamodel.Type(decision.TypeKey ?? "") is not { Archived: false }
+                        : repo.Metamodel.RelType(decision.TypeKey ?? "") is not { Archived: false }))
+                    report.Error("decision-obsolete", $"Décision à revoir pour « {key} ». Relancez l’analyse avant import.", key);
+            }
+            if (report.Anomalies.Count > 0) return report;
+        }
+        var selected = (withdraw ?? []).ToHashSet(StringComparer.Ordinal);
+        var approved = analysis.Withdrawals.Where(w => w.Blocked == null && selected.Contains(w.Token)).ToList();
+        if (approved.Count != selected.Count || approved.Any(w => analysis.Items.Any(i => i.TargetId == w.RelationId)
+            || decisions?.Values.Any(d => d.Action == DrawioItem.Link && d.TargetId == w.RelationId) == true))
+        {
+            report.Error("retrait-obsolete", "Retrait impossible ou obsolète. Relancez l’analyse du dessin.");
+            return report;
+        }
         report.Anomalies.AddRange(analysis.Anomalies);
         var meta = repo.Metamodel;
         var transcoder = new Transcoder(meta);
@@ -564,6 +638,7 @@ public static class DrawioImporter
 
         DrawioDecision Choice(DrawioItem i) =>
             decisions is not null && decisions.TryGetValue(i.Key, out var d) ? d
+                : explicitOnly ? new DrawioDecision()
                 : new DrawioDecision { Action = i.Proposal, TargetId = i.TargetId, TypeKey = i.TypeKey, AlsoOther = i.AlsoOther };
 
         foreach (var item in analysis.Items.Where(i => i.Kind == "objet"))
@@ -605,7 +680,7 @@ public static class DrawioImporter
                     continue;
                 }
                 if (item.Label.Length == 0) { report.Error("nom-absent", "Une forme sans libellé ne peut pas devenir un objet.", item.Key); continue; }
-                if (created.TryGetValue((Text.Key(item.Label), typeKey), out var twin))
+                if (item.Gateway is null && created.TryGetValue((Text.Key(item.Label), typeKey), out var twin))
                 {
                     twin.ExternalRefs.TryAdd(refKey, cellId);
                     resolved[item.Key] = twin.Id;
@@ -618,9 +693,14 @@ public static class DrawioImporter
                     ArchimateType = item.Concept, Properties = transcoder.Values(Raw(cell)),
                     ValidationStatus = "Proposé", ProposedBy = user, ProposedAt = now, UpdatedAt = now, UpdatedBy = user,
                 };
+                if (item.Gateway is "exclusive" or "inclusive" or "parallèle" && meta.ConceptOf(typeKey) is "OrJunction" or "AndJunction")
+                {
+                    o.Properties.RemoveAll(p => p.Key == ShippedProperties.GatewayNature);
+                    o.Properties.Add(new PropertyValue { Key = ShippedProperties.GatewayNature, Value = item.Gateway });
+                }
                 o.ExternalRefs[refKey] = cellId;
                 repo.Objects[o.Id] = o;
-                created[(Text.Key(item.Label), typeKey)] = o;
+                if (item.Gateway is null) created[(Text.Key(item.Label), typeKey)] = o;
                 resolved[item.Key] = o.Id;
                 objects.Added++;
                 repo.Log(user, "Objet créé depuis draw.io", "objet", o.Id, null, $"« {o.Name} » ({meta.Type(typeKey)?.Label ?? typeKey}), fichier « {fileName} », proposé à la validation");
@@ -648,7 +728,7 @@ public static class DrawioImporter
                 report.Error("type-absent", $"Lien « {item.Label} » : aucun type de relation valable ; le lien reste du dessin.", item.Key);
                 continue;
             }
-            var same = repo.ActiveRelationships.FirstOrDefault(r => r.SourceId == from && r.TargetId == to && r.TypeKey == typeKey);
+            var same = repo.ActiveRelationships.FirstOrDefault(r => r.SourceId == from && r.TargetId == to && r.TypeKey == typeKey && SameFlow(item, r));
             if (same is not null) { resolved[item.Key] = same.Id; relations.Unchanged++; continue; }
             var relation = new Relationship
             {
@@ -656,6 +736,10 @@ public static class DrawioImporter
                 Name = item.Label.Length > 0 ? item.Label : null, Source = SourceTag,
                 ArchimateType = item.Concept,
             };
+            if (item.Condition != null && meta.RelConceptOf(typeKey) == "Triggering")
+                relation.Properties.Add(new PropertyValue { Key = ShippedProperties.Condition, Value = item.Condition });
+            if (item.BpmnKind is "Read" or "Write" && meta.RelConceptOf(typeKey) == "Access")
+                relation.AccessType = item.BpmnKind.ToLowerInvariant();
             repo.Relationships[relation.Id] = relation;
             resolved[item.Key] = relation.Id;
             relations.Added++;
@@ -674,6 +758,7 @@ public static class DrawioImporter
             if (target.Question is { Same: false } && !repo.Diagrams.ContainsKey(id))
                 for (var (baseName, n) = (name, 2); repo.Diagrams.Values.Any(d => !d.Archived && d.Name == name); n++) name = $"{baseName} ({n})";
             var diagram = BuildDiagram(page, id, name, resolved, repo, halfLinked);
+            DrawioReconciliation.Remember(diagram, page.Id, analysis.Items, resolved);
             diagram.Properties.Add(new PropertyValue { Key = FileProperty, Value = fileName });
             diagram.Properties.Add(new PropertyValue { Key = PageProperty, Value = page.Name });
             DrawioMemory.Set(diagram, DrawioMemory.PageIdProperty, page.Id);
@@ -711,6 +796,11 @@ public static class DrawioImporter
         {
             d.Archived = true; views.Archived++;
             folder.Entries.Remove(d.Id);
+        }
+        foreach (var choice in approved)
+        {
+            if (resolved.ContainsValue(choice.RelationId)) report.Warn("retrait-reutilise", $"Lien conservé car réutilisé : {choice.Label}.", choice.RelationId);
+            else DrawioReconciliation.Archive(repo, choice, user, report, validator);
         }
         var drawn = analysis.Items.Count(i => !resolved.ContainsKey(i.Key));
         if (drawn > 0) report.Notes.Add($"{drawn} forme(s) ou lien(s) gardés comme dessin, sans objet du référentiel.");
@@ -769,8 +859,8 @@ public static class DrawioImporter
                 // Une forme reliée garde le mot du collègue : la vue montre le nom de l'objet, ce mot passe en infobulle (Z3).
                 ElementId = objectId, Label = objectId is null || c.Label.Length > 0 ? c.Label.Replace('\n', ' ') : null,
                 X = (int)Math.Round(c.X), Y = (int)Math.Round(c.Y), W = Math.Max(1, (int)Math.Round(c.W)), H = Math.Max(1, (int)Math.Round(c.H)),
-                Style = objectId is null ? StyleOf(c) : null,
-                Shape = objectId is null ? ShapeOf(c) : null,
+                Style = StyleOf(c),
+                Shape = ShapeOf(c) ?? (objectId is null ? null : "rectangle"),
             };
         }
         foreach (var c in visible.Where(c => nodes.ContainsKey(c.Id)))

@@ -18,17 +18,28 @@ public static class AccessRules
         // Sonde de disponibilité : la supervision n'a pas de session, et la réponse ne dit rien du contenu.
         if (read && p == "/api/health") return null;
         if (IsUnder(p, "/api/auth")) return IsAnonymousAuth(method, p) ? null : Roles.Reader;
+        if (IsUnder(p, "/api/objects") && p.EndsWith("/origins", StringComparison.Ordinal)) return Roles.Administrator;
         if (IsUnder(p, "/api/users") || IsUnder(p, "/api/admin") || IsUnder(p, "/api/sources")) return Roles.Administrator;
         // « Tout importer » : la liste dit les chemins du poste ou du serveur, et le fichier se relit tel quel.
         if (IsUnder(p, "/api/import/tout")) return Roles.Administrator;
+        if (IsUnder(p, "/api/import/drawio/sessions")) return Roles.Contributor;
+        if (IsUnder(p, "/api/import/qualification")) return Roles.Administrator;
+        if (IsUnder(p, "/api/import/archimate")) return Roles.Administrator;
         // Aperçu d'une vue (029, sortie A) : réservé à l'administrateur, lecture du formulaire comprise.
         if (IsUnder(p, "/api/apercu")) return Roles.Administrator;
-        // L'export JSON contient tout l'état du référentiel, journal compris.
+        // L'export JSON contient le référentiel hors avis, journal compris.
         if (read && p == "/api/export/json") return Roles.Administrator;
         // Le journal dit qui a fait quoi : il se consulte à partir du rôle valideur.
+        if (IsUnder(p, "/api/retours-terrain")) return Roles.Validator;
         if (read && IsUnder(p, "/api/journal")) return Roles.Validator;
         // Page « À traiter » : pour qui peut modifier (032 §2 point 1).
         if (read && (IsUnder(p, "/api/a-traiter") || p == "/api/a-traiter.csv")) return Roles.Contributor;
+        if (IsUnder(p, "/api/avis"))
+        {
+            if (read || p == "/api/avis" || p.EndsWith("/abandonner", StringComparison.Ordinal)) return Roles.Contributor;
+            return p.EndsWith("/rendre", StringComparison.Ordinal) || p.EndsWith("/maintenir", StringComparison.Ordinal)
+                ? Roles.Validator : Roles.Administrator;
+        }
         // Registre des décisions (033 §4) : lire et consigner dès le contributeur ; un lecteur reçoit 403, même par identifiant.
         if (IsUnder(p, "/api/decisions"))
         {
@@ -37,9 +48,11 @@ public static class AccessRules
             var action = p.Split('/') is { Length: 5 } parts ? parts[4] : null;
             return action is null or "signaler" ? Roles.Contributor : Roles.Validator;
         }
+        // 042 : décider d'un scénario, constater et publier une étape. Par segments exacts : un identifiant peut porter ces mots.
+        if (p.Split('/') is ["", "api", "scenarios", _, "verdict"] or ["", "api", "scenarios", _, "etapes", _, "publication", ..]) return Roles.Validator;
         if (read) return Roles.Reader;
 
-        if (IsUnder(p, "/api/objects") || IsUnder(p, "/api/relationships") || IsUnder(p, "/api/projects") || IsUnder(p, "/api/portfolio"))
+        if (IsUnder(p, "/api/groups") || IsUnder(p, "/api/objects") || IsUnder(p, "/api/relationships") || IsUnder(p, "/api/projects") || IsUnder(p, "/api/portfolio"))
             return Roles.Contributor;
         if (IsUnder(p, "/api/validation")) return Roles.Validator;
         // Un dessin draw.io s'importe dès le rôle contributeur : les objets qu'il crée partent en validation.

@@ -3,19 +3,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { appUrl } from '../src/app/app-url.ts';
 
-function sources(dir: URL): string[] {
+const src = fileURLToPath(new URL('../src/', import.meta.url));
+
+function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? sources(new URL(e.name + '/', dir)) : /\.(ts|css)$/.test(e.name) && !e.name.endsWith('.spec.ts') ? [new URL(e.name, dir).pathname] : []);
+    e.isDirectory() ? sources(join(dir, e.name)) : /\.(ts|css)$/.test(e.name) && !e.name.endsWith('.spec.ts') ? [join(dir, e.name)] : []);
 }
 
 test('sous-chemin : aucun appel au serveur ni aucune ressource en chemin absolu', () => {
-  const absolute = sources(new URL('../src/', import.meta.url)).filter((f) => {
+  const absolute = sources(src).filter((f) => {
     const text = readFileSync(f, 'utf8');
     return /['"`]\/api\b/.test(text) || /\[href\]="'\/|\shref="\/(?!\/)/.test(text) || /location\.(assign|replace)\((?!appUrl)/.test(text) || (f.endsWith('.css') && /url\(\s*['"]?\//.test(text));
   });
-  assert.deepEqual(absolute.map((f) => f.replace(/.*\/src\//, 'src/')), []);
+  assert.deepEqual(absolute.map((f) => join('src', relative(src, f))), []);
 });
 
 test('sous-chemin : une navigation hors du routeur reste dans le sous-dossier', () => {

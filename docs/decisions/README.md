@@ -38,3 +38,13 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [031](031-vue-projet-une-page.md) | Vue d'un projet sur une page : verdict et motif d'un scénario (provisoire et cible déduits), jalon après un autre projet, VPN en chemin traversé par association, points d'attention et écarts aux principes calculés sur le SI projeté ; cartographie par couche ; diffusion restreinte | Acceptée |
 | [032](032-liens-a-traiter-et-tableaux-de-bord.md) | Tranche 1 du plan du 10/12 : propriété « lien » (https cliquable, chemin local copié, jamais servi, case d'export par lien), réglages du métamodèle (origines, protocoles, marque « annuaire ») ; page « À traiter » (« Revu le » à part, domaine déduit, départ du référent) ; tableaux de bord I1 à I4 en SVG, même calcul, lus par la vue | Acceptée |
 | [033](033-registre-des-decisions.md) | Registre des décisions d'architecture, lot 1 : enregistrement à part, fermé à toute vue par construction ; statuts piste, rapportée, actée, remplacée, annulée ; suivi et réexamen (maintenir, remplacer, annuler, clôturer) ; droits sur les rôles existants ; version de concurrence ; schéma 13 avec garde contre un schéma plus récent ; scénarios : « cible déduite, à confirmer » dans 031b, intention explicite au lot 2 | Acceptée |
+| [034](034-migration-modulaire.md) | Migration progressive du monolithe | Pilote |
+| [035](035-referentiel-navigation.md) | Référentiel, navigation et lisibilité des pages | Pilote |
+| [036](036-qualification-echanges.md) | Qualification progressive Archi et draw.io, BPMN et échanges CMDB | Orientation validée |
+| [037](037-coordination-sofia.md) | SOFIA, cadrage préalable, nombre d’agents et conservation minimale | Acceptée |
+| [038](038-confidentialite-poste.md) | Confidentialité élevée sur poste bureautique et interopérabilité | Exigence adoptée, solution à éprouver |
+| [039](039-avis-d-architecture-et-comparaison-planifiee.md) | Avis d'architecture distinct de la décision, dans le dossier du projet ; comparaison planifiée des sources, sans application | Acceptée, en construction |
+| [040](040-dessin-dans-l-outil.md) | Dessin dans l'outil et échange de fichiers à la place d'un éditeur draw.io intégré (EV-02) | Acceptée |
+| [041](041-aller-retour-projet.md) | Emporter un scénario en brouillon, le modifier hors ligne et trier le retour | Acceptée |
+| [042](042-publication-du-realise.md) | Constater le réalisé d'une étape et le publier dans l'existant | Acceptée |
+| [043](043-retour-a-un-ancien-etat.md) | Signaler le retour d'un ancien dossier avec son ancien trousseau | Acceptée |

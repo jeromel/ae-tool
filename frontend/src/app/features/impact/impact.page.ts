@@ -1,13 +1,15 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { ScopeNote } from '../scope-note';
-import { Session } from '../session';
+import { ScopeNote } from '../../scope-note';
+import { Session } from '../../session';
 import { Router, RouterLink } from '@angular/router';
-import { Api, Brief } from '../api';
-import { ObjectSearch } from '../object-search';
-import { type ReachedItem, type ServesRow, carriers, cellRank, countersOf, natureOf, readingOf, servesTable, subjectOf } from '../impact-reading';
+import { Api, Brief } from '../../api';
+import { ObjectSearch } from '../../object-search';
+import { type ReachedItem, type ServesRow, carriers, impactRange, cellRank, countersOf, natureOf, readingOf, servesTable, subjectOf } from '../../impact-reading';
 
-interface TypeInfo { label: string; layer: string; roles: string[]; concept: string | null; }
+import { RetryNotice } from '../../design-system/molecules/retry-notice';
+import { ImpactFacade } from './impact.facade';
+
 type Side = 'aval' | 'amont';
 
 /**
@@ -16,7 +18,7 @@ type Side = 'aval' | 'amont';
  * l'objet »). Les décisions de lecture sont dans impact-reading.ts, testé hors navigateur.
  */
 @Component({
-  imports: [RouterLink, ObjectSearch, ScopeNote, NgTemplateOutlet],
+  imports: [RetryNotice, RouterLink, ObjectSearch, ScopeNote, NgTemplateOutlet],
   template: `
     <h1>Analyse d'impact</h1>
     <p class="lead">Choisissez un objet, quel qu'il soit. L'outil suit les relations pour dire ce qui le porte et ce qui en dépend.</p>
@@ -24,20 +26,21 @@ type Side = 'aval' | 'amont';
       <div class="tools" style="margin: 0">
         <div style="flex: 1; min-width: 240px; max-width: 420px"><app-object-search placeholder="Objet à analyser" (picked)="choose($event)" /></div>
         <label>Distance
-          <select (change)="depth.set(+$any($event.target).value)">
+          <select (change)="setDepth($any($event.target).value)">
             @for (n of [1, 2, 3, 4, 5]; track n) { <option [selected]="depth() === n" [value]="n">{{ n }} relation{{ n > 1 ? 's' : '' }}</option> }
           </select>
         </label>
       </div>
     </div>
 
-    @if (missing()) { <div class="note" role="status">Cet objet n'existe pas, ou n'est pas visible pour votre accès. Demandez l'accès à l'administrateur du référentiel.</div> }
-    @if (subject(); as s) {
-      @if (loading()) {
-        <div class="card muted">Recherche des relations…</div>
-      } @else {
+    @if (facade.state() === 'loading') {
+      <div class="card muted" role="status">Recherche des relations…</div>
+    } @else if (facade.state() === 'error') {
+      <app-retry-notice message="Analyse indisponible. Vérifiez la connexion et votre accès à cet objet." (retry)="reload()" />
+    } @else if (subject(); as s) {
+        <p class="muted">Analyse des liens visibles {{ range() }}. Une dépendance non renseignée peut échapper à l’analyse.</p>
         <div class="stats">
-          <div class="stat" style="flex: 2"><b style="font-size: 20px">{{ s.name }}</b><span>{{ s.typeLabel }}, {{ s.layerLabel }}@if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: s.id }">Voir sur les chaînes</a> }</span></div>
+          <div class="stat" style="flex: 2"><b style="font-size: 20px"><a [routerLink]="['/objets', s.id]">{{ s.name }}</a></b><span>{{ s.typeLabel }}, {{ s.layerLabel }}@if (onChains()) { · <a routerLink="/chaines" [queryParams]="{ objet: s.id }">Chaînes et processus</a> }</span></div>
           @for (c of counters(); track c.label) {
             <div class="stat" [class.alert]="c.alert"><b>{{ c.value }}</b><span>{{ c.label }}</span></div>
           }
@@ -52,8 +55,8 @@ type Side = 'aval' | 'amont';
               @if (side.table; as t) {
                 @if (t.rows.length === 0) {
                   <p class="muted">
-                    @if (t.cells === 'technique') { Aucune application ne porte {{ s.name }} {{ session.where() }}. }
-                    @else { Aucune application n'est touchée {{ session.where() }}. }
+                    Aucune application à afficher dans ce tableau {{ range() }} {{ session.where() }}.
+                    @if (side.groups.length) { Consultez aussi « {{ side.table.others }} » ci-dessous. }
                     <a [routerLink]="['/objets', s.id]">Ouvrir la fiche</a>
                   </p>
                 } @else {
@@ -99,12 +102,11 @@ type Side = 'aval' | 'amont';
                 </details>
               } @else {
                 <ng-container *ngTemplateOutlet="groupsTpl; context: { $implicit: side.groups }" />
-                @if (!side.groups.length && !side.table) { <p class="muted">Rien à cette distance.</p> }
+                @if (!side.groups.length && !side.table) { <p class="muted">Aucun objet lié visible dans ce sens {{ range() }}.</p> }
               }
             </div>
           }
         </div>
-      }
     } @else {
       <div class="card muted">Aucun objet choisi. Cherchez-le par son nom, ou utilisez l'action « Impact » proposée sur les listes et les vues.</div>
     }
@@ -116,7 +118,7 @@ type Side = 'aval' | 'amont';
                     <span class="chip" title="Distance, en nombre de relations">{{ r.depth }}</span>
                     <a [routerLink]="['/objets', r.id]">{{ r.name || '(sans nom)' }}</a>
                     <span class="muted small">{{ types()[r.typeKey]?.label ?? r.typeKey }}, via {{ r.via }}</span>
-                    <a class="small right" routerLink="/impact" [queryParams]="{ objet: r.id }">Impact</a>
+                    <a class="small right" routerLink="/impact" [queryParams]="{ objet: r.id, distance: depth() }">Analyser l’impact</a>
                   </div>
                 }
               }
@@ -141,22 +143,24 @@ type Side = 'aval' | 'amont';
   `,
 })
 export class ImpactPage {
-  private api = inject(Api);
+  readonly facade = new ImpactFacade(inject(Api));
   private router = inject(Router);
   readonly session = inject(Session);
   /** Objet analysé, porté par l'adresse (?objet=…) : l'analyse se partage par lien. */
   objet = input<string>();
-  depth = signal(3);
-  subject = signal<Brief | null>(null);
-  /** Objet demandé par l'adresse, introuvable ou hors du périmètre de l'accès (revue du 28/11) : on le dit. */
-  missing = signal(false);
-  /** L'objet touche une étape d'une chaîne ou d'un processus : « Voir sur les chaînes » (F4). */
-  onChains = signal(false);
-  reached = signal<ReachedItem[]>([]);
-  loading = signal(false);
-  types = signal<Record<string, TypeInfo>>({});
+  distance = input<string>();
+  depth = computed(() => /^[1-5]$/.test(this.distance() ?? '') ? Number(this.distance()) : 3);
+
+  setDepth(distance: string): void {
+    this.router.navigate([], { queryParams: { distance }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+  readonly range = computed(() => impactRange(this.depth()));
+  readonly subject = this.facade.subject;
+  readonly onChains = this.facade.onChains;
+  readonly reached = this.facade.reached;
+  readonly types = this.facade.types;
+  readonly layers = this.facade.layers;
   open = signal(new Set<string>());
-  private layers = signal<{ key: string; label: string; order: number }[]>([]);
 
   private roles = computed(() => {
     const t = this.types();
@@ -213,32 +217,16 @@ export class ImpactPage {
   });
 
   constructor() {
-    this.api.get('/metamodel').then((m) => {
-      // Concept : servi par le serveur (Metamodel.ConceptOf), jamais recalculé ici.
-      this.types.set(Object.fromEntries(m.objectTypes.map((t: any) => [t.key, { label: t.label, layer: t.layerKey, roles: t.roles ?? [], concept: t.concept ?? null }])));
-      this.layers.set(m.layers);
-    });
-    effect(() => {
-      const id = this.objet();
-      const depth = this.depth();
-      this.open.set(new Set());
-      if (!id) {
-        this.subject.set(null);
-        this.missing.set(false);
-        return this.reached.set([]);
-      }
-      this.loading.set(true);
-      this.missing.set(false);
-      this.api.get(`/objects/${id}`).then((o) => { this.subject.set(o.brief); this.onChains.set(!!o.onChains); }).catch(() => { this.subject.set(null); this.missing.set(true); });
-      this.api.get<ReachedItem[]>(`/analysis/impact/${id}?depth=${depth}&direction=tous`)
-        .then((r) => this.reached.set(r))
-        .catch(() => this.reached.set([]))
-        .finally(() => this.loading.set(false));
-    });
+    effect(() => this.reload());
+  }
+
+  reload(): void {
+    this.open.set(new Set());
+    void this.facade.load(this.objet(), this.depth());
   }
 
   choose(o: Brief): void {
-    this.router.navigate([], { queryParams: { objet: o.id } });
+    this.router.navigate([], { queryParams: { objet: o.id, distance: this.depth() } });
   }
 
   toggle(id: string): void {

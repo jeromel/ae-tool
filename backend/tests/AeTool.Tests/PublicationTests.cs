@@ -97,15 +97,19 @@ public static class PublicationTests
             Equal("Microsoft", doc.Descendants("owners").Single().Value, "propriétaire Microsoft");
         });
 
-        Test("AeTool.Api.csproj : l'exe portable n'incorpore que l'interface et Hydréane, aucune donnée ; la marque n'existe que sous ModePortable", () =>
+        Test("AeTool.Api.csproj : l'exe portable n'incorpore que l'interface, la page hors ligne et Hydréane, aucune donnée ; la marque n'existe que sous ModePortable", () =>
         {
             var doc = System.Xml.Linq.XDocument.Load(Path.Combine(root, "backend", "src", "AeTool.Api", "AeTool.Api.csproj"));
-            Equal("../../../exemples/hydreane/hydreane-referentiel-urbanisation.xlsx,../../../exemples/hydreane/hydreane-referentiel.xml,wwwroot/**",
+            Equal("../../../exemples/hydreane/hydreane-referentiel-urbanisation.xlsx,../../../exemples/hydreane/hydreane-referentiel.xml,Offline/extrait.css,Offline/extrait.html,Offline/extrait.js,wwwroot/**",
                 string.Join(",", doc.Descendants("EmbeddedResource").Select(e => (string?)e.Attribute("Include")).Order(StringComparer.Ordinal)), "ressources incorporées");
             // Chaque étape de « Charger l'exemple » a sa ressource incorporée sous le même nom (régression du 03/12).
             var logical = doc.Descendants("EmbeddedResource").Select(e => (string?)e.Attribute("LogicalName")).ToHashSet();
             Equal("", string.Join(", ", AeTool.Api.ExampleDataset.Steps.Select(x => x.Resource).Where(r => !logical.Contains(r))), "étapes sans ressource");
-            True(doc.Descendants("EmbeddedResource").All(e => ((string?)e.Parent!.Attribute("Condition"))?.Contains("'$(ModePortable)' == 'true'") == true), "seulement sous la marque");
+            // 041 : le modèle de la page hors ligne sert aux deux publications. Il ne porte que des emplacements, jamais une donnée.
+            var page = doc.Descendants("EmbeddedResource").Where(e => ((string)e.Attribute("Include")!).StartsWith("Offline/", StringComparison.Ordinal)).ToList();
+            Equal(3, page.Count, "page hors ligne");
+            True(File.ReadAllText(Path.Combine(root, "backend", "src", "AeTool.Api", "Offline", "extrait.html")).Contains(">@DATA@</script>"), "modèle sans contenu");
+            True(doc.Descendants("EmbeddedResource").Except(page).All(e => ((string?)e.Parent!.Attribute("Condition"))?.Contains("'$(ModePortable)' == 'true'") == true), "seulement sous la marque");
             True(doc.Descendants("AssemblyMetadata").All(e => ((string?)e.Parent!.Attribute("Condition"))?.Contains("'$(ModePortable)' == 'true'") == true), "marque seulement sous ModePortable");
         });
     }

@@ -278,9 +278,27 @@ public static class ScopeTests
             True(Text(tom.Get("/api/chaines/impact/" + vm)).Contains("serveurs"), "tom : impact du serveur");
         });
 
+        Test("exports du référentiel : une sélection vide ne livre aucune propriété, les droits restent requis", () =>
+        {
+            var anonymous = new Browser(server);
+            string[] columns = ["id", "type", "couche", "nom", "source", "statut"];
+            foreach (var format in new[] { "csv", "xlsx" })
+            {
+                var path = "/api/export/objects." + format + "?type=inconnu-1c";
+                Equal(HttpStatusCode.Unauthorized, anonymous.Get(path).StatusCode, format);
+                Equal(HttpStatusCode.Forbidden, lea.Get(path).StatusCode, format);
+                using var result = tom.Get(path);
+                Equal(HttpStatusCode.OK, result.StatusCode, format);
+                True(result.Headers.CacheControl?.NoStore == true, format);
+                var bytes = result.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                if (format == "csv") True(bytes.SequenceEqual(CsvCell.File([columns])), "en-tête CSV seul");
+                else True(XlsxReader.Read(new MemoryStream(bytes)).Values.Single().Single().SequenceEqual(columns), "en-tête Excel seul");
+            }
+        });
+
         Test("périmètre : scénarios, trajectoires et exports complets fermés ; l'export d'une vue reste ouvert et filtré", () =>
         {
-            foreach (var p in new[] { "/api/trajectoires/etats", "/api/export/archimate", "/api/export/objects.csv", "/api/projects/x/scenarios", "/api/import/reports" })
+            foreach (var p in new[] { "/api/trajectoires/etats", "/api/export/archimate", "/api/export/objects.csv", "/api/export/objects.xlsx?type=test", "/api/projects/x/scenarios", "/api/import/reports" })
                 Equal(HttpStatusCode.Forbidden, lea.Get(p).StatusCode, p);
             var view = bench.Diagrams.Values.First(d => d.AllNodes().Any(n => n.ElementId == vm) && d.AllNodes().Any(n => n.ElementId == ondine));
             var export = lea.Get("/api/export/archimate?diagram=" + Uri.EscapeDataString(view.Id));
@@ -288,6 +306,7 @@ public static class ScopeTests
             var xml = export.Content.ReadAsStringAsync().GetAwaiter().GetResult();
             True(xml.Contains(ondine) && !xml.Contains(vm), "la vue exportée garde ONDINE, sans VM-FACT-01");
             Equal(HttpStatusCode.OK, tom.Get("/api/export/objects.csv").StatusCode, "export complet ouvert au lecteur « tout »");
+            Equal(HttpStatusCode.OK, tom.Get("/api/export/objects.xlsx").StatusCode, "classeur ouvert au lecteur tout");
         });
 
         // Ce qui ne doit jamais sortir : les identifiants d'infrastructure, et leurs noms quand ils ne figurent nulle part

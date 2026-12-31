@@ -1,3 +1,4 @@
+using AeTool.Application.Sources;
 using AeTool.Api.Sources;
 using AeTool.Connectors;
 using AeTool.Core;
@@ -8,6 +9,8 @@ namespace AeTool.Api.Endpoints;
 /// <summary>Sources externes (CMDB, outil de projets, fichiers) : profils, aperçu, rapprochement, application des décisions.</summary>
 public static class SourceEndpoints
 {
+    public sealed record Simulation(SourceMapping Mapping, List<Dictionary<string, string?>> Rows);
+
     private const int PreviewRows = 5;
     private const int DefaultTake = 500;
     private const int MaxTake = 2000;
@@ -15,6 +18,13 @@ public static class SourceEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/sources");
+        CmdbExportEndpoints.Map(g);
+        g.MapGet("/schedules/active", (ComparisonWorker worker) => worker.List(activeOnly: true));
+        g.MapGet("/{key}/schedule", (string key, ComparisonWorker worker) =>
+            worker.List(activeOnly: false).FirstOrDefault(s => s.Key == key) is { } view
+                ? Results.Ok(view) : Results.NotFound());
+        g.MapPost("/{key}/schedule", (string key, ScheduleInput input, ComparisonWorker worker) =>
+            worker.Configure(key, input));
 
         g.MapGet("", (SourceStore store, SourceRuns runs) =>
             store.List().Select(p => SourceView.Of(p, store.HasSecret(p.Key), runs.Get(p.Key) is not null, withIgnored: false)));
@@ -36,9 +46,13 @@ public static class SourceEndpoints
             // Décision 019 : hôte hors de la liste des destinations permises, refusé dès l'enregistrement.
             if (profile.Kind == SourceProfile.KindApi && !destinations.Allows(new Uri(profile.Connection["url"])))
                 return Results.BadRequest(new { error = SourceDestinations.Refused });
+            var changedMapping = existing != null && FieldOrigin.Version(existing) != FieldOrigin.Version(profile);
             var cleared = store.Put(profile, input.Secret);
+            if (changedMapping) runs.Delete(key);
             ws.Write(repo =>
             {
+                if (changedMapping)
+                    foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
                 repo.Log(User(req), existing is null ? "Source externe créée" : "Source externe modifiée", null,
                     $"{profile.Label} ({profile.Key})" + (cleared ? " ; secret effacé : l'origine de l'adresse a changé" : ""));
                 return 0;
@@ -53,7 +67,12 @@ public static class SourceEndpoints
             store.Delete(key);
             runs.Delete(key);
             // Les liens déjà posés sur les objets restent : ils servent si la source est recréée.
-            ws.Write(repo => { repo.Log(User(req), "Source externe retirée", null, $"{profile.Label} ({profile.Key})"); return 0; });
+            ws.Write(repo =>
+            {
+                foreach (var fields in repo.FieldOrigins.Values) FieldOrigin.Deactivate(fields, key);
+                repo.Log(User(req), "Source externe retirée", null, $"{profile.Label} ({profile.Key})");
+                return 0;
+            });
             return Results.NoContent();
         });
 
@@ -63,6 +82,16 @@ public static class SourceEndpoints
             if (profile.Kind != SourceProfile.KindApi) return Results.BadRequest(new { error = "Le test de connexion ne concerne que les sources lues par API." });
             var (ok, total, message) = await service.TestAsync(profile, ct);
             return Results.Ok(new { ok, total, message });
+        });
+
+        g.MapPost("/{key}/simulate", (string key, Simulation input, SourceStore store, Workspace ws) =>
+        {
+            if (store.Get(key) is null) return Results.NotFound();
+            if (input.Mapping == null || input.Rows is not { Count: > 0 and <= PreviewRows } || input.Rows.Any(r => r == null))
+                return Results.BadRequest(new { error = "Fournissez un mappage et une à cinq lignes d’aperçu." });
+            return ws.Read<IResult>((repo, _) => SourceValidator.MappingError(input.Mapping, repo.Metamodel) is { } error
+                ? Results.BadRequest(new { error })
+                : Results.Ok(MappingPreview.Simulate(repo.Metamodel, SourceValidator.Clean(input.Mapping), input.Rows)));
         });
 
         g.MapPost("/{key}/preview", (string key, string? name, SourceStore store, SourceService service, HttpRequest req, CancellationToken ct) =>
@@ -97,9 +126,16 @@ public static class SourceEndpoints
             if (request.Decisions.Any(d => !DecisionAction.All.Contains(d.Action)))
                 return Results.BadRequest(new { error = "Action de décision inconnue : lier, creer, ignorer ou delier." });
             if (request.Decisions.Count > 100_000) return Results.BadRequest(new { error = "Trop de décisions dans une même requête." });
-            return service.Apply(key, request, User(req)) is { } applied
-                ? Results.Ok(new { result = applied.Result, report = ReportView(applied.Run, null, null, null) })
-                : Results.NotFound(new { error = "Source inconnue ou aucun rapprochement lancé : lancez d'abord un rapprochement." });
+            // Sans identifiant, rien ne dit quel rapport a été vu : une page ouverte avant cette règle doit être rechargée.
+            if (string.IsNullOrEmpty(request.ReportToken))
+                return Results.BadRequest(new { error = "Rapport non précisé : rechargez la page et relisez le rapport avant d'appliquer." });
+            try
+            {
+                return service.Apply(key, request, User(req)) is { } applied
+                    ? Results.Ok(new { result = applied.Result, report = ReportView(applied.Run, null, null, null) })
+                    : Results.NotFound(new { error = "Source inconnue ou aucun rapprochement lancé : lancez d'abord un rapprochement." });
+            }
+            catch (ReportChangedException e) { return Results.Conflict(new { error = e.Message }); }
         });
     }
 
@@ -124,7 +160,7 @@ public static class SourceEndpoints
         var lines = status is null ? r.Lines : r.Lines.Where(l => l.Status == status).ToList();
         return new
         {
-            profileKey = r.ProfileKey, at = r.At, sourceName = run.SourceName, rowsRead = run.RowsRead, sourceTotal = run.SourceTotal, truncated = run.Truncated,
+            token = run.Token, profileKey = r.ProfileKey, at = r.At, sourceName = run.SourceName, rowsRead = run.RowsRead, sourceTotal = run.SourceTotal, truncated = run.Truncated,
             counts = r.Counts, linesTotal = lines.Count, lines = lines.Skip(Math.Max(0, skip ?? 0)).Take(Math.Clamp(take ?? DefaultTake, 1, MaxTake)),
             missing = r.Missing, unlinkedCount = r.UnlinkedCount, unlinked = r.Unlinked, issues = r.Issues, notes = r.Notes,
         };

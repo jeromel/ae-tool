@@ -8,7 +8,7 @@ namespace AeTool.Connectors;
 /// Import et export au format d'échange ArchiMate 3 (celui d'Archi : Fichier &gt; Exporter &gt; Modèle au format Open Exchange).
 /// Les identifiants XML sont la clé d'intégration : ils sont conservés dans les deux sens et l'import est rejouable.
 /// </summary>
-public static class ArchimateExchange
+public static partial class ArchimateExchange
 {
     private static readonly XNamespace A = "http://www.opengroup.org/xsd/archimate/3.0/";
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
@@ -16,7 +16,34 @@ public static class ArchimateExchange
 
     // ------------------------------------------------------------------ Import
 
-    public static ImportReport Import(Stream xml, Repository repo, string user = "import")
+    // Lire les objets, relations et vues sur une copie isolée, sans enrichissement de catalogue ni archivage.
+    public static Repository ReadReturn(string xml, Metamodel metamodel, Repository? current = null)
+    {
+        if (string.IsNullOrWhiteSpace(xml)) throw new ArgumentException("Deux fichiers XML sont nécessaires.");
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+        var model = SafeXml.Load(stream).Root;
+        if (model == null || model.Name != A + "model" || string.IsNullOrWhiteSpace((string?)model.Attribute("identifier")))
+            throw new ArgumentException("Modèle Open Exchange ArchiMate 3 avec identifiant attendu.");
+        var repo = new Repository
+        {
+            ModelId = (string)model.Attribute("identifier")!,
+            Metamodel = JsonSerializer.Deserialize<Metamodel>(JsonSerializer.Serialize(metamodel))!
+        };
+        if (current != null) Translate(model, Links(current, repo.ModelId));
+        var report = new ImportReport();
+        var transcoder = new Transcoder(repo.Metamodel);
+        var names = ImportPropertyDefinitions(model, report, transcoder);
+        ImportElements(model, repo, report, names, transcoder, "lecture");
+        ImportRelationships(model, repo, report, names, transcoder);
+        ImportDiagrams(model, repo, report, names, transcoder);
+        if (repo.Objects.Keys.Concat(repo.Relationships.Keys).Concat(repo.Diagrams.Keys).GroupBy(id => id).Any(g => g.Count() > 1))
+            throw new ArgumentException("Un identifiant désigne plusieurs éléments du modèle.");
+        if (report.Anomalies.FirstOrDefault(a => a.Severity == "erreur") is { } error)
+            throw new ArgumentException(error.Message);
+        return repo;
+    }
+
+    public static ImportReport Import(Stream xml, Repository repo, string user = "import", IdentityAnswers? answers = null)
     {
         var report = new ImportReport { Source = "Archi (format d'échange ArchiMate)" };
         XDocument doc;
@@ -33,6 +60,7 @@ public static class ArchimateExchange
 
         var modelId = (string?)model.Attribute("identifier") ?? "";
         // On n'archive les objets absents du fichier que si l'on réimporte le même modèle.
+        if (!Resolve(model, modelId, repo, report, answers, user)) return report;
         var sameModel = repo.ModelId != "" && repo.ModelId == modelId;
         repo.ModelId = modelId;
         repo.ModelName = Text(model.Element(A + "name")) ?? repo.ModelName;
@@ -48,7 +76,7 @@ public static class ArchimateExchange
 
         if (sameModel)
         {
-            report.For("Objets").Archived = ArchiveMissing(repo.Objects.Values.Where(o => o.Source == SourceTag && !o.Archived),
+            report.For("Objets").Archived = ArchiveMissing(repo.Objects.Values.Where(o => o.Source == SourceTag && !o.Archived && !repo.FieldOrigins.ContainsKey(o.Id)),
                 o => o.Id, seenObjects, o => o.Archived = true);
             report.For("Relations").Archived = ArchiveMissing(repo.Relationships.Values.Where(r => r.Source == SourceTag && !r.Archived),
                 r => r.Id, seenRelations, r => r.Archived = true);
@@ -60,6 +88,8 @@ public static class ArchimateExchange
             report.Notes.Add($"{report.Returned.Count} objet(s) créé(s) dans l'outil revenu(s) d'Archi : leur nom et leur description se modifient désormais dans Archi ({string.Join(", ", report.Returned.Take(10))}{(report.Returned.Count > 10 ? "…" : "")}).");
         if (report.ReturnedRelations > 0)
             report.Notes.Add($"{report.ReturnedRelations} relation(s) créée(s) dans l'outil revenue(s) d'Archi : elles se modifient désormais dans Archi, et sont archivées si elles en disparaissent.");
+        if (report.ReturnedViews.Count > 0)
+            report.Notes.Add($"{report.ReturnedViews.Count} vue(s) dessinée(s) dans l'outil revenue(s) d'Archi : leur contenu se modifie désormais dans Archi, et elles sont archivées si elles en disparaissent ({string.Join(", ", report.ReturnedViews.Take(10))}{(report.ReturnedViews.Count > 10 ? "…" : "")}).");
         if (report.Overwrites.Count > 0)
             report.Notes.Add($"{report.Overwrites.Count} valeur(s) saisie(s) dans l'outil remplacée(s) ou effacée(s) par Archi : voir le détail.");
 
@@ -118,6 +148,12 @@ public static class ArchimateExchange
             var concept = (string?)el.Attribute(Xsi + "type") ?? "";
             var raw = ReadProperties(el, propertyNames, report, id);
             repo.Objects.TryGetValue(id, out var existing);
+            if (existing != null && (Bound(existing, repo.ModelId) || repo.FieldOrigins.ContainsKey(id)))
+            {
+                tally.Unchanged++;
+                report.Notes.Add($"« {existing.Name} » : fiche liée conservée, relations et vues rattachées.");
+                continue;
+            }
             var (typeKey, origin) = ChooseObjectType(repo, report, transcoder, existing, concept, raw, id);
             var incoming = new ArchObject
             {
@@ -398,6 +434,7 @@ public static class ArchimateExchange
             var nodeCount = diagram.AllNodes().Count();
             // Une disposition retouchée dans l'outil survit au réimport.
             if (repo.Diagrams.TryGetValue(id, out var previous)) diagram.KeepLayoutFrom(previous);
+            if (previous is { Source: Diagram.DrawnHere }) report.ReturnedViews.Add(previous.Name);
             if (!repo.Diagrams.TryGetValue(id, out var existing)) { repo.Diagrams[id] = diagram; tally.Added++; nodeTally.Added += nodeCount; connectionTally.Added += diagram.Connections.Count; }
             else if (Json(existing) == Json(diagram)) { tally.Unchanged++; nodeTally.Unchanged += nodeCount; connectionTally.Unchanged += diagram.Connections.Count; }
             else { repo.Diagrams[id] = diagram; tally.Updated++; nodeTally.Updated += nodeCount; connectionTally.Updated += diagram.Connections.Count; }
@@ -584,6 +621,7 @@ public static class ArchimateExchange
                 ?? "http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd"),
             new XAttribute("identifier", repo.ModelId == "" ? "id-ae-tool" : repo.ModelId),
             Named("name", repo.ModelName), elements, relationships, organizations, propertyDefinitions, views);
+        Translate(root, Links(repo, repo.ModelId).ToDictionary(p => p.Value, p => p.Key));
         return new XDocument(new XDeclaration("1.0", "UTF-8", null), root);
     }
 
@@ -592,6 +630,9 @@ public static class ArchimateExchange
     private static XElement WriteNode(DiagramNode n, string lang, Diagram d)
     {
         var b = d.Placed(n);
+        // Le format d'échange ne connaît pas de position négative : une vue dessinée ici est décalée en entier.
+        if (d.Source == Diagram.DrawnHere)
+            b = b with { X = b.X - Math.Min(0, d.AllNodes().Min(x => x.X)), Y = b.Y - Math.Min(0, d.AllNodes().Min(x => x.Y)) };
         return new(A + "node",
         new XAttribute("identifier", n.Id),
         n.ElementId is null ? null : new XAttribute("elementRef", n.ElementId),

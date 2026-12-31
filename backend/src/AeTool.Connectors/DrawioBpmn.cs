@@ -9,10 +9,6 @@ public enum BpmnKind { None, Pool, Lane, Task, Gateway, Event, Data }
 /// ordinaires : une pool est un couloir qui contient des couloirs, une forme posée dans un couloir est une tâche, un
 /// losange est une passerelle, un petit cercle dans un couloir est un événement.
 ///
-/// Correspondance ArchiMate retenue (ArchiMate 3.1, annexe sur BPMN) et ce que l'import en fait par défaut :
-/// pool → processus ou acteur du même nom, sinon dessin ; couloir → rôle (création proposée) ; tâche → processus du
-/// même nom, sinon dessin (le détail d'un BPMN ne charge pas le référentiel) ; passerelle → jonction, toujours dessin ;
-/// événement → événement métier du même nom, sinon dessin ; objet de données → objet métier du même nom.
 /// </summary>
 public static class DrawioBpmn
 {
@@ -100,13 +96,37 @@ public static class DrawioBpmn
 
     private static bool InLane(DrawioCell c, IReadOnlyDictionary<string, DrawioCell> cells) => Lane(c, cells) is not null;
 
-    /// <summary>Un lien de schéma BPMN : flux de message (pointillés, rond au départ) ou flux de séquence (flèche).</summary>
-    public static DrawioConcept? Relation(DrawioCell e)
+    public static DrawioCell? Pool(DrawioCell c, IReadOnlyDictionary<string, DrawioCell> cells)
     {
-        var start = (e.StyleValue("startArrow") ?? "none").ToLowerInvariant();
-        var end = (e.StyleValue("endArrow") ?? "classic").ToLowerInvariant();
-        if (end == "none") return null;
-        if (e.StyleValue("dashed") == "1") return start == "oval" ? new("Flow", How) : null;
-        return new("Triggering", How);
+        var p = Lane(c, cells);
+        for (var depth = 0; p is not null && depth < 50; depth++, p = Lane(p, cells))
+            if (Kind(p, cells) == BpmnKind.Pool) return p;
+        return null;
+    }
+
+    public static string Gateway(DrawioCell c) =>
+        (c.Data.GetValueOrDefault("bpmn.gateway") ?? c.StyleValue("symbol") ?? c.StyleValue("shape"))?.Trim().ToLowerInvariant() switch
+        {
+            "exclusivegw" or "exclusive" or "mxgraph.bpmn.exclusivegateway" => "exclusive",
+            "parallelgw" or "parallel" or "parallèle" or "mxgraph.bpmn.parallelgateway" => "parallèle",
+            "inclusivegw" or "inclusive" or "mxgraph.bpmn.inclusivegateway" => "inclusive",
+            _ => "indéterminée",
+        };
+
+    public static (DrawioConcept? Concept, string? Kind) Relation(DrawioCell e, BpmnKind a, BpmnKind b,
+        IReadOnlyDictionary<string, DrawioCell> cells)
+    {
+        if (a == BpmnKind.None || b == BpmnKind.None || e.StyleValue("endArrow") == "none") return default;
+        var left = a == BpmnKind.Pool ? e.Source : Pool(cells[e.Source!], cells)?.Id;
+        var right = b == BpmnKind.Pool ? e.Target : Pool(cells[e.Target!], cells)?.Id;
+        var dashed = e.StyleValue("dashed") == "1";
+        if (dashed && e.StyleValue("startArrow") == "oval")
+            return left != null && left == right || a is BpmnKind.Data or BpmnKind.Lane || b is BpmnKind.Data or BpmnKind.Lane
+                ? default : (new("Flow", "flux de message BPMN"), "Message");
+        if (left != right) return default;
+        if (a == BpmnKind.Data && b == BpmnKind.Task) return (new("Access", "lecture BPMN"), "Read");
+        if (a == BpmnKind.Task && b == BpmnKind.Data) return (new("Access", "écriture BPMN"), "Write");
+        static bool Step(BpmnKind k) => k is BpmnKind.Task or BpmnKind.Gateway or BpmnKind.Event;
+        return !dashed && Step(a) && Step(b) ? (new("Triggering", "flux de séquence BPMN"), "Sequence") : default;
     }
 }

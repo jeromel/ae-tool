@@ -26,6 +26,7 @@ interface Allowed { typeKey: string; label: string; reverseLabel: string | null;
               <td class="muted" style="width: 130px" [title]="r.concept ? 'Relation ArchiMate : ' + r.concept : ''">{{ r.verb ?? r.typeLabel }}</td>
               <td>
                 <a [routerLink]="['/objets', r.other.id]">{{ r.other.name }}</a> <span class="muted small kind">{{ r.other.typeLabel }}</span>
+                @if (r.destinationPort) { <span class="chip">Port de destination · {{ r.destinationPort }}</span> }
                 @if (r.name) { <div class="small muted">{{ r.name }}</div> }
                 <div class="rel-actions"><ng-container *ngTemplateOutlet="actions; context: { r: r }" /></div>
                 <ng-container *ngTemplateOutlet="editor; context: { r: r, source: objectTypeKey(), target: r.other.typeKey }" />
@@ -42,6 +43,7 @@ interface Allowed { typeKey: string; label: string; reverseLabel: string | null;
               <td class="muted" style="width: 130px" [title]="r.concept ? 'Relation ArchiMate : ' + r.concept : ''">{{ r.verb ?? reverseOf(r.typeKey) ?? (r.typeLabel + ' ←') }}</td>
               <td>
                 <a [routerLink]="['/objets', r.other.id]">{{ r.other.name }}</a> <span class="muted small kind">{{ r.other.typeLabel }}</span>
+                @if (r.destinationPort) { <span class="chip">Port de destination · {{ r.destinationPort }}</span> }
                 @if (r.name) { <div class="small muted">{{ r.name }}</div> }
                 <div class="rel-actions"><ng-container *ngTemplateOutlet="actions; context: { r: r }" /></div>
                 <ng-container *ngTemplateOutlet="editor; context: { r: r, source: r.other.typeKey, target: objectTypeKey() }" />
@@ -78,6 +80,9 @@ interface Allowed { typeKey: string; label: string; reverseLabel: string | null;
           <label>Nom
             <input type="text" [value]="editName()" (input)="editName.set($any($event.target).value)" />
           </label>
+          @if (portEnabled(editType())) {
+            <label>Port de destination <input [value]="editPort()" placeholder="TCP ou UDP et numéro" (input)="editPort.set($any($event.target).value)" /></label>
+          }
           @if (editError()) { <div class="error" role="alert">{{ editError() }}</div> }
           <span class="buttons">
             <button type="button" (click)="saveEdit(r.id)">Enregistrer</button>
@@ -125,6 +130,9 @@ interface Allowed { typeKey: string; label: string; reverseLabel: string | null;
             <label for="rel-name">Nom (facultatif)</label>
             <input id="rel-name" type="text" [value]="name()" (input)="name.set($any($event.target).value)" />
           </div>
+          @if (portEnabled(relKey())) {
+            <label>Port de destination <input [value]="port()" placeholder="TCP ou UDP et numéro" (input)="port.set($any($event.target).value)" /></label>
+          }
           @if (selected() && other(); as o) {
             <p class="preview">{{ direction() === 'out' ? objectName() : o.name }} <span>— {{ selected()!.label }} →</span> {{ direction() === 'out' ? o.name : objectName() }}</p>
           }
@@ -191,6 +199,14 @@ export class ObjectRelations {
   editing = signal<string | null>(null);
   editType = signal('');
   editName = signal('');
+  port = signal('');
+  editPort = signal('');
+  portEnabled(type: string): boolean {
+    const m = this.meta();
+    const def = m.propertyDefinitions?.find((p: any) => p.key === m.settings?.flowPortKey);
+    return !this.session.business() && def?.dataType === 'texte' && (def.infrastructure ?? def.effectiveInfrastructure)
+      && m.relationshipTypes.some((r: any) => r.key === type && r.roles.includes('flux'));
+  }
   editError = signal('');
   confirming = signal<string | null>(null);
 
@@ -244,6 +260,7 @@ export class ObjectRelations {
     this.relKey.set('');
     this.other.set(null);
     this.name.set('');
+    this.port.set('');
     this.error.set('');
   }
 
@@ -255,6 +272,7 @@ export class ObjectRelations {
     this.busy.set(true);
     try {
       await this.api.post('/relationships', {
+        destinationPort: this.portEnabled(this.relKey()) ? this.port() : undefined,
         typeKey: this.relKey(), sourceId: out ? this.objectId() : other.id, targetId: out ? other.id : this.objectId(), name: this.name().trim() || null,
       });
       this.closeForm();
@@ -278,13 +296,14 @@ export class ObjectRelations {
     this.confirming.set(null);
     this.editError.set('');
     this.editType.set(r.typeKey);
+    this.editPort.set(r.destinationPort ?? '');
     this.editName.set(r.name ?? '');
     this.editing.set(r.id);
   }
 
   async saveEdit(id: string): Promise<void> {
     try {
-      await this.api.put(`/relationships/${id}`, { typeKey: this.editType(), name: this.editName() });
+      await this.api.put(`/relationships/${id}`, { typeKey: this.editType(), name: this.editName(), destinationPort: this.portEnabled(this.editType()) ? this.editPort() : undefined });
       this.editing.set(null);
       this.say('Relation modifiée.');
       this.changed.emit();

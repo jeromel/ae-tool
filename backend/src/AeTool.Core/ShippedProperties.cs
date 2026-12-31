@@ -7,7 +7,48 @@ namespace AeTool.Core;
 /// </summary>
 public static class ShippedProperties
 {
+    public const string Condition = "condition";
+    public const string GatewayNature = "passerelle.nature";
+
+    /// <summary>ADR 030 §2-3 : compléter les définitions sans changer les rôles ni les couples du site.</summary>
+    public static int AddBpmn(Metamodel m)
+    {
+        var before = m.PropertyDefinitions.Count;
+        // AppliesTo ne référence que des types d'objets. La condition est portée par le lien d'enchaînement.
+        if (m.Property(Condition) is null && m.RelationshipTypes.Any(t => t.Roles.Contains(Roles.Sequence)))
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = Condition, Label = "Condition",
+                DataType = PropertyTypes.Text, Infrastructure = false });
+
+        var gateways = m.ObjectTypes.Where(t => m.ConceptOf(t.Key) is "AndJunction" or "OrJunction")
+            .Select(t => t.Key).ToList();
+        if (gateways.Count > 0 && m.Property(GatewayNature) is null)
+            m.PropertyDefinitions.Add(new PropertyDefinition { Key = GatewayNature, Label = "Nature de la passerelle",
+                DataType = PropertyTypes.Text, Infrastructure = false, AppliesTo = gateways });
+        return m.PropertyDefinitions.Count - before;
+    }
+
     public const string Origin = "asset.origin";
+    public const string FlowPort = "flow.destination-port";
+    public static int AddFlowPort(Metamodel m)
+    {
+        if (m.Settings.FlowPortKey != FlowPort || m.Property(FlowPort) is not null) return 0;
+        m.PropertyDefinitions.Add(new PropertyDefinition { Key = FlowPort, Label = "Port de destination",
+            DataType = PropertyTypes.Text, Infrastructure = true });
+        return 1;
+    }
+
+    public const string ListeningPorts = "app.listening-ports";
+
+    public static int AddListeningPorts(Metamodel m)
+    {
+        if (m.Settings.ListeningPortsKey != ListeningPorts || m.Property(ListeningPorts) is not null) return 0;
+        var types = m.TypeKeysWith(Roles.Application).ToList();
+        if (types.Count == 0) return 0;
+        m.PropertyDefinitions.Add(new PropertyDefinition { Key = ListeningPorts, Label = "Ports d’écoute",
+            DataType = PropertyTypes.Text, Infrastructure = true, AppliesTo = types });
+        return 1;
+    }
+
     public const string Directory = "app.annuaire";
 
     /// <summary>Codes d'origine ajoutés (affichés « Développement métier » et « Script », PropertyLabels).</summary>
@@ -79,6 +120,9 @@ public static class ShippedProperties
             });
             changed++;
         }
+        changed += AddListeningPorts(m);
+        changed += AddFlowPort(m);
+        changed += AddBpmn(m);
         changed += AccessProperties(m);
         changed += SocleProperties(m);
         changed += Listed(m, Origin, Origins, null);

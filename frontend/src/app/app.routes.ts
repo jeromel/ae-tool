@@ -1,3 +1,4 @@
+import { keepsUnsaved } from './unsaved';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { Role, Session } from './session';
@@ -10,8 +11,7 @@ import { ObjectsPage } from './pages/objects';
 import { ProjectsPage } from './pages/projects';
 import { CapabilitiesPage } from './pages/capabilities';
 import { ListSpacePage } from './pages/list-space';
-import { ImpactPage } from './pages/impact';
-import { QualityPage } from './pages/quality';
+import { ImpactPage } from './features/impact/impact.page';
 import { APPLICATIONS, DATA, FLOWS, INFRASTRUCTURE } from './spaces.config';
 import { ADMIN_TABS, AdminShell } from './pages/admin';
 
@@ -95,11 +95,13 @@ const protectedRoutes: Routes = [
   { path: 'tableaux/:pdv', loadComponent: () => import('./pages/dashboards').then((m) => m.DashboardsPage) },
   { path: 'portefeuille/:id', loadComponent: () => import('./pages/assessment').then((m) => m.AssessmentPage) },
   { path: 'projets', component: ProjectsPage },
+  { path: 'projets/:id/avis', loadComponent: () => import('./features/opinions/page').then(m => m.OpinionPage), canActivate: [outsideViews('contributeur')] },
+  { path: 'projets/:id/pilotage', loadComponent: () => import('./features/pilotage/dashboard').then(m => m.ProjectDashboard) },
   { path: 'projets/:id/page', loadComponent: () => import('./pages/project-sheet').then((m) => m.ProjectSheet) },
-  { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage) },
+  { path: 'projets/:id', loadComponent: () => import('./pages/project').then((m) => m.ProjectPage), canDeactivate: [keepsUnsaved] },
   { path: 'impact', component: ImpactPage },
   // Contribuer.
-  { path: 'qualite', component: QualityPage },
+  { path: 'qualite', loadComponent: () => import('./pages/quality').then((m) => m.QualityPage) },
   { path: 'a-traiter', loadComponent: () => import('./pages/worklist').then((m) => m.WorklistPage), canActivate: [outsideViews('contributeur')] },
   { path: 'mes-saisies', loadComponent: () => import('./pages/my-entries').then((m) => m.MyEntriesPage), canActivate: [requires('contributeur')] },
   { path: 'validations', loadComponent: () => import('./pages/validation').then((m) => m.ValidationPage), canActivate: [requires('valideur')] },

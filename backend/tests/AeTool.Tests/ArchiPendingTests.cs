@@ -1,3 +1,6 @@
+using AeTool.Application.Qualification;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Xml.Linq;
 using AeTool.Api;
 using AeTool.Api.Auth;
@@ -68,6 +71,184 @@ public static class ArchiPendingTests
     public static void Run()
     {
         Console.WriteLine("Export B, pas encore dans Archi");
+
+        Test("Identité Archi : un homonyme CMDB suspend le modèle avant toute écriture", () =>
+        {
+            var repo = new Repository();
+            var server = new ArchObject { Id = "local", Name = "SRV-APP-01", TypeKey = Imported(out _).Objects["id-srv"].TypeKey };
+            server.ExternalRefs["cmdb"] = "MAT-01";
+            repo.Objects.Add(server.Id, server);
+            var before = JsonSerializer.Serialize(repo);
+            var report = ArchimateExchange.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Fixtures.Model())), repo);
+            Equal(1, repo.ActiveObjects.Count(o => o.Name == server.Name), "une fiche");
+            True(before == JsonSerializer.Serialize(repo), "modèle inchangé avant arbitrage");
+            True(report.Anomalies.Any(a => a.Code == "identite-a-decider"), "arbitrage visible");
+        });
+
+        Test("Identité Archi : rattachement durable, relations et occurrences traduites dans les deux sens", () =>
+        {
+            var repo = new Repository();
+            var server = new ArchObject { Id = "local", Name = "SRV-APP-01", TypeKey = Imported(out _).Objects["id-srv"].TypeKey };
+            server.ExternalRefs["cmdb"] = "MAT-01";
+            server.Set("site", "Paris");
+            repo.Objects.Add(server.Id, server);
+            var xml = Fixtures.Model().Replace("elementRef=\"id-ticket\"", "elementRef=\"id-srv\"");
+            ImportReport Load(IdentityAnswers? answers = null) =>
+                ArchimateExchange.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)), repo, "test", answers);
+            var review = Load().IdentityReview!;
+            Equal("local", review.Items.Single().Candidates.Single().Id, "candidat proposé");
+            var choices = new Dictionary<string,string?> { ["id-srv"] = "local" };
+            True(Load(new("périmé", choices)).Counts.Count == 0, "aperçu périmé");
+            True(Load(new(review.Token, new() { ["id-srv"] = "autre" })).Counts.Count == 0, "candidat non proposé");
+            Equal(1, repo.Objects.Count, "pas de mutation");
+            Load(new(review.Token, choices));
+            server.Name = "Nouveau nom CMDB";
+            Load();
+            Equal(8, repo.Objects.Count, "une seule fiche");
+            Equal("local", repo.Relationships["id-r4"].SourceId, "relation locale");
+            Equal("local", repo.Diagrams["id-v-bi"].Nodes.Last().ElementId, "occurrence locale");
+            Equal("MAT-01", server.ExternalRefs["cmdb"], "référence CMDB");
+            Equal("Paris", server.Get("site"), "propriété");
+            Equal("Nouveau nom CMDB", server.Name, "nom local conservé");
+            var export = ArchimateExchange.Export(repo).ToString();
+            True(export.Contains("source=\"id-srv\"") && export.Contains("elementRef=\"id-srv\""), "identifiant XML restitué");
+            var normalized = ArchimateExchange.ReadReturn(export, repo.Metamodel, repo);
+            True(normalized.Objects.ContainsKey("local") && !normalized.Objects.ContainsKey("id-srv"), "retour contrôlé");
+            True(!ArchiPending.Of(repo).Objects.Any(o => o.Id == server.Id), "déjà présent dans Archi");
+        });
+
+        Test("Identité Archi : collision directe, changement de type et homonyme distinct", () =>
+        {
+            var repo = new Repository();
+            var server = new ArchObject { Id = "id-srv", Name = "SRV-APP-01", TypeKey = Imported(out _).Objects["id-srv"].TypeKey };
+            server.ExternalRefs["cmdb"] = "MAT-01";
+            repo.Objects[server.Id] = server;
+            var xml = Fixtures.Model();
+            ImportReport Load(IdentityAnswers? answers = null) =>
+                ArchimateExchange.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)), repo, "test", answers);
+            True(Load().Anomalies.Any(a => a.Code == "identite-invalide"), "collision directe bloquée");
+            Equal(1, repo.Objects.Count, "pas d'écrasement");
+            xml = xml.Replace("id-srv", "id-externe");
+            var review = Load().IdentityReview!;
+            Load(new(review.Token, new() { ["id-externe"] = null }));
+            Load();
+            Equal(2, repo.Objects.Values.Count(o => o.Name == server.Name), "choix distinct mémorisé");
+            xml = xml.Replace("id-externe", "id-autre");
+            review = Load().IdentityReview!;
+            Load(new(review.Token, new() { ["id-autre"] = server.Id }));
+            xml = xml.Replace("xsi:type=\"Node\"", "xsi:type=\"ApplicationComponent\"");
+            True(Load().Anomalies.Any(a => a.Code == "identite-invalide"), "type incompatible");
+        });
+
+        Test("Retour Archi : conflit, valeur locale seule, autorité et absence sans archivage", () =>
+        {
+            var repo = Imported(out _);
+            var first = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            var last = ArchimateExchange.ReadReturn(Fixtures.Model("Version dessin", false)
+                .Replace(">2</value>", ">3</value>"), repo.Metamodel);
+            repo.Objects["id-itsm"].Name = "Version locale";
+            repo.Objects["id-srv"].Name = "Serveur renommé";
+            var diff = ArchiReturn.Compare(repo, first, last);
+            True(diff.Rows.Single(r => r.Id == "id-itsm").Conflict, "deux modifications");
+            True(!diff.Rows.Any(r => r.Id == "id-srv") && diff.Rows.Any(r => r.Id == "id-legacy" && r.Action == "archive"), "pas de restauration implicite");
+            var property = diff.Rows.Single(r => r.Id == "id-cap");
+            Equal("3", property.Incoming, "valeur du retour");
+            repo.FieldOrigins["id-itsm"] = new() { [FieldOrigin.Name] = new() { Authority = "parc" } };
+            var locked = ArchiReturn.Compare(repo, first, last);
+            True(locked.Rows.Single(r => r.Id == "id-itsm").Locked && locked.Token != diff.Token, "autorité prioritaire");
+            try { locked.Apply(repo, Enumerable.Range(0, locked.Rows.Count).ToArray(), "test"); True(false, "refus attendu"); }
+            catch (ArgumentException) { }
+            Equal("2", repo.Objects["id-cap"].Get(property.Key), "aucune écriture partielle");
+        });
+
+        Test("Retour Archi : version conservée, sélection entre deux exports et suppression isolée", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            const string path = "/api/import/archimate";
+            client.PostAsync(path, new StringContent(Fixtures.Model())).Result.EnsureSuccessStatusCode();
+            var xml = client.PostAsJsonAsync(path + "/exports", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result;
+            Equal(client.GetStringAsync("/api/export/archimate").Result, xml, "même export");
+            var id = server.GetJson(path + "/exports")[0].GetProperty("id").GetGuid();
+            client.PostAsync(path, new StringContent(Fixtures.Model("Version locale"))).Result.EnsureSuccessStatusCode();
+            client.PostAsJsonAsync(path + "/exports", new { }).Result.EnsureSuccessStatusCode();
+            Equal(2, server.GetJson(path + "/exports").GetArrayLength(), "deux versions");
+            var returned = xml.Replace("ITSM-SUITE", "Version dessin");
+            var data = new { exportId = id, returned };
+            var review = client.PostAsJsonAsync(path + "/compare", data).Result.EnsureSuccessStatusCode()
+                .Content.ReadFromJsonAsync<JsonElement>().Result;
+            True(review.GetProperty("rows")[0].GetProperty("conflict").GetBoolean(), "conflit depuis la version sélectionnée");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(path + "/compare", new { exportId = id, original = xml, returned }).Result.StatusCode, "sources ambiguës");
+            client.PostAsJsonAsync(path + "/apply", new { exportId = id, returned, token = review.GetProperty("token").GetString(), indexes = new[] { 0 } })
+                .Result.EnsureSuccessStatusCode();
+            True(client.GetStringAsync("/api/export/archimate").Result.Contains("Version dessin"), "validation");
+            client.DeleteAsync(path + "/exports/" + id).Result.EnsureSuccessStatusCode();
+            Equal(1, server.GetJson(path + "/exports").GetArrayLength(), "autre version conservée");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(path + "/compare", data).Result.StatusCode, "version supprimée");
+        });
+
+        Test("Retour Archi : refus atomique des dépendances manquantes puis création et archivage liés", () =>
+        {
+            var repo = Imported(out _);
+            var first = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            var xml = Fixtures.Model().Replace("id-legacy", "id-new").Replace("PORTAIL-LEGACY", "Nouveau portail")
+                .Replace("id-r6", "id-r7").Replace("Tickets clos", "Tickets résolus").Replace("Cible BI", "Pilotage BI");
+            var last = ArchimateExchange.ReadReturn(xml, repo.Metamodel);
+            var review = ArchiReturn.Compare(repo, first, last);
+            int Index(string id) => review.Rows.FindIndex(r => r.Id == id);
+            foreach (var id in new[] { "id-legacy", "id-r7" })
+            {
+                try { review.Apply(repo, [Index("id-r3"), Index(id)], "test"); True(false, "dépendance attendue"); }
+                catch (ArgumentException) { }
+                Equal("Tickets clos", repo.Relationships["id-r3"].Name, "aucune écriture");
+            }
+            Equal(6, review.Apply(repo, Enumerable.Range(0, review.Rows.Count).ToArray(), "test"), "lot complet");
+            True(repo.Objects["id-legacy"].Archived && repo.Relationships["id-r6"].Archived, "archivage");
+            Equal("Nouveau portail", repo.Objects["id-new"].Name, "création");
+            Equal("id-new", repo.Relationships["id-r7"].SourceId, "source");
+            Equal("Tickets résolus", repo.Relationships["id-r3"].Name, "relation");
+            Equal("Pilotage BI", repo.Diagrams["id-v-bi"].Name, "vue");
+            Equal(0, ArchiReturn.Compare(repo, first, last).Rows.Count, "rejeu sans doublons");
+        });
+
+        Test("Retour Archi : vue et relation déplacées ensemble, créations homonymes protégées", () =>
+        {
+            var repo = Imported(out _);
+            var first = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            var last = ArchimateExchange.ReadReturn(Fixtures.Model(), repo.Metamodel);
+            last.Relationships["id-r3"].TargetId = "id-legacy";
+            last.Diagrams["id-v-cible"].Nodes.Single(n => n.Id == "id-n5").ElementId = "id-legacy";
+            foreach (var id in new[] { "n1", "n2" })
+                last.Objects[id] = new ArchObject { Id = id, TypeKey = repo.Objects["id-itsm"].TypeKey, Name = "Doublon" };
+            var review = ArchiReturn.Compare(repo, first, last);
+            Equal(2, review.Rows.Count(r => r.Locked && r.Action == "create"), "homonymes");
+            var link = review.Rows.FindIndex(r => r.Id == "id-r3");
+            var view = review.Rows.FindIndex(r => r.Id == "id-v-cible");
+            foreach (var index in new[] { link, view })
+            {
+                try { review.Apply(repo, [index], "test"); True(false, "vue incohérente"); }
+                catch (ArgumentException) { }
+            }
+            Equal(2, review.Apply(repo, [link, view], "test"), "liaison cohérente");
+        });
+
+        Test("Retour Archi API : export réel, validation sélective et refus du rejeu", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            client.PostAsync("/api/import/archimate", new StringContent(Fixtures.Model())).Result.EnsureSuccessStatusCode();
+            var original = client.GetStringAsync("/api/export/archimate").Result;
+            var returned = original.Replace("SRV-APP-01", "Serveur B");
+            const string path = "/api/import/archimate/";
+            var response = client.PostAsJsonAsync(path + "compare", new { original, returned }).Result;
+            var review = response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result;
+            Equal(1, review.GetProperty("rows").GetArrayLength(), "un changement");
+            var payload = new { original, returned, token = review.GetProperty("token").GetString(), indexes = new[] { 0 } };
+            client.PostAsJsonAsync(path + "apply", payload).Result.EnsureSuccessStatusCode();
+            True(client.GetStringAsync("/api/export/archimate").Result.Contains("Serveur B"), "modification enregistrée");
+            Equal(System.Net.HttpStatusCode.Conflict, client.PostAsJsonAsync(path + "apply", payload).Result.StatusCode, "aperçu obsolète");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(path + "compare", new { original, returned = "<xml" }).Result.StatusCode, "fichier incorrect");
+        });
 
         Test("pas encore dans Archi : juste après l'import du modèle, rien à reporter, date du dernier import connue", () =>
         {

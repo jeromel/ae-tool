@@ -66,8 +66,8 @@ public static class MetamodelDefault
             "reseau-distribution|Réseau de distribution|DistributionNetwork|infrastructure", "matiere|Matière|Material|");
         Add("transformation", "#ffe0e0", "rectangle", "projet|Projet|WorkPackage|projet", "livrable|Livrable|Deliverable|",
             "jalon|Jalon|ImplementationEvent|", "plateau|Plateau|Plateau|", "ecart|Écart|Gap|");
-        Add("autre", "#f0f0f0", "rectangle", "lieu|Lieu|Location|fond-de-carte", "jonction-et|Jonction ET|AndJunction|fond-de-carte",
-            "jonction-ou|Jonction OU|OrJunction|fond-de-carte", "autre|Autre (non classé)||");
+        Add("autre", "#f0f0f0", "rectangle", "lieu|Lieu|Location|fond-de-carte", "jonction-et|Jonction ET|AndJunction|",
+            "jonction-ou|Jonction OU|OrJunction|", "autre|Autre (non classé)||");
 
         // Clé | libellé | lecture inverse | concept (verbes dans les deux sens : RelationVerbs, R4 du 29/11) | trait | trait soigné | tête | rôles.
         string[][] rels =
@@ -93,6 +93,10 @@ public static class MetamodelDefault
             });
             m.Transcoding.Relations.Add(new RelationRule { TypeKey = r[0], ArchimateType = r[3], Principal = true });
         }
+        // Une base applicative est identifiée par une règle explicite du métamodèle.
+        Add("applicative", "#b5ffff", "rectangle", "base-donnees|Base de données||application");
+        m.Transcoding.Elements.Add(new ElementRule { TypeKey = "base-donnees", ArchimateType = "ApplicationComponent",
+            WhenProperty = CatalogueModel.Subtype, WhenValue = "Base de données", Principal = true });
         CatalogueModel.Ensure(m);
         Roles.EnsureProcessRoles(m);
         ShippedProperties.Apply(m);
@@ -115,6 +119,7 @@ public static class MetamodelDefault
         "role" => "role",
         "objet-metier" or "contrat" or "representation" or "produit" => "objet",
         "objet-donnees" => "donnee",
+        "base-donnees" => "bdd",
         "artefact" or "livrable" => "artefact",
         "noeud" or "installation" => "noeud",
         "equipement" or "equipement-industriel" => "equipement",

@@ -35,10 +35,12 @@ public static class AuthSetup
         var cookies = Hosting.HttpAllowed(builder.Configuration, builder.Environment) ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         services.AddSingleton(settings);
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<IUserStore>(new JsonUserStore(paths.File("utilisateurs.json")));
+        services.AddSingleton<IUserStore>(new JsonUserStore(paths.File("utilisateurs.json"), paths.Files));
         services.AddSingleton(sp =>
         {
             var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Installation");
+            if (paths.Files.Protected)
+                return new SetupCode(paths.File("code-installation.txt"), Console.WriteLine, consoleOnly: true);
             return new SetupCode(paths.File("code-installation.txt"), message => log.LogWarning("{Message}", message));
         });
         services.AddSingleton<IAuditLog, WorkspaceAuditLog>();
@@ -133,7 +135,7 @@ public static class AuthSetup
     {
         var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
         var account = id is null ? null : context.HttpContext.RequestServices.GetRequiredService<IUserStore>().Find(u => u.Id == id);
-        if (account is null || account.Disabled)
+        if (account is null || account.Disabled || account.AwaitingReview)
         {
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(CookieScheme);
@@ -227,7 +229,7 @@ public static class AuthSetup
 
     private const string DeniedMessage = "Votre rôle ne permet pas cette action.";
 
-    private static Task SecurityHeaders(HttpContext context, RequestDelegate next)
+    internal static Task SecurityHeaders(HttpContext context, RequestDelegate next)
     {
         var h = context.Response.Headers;
         h["X-Content-Type-Options"] = "nosniff";

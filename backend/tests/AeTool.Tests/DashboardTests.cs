@@ -188,6 +188,16 @@ public static class DashboardTests
             var r = rig.Admin.Post("/api/apercu/export", new { pointDeVue = "portefeuille" });
             Equal(HttpStatusCode.OK, r.StatusCode, r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
             using var zip = new System.IO.Compression.ZipArchive(r.Content.ReadAsStream());
+            using (var report = new StreamReader(zip.GetEntry("fouille.txt")!.Open()))
+            {
+                var audit = report.ReadToEnd();
+                var fiche = "data/existant/" + AeTool.Api.ViewExport.DataKey("/objects/id-base-fineo") + ".js";
+                True(audit.Contains(fiche + ", $.brief.typeLabel"), "le rapport renvoie au libellé à relire");
+                using var reader = new StreamReader(zip.GetEntry(fiche)!.Open());
+                var contenu = reader.ReadToEnd();
+                True(contenu.Contains("typeLabel") && !contenu.Contains("asset.subtype"), "fiche sans sous-type privé");
+                True(!audit.Contains("asset.subtype") && !audit.Contains("Base FINEO"), "rapport sans provenance retirée");
+            }
             var page = zip.Entries.FirstOrDefault(e => e.FullName.EndsWith("/" + AeTool.Api.ViewExport.DataKey("/tableaux/portefeuille") + ".js"));
             True(page is not null, "instantané /tableaux/portefeuille : " + string.Join(" ", zip.Entries.Select(e => e.FullName).Where(n => n.Contains("tableaux"))));
             var text = new StreamReader(page!.Open()).ReadToEnd();

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "all": true,
+      "typeKey": "noeud",
+      "conditions": [
+        {"field":"Forme","op":"=","value":"rectangle"},
+        {"field":"Propriété · environnement","op":"=","value":"PRD"},
+        {"field":"Propriété · categorie","op":"=","value":"VM"}
+      ]
+    },
+    {
+      "all": true,
+      "typeKey": "base-donnees",
+      "conditions": [
+        {"field":"Concept","op":"=","value":"ApplicationComponent"},
+        {"field":"Toute propriété","op":"=","value":"Base de données"}
+      ]
+    },
+    {
+      "all": true,
+      "typeKey": "processus",
+      "conditions": [
+        {"field":"Reconnaissance","op":"=","value":"tâche BPMN"},
+        {"field":"Conteneur","op":"=","value":"Comptabilité"},
+        {"field":"Nom","op":"commence par","value":"Vérifier"}
+      ]
+    }
+  ]
+}

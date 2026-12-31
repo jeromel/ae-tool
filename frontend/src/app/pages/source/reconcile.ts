@@ -3,6 +3,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../api';
 import { ACTION_LABELS, Candidate, Line, Pending, Report, SourceState } from './model';
+import { applyRequest, reportAlert, reportChanged } from './report-data';
 
 type View = 'lié' | 'proposé' | 'nouveau' | 'ambigu' | 'ignoré' | 'invalide' | 'disparus' | 'sans-lien';
 interface ApplyResult { linked: number; created: number; updated: number; ignored: number; unlinked: number; messages: string[]; changed: boolean; }
@@ -36,15 +37,19 @@ function plain(text: string | null | undefined): string {
           <button type="button" [disabled]="running() || (p.kind === 'fichier' && !state.file())" (click)="run()">Lancer le rapprochement</button>
           @if (running()) { <span class="muted">Lecture et comparaison en cours…</span> }
         </div>
-        @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
+        @if (alert(); as a) {
+          <div class="error" role="alert">{{ a.text }}
+            @if (a.reread) { <button type="button" class="ghost" [disabled]="running()" (click)="reread()">Relire le rapport</button> }
+          </div>
+        }
+        @if (dropped()) { <div class="note warn-note small" role="status">Le rapport a changé : les décisions en attente portaient sur le précédent et ont été retirées. Rien n'a été appliqué.</div> }
         @if (report(); as r) {
           <p class="small muted meta">
             Dernier rapprochement le {{ r.at | date: 'dd/MM/yyyy HH:mm' }}@if (p.lastRunBy) { par {{ p.lastRunBy }} }
             @if (r.sourceName) { · fichier « {{ r.sourceName }} » }
             · {{ r.rowsRead }} ligne(s) lue(s){{ r.sourceTotal !== null ? ' sur ' + r.sourceTotal : '' }}.
           </p>
-          @if (r.truncated) { <div class="note warn-note small">Lecture partielle de la source : la liste des objets disparus n'est pas fiable.</div> }
-          @for (n of r.notes; track n) { <div class="note small">{{ n }}</div> }
+          @for (n of r.notes; track n) { <div class="note small" [class.warn-note]="r.truncated">{{ n }}</div> }
           @if (r.issues.length) {
             <details>
               <summary>{{ r.issues.length }} anomalie(s) de lecture</summary>
@@ -94,9 +99,10 @@ function plain(text: string | null | undefined): string {
                 <span class="muted small"> (les colonnes reprises sont recopiées de la source{{ state.master() ? ', y compris le nom' : '' }}{{ diffCount() !== null ? ' ; ' + diffLabel() : '' }})</span></span>
             </label>
             <div class="tools top">
-              <button type="button" [disabled]="applying() || nothingToApply()" (click)="apply()">Appliquer</button>
+              <button type="button" [disabled]="applying() || stale() || nothingToApply()" (click)="apply()">Appliquer</button>
               <button type="button" class="ghost" [disabled]="applying() || (!state.pending().length && !state.acceptAll())" (click)="state.clearDecisions()">Annuler les décisions</button>
               @if (applying()) { <span class="muted">Application en cours…</span> }
+              @if (stale()) { <span class="warn-text">Le rapport a changé : relisez-le avant d'appliquer.</span> }
             </div>
           </div>
         }
@@ -105,6 +111,7 @@ function plain(text: string | null | undefined): string {
           @case ('disparus') {
             <div class="card flush">
               <div class="tools"><span class="muted small">Objets du référentiel liés à cette source dont l'identifiant n'est plus dans la lecture. Information seule : rien n'est supprimé.</span></div>
+              @if (r.truncated) { <div class="note warn-note small">Liste non fiable : la source n'a pas été lue en entier, ou rien ne l'établit. Ces objets peuvent y être encore.</div> }
               <div class="scroll tall" style="--above: 560px">
                 <table>
                   <tr><th>Objet</th><th>Type</th><th>Identifiant chez la source</th></tr>
@@ -332,6 +339,11 @@ export class ReconcileTab {
   applying = signal(false);
   loadingLines = signal(false);
   error = signal('');
+  /** Le serveur a refusé d'appliquer : le rapport affiché n'est plus le dernier. */
+  stale = signal(false);
+  alert = computed(() => reportAlert(this.error(), this.stale()));
+  /** Des décisions en attente ont été retirées : elles portaient sur un autre rapport. */
+  dropped = signal(false);
   bilan = signal<ApplyResult | null>(null);
 
   views = computed(() => {
@@ -433,8 +445,17 @@ export class ReconcileTab {
     }
   }
 
+  /** Après un refus : le dernier rapport s'affiche, à relire avant de décider de nouveau. */
+  async reread(): Promise<void> {
+    this.error.set('');
+    this.selected.set(new Set());
+    await this.loadReport(true);
+  }
+
   private setReport(r: Report, chooseView: boolean): void {
     this.report.set(r);
+    this.stale.set(false);
+    this.dropped.set(this.state.adoptReport(r.token));
     // Après un calcul, ou quand la liste ouverte vient de se vider, on passe à ce qui demande encore une décision.
     const current = this.view();
     const empty = this.isLineView() && (r.counts[current] ?? 0) === 0;
@@ -542,10 +563,7 @@ export class ReconcileTab {
     this.applying.set(true);
     this.error.set('');
     try {
-      const body = {
-        decisions: this.state.pending().map((d) => ({ externalId: d.externalId, action: d.action, objectId: d.objectId })),
-        acceptProposals: this.state.acceptAll(), syncLinked: this.sync(),
-      };
+      const body = applyRequest(this.report()!.token, this.state.pending(), this.state.acceptAll(), this.sync());
       const r = await this.api.post<{ result: ApplyResult; report: Report }>(`/sources/${this.state.profile()!.key}/apply`, body);
       this.bilan.set(r.result);
       this.state.clearDecisions();
@@ -553,6 +571,7 @@ export class ReconcileTab {
       this.setReport(r.report, false);
       await this.state.refreshProfile();
     } catch (e) {
+      this.stale.set(reportChanged(e));
       this.error.set((e as Error).message);
     } finally {
       this.applying.set(false);

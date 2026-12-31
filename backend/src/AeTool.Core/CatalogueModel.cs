@@ -129,6 +129,8 @@ public static class CatalogueModel
 
     private static readonly HashSet<string> Owned = Properties.Select(p => p.Key).ToHashSet();
 
+    public static string? LabelOf(string key) => Properties.FirstOrDefault(p => p.Key == key).Label;
+
     /// <summary>Propriété tenue par le catalogue : un réimport Archi qui ne la porte pas ne l'efface pas.</summary>
     public static bool IsOwned(string key) => Owned.Contains(key);
 

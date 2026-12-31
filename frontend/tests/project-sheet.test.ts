@@ -106,9 +106,9 @@ test('P5 : tri par jalon (dates), puis créer, modifier, retirer ; « Copier » 
   assert.deepEqual(rows.map((r) => r.milestone), ['J1 · mise en service', 'J2 · bascule', 'J2']);
   assert.equal(rows[0].word, 'modifier');
   const tsv = changesTsv(rows).split('\n');
-  assert.equal(tsv[0], 'Jalon\tAction\tObjet\tScénario');
-  assert.equal(tsv[1].split('\t').length, 4);
-  assert.equal(tsv[1].split('\t')[3], 'S2');
+  assert.equal(tsv[0], 'Jalon\tAction\tType\tÉlément\tScénario');
+  assert.equal(tsv[1].split('\t').length, 5);
+  assert.equal(tsv[1].split('\t')[4], 'S2');
   // « commun » (S2, calculé au serveur) remplace le code du scénario.
   assert.equal(changeRows([{ ...ch('c', 'ajout', 'j1', 'J1 · x'), common: true }], [J1])[0].scenario, 'commun');
 });

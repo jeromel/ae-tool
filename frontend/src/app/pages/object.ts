@@ -1,3 +1,8 @@
+import { OriginsPanel } from '../features/origins/origins-panel';
+import { GroupPanel } from '../features/groups/group-panel';
+import { GlyphPicker } from '../glyph-picker';
+import { glyphPath } from '../glyphs';
+import { ProjectHeader } from './project-header';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ScopeNote } from '../scope-note';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -26,7 +31,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
  * d'analyse répond mieux (règles de la 0.15.14). Le visuel propre à l'élément passe dans les réglages avancés.
  */
 @Component({
-  imports: [RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
+  imports: [OriginsPanel, GroupPanel, GlyphPicker, ProjectHeader, RouterLink, ObjectValidation, ObjectHistory, ObjectForm, ObjectRelations, Mark, ScopeNote, NotFoundPage, DataMaster, DrawioLinkSearch, Documents, Access, Deadline],
   template: `
     @if (missing()) {
       <!-- Lien vers un objet hors de l'accès : le serveur répond comme pour un objet inexistant, sans trahir son existence
@@ -34,8 +39,11 @@ import { DrawioLinkSearch } from '../drawio-link-search';
       <app-not-found />
     }
     @if (d(); as d) {
-      @if (!session.apercu()) { <a routerLink="/referentiel">← Tous les objets</a> }
-      <h1><span class="swatch" [style.background]="d.effectiveVisual.fill"></span>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
+      @if (isProject(d.brief.typeKey) && session.shows('projets') && !session.statique() && !d.object.archived) {
+        <app-project-header [id]="d.brief.id" [name]="d.brief.name" active="fiche"><app-mark [id]="d.brief.id" /></app-project-header>
+      } @else {
+        <h1><svg width="22" height="22" viewBox="0 0 16 16" style="vertical-align:middle" aria-hidden="true"><path [attr.d]="glyphPath(d.effectiveVisual.icon)" stroke="currentColor" fill="none" stroke-width="1.25"/></svg>{{ d.brief.name || '(sans nom)' }}<app-mark [id]="d.brief.id" /></h1>
+      }
       <!-- Fiche (maquette carte objet §6, addendum du 27/11) : titre, type et provenance, puis les actions. -->
       <p class="lead" style="max-width: none">
         <span class="chip info" [title]="d.concept ? 'Concept ArchiMate : ' + d.concept : ''">{{ d.brief.typeLabel }}</span>
@@ -51,18 +59,34 @@ import { DrawioLinkSearch } from '../drawio-link-search';
         }
       </p>
       <div class="actions">
+        @if (canSeeOrigins()) {
+          <button type="button" class="ghost" [attr.aria-expanded]="originsOpen()" aria-controls="origines"
+            (click)="originsOpen.set(!originsOpen())">Origine des valeurs</button>
+        }
+        @if (groupsAvailable()) {
+          @if (retourGroupe()) { <a class="btn ghost" [routerLink]="['/objets', retourGroupe()]" [queryParams]="{ groupe: 1 }">← Retour au groupe</a> }
+          @if (!d.object.archived && groupe() !== '1') {
+            <a class="btn ghost" [routerLink]="['/objets', d.brief.id]" [queryParams]="{ groupe: 1 }">Groupe dynamique</a>
+          }
+        }
         @if (canEdit() && !editing() && !confirmArchive()) { <button type="button" (click)="editing.set(true)">Modifier</button> }
         <!-- Actions selon le type (inventaire des liens de Camille, F4) : le serveur dit lesquelles ont un sens. -->
-        @if (d.lineageLabel) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">{{ d.lineageLabel }}</a> }
+        @if (d.lineageLabel) { <a class="btn ghost" [routerLink]="['/parcours', d.brief.id]">{{ d.lineageLabel === 'Voir le parcours' ? 'Voir la circulation' : d.lineageLabel }}</a> }
         @if (d.impactUseful) { <a class="btn ghost" routerLink="/impact" [queryParams]="{ objet: d.brief.id }">Analyser l'impact</a> }
-        @if (isProcess(d.brief.typeKey)) { <a class="btn ghost" [routerLink]="['/processus', d.brief.id]">Voir les étapes</a> }
-        @if (d.chain) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: d.chain }">Voir la chaîne</a> }
-        @if (d.onChains) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ objet: d.brief.id }">Voir sur les chaînes</a> }
+        @if (isProcess(d.brief.typeKey)) { <a class="btn ghost" [routerLink]="['/processus', d.brief.id]">Étapes du processus</a> }
+        @if (d.chain) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ chaine: d.chain }">Chaîne de valeur</a> }
+        @if (d.onChains) { <a class="btn ghost" routerLink="/chaines" [queryParams]="{ objet: d.brief.id }">Chaînes et processus</a> }
         @if (score(d); as label) { <a class="btn ghost" [routerLink]="['/portefeuille', d.brief.id]">{{ label }}</a> }
         @if (canEdit() && !editing() && !confirmArchive() && d.object.source !== 'archi') {
           <button type="button" class="ghost right" (click)="confirmArchive.set(true)">Archiver</button>
         }
       </div>
+      @if (canSeeOrigins() && originsOpen()) {
+        <app-origins-panel [id]="d.brief.id" (changed)="changed()" (close)="originsOpen.set(false)" />
+      }
+      @if (groupsAvailable() && groupe() === '1' && !d.object.archived && meta()) {
+        <app-group-panel [id]="d.brief.id" [meta]="meta()" />
+      }
       <app-object-validation [objectId]="d.brief.id" (changed)="load()" />
       @if (notice()) { <div class="note" role="status">{{ notice() }}
         @if (undoAlias()) { <button type="button" class="ghost" (click)="undo()">Défaire</button> }</div> }
@@ -169,15 +193,16 @@ import { DrawioLinkSearch } from '../drawio-link-search';
         <details class="card advanced">
           <summary>Réglages avancés</summary>
           <h2>Visuel de cet élément</h2>
-          <p class="muted small">Par défaut, l'élément prend le visuel de son type. Un réglage ici ne vaut que pour lui, dans toutes les vues affichées avec les couleurs du métamodèle.</p>
+          <p class="muted small">Par défaut, l'élément prend le visuel de son type. Un réglage ici ne vaut que pour lui, dans le rendu « Selon le métamodèle ».</p>
           <dl class="kv" style="grid-template-columns: 110px 1fr">
+            <dt>Pictogramme</dt><dd><app-glyph-picker [icon]="d.object.visualOverride?.icon" (pick)="setVisual({ icon: $event })" /></dd>
             <dt>Couleur de fond</dt>
             <dd><input type="color" [value]="d.effectiveVisual.fill" (change)="setVisual({ fill: $any($event.target).value })" />
               @if (d.object.visualOverride?.fill) { <span class="chip warn">propre à l'élément</span> } @else { <span class="chip">du type</span> }</dd>
             <dt>Forme</dt>
             <dd>
-              <select (change)="setVisual({ shape: $any($event.target).value })">
-                @for (s of shapes; track s) { <option [selected]="d.effectiveVisual.shape === s">{{ s }}</option> }
+              <select aria-label="Forme de cet élément" (change)="setVisual({ shape: $any($event.target).value })">
+                @for (s of d.visualShapes; track s) { <option [selected]="d.effectiveVisual.shape === s">{{ s }}</option> }
               </select>
             </dd>
           </dl>
@@ -206,6 +231,7 @@ import { DrawioLinkSearch } from '../drawio-link-search';
   `,
 })
 export class ObjectPage {
+  readonly glyphPath = glyphPath;
   /** « Mis à jour le … par … » (exigence EF-05) ; rien tant que l'objet ne porte pas de date. */
   updated(o: { updatedAt?: string; updatedBy?: string | null }): string {
     const at = o.updatedAt ? new Date(o.updatedAt) : null;
@@ -232,9 +258,19 @@ export class ObjectPage {
   missing = signal(false);
   private changes = inject(HistoryRefresh);
   id = input.required<string>();
+  readonly originsOpen = signal(false);
+  readonly canSeeOrigins = computed(() => this.session.can('administrateur') && !this.session.statique() &&
+    !this.session.apercu() && !this.api.etat && !this.session.business() && !this.d()?.object.archived &&
+    !this.editing() && !this.confirmArchive());
+  groupe = input<string>();
+  retourGroupe = input<string>();
+  readonly groupsAvailable = computed(() => !this.session.business() && !this.session.statique() && !this.api.etat && !this.session.apercu());
   d = signal<any>(null);
   meta = signal<any>(null);
   /** Un processus a son écran d'étapes (EV-06, revue de Camille §4.5). */
+  isProject(typeKey: string): boolean {
+    return !!this.meta()?.objectTypes.some((t: {key:string; roles:string[]}) => t.key === typeKey && t.roles.includes('projet'));
+  }
   isProcess(typeKey: string): boolean {
     return !!(this.meta()?.objectTypes as any[] | undefined)?.find((t) => t.key === typeKey)?.roles.includes('processus');
   }
@@ -277,12 +313,13 @@ export class ObjectPage {
   documents = computed<string | null>(() => (this.d()?.properties ?? []).find((p: any) => p.key === DOCUMENTS)?.value ?? null);
   props = computed(() => cardProperties((this.d()?.properties ?? []).filter((p: any) => p.key !== 'ae.alias' && p.key !== DOCUMENTS && !(this.d()?.dataMaster && p.key === 'data.master')), this.session.can('administrateur'), this.d()?.object.owner ? 1 : 0));
   sources = SOURCE_LABELS;
-  shapes = ['rectangle', 'arrondi', 'ellipse'];
 
   constructor() {
     this.api.get('/metamodel').then((m) => this.meta.set(m));
     effect(() => {
       this.id();
+      this.d.set(null);
+      this.originsOpen.set(false);
       // « Corriger → » depuis Mes saisies ouvre la fiche en modification (`?modifier=1`).
       this.editing.set(this.route.snapshot.queryParamMap.get('modifier') === '1');
       this.confirmArchive.set(false);
@@ -342,13 +379,17 @@ export class ObjectPage {
     }
   }
 
+  private generation = 0;
   load(): void {
+    const current = ++this.generation;
     this.missing.set(false);
     this.api.get(`/objects/${this.id()}`).then((d) => {
+      if (current !== this.generation) return;
       this.d.set(d);
       // X2 (Camille) : « renseignez d'abord ce qui entre… » ouvre la fiche sur ses relations (#relations).
       if (this.route.snapshot.fragment === 'relations') setTimeout(() => document.getElementById('relations')?.scrollIntoView({ block: 'start' }));
     }).catch(() => {
+      if (current !== this.generation) return;
       if (this.session.business()) this.missing.set(true);
       else this.router.navigate(['/referentiel']);
     });
@@ -356,7 +397,7 @@ export class ObjectPage {
 
   tone = decisionTone;
 
-  async setVisual(change: Record<string, string>): Promise<void> {
+  async setVisual(change: Record<string, string | null>): Promise<void> {
     const current = this.d().object.visualOverride ?? {};
     await this.api.put(`/objects/${this.id()}`, { visualOverride: { ...current, ...change } });
     this.changed();

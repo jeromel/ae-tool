@@ -146,7 +146,7 @@ public static class TranscodingTests
         Test("réapplication : à blanc elle compte sans rien changer, appliquée elle retype et journalise", () =>
         {
             var repo = Imported(out _);
-            repo.Metamodel.Transcoding.Elements.Single(r => r.ArchimateType == "ApplicationComponent").TypeKey = "logiciel-systeme";
+            repo.Metamodel.Transcoding.Elements.Single(r => r.ArchimateType == "ApplicationComponent" && r.WhenProperty == null).TypeKey = "logiciel-systeme";
             var dry = new Transcoder(repo.Metamodel).Reclassify(repo, dryRun: true);
             Equal(3, dry.Changes, "changements à blanc");
             var move = dry.Moves.Single(x => x.Kind == "objet");

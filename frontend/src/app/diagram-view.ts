@@ -1,4 +1,6 @@
-import { Component, ElementRef, OnDestroy, computed, effect, input, output, signal, viewChild } from '@angular/core';
+import { diagramImage, ImageFormat } from "./diagram-image";
+import { align, Alignment, needed, shapeAt } from './features/drawing/model';
+import { Component, ElementRef, OnDestroy, computed, effect, input, output, signal, viewChild, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { glyphPath } from './glyphs';
 import { autoLayout, Box, snap } from './auto-layout';
@@ -11,20 +13,20 @@ import { layerColors, layerLegend, layerOf } from './archi-layer';
 export interface DiagramNode {
   id: string; kind: string; elementId: string | null; name: string; typeLabel: string | null;
   x: number; y: number; w: number; h: number; fill: string; stroke: string; textColor: string;
-  fontSize: number; bold: boolean; shape: string; hasChildren: boolean; viewRefId: string | null; outlined?: boolean; parentId?: string | null; mark?: string | null; replaces?: string | null; drawn?: string | null;
+  fontSize: number; bold: boolean; shape: string; typeShape?: string | null; hasChildren: boolean; viewRefId: string | null; outlined?: boolean; parentId?: string | null; mark?: string | null; replaces?: string | null; drawn?: string | null;
   template: string | null; glyph: string | null; layers: Record<string, string> | null; concept?: string | null;
 }
 interface Connection {
   id: string; sourceNodeId: string; targetNodeId: string; bendpoints: Point[];
   lineStyle: string; softLine: string; head: string; flow: boolean; color: string; orthogonal?: boolean; mark?: string | null;
   name: string | null; typeKey: string | null; typeLabel: string | null;
-  protocol: string | null; encryption: string | null; carried: string[] | null; code?: string | null;
+  destinationPort?: string | null; protocol: string | null; encryption: string | null; carried: string[] | null; code?: string | null;
 }
 export interface DiagramLayer { key: string; label: string; kind: string; }
 /** Flux choisi d'un clic sur sa pastille : ce que le panneau en affiche. */
 export interface FlowPick {
   id: string; tag: string; name: string | null; source: string; target: string;
-  protocol: string | null; encryption: string | null; carried: string[];
+  destinationPort?: string | null; protocol: string | null; encryption: string | null; carried: string[];
 }
 
 /** Nœud prêt à dessiner : aspect, police et placement du texte calculés une fois par vue. */
@@ -32,6 +34,7 @@ interface NodeView extends DiagramNode {
   look: 'zone' | 'carte' | 'rond' | 'note' | 'exact';
   shown: string;          // couleur de fond affichée (celle du calque si la coloration est active)
   radius: number;
+  contour?: 'hexagone' | 'ellipse';
   font: number;           // taille du nom, en unités du plan
   fit: LabelFit;          // nom rangé dans sa case, au zoom 1 : lignes coupées entre deux mots (charte §2.1)
   text: Rect;             // boîte du nom
@@ -47,7 +50,7 @@ interface NodeView extends DiagramNode {
 interface Wire {
   id: string; path: string; color: string; dash: string | null; head: string | null; tail: string | null;
   flow: boolean; mid: Point; tag: string | null; lock: boolean; label: string[]; title: string;
-  name: string | null; protocol: string | null; encryption: string | null; carried: string[];
+  name: string | null; destinationPort?: string | null; protocol: string | null; encryption: string | null; carried: string[];
   sourceId: string; targetId: string;
   mark: string | null;  // état projeté : ajouté, modifié, retiré
   crowded: boolean;   // libellé ou pastille qui tomberait sur une carte : montré seulement quand le lien est en vue
@@ -86,7 +89,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
   template: `
     <div class="stage" #stage [class.editing]="editing()" [class.grabbing]="panning()" [style.background-size]="gridSize()" [style.background-position]="gridPosition()"
       (wheel)="onWheel($event)" (pointerdown)="onDown($event)" (pointermove)="onMove($event)" (pointerup)="onUp($event)"
-      (pointercancel)="onUp($event)" (click)="onBackgroundClick()" (dblclick)="fit()">
+      (pointercancel)="onUp($event)" (dragover)="onDragOver($event)" (drop)="onDrop($event)" (click)="onBackgroundClick()" (dblclick)="fit()">
       <svg width="100%" height="100%" role="img" [attr.aria-label]="diagram().name">
         <defs>
           <marker id="m-fleche" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -112,13 +115,17 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
              Un lien passe sous une boîte qui n'est pas l'une de ses extrémités, jamais dessus. -->
         <ng-template #nodeShape let-n>
             <svg:g class="node" [class]="n.look" [class.link]="n.elementId || n.viewRefId" [class.themed]="n.themed" [class.selected]="n.elementId && n.elementId === selectedId()"
-              [class.dim]="isDimmed(n)" [class.moving]="movingIds().has(n.id)" [attr.data-mark]="n.mark || null" (click)="pick(n, $event)" (dblclick)="open(n, $event)"
+              [class.dim]="isDimmed(n)" [class.moving]="movingIds().has(n.id)" [class.marked]="marked().has(n.id)"
+              [attr.tabindex]="editing() ? 0 : null" [attr.role]="editing() ? 'button' : null" [attr.aria-pressed]="editing() ? marked().has(n.id) : null"
+              [attr.aria-label]="editing() ? 'Forme ' + n.name : null" (keydown)="onNodeKey(n, $event)" [attr.data-mark]="n.mark || null" (click)="pick(n, $event)" (dblclick)="open(n, $event)"
               (pointerdown)="onNodeDown(n, $event, 'move')">
-              @if (n.look === 'carte' || n.look === 'rond') {
+              @if (!n.contour && (n.look === 'carte' || n.look === 'rond')) {
                 <rect class="shadow" [attr.x]="n.x" [attr.y]="n.y + 2" [attr.width]="n.w" [attr.height]="n.h + extraOf(n)" [attr.rx]="n.radius" />
               }
-              @if (n.shape === 'ellipse' && (n.look === 'exact' || n.look === 'note')) {
-                <ellipse class="body" [attr.cx]="n.x + n.w / 2" [attr.cy]="n.y + n.h / 2" [attr.rx]="n.w / 2" [attr.ry]="n.h / 2"
+              @if (n.contour === 'hexagone') {
+                <polygon class="body" [attr.points]="hexagon(n)" [style.fill]="n.shown" [style.stroke]="edge(n)" />
+              } @else if (n.contour === 'ellipse' || (n.shape === 'ellipse' && (n.look === 'exact' || n.look === 'note'))) {
+                <ellipse class="body" [attr.cx]="n.x + n.w / 2" [attr.cy]="n.y + (n.h + extraOf(n)) / 2" [attr.rx]="n.w / 2" [attr.ry]="(n.h + extraOf(n)) / 2"
                   [style.fill]="n.shown" [style.stroke]="edge(n)" />
               } @else if (n.shape === 'losange' && (n.look === 'exact' || n.look === 'note')) {
                 <polygon class="body" [attr.points]="diamond(n)" [style.fill]="n.shown" [style.stroke]="edge(n)" />
@@ -207,8 +214,10 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
         </g>
       </svg>
 
-      @if (legend(); as l) {
+      @if (legend() || marks().length) {
         <div class="legend" (pointerdown)="$event.stopPropagation()">
+          @for (m of marks(); track m) { <span><i class="mark" [attr.data-mark]="m"></i>{{ m }} à cette étape</span> }
+         @if (legend(); as l) {
           @if (l.badge) { <span class="badge-key"><i class="pill-key round">1</i>{{ l.badge }}</span> }
           @if (l.flows) { <span class="badge-key"><i class="pill-key">F1</i>{{ l.flows }}</span> }
           @if (l.flows && l.lock) {
@@ -216,6 +225,7 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
           }
           @if (l.title) { <b>{{ l.title }}</b> }
           @for (e of l.entries; track e.label) { <span><i [class.layer-key]="!!e.border" [style.background]="e.color" [style.border-color]="e.border"></i>{{ e.label }}</span> }
+         }
         </div>
       }
       <div class="dock" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()">
@@ -236,6 +246,9 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     .stage.editing { cursor: default; background-size: 10px 10px; }
     .stage.editing .node { cursor: move; }
     .stage.editing .node.moving .body { stroke: var(--accent); stroke-width: 2; }
+    .stage.editing .node.marked .body { stroke: var(--accent) !important; stroke-width: 3; }
+    .stage.editing .node:focus-visible { outline: none; }
+    .stage.editing .node:focus-visible .body { stroke: var(--signal) !important; stroke-width: 3.5; }
     .node[data-mark='ajouté'] .body { stroke: var(--ok) !important; stroke-width: 3; }
     .node[data-mark='modifié'] .body { stroke: var(--warn) !important; stroke-width: 3; }
     .node[data-mark='retiré'] { opacity: .45; }
@@ -303,6 +316,9 @@ const NORMAL: Record<Side, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: 
     .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #0002; flex: none; }
     /* R7 (Camille, 29/11) : la pastille d'une couche est un rectangle, pas une case à cocher. */
     .legend i.layer-key { width: 22px; height: 12px; border-radius: 4px; border-width: 1.5px; border-style: solid; cursor: default; }
+    .legend i.mark { width: 22px; background: var(--card); border: 3px solid var(--ok); }
+    .legend i.mark[data-mark='modifié'] { border-color: var(--warn); }
+    .legend i.mark[data-mark='retiré'] { border: 2px dashed var(--bad); }
     .dock { right: 14px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; }
     .dock button { border: 0; background: transparent; color: var(--ink); min-width: 34px; height: 30px; padding: 0 6px; border-radius: 6px;
       font-size: 17px; line-height: 1; }
@@ -320,6 +336,7 @@ export class DiagramView implements OnDestroy {
   dark = input(false);
   /** Rendu exact : géométrie, polices et points de cassure d'Archi. */
   exact = input(false);
+  byType = input(false);
   /** Calque : clé de la propriété affichée en pastille sur les cartes ('' = aucun). */
   layer = input('');
   /** Colore les cartes selon la valeur du calque. */
@@ -328,6 +345,13 @@ export class DiagramView implements OnDestroy {
   editing = input(false);
   draft = signal<Record<string, Box>>({});
   movingIds = signal<Set<string>>(new Set());
+  /** Composer une vue de l'outil : un clic choisit la forme, un déplacement s'enregistre aussitôt, un objet se dépose. */
+  composing = input(false);
+  /** Formes choisies ensemble (Maj + clic) pour être alignées. */
+  marked = signal<ReadonlySet<string>>(new Set());
+  moved = output<void>();
+  dropped = output<{ event: DragEvent; x: number; y: number; parentId: string | null }>();
+  private framedId: string | null = null;
   dirty = computed(() => Object.keys(this.draft()).length > 0);
   private nodeDrag: { mode: 'move' | 'size'; x: number; y: number; origin: Map<string, Box>; lead: string; moved: boolean } | null = null;
 
@@ -361,6 +385,7 @@ export class DiagramView implements OnDestroy {
   showTags = computed(() => this.scale() * this.tagScale() >= 0.8);
 
   private stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  image(format: ImageFormat = 'png'): Promise<Blob> { return diagramImage(this.stage().nativeElement, format); }
   private observer?: ResizeObserver;
   /**
    * Cadrage à refaire seul quand la surface change, tant que l'utilisateur n'a ni zoomé ni déplacé :
@@ -369,6 +394,7 @@ export class DiagramView implements OnDestroy {
   private framing: 'ouverture' | 'tout' | null = 'ouverture';
   private drag: { x: number; y: number; origin: Point; moved: boolean } | null = null;
   private justDragged = false;
+  private clickTimer?: ReturnType<typeof setTimeout>;
 
   private activeLayer = computed<DiagramLayer | null>(
     () => ((this.diagram().layers ?? []) as DiagramLayer[]).find((l) => l.key === this.layer()) ?? null,
@@ -415,6 +441,13 @@ export class DiagramView implements OnDestroy {
     return { title: layer.label, badge, flows, lock, entries: [...entries, { label: 'Sans valeur', color: NEUTRAL, border: null }] };
   });
 
+  /** État projeté : ce que veulent dire les contours vert, orange et rouge. */
+  marks = computed(() => {
+    const d = this.diagram();
+    const seen = new Set([...d.nodes, ...d.connections].map((x: any) => x.mark));
+    return ['ajouté', 'modifié', 'retiré'].filter((m) => seen.has(m));
+  });
+
   nodes = computed<NodeView[]>(() => {
     this.fontTick();
     const all = this.placed();
@@ -426,6 +459,7 @@ export class DiagramView implements OnDestroy {
     const inside = (n: DiagramNode) => all.filter((o) => o !== n && contains(n, o) && o.w * o.h < n.w * n.h);
     const zones = new Set(all.filter((n) => n.hasChildren || inside(n).length > 0).map((n) => n.id));
     const views = all.map((n) => {
+      if (this.byType() && n.typeShape) n = { ...n, shape: n.typeShape };
       const kids = zones.has(n.id) ? inside(n) : [];
       const isZone = zones.has(n.id) || (!exact && n.template === 'zone');
       const look: NodeView['look'] = isZone ? 'zone' : exact ? 'exact' : !n.elementId ? 'note' : n.template === 'rond' && n.w >= 1.6 * n.h ? 'rond' : 'carte';
@@ -434,7 +468,7 @@ export class DiagramView implements OnDestroy {
       // processus ; la couleur propre posée dans Archi est ignorée. Zones : surface et filet. « Comme dans Archi » : inchangé.
       // E3 (Haussman et Camille, 29/11) : une zone garde le fond --surface ; son bord prend le trait de sa couche (une chaîne
       // de valeur en --poste-trait), son titre reste à l'encre (contraste) ; regroupement et sans concept : --line-fort.
-      const themed = exact ? null : isZone ? { fill: 'var(--surface)', stroke: layerColors(layerOf(n.concept)).stroke } : n.elementId ? layerColors(layerOf(n.concept)) : null;
+      const themed = exact || this.byType() ? null : isZone ? { fill: 'var(--surface)', stroke: layerColors(layerOf(n.concept)).stroke } : n.elementId ? layerColors(layerOf(n.concept)) : null;
       if (themed) n = { ...n, fill: themed.fill, stroke: themed.stroke, textColor: 'var(--ink)' };
       const view: NodeView = {
         ...n, look, hasChildren: isZone, themed: !!themed,
@@ -449,7 +483,18 @@ export class DiagramView implements OnDestroy {
       // Petite forme de dessin (losange, cercle) : comme dans draw.io, son texte peut déborder de part et d'autre.
       if (look === 'note' && n.w < 70) view.text = { x: n.x + n.w / 2 - 50, y: n.y - 4, w: 100, h: n.h + 8 };
       if (look === 'zone') layoutZone(view, exact);
-      else if (look === 'carte' || look === 'rond') layoutCard(view);
+      else if (look === 'carte' && this.byType()) {
+        view.radius = n.shape === 'arrondi' ? Math.min(n.h / 3, 14) : 2;
+        if (n.shape === 'hexagone' || n.shape === 'ellipse') {
+          view.contour = n.shape;
+          // Inscrire le contenu dans la forme sans déplacer les ancrages des flux.
+          const dx = n.shape === 'ellipse' ? n.w * .15 : bevel(n);
+          const dy = n.shape === 'ellipse' ? n.h * .15 : 0;
+          const inner = { ...view, x:n.x + dx, y:n.y + dy, w:n.w - 2*dx, h:n.h - 2*dy };
+          layoutCard(inner);
+          Object.assign(view, { text:inner.text, left:inner.left, glyphBox:inner.glyphBox, fit:inner.fit, font:inner.font });
+        } else layoutCard(view);
+      } else if (look === 'carte' || look === 'rond') layoutCard(view);
       else layoutPlain(view);
       return view;
     });
@@ -571,12 +616,13 @@ export class DiagramView implements OnDestroy {
         head: head === 'aucune' || head.startsWith('losange') ? null : head === 'point' ? 'fleche' : head,
         tail: exact ? null : head.startsWith('losange') || head === 'point' ? head : null,
         // Sans code, « F » et un numéro : la pastille reste un rectangle et ne se confond pas avec le rond d'un calque (L2).
-        tag: c.flow ? (c.code?.trim() || 'F' + ++number) : null,
-        name: c.name, protocol: c.protocol, encryption: c.encryption, carried: c.carried ?? [],
+        tag: c.flow ? [c.code?.trim() || 'F' + ++number, c.destinationPort].filter(Boolean).join(' · ') : null,
+        name: c.name, destinationPort: c.destinationPort, protocol: c.protocol, encryption: c.encryption, carried: c.carried ?? [],
         lock: !!c.encryption && !/^(non|aucun|none|no)$/i.test(c.encryption.trim()),
         label: wrap(c.name, 30, 2),
         title: [
           [c.typeLabel ?? c.typeKey, c.name].filter(Boolean).join(' : '),
+          c.destinationPort ? 'Port de destination : ' + c.destinationPort : '',
           c.protocol ? 'Protocole : ' + c.protocol : '',
           c.encryption ? 'Chiffrement : ' + c.encryption : '',
           c.carried?.length ? 'Transporte : ' + c.carried.join(', ') : '',
@@ -649,8 +695,14 @@ export class DiagramView implements OnDestroy {
     themeFontReady().then(() => this.fontTick.update((v) => v + 1));
     // À l'ouverture d'une vue : toute la vue si elle reste lisible, sinon son coin haut gauche à 70 %.
     effect(() => {
-      this.diagram();
-      this.draft.set({});
+      const d = this.diagram();
+      // La même vue, modifiée ou réenregistrée, garde le cadrage de l'utilisateur.
+      const same = this.framedId === d.id;
+      this.framedId = d.id;
+      // En composition, un geste plus récent que cette réponse reste à enregistrer : settle retire ceux qui le sont.
+      if (!same || !untracked(this.composing)) this.draft.set({});
+      if (same) return;
+      this.marked.set(new Set());
       this.framing = 'ouverture';
       requestAnimationFrame(() => this.frame());
     });
@@ -781,7 +833,7 @@ export class DiagramView implements OnDestroy {
   }
 
   tagWidth(c: Wire): number {
-    return (c.tag?.length ?? 0) * 5.4 + 12 + (c.lock ? 10 : 0);
+    return (c.tag?.length ?? 0) * 6.4 + 12 + (c.lock ? 10 : 0);
   }
 
   glyph(n: NodeView): string {
@@ -846,7 +898,15 @@ export class DiagramView implements OnDestroy {
     this.zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - rect.left, event.clientY - rect.top);
   }
 
+  /** Le clic qui suit un relâchement n'est pas un choix ; un nouvel appui le redevient aussitôt. */
+  private ignoreClick(): void {
+    this.justDragged = true;
+    clearTimeout(this.clickTimer);
+    this.clickTimer = setTimeout(() => (this.justDragged = false), 80);
+  }
+
   onDown(event: PointerEvent): void {
+    this.justDragged = false;
     if (event.button !== 0) return;
     this.drag = { x: event.clientX, y: event.clientY, origin: this.offset(), moved: false };
   }
@@ -890,8 +950,13 @@ export class DiagramView implements OnDestroy {
     if (this.nodeDrag) {
       this.stage().nativeElement.releasePointerCapture(event.pointerId);
       if (this.nodeDrag.moved) {
-        this.justDragged = true;
-        setTimeout(() => (this.justDragged = false));
+        this.ignoreClick();
+        this.moved.emit();
+      } else {
+        // Le pointeur est capturé par le plan : le clic n'atteindrait pas la forme.
+        this.ignoreClick();
+        const n = this.placed().find((x) => x.id === this.nodeDrag!.lead);
+        if (n && event.type === 'pointerup') this.choose(n, event.shiftKey);
       }
       this.nodeDrag = null;
       this.movingIds.set(new Set());
@@ -899,19 +964,20 @@ export class DiagramView implements OnDestroy {
     }
     if (this.drag?.moved) {
       this.stage().nativeElement.releasePointerCapture(event.pointerId);
-      this.justDragged = true;
-      setTimeout(() => (this.justDragged = false));
+      this.ignoreClick();
     }
     this.drag = null;
     this.panning.set(false);
   }
 
   onBackgroundClick(): void {
+    if (this.editing() && !this.justDragged) this.marked.set(new Set());
     if (!this.justDragged) this.select.emit(null);
   }
 
   /** Début d'un déplacement (le nœud et tout ce qu'il contient) ou d'un redimensionnement, en mode réorganisation. */
   onNodeDown(n: DiagramNode, event: PointerEvent, mode: 'move' | 'size'): void {
+    this.justDragged = false;
     if (!this.editing() || event.button !== 0) return;
     event.stopPropagation();
     const all = this.placed();
@@ -920,6 +986,56 @@ export class DiagramView implements OnDestroy {
     const origin = new Map(ids.map((id) => { const x = byId.get(id)!; return [id, { x: x.x, y: x.y, w: x.w, h: x.h }] as [string, Box]; }));
     this.nodeDrag = { mode, x: event.clientX, y: event.clientY, origin, lead: n.id, moved: false };
     this.stage().nativeElement.setPointerCapture(event.pointerId);
+  }
+
+  private choose(n: DiagramNode, mark: boolean): void {
+    if (mark) this.toggleMark(n.id);
+    else if (this.composing()) this.select.emit(n);
+  }
+
+  private toggleMark(id: string): void {
+    this.marked.update((m) => { const next = new Set(m); if (!next.delete(id)) next.add(id); return next; });
+  }
+
+  /** Au clavier, en réorganisation : Entrée choisit, Maj + Entrée ou Espace marque pour aligner, les flèches déplacent. */
+  onNodeKey(n: DiagramNode, event: KeyboardEvent): void {
+    if (!this.editing()) return;
+    const step = ({ ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] } as Record<string, [number, number]>)[event.key];
+    if (step) {
+      const all = this.placed();
+      const ids = new Set([n.id, ...this.descendants(n.id, all)]);
+      this.draft.update((d) => ({ ...d, ...Object.fromEntries(all.filter((x) => ids.has(x.id)).map((x) => [x.id, { x: x.x + step[0], y: x.y + step[1], w: x.w, h: x.h }])) }));
+      this.moved.emit();
+    } else if (event.key === ' ' || (event.key === 'Enter' && event.shiftKey)) this.toggleMark(n.id);
+    else if (event.key === 'Enter') { if (this.composing()) this.select.emit(n); else this.toggleMark(n.id); }
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  canAlign(how: Alignment): boolean { return this.marked().size >= needed(how); }
+
+  /** Aligne ou répartit les formes marquées ; comme un déplacement, cela reste un brouillon jusqu'à l'enregistrement. */
+  align(how: Alignment): void {
+    const boxes = align(this.placed(), this.marked(), how);
+    if (Object.keys(boxes).length === 0) return;
+    this.draft.update((d) => ({ ...d, ...boxes }));
+    this.moved.emit();
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (!this.composing()) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }
+
+  onDrop(event: DragEvent): void {
+    if (!this.composing()) return;
+    event.preventDefault();
+    const rect = this.stage().nativeElement.getBoundingClientRect();
+    const x = Math.round((event.clientX - rect.left - this.offset().x) / this.scale());
+    const y = Math.round((event.clientY - rect.top - this.offset().y) / this.scale());
+    this.dropped.emit({ event, x, y, parentId: shapeAt(this.placed(), x, y)?.id ?? null });
   }
 
   private descendants(id: string, all: DiagramNode[]): string[] {
@@ -942,7 +1058,13 @@ export class DiagramView implements OnDestroy {
   /** Positions à enregistrer : toutes celles du brouillon, plus celles déjà enregistrées qu'il ne touche pas. */
   layoutToSave(): Record<string, Box> {
     const d = this.draft();
-    return Object.fromEntries(this.placed().map((n) => [n.id, d[n.id] ?? { x: n.x, y: n.y, w: n.w, h: n.h }]));
+    // À une étape de scénario, les objets ajoutés sont montrés sans appartenir à la vue enregistrée.
+    return Object.fromEntries(this.placed().filter((n) => !n.id.startsWith('ajout-')).map((n) => [n.id, d[n.id] ?? { x: n.x, y: n.y, w: n.w, h: n.h }]));
+  }
+
+  /** Positions enregistrées : elles quittent le brouillon, sauf si un geste les a changées entre-temps. */
+  settle(sent: Record<string, Box>): void {
+    this.draft.update((d) => Object.fromEntries(Object.entries(d).filter(([id, b]) => sent[id] !== b)));
   }
 
   discard(): void {
@@ -963,7 +1085,7 @@ export class DiagramView implements OnDestroy {
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     this.selectFlow.emit({
       id: c.id, tag: c.tag ?? '', name: c.name, source: byId.get(c.sourceId)?.name ?? '', target: byId.get(c.targetId)?.name ?? '',
-      protocol: c.protocol, encryption: c.encryption, carried: c.carried,
+      destinationPort: c.destinationPort, protocol: c.protocol, encryption: c.encryption, carried: c.carried,
     });
   }
 
@@ -971,6 +1093,13 @@ export class DiagramView implements OnDestroy {
     event.stopPropagation();
     if (this.editing()) return;
     if (n.elementId) this.openObject.emit(n.elementId);
+  }
+
+  hexagon(n: NodeView): string {
+    const {x, y, w} = n;
+    const h = n.h + this.extraOf(n);
+    const b = bevel(n);
+    return [[x+b,y],[x+w-b,y],[x+w,y+h/2],[x+w-b,y+h],[x+b,y+h],[x,y+h/2]].join(' ');
   }
 
   diamond(n: NodeView): string {
@@ -1027,6 +1156,8 @@ export function themeFontReady(): Promise<void> {
 }
 
 /** Carte ou rond : pictogramme devant le nom si la forme est allongée, sinon nom centré et pictogramme en coin. */
+function bevel(n: DiagramNode): number { return Math.min(n.w * .18, n.h * .25); }
+
 function layoutCard(n: NodeView): void {
   const pad = Math.max(5, Math.min(12, n.h * 0.16));
   const wide = n.w >= 2 * n.h;

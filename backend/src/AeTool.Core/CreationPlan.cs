@@ -299,7 +299,7 @@ public sealed class CreationPlan
             .Select(r => r.TargetId);
 
     /// <summary>Étapes du processus dans l'ordre affiché, et ses phases.</summary>
-    private (List<string> Leaves, List<string> Phases) Shape(string processId)
+    private (List<string> Leaves, List<string> Phases, bool Branched) Shape(string processId)
     {
         var detail = new StepGrid(_repo).Process(processId);
         // Un processus sans étapes se montre comme sa propre colonne : ce n'est pas une étape (on enchaînerait le processus à sa première étape).
@@ -308,7 +308,7 @@ public sealed class CreationPlan
         var phases = detail?.Columns.Where(c => c.Kind == "phase").Select(c => c.Id).ToList() ?? new List<string>();
         // Une phase encore vide n'est pas une colonne : on la prend aussi parmi les enfants directs.
         foreach (var c in Children(processId).Where(c => !leaves.Contains(c) && !phases.Contains(c))) phases.Add(c);
-        return (leaves, phases);
+        return (leaves, phases, detail?.Columns.Any(c => c.Branched || c.Steps.Any(s => s.Branched)) == true);
     }
 
     private Relationship? Sequence(string from, string to) =>
@@ -358,7 +358,8 @@ public sealed class CreationPlan
         ArchObject? existingStep = null;
         var automatic = step?.Automatic ?? false;
         var automaticLabel = string.IsNullOrWhiteSpace(step?.AutomaticLabel) ? null : step!.AutomaticLabel!.Trim();
-        var (leaves, phases) = process is null ? (new List<string>(), new List<string>()) : Shape(process.Id);
+        var (leaves, phases, branched) = process is null ? (new List<string>(), new List<string>(), false) : Shape(process.Id);
+        if (branched && step is { StepId: null }) problems.Add("Insertion linéaire impossible sur ce parcours. Modifiez le dessin source.");
         if (step is not null)
         {
             if (step.StepId is { } sid && (!_repo.Objects.TryGetValue(sid, out existingStep) || !leaves.Contains(sid))) problems.Add("Étape introuvable dans ce processus.");
@@ -556,7 +557,7 @@ public sealed class CreationPlan
         var problems = new List<string>();
         if (!_repo.Objects.TryGetValue(input.ProcessId ?? "", out var process) || process.Archived || !_m.IsA(process.TypeKey, Roles.Process))
             return RemovalResult.Refused("Processus introuvable.");
-        var (leaves, phases) = Shape(process.Id);
+        var (leaves, phases, branched) = Shape(process.Id);
         var i = leaves.IndexOf(input.StepId ?? "");
         if (i < 0) return RemovalResult.Refused("Étape introuvable dans ce processus.");
         var step = _repo.Objects[leaves[i]];
@@ -566,6 +567,16 @@ public sealed class CreationPlan
         var inLink = prev is null ? null : Sequence(prev, step.Id);
         var outLink = next is null ? null : Sequence(step.Id, next);
         var direct = prev is not null && next is not null ? Sequence(prev, next) : null;
+        // Un raccourci direct peut déjà exister. Ne recoudre que deux passages simples, sans condition.
+        if (branched)
+        {
+            var adjacent = columns.SelectMany(c => c.Passages).Where(p => p.TargetId == step.Id)
+                .Concat(columns[i].Passages).ToList();
+            if (inLink is null || outLink is null || adjacent.Count != 2 || adjacent.Any(p => p.IsReturn || p.Condition != null)
+                || columns[i].Gateway != null || !_m.IsA(step.TypeKey, Roles.Process)
+                || columns[i - 1].Passages.Any(p => p.TargetId == next && p.Condition != null))
+                return RemovalResult.Refused("Retrait linéaire impossible sur ce parcours. Modifiez le dessin source.");
+        }
         var rejoin = inLink is not null && outLink is not null;
         var effects = new List<string>();
         if (rejoin && direct is null) effects.Add($"l'enchaînement {i} → {i + 2} sera créé, pour que le processus reste continu");

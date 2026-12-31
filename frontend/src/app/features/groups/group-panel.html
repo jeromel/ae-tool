@@ -1,0 +1,91 @@
+<section class="card" aria-label="Groupe dynamique">
+  <div class="line"><h2>Groupe dynamique</h2>
+    <a class="end" [routerLink]="['/objets', id()]">Retour à la fiche</a>
+  </div>
+  <p class="muted small">Les membres sont calculés à partir des fiches visibles. Les flux du groupe sont attendus pour ses membres. Leur présence effective reste à vérifier.</p>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (busy()) { <p role="status">Opération en cours…</p> }
+  @if (!ready() && !busy()) { <button (click)="load()">Réessayer</button> }
+  @if (ready()) {
+    <fieldset [disabled]="busy()">
+      @if (editing && editable()) {
+        <div class="line">
+          <label>Type des membres
+            <select [ngModel]="draft.typeKey" (ngModelChange)="switchType($event)">
+              <option value="">Choisir un type</option>
+              @for (t of types(); track t.key) { <option [value]="t.key">{{ t.label }}</option> }
+            </select>
+          </label>
+          <select aria-label="Combinaison des critères" [(ngModel)]="draft.matchAny" (ngModelChange)="change()">
+            <option [ngValue]="false">Tous les critères</option><option [ngValue]="true">Au moins un critère</option>
+          </select>
+          <button class="ghost" [disabled]="draft.criteria.length >= 50" (click)="draft.criteria.push(criterion()); change()">+ Critère</button>
+        </div>
+        <p class="small muted">Changer de type réinitialise les critères et les exceptions du brouillon.</p>
+        @for (c of draft.criteria; track c; let i = $index) {
+          <div class="line">
+            <select aria-label="Champ" [(ngModel)]="c.field" (ngModelChange)="change()">
+              @for (f of fields(); track f.key) { <option [value]="f.key">{{ f.label || f.key }}</option> }
+            </select>
+            <select aria-label="Comparaison" [(ngModel)]="c.operator" (ngModelChange)="change()">
+              <option value="equals">égal à</option><option value="starts">commence par</option><option value="contains">contient</option>
+            </select>
+            <input aria-label="Valeur recherchée" [(ngModel)]="c.value" (ngModelChange)="change()" placeholder="Valeur recherchée">
+            @if (draft.criteria.length > 1) { <button class="ghost" (click)="draft.criteria.splice(i,1); change()">Retirer</button> }
+          </div>
+        }
+        @if (draft.typeKey) {
+          <div class="line">
+            <b>Exceptions</b>
+            <app-object-search placeholder="Forcer une inclusion" [types]="[draft.typeKey]" [showAll]="false" (picked)="exception($event,'include')" />
+            <app-object-search placeholder="Forcer une exclusion" [types]="[draft.typeKey]" [showAll]="false" (picked)="exception($event,'exclude')" />
+          </div>
+        }
+      } @else if (saved.rule; as rule) {
+        <p><b>{{ label(types(), rule.typeKey) }}</b> · {{ rule.matchAny ? 'Au moins un critère' : 'Tous les critères' }}</p>
+        @for (c of rule.criteria; track $index) { <span class="chip">{{ label(fields(),c.field) }} {{ operators[c.operator] }} « {{ c.value }} »</span> }
+      } @else { <p>Aucune règle de groupe pour cette fiche.</p> }
+      @for (action of ['include','exclude']; track action) {
+        @for (key of (action === 'include' ? draft.include : draft.exclude); track key) {
+          <span class="chip">{{ action === 'include' ? 'Inclus' : 'Exclu' }} · {{ names.get(key) || key }}
+            @if (editing) { <button class="ghost" (click)="exception({id:key,name:names.get(key) || key},null)">Retirer</button> }
+          </span>
+        }
+      }
+      @if (editable()) {
+        <div class="line">
+          @if (editing) {
+            <button [disabled]="!valid(draft)" (click)="preview()">Simuler</button>
+            <button [disabled]="!canSave(draft, simulated)" (click)="save()">Enregistrer</button>
+            <button class="ghost" (click)="reset()">Annuler</button>
+            @if (!simulated) { <span class="small muted">Simulez la règle avant de l’enregistrer.</span> }
+          } @else {
+            <button (click)="editing=true; change()">{{ saved.rule ? 'Modifier la règle' : 'Configurer le groupe' }}</button>
+            @if (saved.rule) { <button class="ghost" (click)="disable()">Désactiver</button> }
+          }
+        </div>
+      }
+      @if (result; as r) {
+        <div class="line">
+          <b>{{ simulated ? 'Simulation' : 'Résultat' }} · {{ r.total }} objets examinés</b>
+          @for (tab of sections; track tab.key) {
+            <button class="ghost" [attr.aria-pressed]="section === tab.key" (click)="section=tab.key; query=''">{{ tab.label }} ({{ r[tab.key].length }})</button>
+          }
+          <input type="search" aria-label="Filtrer par nom" placeholder="Filtrer par nom" [(ngModel)]="query">
+        </div>
+        <div class="scroll"><table>
+          <tr><th>Fiche</th><th>Motif</th>@if (editing) { <th>Exception</th> }</tr>
+          @for (row of visible(r); track row.id) {
+            <tr><td><a [target]="editing ? '_blank' : '_self'" rel="noopener" [routerLink]="['/objets',row.id]" [queryParams]="{retourGroupe:id()}">{{ row.name || row.id }}</a></td><td>{{ row.reason }}</td>
+              @if (editing) { <td>
+                @if (section !== 'members') { <button class="ghost" (click)="exception(row,'include')">Inclure</button> }
+                @if (section !== 'excluded') { <button class="ghost" (click)="exception(row,'exclude')">Exclure</button> }
+              </td> }
+            </tr>
+          } @empty { <tr><td colspan="3">Aucune fiche dans cette sélection.</td></tr> }
+        </table></div>
+      }
+    </fieldset>
+  }
+</section>

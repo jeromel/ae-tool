@@ -39,6 +39,40 @@ export function controlCell(control: string | null | undefined): ControlCell {
 
 export type SortKey = 'defaut' | 'decision' | 'priorite' | 'nom';
 
+export interface PortfolioQuery {
+  tab: 'tableau' | 'quadrant' | 'non-notees';
+  filter: string;
+  onlyIncomplete: boolean;
+  criteria: boolean;
+  sortKey: SortKey;
+  descending: boolean;
+}
+
+export function readPortfolioQuery(params: Pick<URLSearchParams, 'get'>): PortfolioQuery {
+  const sort = params.get('tri');
+  const sortKey = sort === 'decision' || sort === 'priorite' || sort === 'nom' ? sort : 'defaut';
+  return {
+    tab: params.get('question') === 'non-notees' ? 'non-notees' : params.get('vue') === 'quadrant' ? 'quadrant' : 'tableau',
+    filter: params.get('q') ?? '',
+    onlyIncomplete: params.get('incompletes') === '1',
+    criteria: params.get('criteres') === '1',
+    sortKey,
+    descending: sortKey !== 'defaut' && params.get('ordre') === 'desc',
+  };
+}
+
+export function portfolioQuery(state: PortfolioQuery): Record<string, string | null> {
+  return {
+    question: state.tab === 'non-notees' ? 'non-notees' : null,
+    vue: state.tab === 'quadrant' ? 'quadrant' : null,
+    q: state.filter || null,
+    incompletes: state.onlyIncomplete ? '1' : null,
+    criteres: state.criteria ? '1' : null,
+    tri: state.sortKey !== 'defaut' ? state.sortKey : null,
+    ordre: state.descending ? 'desc' : null,
+  };
+}
+
 const PRIORITY: Record<string, number> = { Haute: 0, Moyenne: 1, Basse: 2 };
 const byName = (a: PortfolioRow, b: PortfolioRow) => a.name.localeCompare(b.name, 'fr');
 const priority = (r: PortfolioRow) => PRIORITY[r.result.priority ?? ''] ?? 3;

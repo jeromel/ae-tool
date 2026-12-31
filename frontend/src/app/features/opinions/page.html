@@ -1,0 +1,267 @@
+@if (!s.allowed()) {
+  <p role="alert">Les avis sont réservés aux contributeurs du référentiel courant.</p>
+} @else {
+  <app-project-header active="avis" [id]="id()" [name]="s.project() || 'Dossier projet'" />
+  @if (s.error()) {
+    <div role="alert" class="card no-print">
+      {{ s.error() }}
+      <button
+        title="Recharger et perdre les modifications non enregistrées"
+        (click)="reload(id(), s.scenarioId)"
+      >
+        Relire le dossier
+      </button>
+    </div>
+  }
+  <div role="status" class="no-print">{{ s.busy() ? 'Chargement…' : notice }}</div>
+  @if (s.project()) {
+    <div class="bar no-print">
+      <label
+        >Périmètre
+        <select
+          [disabled]="!!edit || !!action || s.busy()"
+          [ngModel]="s.scenarioId"
+          (ngModelChange)="reload(id(), $event)"
+        >
+          <option value="">Projet entier</option>
+          @for (sc of s.scenarios(); track sc.id) {
+            <option [value]="sc.id">{{ sc.name }} · {{ sc.status }}</option>
+          }
+        </select>
+      </label>
+      @if (scenario()?.status !== 'Retenu') {
+        <span>Points d’attention non calculés pour ce périmètre.</span>
+      }
+      <button (click)="prepare()" [disabled]="!!edit || !!action || s.busy()">Nouvel avis</button>
+    </div>
+    <div class="layout">
+      <aside class="card no-print">
+        <h2>Avis d’architecture</h2>
+        @for (r of s.rows(); track r.id) {
+          <button
+            class="ghost"
+            [attr.aria-current]="r.id === s.selected()?.id ? 'true' : null"
+            [disabled]="!!edit || !!action || s.busy()"
+            (click)="s.selected.set(r); notice = ''"
+          >
+            <strong>{{ labels[r.status] }} · v{{ r.version }}</strong>
+            {{ verdicts[r.text.verdict || ''] || 'Sans verdict' }}
+            <small
+              >{{ r.preparedBy }} · {{ r.history.at(-1)?.at | date: 'dd/MM/yyyy HH:mm' }}</small
+            >
+          </button>
+        } @empty {
+          <p>Aucun avis pour ce périmètre.</p>
+        }
+        @if (s.session.mode() === 'ouvert') {
+          <p>
+            En mode ouvert, préparez un brouillon. Un compte de valideur est nécessaire pour rendre
+            l’avis.
+          </p>
+        }
+      </aside>
+      @if (edit; as t) {
+        <section class="card no-print">
+          <h2>Préparer un avis</h2>
+          <fieldset [disabled]="s.busy()">
+            <div class="pair">
+              <label
+                >Alignement avec la stratégie<input maxlength="4000" [(ngModel)]="t.alignment"
+              /></label>
+              <label
+                >Verdict proposé<select [(ngModel)]="t.verdict">
+                  <option [ngValue]="undefined">À déterminer</option>
+                  @for (v of verdicts | keyvalue; track v.key) {
+                    <option [value]="v.key">{{ v.value }}</option>
+                  }
+                </select></label
+              >
+              <label
+                >Justification<textarea maxlength="4000" [(ngModel)]="t.justification"></textarea>
+              </label>
+              <label>Risques<textarea maxlength="4000" [(ngModel)]="t.risks"></textarea></label>
+            </div>
+            @if (t.verdict === 'defavorable' || t.reason) {
+              <label
+                >Motif défavorable<textarea maxlength="4000" [(ngModel)]="t.reason"></textarea>
+              </label>
+            }
+            @if (t.verdict === 'indetermine' || t.missing) {
+              <label
+                >Pièces manquantes<textarea maxlength="4000" [(ngModel)]="t.missing"></textarea>
+              </label>
+            }
+            @for (r of t.reservations; track r; let i = $index) {
+              <div class="bar">
+                <label>Condition<input maxlength="1000" [(ngModel)]="r.condition" /></label>
+                <label>Responsable<input maxlength="200" [(ngModel)]="r.responsible" /></label>
+                <label>Échéance<input type="date" [(ngModel)]="r.deadline" /></label>
+                <button class="ghost" (click)="t.reservations?.splice(i, 1)">Retirer</button>
+              </div>
+            }
+            <div class="bar">
+              <button
+                class="ghost"
+                (click)="t.reservations?.push({ condition: '', responsible: '', deadline: '' })"
+              >
+                Ajouter une réserve
+              </button>
+              <label
+                ><input type="checkbox" [(ngModel)]="t.agentAssisted" /> Préparé avec un
+                agent</label
+              >
+            </div>
+            <button (click)="save()">Enregistrer le brouillon</button>
+            <button class="ghost" (click)="cancel()">Annuler</button>
+          </fieldset>
+        </section>
+      } @else if (s.selected(); as r) {
+        <article class="card">
+          <div class="bar">
+            <strong>Diffusion restreinte · {{ scenario()?.name || 'Projet entier' }}</strong>
+            <span>{{ labels[r.status] }} · Version {{ r.version }}</span>
+            <button class="ghost" (click)="print()">Imprimer l’avis</button>
+          </div>
+          <h2 class="verdict" [attr.data-verdict]="r.text.verdict">
+            {{ verdicts[r.text.verdict || ''] || 'Verdict à déterminer' }}
+          </h2>
+          <p>
+            Préparé par {{ r.preparedBy }}
+            @if (r.text.agentAssisted) {
+              · Préparé avec un agent
+            }
+          </p>
+          @if (r.samePerson) {
+            <strong>La même personne a préparé et rendu cet avis.</strong>
+          }
+          @if (r.changed.length) {
+            <p class="warning">
+              Le dossier a changé depuis le dernier examen · {{ r.changed.join(', ') }}
+            </p>
+          }
+          @if (r.status === 'rendu') {
+            <p class="muted small">Les valeurs venues de la CMDB et les échéances de support ne sont pas comparées.</p>
+          }
+          <div class="pair">
+            <div>
+              <h3>Alignement</h3>
+              <p>{{ r.text.alignment || 'À préciser' }}</p>
+            </div>
+            <div>
+              <h3>Justification</h3>
+              <p>{{ r.text.justification || 'À préciser' }}</p>
+            </div>
+            <div>
+              <h3>Risques</h3>
+              <p>{{ r.text.risks || 'Non renseignés' }}</p>
+            </div>
+            @if (r.text.reason) {
+              <div>
+                <h3>Motif</h3>
+                <p>{{ r.text.reason }}</p>
+              </div>
+            }
+            @if (r.text.missing) {
+              <div>
+                <h3>Pièces manquantes</h3>
+                <p>{{ r.text.missing }}</p>
+              </div>
+            }
+          </div>
+          @for (item of r.text.reservations; track $index) {
+            <p>
+              <strong>Réserve {{ $index + 1 }}</strong> · {{ item.condition }} ·
+              {{ item.responsible }} · {{ item.deadline | date: 'dd/MM/yyyy' }}
+            </p>
+          }
+          <h3>Historique</h3>
+          @for (event of r.history; track $index) {
+            <div>
+              {{ event.at | date: 'dd/MM/yyyy HH:mm' }} · {{ labels[event.action] }} par
+              {{ event.actor }} {{ event.reason }}
+            </div>
+          }
+          <fieldset class="no-print" [disabled]="s.busy()">
+            @for (d of r.decisions; track d.id) {
+              <div class="decision">
+                <h3>Décision du comité · {{ d.status }}</h3>
+                <p>{{ d.choice }}</p>
+                <small>{{ d.decidedBy || "Instance non renseignée" }} · {{ (d.decidedOn | date:"dd/MM/yyyy") || "Date non renseignée" }}</small>
+              </div>
+            }
+            @if (!action) {
+              <div class="bar">
+                @if (r.status === 'brouillon') {
+                  <button (click)="prepare(r)">Modifier</button>
+                  @if (s.validate()) {
+                    <button (click)="start('rendre')">Rendre l’avis</button>
+                  }
+                  <button class="ghost" (click)="start('abandonner')">Abandonner</button>
+                }
+                @if (s.validate() && r.status === 'rendu') {
+                  @if (r.changed.length) {
+                    <button (click)="start('maintenir')">Maintenir l’avis</button>
+                  }
+                  <button (click)="start('comite')">Consigner la décision du comité</button>
+                }
+              </div>
+            } @else {
+              @if (action === 'comite') {
+                <p>
+                  La décision figurera au registre. Ne recopiez pas les informations confidentielles
+                  de l’avis.
+                </p>
+                <label
+                  >Décision prise par le comité<textarea [(ngModel)]="choice"></textarea>
+                </label>
+                <div class="pair">
+                  <label>Qui a tranché ?<input [(ngModel)]="decidedBy" /></label>
+                  <label>Date de la décision<input type="date" [(ngModel)]="decidedOn" /></label>
+                </div>
+              } @else if (action === 'maintenir') {
+                <label
+                  >Motif du maintien<textarea maxlength="4000" [(ngModel)]="reason"></textarea>
+                </label>
+              } @else if (action === 'rendre') {
+                <p>Le rendu fige cet avis et remplace tout avis rendu sur le même périmètre.</p>
+              } @else {
+                <p>Abandonner définitivement ce brouillon ?</p>
+              }
+              @if (action !== 'abandonner') {
+                <label
+                  ><input type="checkbox" [(ngModel)]="attested" />
+                  {{
+                    action === 'comite'
+                      ? 'J’atteste que cet arbitrage a eu lieu'
+                      : 'J’atteste avoir relu le dossier et approuvé cet avis'
+                  }}</label
+                >
+              }
+              <div class="bar">
+                <button
+                  [disabled]="
+                    (action !== 'abandonner' && !attested) ||
+                    (action === 'comite' && !choice.trim()) ||
+                    (action === 'maintenir' && !reason.trim())
+                  "
+                  (click)="confirm(r)"
+                >
+                  Confirmer
+                </button>
+                <button class="ghost" (click)="cancel()">Annuler</button>
+              </div>
+            }
+          </fieldset>
+        </article>
+      } @else if (!s.busy()) {
+        <section class="card no-print">
+          <h2>Examiner le dossier</h2>
+          <p>
+            Choisissez le projet entier ou un scénario, puis préparez un avis. Le comité pourra
+            ensuite consigner sa décision.
+          </p>
+        </section>
+      }
+    </div>
+  }
+}

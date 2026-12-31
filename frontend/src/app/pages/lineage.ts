@@ -1,5 +1,7 @@
+import { glyphPath } from '../glyphs';
 import { Component, ElementRef, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Exchanges } from '../features/circulation/exchanges';
 import { Api } from '../api';
 import { Session } from '../session';
 import { ScopeNote } from '../scope-note';
@@ -14,16 +16,16 @@ interface DataItem { id: string; name: string; typeLabel: string; code: string |
   owner: string | null; steward: string | null; pivot: string | null; status: string | null; documentation: string | null; derived: boolean; roles: Role[]; attributes: Attribute[]; }
 interface AppItem { id: string; name: string; code: string | null; zone: string | null; status: string | null; roles: string[]; hostIds: string[]; profileIds: string[]; external: boolean; }
 interface Step { technicalId: string; order: number | null; status: string | null; }
-interface FlowItem { id: string; code: string | null; name: string; sourceId: string; targetId: string; dataIds: string[]; kind: string | null; frequency: string | null;
+interface FlowItem { destinationPort?: string | null; id: string; code: string | null; name: string; sourceId: string; targetId: string; dataIds: string[]; kind: string | null; frequency: string | null;
   mode: string | null; lifecycle: string | null; status: string | null; steps: Step[]; }
 interface Technical { id: string; name: string; code: string | null; step: string | null; protocol: string | null; format: string | null; orchestration: string | null;
   zone: string | null; account: string | null; monitoring: string | null; status: string | null; appId: string | null; appName: string | null; hostIds: string[]; }
 interface Host { id: string; name: string; typeLabel: string; kind: 'serveur' | 'partage'; details: string[]; location: string | null; usage: string; appIds: string[]; files: string[]; }
 interface Profile { id: string; name: string; code: string | null; appIds: string[]; workstations: number | null; bySite: Record<string, number> | null; }
-interface Lineage { focus: { id: string; name: string; kind: string; typeLabel: string; supported: boolean; message: string | null };
+interface Lineage { symbols?: Record<string, { typeLabel: string; icon: string | null }>; focus: { id: string; name: string; kind: string; typeLabel: string; supported: boolean; message: string | null };
   data: DataItem[]; applications: AppItem[]; flows: FlowItem[]; technical: Technical[]; hosts: Host[]; profiles: Profile[]; gaps: string[]; censusAt: string | null; }
 
-interface Box { id: string; kind: Kind; x: number; y: number; w: number; h: number; title: string; sub: string; full: string; fill: string; stroke: string;
+interface Box { icon?: string | null; id: string; kind: Kind; x: number; y: number; w: number; h: number; title: string; sub: string; full: string; fill: string; stroke: string;
   dashed: boolean; strong: boolean; dim: boolean; }
 interface Edge { id: string; d: string; dashed: boolean; selected: boolean; dim: boolean; lx: number; ly: number; label: string; full: string; aria: string; }
 interface Leader { x1: number; y1: number; x2: number; y2: number; dim: boolean; }
@@ -72,13 +74,14 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
  * chaîne technique du flux choisi, hébergement), plus les profils de poste qui y accèdent. Un clic choisit, un double clic recentre.
  */
 @Component({
-  imports: [RouterLink, ScopeNote],
+  imports: [RouterLink, ScopeNote, Exchanges],
   styles: `
     .lin-split { display: flex; gap: 16px; align-items: flex-start; }
+    .roles a.chip { text-decoration:underline; text-underline-offset:3px }
     .lin-main { flex: 1; min-width: 0; }
     .lin-aside { width: 340px; flex: none; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
     .canvas { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
-    .canvas svg { display: block; width: 100%; height: auto; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+    .canvas svg { display: block; width: 100%; height: auto; font-family: var(--display); user-select: none; }
     .canvas .box { cursor: pointer; }
     .canvas .box:hover rect { filter: brightness(.97); }
     .canvas .pill { cursor: pointer; }
@@ -130,17 +133,17 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
                 <h2>Fiche de la donnée @if (d.code) { <span class="chip">{{ d.code }}</span> }</h2>
                 @if (d.documentation) { <p style="margin-top: 0">{{ d.documentation }}</p> }
                 <div class="roles">
-                  @for (r of d.roles; track r.appId) {
-                    <span class="chip" [class.info]="r.role === 'Maître'" [class.warn]="!r.catalogue" [title]="r.catalogue ? 'Rôle déclaré au catalogue' : 'Accès connu d\\'Archi, absent du catalogue'">{{ r.role }} : {{ r.appName }}</span>
-                  } @empty { <span class="muted small">Aucune application reliée à cette donnée.</span> }
+                  @for (r of visibleRoles(); track r.appId) {
+                    <a [routerLink]="['/objets', r.appId]" class="chip" [class.info]="r.role === 'Maître'" [class.warn]="!r.catalogue" [title]="r.catalogue ? 'Rôle déclaré au catalogue' : 'Accès connu d\\'Archi, absent du catalogue'">{{ r.role }} : {{ r.appName }}</a>
+                  } @empty { <span class="muted small">Aucune application visible pour cette donnée.</span> }
                 </div>
               </div>
               <dl class="props">
                 <dt>Catégorie</dt><dd>{{ d.category ?? '–' }}</dd>
                 <dt>Sensibilité</dt><dd>{{ d.sensitivity ?? '–' }}</dd>
                 <dt>Données personnelles</dt><dd>@if (d.personal === 'Oui') { <span class="chip bad">Oui</span> } @else { {{ d.personal ?? '–' }} }</dd>
-                <dt>Data owner</dt><dd>{{ d.owner ?? '–' }}</dd>
-                <dt>Data steward</dt><dd>{{ d.steward ?? '–' }}</dd>
+                <dt>Responsable de la donnée</dt><dd>{{ d.owner ?? '–' }}</dd>
+                <dt>Gestionnaire de la donnée</dt><dd>{{ d.steward ?? '–' }}</dd>
                 <dt>Identifiant pivot</dt><dd>{{ d.pivot ?? '–' }}</dd>
                 <dt>Statut de l'information</dt><dd>{{ d.status ?? '–' }}</dd>
               </dl>
@@ -172,7 +175,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
             <label class="small"><input type="checkbox" [checked]="shown()[b.key]" (change)="toggleBand(b.key)" /> {{ b.label }}</label>
           }
           <span class="muted small">|</span>
-          <label class="small"><input type="checkbox" [checked]="verifiedOnly()" (change)="verifiedOnly.set(!verifiedOnly())" /> Constaté seulement</label>
+          <label class="small"><input type="checkbox" [checked]="verifiedOnly()" (change)="verifiedOnly.set(!verifiedOnly())" /> Constaté ou sans statut</label>
           @if (l.focus.kind === 'donnee') {
             <label class="small"><input type="checkbox" [checked]="derived()" (change)="toggleDerived()" /> Suivre les données dérivées</label>
           }
@@ -189,10 +192,17 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
             elle s'exporte vers Archi depuis la page Vues.</div>
         }
 
+        @if (view(); as v) {
+          @if (v.focus.kind === 'donnee' || v.focus.kind === 'application') {
+            <details class="exchange-list"><summary>Liste des échanges ({{ v.flows.length }})</summary>
+              <app-exchanges [applications]="v.applications" [flows]="v.flows" (follow)="follow($event)" />
+            </details>
+          }
+        }
         <div class="lin-split">
           <div class="lin-main">
             @if (notice()) { <div class="note small">{{ notice() }}</div> }
-            <div class="canvas" #canvas (keydown.escape)="clear()">
+            <div class="canvas" tabindex="-1" #canvas (keydown.escape)="clear()">
               @if (layout(); as g) {
                 <svg [attr.viewBox]="'0 0 ' + g.width + ' ' + g.height" role="group" [attr.aria-label]="'Parcours de ' + l.focus.name" xmlns="http://www.w3.org/2000/svg">
                   <defs>
@@ -239,15 +249,17 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
                       <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="6" [attr.fill]="b.fill"
                         [attr.stroke]="isSelected(b) ? col.signal : b.stroke" [attr.stroke-width]="isSelected(b) ? 2.6 : b.strong ? 2 : 1"
                         [attr.stroke-dasharray]="b.dashed ? '5 4' : null" />
-                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 19" font-size="12.5" font-weight="700" [attr.fill]="col.ink" pointer-events="none">{{ b.title }}</text>
-                      <text [attr.x]="b.x + 9" [attr.y]="b.y + 36" font-size="11" [attr.fill]="col.muted" pointer-events="none">{{ b.sub }}</text>
+                      <path [attr.d]="glyphPath(b.icon)" [attr.transform]="'translate(' + (b.x + 9) + ' ' + (b.y + (b.h - 22)/2) + ') scale(1.375)'"
+                        [attr.stroke]="col.ink" stroke-width="1.2" fill="none" stroke-linejoin="round" />
+                      <text [attr.x]="b.x + 39"  [attr.y]="b.y + 19" font-size="12.5" font-weight="700" [attr.fill]="col.ink" pointer-events="none">{{ b.title }}</text>
+                      <text [attr.x]="b.x + 39" [attr.y]="b.y + 36" font-size="11" [attr.fill]="col.muted" pointer-events="none">{{ b.sub }}</text>
                     </g>
                   }
                 </svg>
               }
             </div>
             <div class="legend">
-              <span><i></i>constaté</span><span><i class="d"></i>proposé, à confirmer ou à définir</span>
+              <span><i></i>constaté ou statut non renseigné</span><span><i class="d"></i>proposé, à confirmer ou à définir</span>
               @if (!session.business()) { <span>Hébergement : trait plein, la donnée y est stockée ; pointillé, elle y transite</span> }
               <span>Clic ou Entrée : choisir · double clic ou Maj+Entrée : recentrer · Échap ou clic sur le fond : tout montrer</span>
               @if (l.censusAt && !session.business()) { <span>Postes comptés le {{ date(l.censusAt) }}</span> }
@@ -322,6 +334,7 @@ const verified = (s: string | null | undefined) => !s || s.trim().toLowerCase() 
   `,
 })
 export class LineagePage {
+  readonly glyphPath = glyphPath;
   /** Couleurs du thème, littérales pour le dessin (EV-09). */
   readonly col = themePalette();
   readonly api = inject(Api);
@@ -357,7 +370,7 @@ export class LineagePage {
   });
 
   /** Le parcours après filtre « constaté seulement » : flux, étapes et applications non vérifiés disparaissent (sauf l'objet regardé). */
-  private view = computed(() => {
+  readonly view = computed(() => {
     const l = this.lineage();
     if (!l) return null;
     if (!this.verifiedOnly()) return l;
@@ -366,6 +379,11 @@ export class LineagePage {
     const apps = l.applications.filter((a) => a.id === l.focus.id || verified(a.status));
     const ids = new Set(apps.map((a) => a.id));
     return { ...l, applications: apps, flows: flows.filter((f) => ids.has(f.sourceId) && ids.has(f.targetId)) };
+  });
+
+  readonly visibleRoles = computed(() => {
+    const ids = new Set(this.view()?.applications.filter(a => !a.external).map(a => a.id));
+    return this.focusData()?.roles.filter(r => ids.has(r.appId)) ?? [];
   });
 
   /** Ce que la sélection allume dans chaque bande, la chaîne montrée et les titres de bande. */
@@ -391,7 +409,7 @@ export class LineagePage {
       case 'donnee': {
         const d = l.data.find((x) => x.id === s.id); if (!d) return null;
         return { id: d.id, title: d.name, kind: d.derived ? `${d.typeLabel}, donnée dérivée` : d.typeLabel, object: true,
-          props: [['Code', v(d.code)], ['Sensibilité', v(d.sensitivity)], ['Données personnelles', v(d.personal)], ['Data owner', v(d.owner)], ['Statut', v(d.status)]],
+          props: [['Code', v(d.code)], ['Sensibilité', v(d.sensitivity)], ['Données personnelles', v(d.personal)], ['Responsable de la donnée', v(d.owner)], ['Statut', v(d.status)]],
           linksTitle: 'Applications', links: d.roles.map((r): PanelLink => ({ label: `${r.role} : ${r.appName}`, kind: 'application', id: r.appId })), list: [] as string[],
           // Là où renvoie l'invitation « choisissez un flux » : les flux qui la transportent, en liens (revue Camille L5).
           flows: l.flows.filter((f) => f.dataIds.includes(d.id))
@@ -412,6 +430,7 @@ export class LineagePage {
         const shownData = f.dataIds.filter((d) => l.data.some((x) => x.id === d));
         return { id: f.id, title: (f.code ? f.code + ' ' : '') + f.name, kind: 'Flux applicatif', object: false,
           props: [['De', name(f.sourceId)], ['Vers', name(f.targetId)],
+            ...(f.destinationPort ? [['Port de destination', f.destinationPort]] : []),
             ...(f.dataIds.length === 0 ? [['Données transportées', 'non renseignées au catalogue']] : []),
             ...(f.dataIds.length > shownData.length ? [['Non affichées', `${f.dataIds.length - shownData.length} donnée(s) dérivée(s)`]] : []),
             ['Type', v(f.kind)], ['Périodicité', v(f.frequency)], ['Mode', v(f.mode)], ['Cycle de vie', v(f.lifecycle)], ['Statut', v(f.status)]],
@@ -482,19 +501,23 @@ export class LineagePage {
     return all.find((x) => x.id === s.id)?.name ?? 'L\'élément choisi';
   }
 
+  private request = 0;
   private async load(id: string) {
+    const request = ++this.request;
+    this.lineage.set(null);
     this.error.set('');
     this.selected.set(null);
     this.notice.set('');
     this.savedView.set(null);
     try {
       const l = await this.api.get<Lineage>(`/parcours/${encodeURIComponent(id)}${this.derivedQuery()}`);
+      if (request !== this.request) return;
       this.lineage.set(l);
       const trail = this.trail().filter((t) => t.id !== id);
       const at = this.trail().findIndex((t) => t.id === id);
       this.trail.set(at >= 0 ? this.trail().slice(0, at + 1) : [...trail, { id, name: l.focus.name }].slice(-8));
     } catch (e: any) {
-      this.error.set(e.message ?? 'Parcours illisible.');
+      if (request === this.request) this.error.set(e.message ?? 'Parcours illisible.');
     }
   }
 
@@ -522,6 +545,13 @@ export class LineagePage {
 
   toggleBand(key: string) {
     this.shown.set({ ...this.shown(), [key]: !this.shown()[key] });
+  }
+
+  follow(id: string) {
+    this.select('flux', id);
+    const canvas = this.canvas()?.nativeElement;
+    canvas?.focus({ preventScroll: true });
+    canvas?.scrollIntoView({ block: 'start' });
   }
 
   select(kind: Kind, id: string) {
@@ -586,7 +616,7 @@ export class LineagePage {
     const tech = new Map(l.technical.map((t) => [t.id, t]));
     const box = (b: Omit<Box, 'fill' | 'stroke' | 'dim'>): Box => {
       const [fill, stroke] = kindColors(this.col)[b.kind];
-      const full = { ...b, fill, stroke, dim: dim(b.kind, b.id) };
+      const full = { ...b, icon: l.symbols?.[b.id]?.icon, title: fit(b.title, b.w - 49), sub: fit(b.sub, b.w - 49, 11), fill, stroke, dim: dim(b.kind, b.id) };
       boxes.push(full);
       return full;
     };
@@ -650,7 +680,7 @@ export class LineagePage {
       for (const [c, apps] of perCol) {
         apps.forEach((a, i) => {
           const yy = top + i * (appH + 22);
-          const sub = a.external ? 'destinataire externe' : [a.code, a.roles.join(', ') || null, a.zone && a.zone !== 'IT' ? a.zone : null].filter(Boolean).join(' · ');
+          const sub = a.external ? 'destinataire externe' : [l.symbols?.[a.id]?.typeLabel, a.code, a.roles.join(', ') || null, a.zone && a.zone !== 'IT' ? a.zone : null].filter(Boolean).join(' · ');
           appBox.set(a.id, box({ id: a.id, kind: 'application', x: colX(c), y: yy, w: appW, h: appH, title: fit(a.name, appW - 18), sub: fit(sub || 'application', appW - 18, 11),
             full: a.name, dashed: !verified(a.status) || a.external, strong: a.id === l.focus.id }));
           bottom = Math.max(bottom, yy + appH);
@@ -676,7 +706,7 @@ export class LineagePage {
           // Pastille côté récepteur, décalée pour chaque flux qui arrive au même récepteur : elles ne se chevauchent pas.
           const k = incoming.get(f.targetId) ?? 0;
           incoming.set(f.targetId, k + 1);
-          const t = Math.max(0.3, 0.8 - 0.15 * k), u = 1 - t;
+          const t = f.destinationPort ? 0.5 : Math.max(0.3, 0.8 - 0.15 * k), u = 1 - t;
           lx = u * u * u * x1 + 3 * u * u * t * (x1 + dx) + 3 * u * t * t * (x2 - dx) + t * t * t * x2;
           ly = u * u * u * y1 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y2;
         } else {
@@ -686,10 +716,10 @@ export class LineagePage {
           lx = (x1 + x2) / 2 + 18; ly = (y1 + y2) / 2 + 4;
         }
         // Pastille : code ou numéro court, jamais un nom tronqué (P3), et le nombre de données transportées.
-        const label = flowPill(l, f.id);
+        const label = f.destinationPort ? [f.dataIds.length ? flowPill(l, f.id) : flowTag(l, f.id), f.destinationPort].join(' · ') : flowPill(l, f.id);
         const carried = f.dataIds.length ? `transporte ${f.dataIds.length} donnée${f.dataIds.length > 1 ? 's' : ''}` : 'données transportées non renseignées';
         edges.push({ id: f.id, d, dashed: !verified(f.status), selected: picked?.kind === 'flux' && picked.id === f.id, dim: dim('flux', f.id), lx, ly, label,
-          full: `${f.code ?? ''} ${f.name}`.trim(), aria: `Flux ${flowTag(l, f.id)}, ${f.name}, de ${s.full} vers ${t.full}, ${carried}` });
+          full: [f.code, f.name, f.destinationPort].filter(Boolean).join(' · '), aria: `Flux ${flowTag(l, f.id)}${f.destinationPort ? ', port ' + f.destinationPort : ''}, ${f.name}, de ${s.full} vers ${t.full}, ${carried}` });
       }
       bands.push({ key: 'applications', label: g.titles.applications, y, h: bottom - y + 22 });
       y = bottom + 22 + BAND_GAP;

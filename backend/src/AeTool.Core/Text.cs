@@ -14,6 +14,16 @@ public static class Text
     };
     private static readonly Dictionary<char, char> Folding = Groups.SelectMany(g => g.Skip(1).Select(c => (c, g[0]))).ToDictionary(x => x.c, x => x.Item2);
 
+    /// <summary>Caractère de contrôle, invisible ou de sens d'écriture : le texte lu ne serait plus le texte saisi. Les retours à la ligne sont permis sur demande.</summary>
+    public static bool Hidden(string? text, bool lines) => text?.Any(c => Hidden(c, lines)) == true;
+
+    /// <summary>Le même texte sans ces caractères. Un collage depuis un traitement de texte en apporte souvent.</summary>
+    public static string Visible(string text) => string.Concat(text.Where(c => !Hidden(c, true)));
+
+    private static bool Hidden(char c, bool lines) =>
+        char.IsControl(c) && !(lines && (c is '\n' or '\r' or '\t'))
+        || c is '\u061C' or '\u200B' or '\u200E' or '\u200F' or '\u2060' or '\uFEFF' or >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
+
     /// <summary>
     /// Clé de comparaison de deux libellés : minuscules, sans accents, ponctuation et espaces resserrés en un seul espace.
     /// « SRV-APP 01 », « srv app  01 » et « Srv_App_01 » donnent la même clé.

@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace AeTool.Core;
 
 /// <summary>Statuts d'un scénario. L'incrément 1 n'utilise que brouillon et proposé ; la décision du comité vient ensuite.</summary>
@@ -22,6 +19,21 @@ public static class ChangeOps
     public const string Modify = "modification";
     public const string Replace = "remplacement";
     public static readonly string[] All = { Add, Remove, Modify, Replace };
+}
+
+public static class StepStatus
+{
+    public const string Planned = "Prévue";
+    public const string Delivered = "Livrée";
+    public const string Cancelled = "Annulée";
+}
+
+public static class PublishVerdicts
+{
+    public const string AsPlanned = "conforme";
+    public const string Different = "différent";
+    public const string NotDone = "non réalisé";
+    public static readonly string[] All = { AsPlanned, Different, NotDone };
 }
 
 public static class ProjectionMarks
@@ -55,6 +67,15 @@ public sealed class Scenario
     public DateTime CreatedAt { get; set; }
     public string? UpdatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }
+
+    // Les chaînes et valeurs sont immuables. Détacher chaque collection et chaque référence modifiable.
+    internal Scenario Copy()
+    {
+        var copy = (Scenario)MemberwiseClone();
+        copy.Steps = Steps.Select(step => step.Copy()).ToList();
+        copy.Envisioned = Envisioned.ToDictionary(kv => kv.Key, kv => kv.Value.Copy());
+        return copy;
+    }
 }
 
 /// <summary>Un état du SI à atteindre, décrit par ses changements par rapport à l'étape précédente.</summary>
@@ -71,6 +92,103 @@ public sealed class TrajectoryStep
     /// <summary>031 §2 : le jalon a lieu après une étape d'un autre projet ; sa date se lit alors sur celle-ci.</summary>
     public StepRef? After { get; set; }
     public List<TrajectoryChange> Changes { get; set; } = new();
+    /// <summary>042 : ce qui a été constaté à la publication. Réservé aux valideurs, il ne sort ni dans une vue ni dans un export.</summary>
+    public StepPublication? Publication { get; set; }
+
+    internal TrajectoryStep Copy()
+    {
+        var copy = (TrajectoryStep)MemberwiseClone();
+        copy.After = After?.Copy();
+        copy.Changes = Changes.Select(change => change.Copy()).ToList();
+        return copy;
+    }
+}
+
+/// <summary>042 : le réalisé d'une étape. Le plan de l'étape ne change pas, l'existant reçoit les valeurs constatées.</summary>
+public sealed class StepPublication
+{
+    public DateOnly On { get; set; }
+    public string By { get; set; } = "";
+    public DateTime At { get; set; }
+    public List<PublishedLine> Lines { get; set; } = new();
+    /// <summary>Flux constatés sans avoir été prévus : identifiant de la relation et note obligatoire.</summary>
+    public Dictionary<string, string> Unplanned { get; set; } = new();
+    /// <summary>Identifiant du plan (objet envisagé, relation ajoutée) → identifiant dans l'existant, le même sauf si l'élément y était déjà.</summary>
+    public Dictionary<string, string> Aliases { get; set; } = new();
+    /// <summary>Ce qui se corrige chez le maître de la donnée et non ici.</summary>
+    public List<MasterRequest> Requests { get; set; } = new();
+}
+
+public sealed class PublishedLine
+{
+    public string ChangeId { get; set; } = "";
+    public string Verdict { get; set; } = "";
+    public string? Name { get; set; }
+    public List<PropertyValue>? Values { get; set; }
+    public string? Reason { get; set; }
+}
+
+/// <summary>Une correction à porter dans l'outil qui tient la donnée. Portée dès que l'existant la montre.</summary>
+public sealed class MasterRequest
+{
+    public const string NameKey = "@name";
+    public string ChangeId { get; set; } = "";
+    public string ElementId { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Master { get; set; } = "";
+    /// <summary>Champ à corriger, ou rien pour un retrait.</summary>
+    public string? Key { get; set; }
+    public string? Field { get; set; }
+    public string? Current { get; set; }
+    public string? Wanted { get; set; }
+    /// <summary>Valeur du plan, que les étapes suivantes continuent de projeter. Nulle si ce champ n'était pas prévu.</summary>
+    public string? Planned { get; set; }
+    /// <summary>Valeur aussi écrite ici, faute de savoir si le maître porte ce champ. Elle ne se réclame que si un import l'a remplacée.</summary>
+    public bool Here { get; set; }
+    /// <summary>Une publication plus récente porte sur le même champ : c'est elle qui compte.</summary>
+    public bool Superseded { get; set; }
+    /// <summary>Valeur qu'un import a mise à la place de celle écrite ici (vide : il l'a effacée). Constaté par <see cref="Importing"/>.</summary>
+    public string? Replaced { get; set; }
+
+    public bool Done(Repository repo)
+    {
+        var o = repo.Objects.GetValueOrDefault(ElementId);
+        var r = repo.Relationships.GetValueOrDefault(ElementId);
+        if (Superseded || (o?.Archived ?? r?.Archived ?? true)) return true;
+        if (Key is null) return false;
+        // Écrite ici, elle n'est à porter que si l'existant montre encore ce qu'un import a mis à sa place : une saisie faite depuis l'emporte.
+        return Now(repo) == (Wanted ?? "").Trim() || Here && Now(repo) != Replaced;
+    }
+
+    private string Now(Repository repo)
+    {
+        var o = repo.Objects.GetValueOrDefault(ElementId);
+        var r = repo.Relationships.GetValueOrDefault(ElementId);
+        return ((Key == NameKey ? o?.Name ?? r?.Name : (o?.Properties ?? r?.Properties)?.FirstOrDefault(p => p.Key == Key)?.Value) ?? "").Trim();
+    }
+
+    /// <summary>
+    /// À tenir ouvert pendant un import (l'espace de travail s'en charge, pas chaque connecteur) : ce qu'il remplace parmi les valeurs publiées ici redevient à porter chez son maître.
+    /// Comparer après coup ne suffirait pas, rien ne distinguerait un import d'une saisie.
+    /// </summary>
+    /// <param name="by">L'outil d'où vient la valeur : c'est là qu'elle est à corriger.</param>
+    public static IDisposable Importing(Repository repo, string by = "Archi") => new Watch(repo, by, repo.Scenarios.Values.SelectMany(s => s.Steps)
+        .SelectMany(s => s.Publication?.Requests ?? []).Where(r => r.Here && !r.Superseded).Select(r => (r, r.Now(repo))).ToList());
+
+    private sealed class Watch(Repository repo, string by, List<(MasterRequest Request, string Before)> kept) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var (r, before) in kept)
+            {
+                var (now, wanted) = (r.Now(repo), (r.Wanted ?? "").Trim());
+                if (now == before) continue;
+                // Quelqu'un avait déjà saisi autre chose : cette publication n'a plus rien à réclamer.
+                if (before != wanted && before != r.Replaced) r.Superseded = true;
+                else { r.Replaced = now == wanted ? null : now; if (r.Replaced is not null) r.Master = by; }
+            }
+        }
+    }
 }
 
 /// <summary>Une étape d'un scénario, désignée par les deux identifiants.</summary>
@@ -78,6 +196,8 @@ public sealed class StepRef
 {
     public string ScenarioId { get; set; } = "";
     public string StepId { get; set; } = "";
+
+    internal StepRef Copy() => (StepRef)MemberwiseClone();
 }
 
 /// <summary>
@@ -101,6 +221,15 @@ public sealed class TrajectoryChange
     public string? BeforeName { get; set; }
     public List<PropertyValue>? Before { get; set; }
     public string? Note { get; set; }
+
+    internal TrajectoryChange Copy()
+    {
+        var copy = (TrajectoryChange)MemberwiseClone();
+        copy.Relation = Relation?.Copy();
+        copy.Set = Set?.Select(p => p.Copy()).ToList();
+        copy.Before = Before?.Select(p => p.Copy()).ToList();
+        return copy;
+    }
 }
 
 /// <summary>
@@ -115,6 +244,13 @@ public sealed class PlannedRelation
     public string TargetId { get; set; } = "";
     public string? Name { get; set; }
     public List<PropertyValue> Properties { get; set; } = new();
+
+    internal PlannedRelation Copy()
+    {
+        var copy = (PlannedRelation)MemberwiseClone();
+        copy.Properties = Properties.Select(p => p.Copy()).ToList();
+        return copy;
+    }
 }
 
 public sealed record ProjectionIssue(string Severity, string Code, string Message, string? StepId, string? ChangeId);
@@ -138,13 +274,13 @@ public sealed class Projected
 /// </summary>
 public static class Projection
 {
-    private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-
     public static Projected Build(Repository repo, string scenarioId, string stepId)
     {
         if (!repo.Scenarios.TryGetValue(scenarioId, out var scenario)) throw new KeyNotFoundException("Scénario introuvable.");
         var step = scenario.Steps.FirstOrDefault(s => s.Id == stepId) ?? throw new KeyNotFoundException("Étape introuvable.");
-        var chain = Chain(repo, scenario, step);
+        var chain = Walk(repo, scenario, step).Select(s => s.Publication is null ? s : Remaining(repo, s))
+            .Where(s => s.Publication is not null || s.Status is not (StepStatus.Delivered or StepStatus.Cancelled)).ToList();
+        var aliases = Aliases(repo, scenario);
         var envisioned = new Dictionary<string, ArchObject>();
         foreach (var s in ScenariosOf(repo, scenario)) foreach (var (id, o) in s.Envisioned) envisioned.TryAdd(id, o);
 
@@ -162,14 +298,48 @@ public static class Projection
         p.Replacements = new Dictionary<string, string>();
         var applier = new Applier(repo, p, marks, issues, envisioned);
         foreach (var s in chain)
-            foreach (var c in s.Changes) applier.Apply(s, c);
+            foreach (var c in s.Changes) applier.Apply(s, aliases.Count == 0 ? c : Resolve(c, aliases));
         p.Projection = marks;
         var project = repo.Objects.TryGetValue(scenario.ProjectId, out var po) ? po.Name : scenario.ProjectId;
         return new Projected { Repo = p, Marks = marks, Issues = issues, Scenario = scenario, Step = step, Label = $"{project} › {scenario.Name} › {step.Name}" };
     }
 
     /// <summary>Étapes à appliquer, dans l'ordre : celles des scénarios de départ, puis celles du scénario jusqu'à l'étape choisie.</summary>
-    public static List<TrajectoryStep> Chain(Repository repo, Scenario scenario, TrajectoryStep upTo)
+    public static List<TrajectoryStep> Chain(Repository repo, Scenario scenario, TrajectoryStep upTo) =>
+        Walk(repo, scenario, upTo).Where(s => s.Status is not (StepStatus.Delivered or StepStatus.Cancelled)).ToList();
+
+    /// <summary>042 : éléments du plan déjà présents dans l'existant sous un autre identifiant.</summary>
+    public static Dictionary<string, string> Aliases(Repository repo, Scenario scenario)
+    {
+        var all = new Dictionary<string, string>();
+        foreach (var p in ScenariosOf(repo, scenario).SelectMany(s => s.Steps).Select(s => s.Publication).OfType<StepPublication>())
+            foreach (var (plan, real) in p.Aliases) all.TryAdd(plan, real);
+        return all;
+    }
+
+    private static TrajectoryChange Resolve(TrajectoryChange c, Dictionary<string, string> aliases)
+    {
+        string? Map(string? id) => id is not null && aliases.TryGetValue(id, out var real) ? real : id;
+        var copy = c.Copy();
+        copy.ElementId = Map(c.ElementId); copy.ReplacementId = Map(c.ReplacementId);
+        if (copy.Relation is { } r) { r.SourceId = Map(r.SourceId)!; r.TargetId = Map(r.TargetId)!; }
+        return copy;
+    }
+
+    /// <summary>042 : d'une étape publiée, seul reste à projeter ce que le maître de la donnée n'a pas encore porté.</summary>
+    private static TrajectoryStep Remaining(Repository repo, TrajectoryStep step) => new()
+    {
+        Id = step.Id, Name = step.Name, Order = step.Order, Status = step.Status, Publication = step.Publication,
+        Changes = step.Publication!.Requests.Where(r => (r.Key is null || r.Planned is not null) && !r.Done(repo)).Select(r => new TrajectoryChange
+        {
+            Id = r.ChangeId, ElementId = r.ElementId, Op = r.Key is null ? ChangeOps.Remove : ChangeOps.Modify,
+            Target = repo.Relationships.ContainsKey(r.ElementId) ? "relation" : "objet",
+            NewName = r.Key == MasterRequest.NameKey ? r.Planned : null,
+            Set = r.Key is null or MasterRequest.NameKey ? null : [new() { Key = r.Key, Value = r.Planned }],
+        }).ToList(),
+    };
+
+    private static List<TrajectoryStep> Walk(Repository repo, Scenario scenario, TrajectoryStep upTo)
     {
         var parts = new List<List<TrajectoryStep>>();
         var seen = new HashSet<string>();
@@ -184,7 +354,7 @@ public static class Projection
             current = parent; limit = start;
         }
         parts.Reverse();
-        return parts.SelectMany(x => x).Where(s => s.Status is not ("Livrée" or "Annulée")).ToList();
+        return parts.SelectMany(x => x).ToList();
     }
 
     /// <summary>Le scénario et ceux dont il part, du plus proche au plus lointain.</summary>
@@ -199,9 +369,24 @@ public static class Projection
     /// <summary>Copie d'un scénario avec de nouveaux identifiants (scénario, étapes, changements, objets envisagés).</summary>
     public static Scenario CloneScenario(Scenario s, Func<string, string> newId)
     {
-        var copy = Clone(s);
+        var copy = s.Copy();
         copy.Id = newId("scn");
-        var ids = copy.Envisioned.Keys.ToDictionary(k => k, _ => newId("env"));
+        // Un nouveau plan ne porte pas le constat d'un autre.
+        foreach (var step in copy.Steps) step.Publication = null;
+        // 042 : ce qui est publié existe déjà. La copie y renvoie, et ne reprend d'une étape publiée que ce qui n'a pas été réalisé.
+        var ids = new Dictionary<string, string>();
+        foreach (var (step, p) in s.Steps.Where(x => x.Publication is not null).Select(x => (x, x.Publication!)))
+        {
+            foreach (var (plan, real) in p.Aliases) ids[plan] = real;
+            var left = p.Lines.Where(l => l.Verdict == PublishVerdicts.NotDone).Select(l => l.ChangeId).ToHashSet();
+            var twin = copy.Steps.First(x => x.Id == step.Id);
+            twin.Status = StepStatus.Planned;
+            twin.Changes.RemoveAll(c => !left.Contains(c.Id));
+            if (twin.Changes.Count == 0) copy.Steps.Remove(twin);
+        }
+        if (copy.Steps.Count == 0) copy.Steps.Add(new TrajectoryStep { Name = "Étape 1", Order = 1 });
+        foreach (var k in copy.Envisioned.Keys.Where(ids.ContainsKey).ToList()) copy.Envisioned.Remove(k);
+        foreach (var k in copy.Envisioned.Keys) ids[k] = newId("env");
         string? Map(string? id) => id is not null && ids.TryGetValue(id, out var n) ? n : id;
         copy.Envisioned = copy.Envisioned.ToDictionary(kv => ids[kv.Key], kv => { kv.Value.Id = ids[kv.Key]; return kv.Value; });
         foreach (var step in copy.Steps)
@@ -217,8 +402,6 @@ public static class Projection
         }
         return copy;
     }
-
-    internal static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Json), Json)!;
 
     private sealed class Applier(Repository baseRepo, Repository p, Dictionary<string, string> marks, List<ProjectionIssue> issues,
                                  Dictionary<string, ArchObject> envisioned)
@@ -240,14 +423,14 @@ public static class Projection
         private ArchObject? EditableObject(string id)
         {
             if (!p.Objects.TryGetValue(id, out var o)) return null;
-            if (ReferenceEquals(o, baseRepo.Objects.GetValueOrDefault(id))) p.Objects[id] = o = Clone(o);
+            if (ReferenceEquals(o, baseRepo.Objects.GetValueOrDefault(id))) p.Objects[id] = o = o.Copy();
             return o;
         }
 
         private Relationship? EditableRelation(string id)
         {
             if (!p.Relationships.TryGetValue(id, out var r)) return null;
-            if (ReferenceEquals(r, baseRepo.Relationships.GetValueOrDefault(id))) p.Relationships[id] = r = Clone(r);
+            if (ReferenceEquals(r, baseRepo.Relationships.GetValueOrDefault(id))) p.Relationships[id] = r = r.Copy();
             return r;
         }
 
@@ -259,7 +442,7 @@ public static class Projection
         {
             if (p.Objects.TryGetValue(id, out var existing)) return !existing.Archived;
             if (!envisioned.TryGetValue(id, out var e)) return false;
-            var o = Clone(e);
+            var o = e.Copy();
             o.Archived = false;
             p.Objects[id] = o;
             Mark(id, ProjectionMarks.Added);
@@ -360,14 +543,15 @@ public static class Projection
             if (!Alive(c.ElementId)) { Issue("avertissement", "sans-effet", $"« {NameOf(c.ElementId)} » est déjà absent : le remplacement est sans effet.", s, c); return; }
             if (!Bring(c.ReplacementId)) { Issue("erreur", "objet-introuvable", "Le remplaçant n'existe pas à cette étape.", s, c); return; }
             var from = c.ElementId; var to = c.ReplacementId;
-            // Les relations de l'objet remplacé sont reportées sur le remplaçant, sauf celles qu'il porte déjà.
+            // Les relations de l'objet remplacé sont reportées sur le remplaçant, sauf celles qu'il porte déjà sous le même nom.
             foreach (var r in p.Relationships.Values.Where(r => !r.Archived && (r.SourceId == from || r.TargetId == from)).Select(r => r.Id).ToList())
             {
                 var rel = p.Relationships[r];
                 var src = rel.SourceId == from ? to : rel.SourceId;
                 var tgt = rel.TargetId == from ? to : rel.TargetId;
                 if (src == tgt) continue;
-                var twin = p.Relationships.Values.Any(x => !x.Archived && x.Id != r && x.TypeKey == rel.TypeKey && x.SourceId == src && x.TargetId == tgt);
+                var twin = p.Relationships.Values.Any(x => !x.Archived && x.Id != r && x.TypeKey == rel.TypeKey && x.SourceId == src && x.TargetId == tgt
+                    && Text.Key(x.Name) == Text.Key(rel.Name));
                 if (twin) { Retire(r); continue; }
                 var e = EditableRelation(r)!;
                 e.SourceId = src; e.TargetId = tgt;

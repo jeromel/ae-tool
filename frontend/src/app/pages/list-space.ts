@@ -24,6 +24,9 @@ import { firstTypeWith } from '../metamodel-types';
     @if (!session.business() && !session.statique() && c.links?.length) {
       <p class="small">@for (l of c.links; track l.path) { <a [routerLink]="l.path">{{ l.label }}</a> }</p>
     }
+    @if (c.endpoint === '/spaces/flows' && !session.business()) {
+      <p class="muted small">Le port de destination est déclaré sur le flux. Les ports d’écoute décrivent le récepteur. Une déclaration ne confirme pas l’ouverture réseau.</p>
+    }
     <app-questions [questions]="barQuestions()" [selected]="selected()" (pick)="pick($event)" />
     @if (partition(); as parts) {
       <!-- La partition de la question (Camille) : chaque pastille compte et pose son filtre ; l'inconnu en gris, jamais retiré. -->
@@ -42,13 +45,13 @@ import { firstTypeWith } from '../metamodel-types';
     }
     @if (session.business() && c.endpoint !== '/spaces/data' && c.endpoint !== '/spaces/capabilities') { <app-scope-note /> }
 
-    <div class="card flush">
+    <div class="card flush list-surface">
       <div class="tools">
-        <input type="search" placeholder="Filtrer" aria-label="Filtrer la liste" [value]="filter()" (input)="filter.set($any($event.target).value)" />
+        <input type="search" placeholder="Filtrer" aria-label="Filtrer la liste" [value]="filter()" (input)="rememberFilter($any($event.target).value)" />
         @if (c.matrix; as mx) {
           <div class="segmented" role="group" aria-label="Mode d'affichage">
-            <button type="button" [attr.aria-pressed]="mode() === 'liste'" (click)="mode.set('liste')">Liste</button>
-            <button type="button" [attr.aria-pressed]="mode() === 'matrice'" (click)="mode.set('matrice')" [title]="mx.label">Matrice</button>
+            <button type="button" [attr.aria-pressed]="mode() === 'liste'" (click)="setMode('liste')">Liste</button>
+            <button type="button" [attr.aria-pressed]="mode() === 'matrice'" (click)="setMode('matrice')" [title]="mx.label">Matrice</button>
           </div>
         }
         <span class="muted right">{{ shown().length }} sur {{ rows().length }} {{ c.noun }}</span>
@@ -76,12 +79,16 @@ import { firstTypeWith } from '../metamodel-types';
                 @for (col of columns(); track col.key) {
                   <td [class.num]="col.kind === 'nombre'">
                     @switch (col.kind) {
-                      @case ('objet') { <a [routerLink]="['/objets', r[col.idKey!]]"><b>{{ r[col.key] || '(sans nom)' }}</b></a><app-mark [id]="r[col.idKey!]" /> }
+                      @case ('objet') { <a [routerLink]="['/objets', r[col.idKey!]]"><b>{{ r[col.key] || '(sans nom)' }}</b></a><app-mark [id]="r[col.idKey!]" />
+                        @if (c.endpoint === '/spaces/flows') {
+                          <div class="muted small">{{ col.idKey === 'sourceId' ? r.sourceType : r.targetType }}</div>
+                        }
+                      }
                       @case ('nombre') { @if (outside(col.role)) { <span class="muted" title="hors de cette vue">—</span> } @else { <span [class.muted]="!r[col.key]">{{ r[col.key] ?? '–' }}</span> } }
                       @case ('liste') { {{ (r[col.key] ?? []).join(', ') }} }
                       @case ('date') { @if (r[col.key]; as d) { {{ day(d) }} } @else { <span class="muted">–</span> } }
                       @case ('chip') { @if (r[col.key]) { <span class="chip">{{ r[col.key] }}</span> } }
-                      @default { {{ r[col.key] }} }
+                      @default { {{ r[col.key] || (col.key === 'listeningPorts' ? '—' : '') }} }
                     }
                     @if (col.key === rowMarkColumn() && r.id && r.id !== r[c.columns[0].idKey ?? '']) { <app-mark [id]="r.id" /> }
                   </td>
@@ -89,7 +96,7 @@ import { firstTypeWith } from '../metamodel-types';
                 @if (c.actionsIdKey; as key) {
                   <td class="actions">
                     <!-- Le nom de la ligne mène déjà à la fiche (F4) : pas de « Contexte » en double. -->
-                    <a routerLink="/impact" [queryParams]="{ objet: r[key] }">Impact</a>
+                    <a routerLink="/impact" [queryParams]="{ objet: r[key] }">Analyser l’impact</a>
                     @if (c.lineageLink; as label) { <a [routerLink]="['/parcours', r[key]]">{{ label }}</a> }
                   </td>
                 }
@@ -156,8 +163,15 @@ export class ListSpacePage {
 
   rows = signal<any[]>([]);
   selected = signal('');
-  filter = signal('');
-  mode = signal<'liste' | 'matrice'>('liste');
+  filter = computed(() => this.query()?.get('filtre') ?? '');
+  mode = computed(() => this.scoped().matrix && this.query()?.get('mode') === 'matrice' ? 'matrice' : 'liste');
+
+  rememberFilter(filtre: string) {
+    this.router.navigate([], { queryParams: { filtre: filtre || null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+  setMode(mode: string) {
+    this.router.navigate([], { queryParams: { mode }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
   sortKey = signal('');
   descending = signal(true);
   /** Clé du premier type portant le rôle de l'espace, lue dans le métamodèle ; vide tant qu'elle n'est pas connue. */
@@ -198,8 +212,9 @@ export class ListSpacePage {
       const c = this.scoped();
       const wanted = c.questions.find((q) => q.key === this.question()) ?? c.questions[0];
       this.selected.set(wanted.key);
-      this.sortKey.set(wanted.sort ?? '');
-      this.descending.set(true);
+      const key = this.query()?.get('tri');
+      this.sortKey.set(key && c.columns.some(col => col.key === key) ? key : wanted.sort ?? '');
+      this.descending.set(this.query()?.get('ordre') !== 'asc');
     });
   }
 
@@ -209,7 +224,7 @@ export class ListSpacePage {
       this.router.navigate([to]);
       return;
     }
-    this.router.navigate([], { queryParams: { question: key }, replaceUrl: true }); // l'adresse porte la question : le lien se partage
+    this.router.navigate([], { queryParams: { question: key, filtre: this.filter() || null, mode: this.mode() }, replaceUrl: true }); // l'adresse porte la question : le lien se partage
   }
 
   partitionPick(value: string): void {
@@ -226,11 +241,8 @@ export class ListSpacePage {
   day(iso: string): string { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
 
   sortBy(key: string): void {
-    if (this.sortKey() === key) this.descending.update((d) => !d);
-    else {
-      this.sortKey.set(key);
-      this.descending.set(true);
-    }
+    const ordre = this.sortKey() === key && this.descending() ? 'asc' : 'desc';
+    this.router.navigate([], { queryParams: { tri: key, ordre }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }
 

@@ -1,3 +1,4 @@
+using AeTool.Application.Projects;
 using System.Text;
 using System.Text.Json;
 using AeTool.Connectors;
@@ -50,6 +51,7 @@ public static class ProjectEndpoints
             return Results.Ok(new
             {
                 Project = Dto.Brief(repo, p),
+                Vision = AeTool.Application.Projects.ProjectVision.Read(repo, id),
                 p.Documentation,
                 Properties = p.Properties.Select(x => new { Label = repo.Metamodel.Property(x.Key)?.Label ?? x.Key, x.Value }),
                 Natures = ImpactNature.All,
@@ -60,22 +62,11 @@ public static class ProjectEndpoints
             });
         }));
 
-        api.MapPut("/projects/{id}/impacts/{objectId}", (Workspace ws, string id, string objectId, ImpactInput input, HttpRequest req) => ws.Write(repo =>
+        api.MapPut("/projects/{id}/impacts/{objectId}", (Workspace ws, string id, string objectId, ImpactInput input, HttpRequest req) =>
         {
-            if (!repo.Objects.ContainsKey(id) || !repo.Objects.ContainsKey(objectId)) return Results.NotFound();
-            if (!ImpactNature.All.Contains(input.Nature)) return Results.BadRequest(new { error = $"Nature inconnue : {input.Nature}" });
-            var impact = repo.Impacts.FirstOrDefault(i => i.ProjectId == id && i.ObjectId == objectId);
-            var (oldNature, oldComment) = (impact?.Nature, impact?.Comment);
-            if (impact is null) repo.Impacts.Add(impact = new ProjectImpact { ProjectId = id, ObjectId = objectId });
-            impact.Nature = input.Nature;
-            impact.Comment = input.Comment;
-            var changes = new List<FieldChange>();
-            if (oldNature != input.Nature) changes.Add(new FieldChange("Nature de l'impact", oldNature, input.Nature));
-            if (!string.IsNullOrWhiteSpace(oldComment) || !string.IsNullOrWhiteSpace(input.Comment))
-                if ((oldComment ?? "").Trim() != (input.Comment ?? "").Trim()) changes.Add(new FieldChange("Commentaire de l'impact", oldComment, input.Comment));
-            if (changes.Count > 0)
-                repo.Log(User(req), "Impact projet qualifié", JournalKinds.Impact, id, changes, $"{repo.Objects[objectId].Name} : {input.Nature}");
-            return Results.Ok(impact);
-        }));
+            var outcome = ws.Write(repo => PlanningCommands.Qualify(repo, id, objectId, input.Nature, input.Comment, User(req)));
+            if (outcome.Error is { } error) return Results.BadRequest(new { error });
+            return outcome.Value is null ? Results.NotFound() : Results.Ok(outcome.Value);
+        });
     }
 }

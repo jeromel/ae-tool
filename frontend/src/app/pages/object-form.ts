@@ -1,3 +1,4 @@
+import { TypePreview } from '../type-preview';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { Api, ApiError, SOURCE_LABELS } from '../api';
 import { Session } from '../session';
@@ -26,6 +27,7 @@ interface Row {
  */
 @Component({
   selector: 'app-object-form',
+  imports: [TypePreview],
   template: `
     <form class="oform" novalidate (submit)="submit($event)">
       @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
@@ -39,7 +41,7 @@ interface Row {
       </div>
 
       <div class="field">
-        <label for="f-type">Type <span class="req" aria-hidden="true">*</span></label>
+        <label for="f-type">@if (selectedType(); as t) { <app-type-preview [visual]="t.visual" [width]="36" aria-hidden="true" /> } Type <span class="req" aria-hidden="true">*</span></label>
         <select id="f-type" [attr.aria-invalid]="errors()['typeKey'] ? true : null" (change)="setType($any($event.target).value)">
           @if (!typeKey()) { <option value="" selected>Choisir un type</option> }
           @for (g of groups(); track g.label) {
@@ -210,7 +212,8 @@ export class ObjectForm implements OnInit {
       .filter((g) => g.types.length);
   });
 
-  typeDescription = computed(() => (this.meta().objectTypes as any[]).find((t) => t.key === this.typeKey())?.description ?? '');
+  selectedType = computed(() => (this.meta().objectTypes as any[]).find((t) => t.key === this.typeKey()));
+  typeDescription = computed(() => this.selectedType()?.description ?? '');
 
   /** Propriétés prévues pour le type (obligatoires en tête), puis celles déjà portées, puis celles ajoutées. */
   rows = computed<Row[]>(() => {
@@ -219,7 +222,7 @@ export class ObjectForm implements OnInit {
     const values = this.values();
     // Les liens se saisissent dans la section « Documents » de la fiche ; le formulaire les renvoie tels quels.
     const links = new Set(defs.filter((d) => d.dataType === 'lien').map((d) => d.key as string));
-    const planned = defs.filter((d) => (!d.appliesTo?.length || d.appliesTo.includes(type)) && !links.has(d.key));
+    const planned = defs.filter((d) => d.key !== this.meta().settings?.flowPortKey && (!d.appliesTo?.length || d.appliesTo.includes(type)) && !links.has(d.key));
     const ordered = [...planned.filter((d) => d.required), ...planned.filter((d) => !d.required)].map((d) => d.key as string);
     const keys = [...new Set([...ordered, ...this.carried, ...this.added()])].filter((k) => !links.has(k));
     return keys.map((k) => this.row(k, values[k] ?? '')).filter((r) => !(r.lockedBy && !r.value));
@@ -229,7 +232,7 @@ export class ObjectForm implements OnInit {
   addable = computed(() => {
     const shown = new Set(this.rows().map((r) => r.key));
     return (this.meta().propertyDefinitions as any[])
-      .filter((d) => !shown.has(d.key) && d.dataType !== 'lien' && EDITABLE_SOURCES.includes(d.source ?? 'saisie'))
+      .filter((d) => !shown.has(d.key) && d.key !== this.meta().settings?.flowPortKey && d.dataType !== 'lien' && EDITABLE_SOURCES.includes(d.source ?? 'saisie'))
       .sort((a, b) => (a.label || a.key).localeCompare(b.label || b.key, 'fr'));
   });
 

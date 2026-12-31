@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Api } from '../api';
 import { ROLES, Role, Session } from '../session';
@@ -15,6 +15,8 @@ interface UserRow {
   mustChangePassword: boolean;
   /** Décision 018 : compte Entra rattaché à une personne (identifiant immuable connu). Faux : pas encore connecté depuis. */
   bound: boolean;
+  /** Revenu avec un ancien état du dossier (043) : n'entre pas tant qu'un administrateur ne l'a pas confirmé. */
+  awaitingReview: boolean;
   /** Accès en lecture appliqué (décision 012) : « metier » = sans l'infrastructure ; ne se règle que pour un lecteur. */
   readScope: 'tout' | 'metier';
 }
@@ -31,6 +33,11 @@ interface UserRow {
         Comptes de l'outil et rôles. Le dernier administrateur actif ne peut être ni rétrogradé ni désactivé.
       }
     </p>
+    @if (toReview(); as n) {
+      <div class="note"><b>{{ n }} compte{{ n > 1 ? 's' : '' }} à revoir</b>
+        <p>Le dossier a été repris dans un état plus ancien. Un accès retiré depuis a pu revenir. Vérifiez le rôle et l'état de chaque compte, puis confirmez-le ou désactivez-le. D'ici là, il ne peut pas se connecter. Un ancien mot de passe redevient valable : réinitialisez-le en cas de doute.</p>
+      </div>
+    }
     @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
     @if (temporary(); as t) {
       <div class="note">
@@ -82,12 +89,16 @@ interface UserRow {
               </td>
               <td>
                 @if (u.disabled) { <span class="chip bad">Désactivé</span> }
+                @else if (u.awaitingReview) { <span class="chip warn">À revoir</span> }
                 @else if (u.lockedUntil) { <span class="chip warn">Verrouillé</span> }
                 @else if (u.mustChangePassword) { <span class="chip info">Mot de passe temporaire</span> }
                 @else { <span class="chip ok">Actif</span> }
               </td>
               <td class="muted small">{{ u.lastLoginAt ? (u.lastLoginAt | date: 'dd/MM/yyyy HH:mm') : 'jamais' }}</td>
               <td class="actions">
+                @if (u.awaitingReview) {
+                  <button type="button" style="margin-right: 6px" [attr.aria-label]="'Confirmer le compte ' + u.login" (click)="confirmAccount(u)">Confirmer</button>
+                }
                 @if (u.origin === 'local') {
                   <button type="button" class="ghost" (click)="reset(u)">Réinitialiser le mot de passe</button>
                 }
@@ -106,6 +117,7 @@ export class UsersPage {
   readonly roles = ROLES;
 
   users = signal<UserRow[]>([]);
+  toReview = computed(() => this.users().filter((u) => u.awaitingReview).length);
   error = signal('');
   busy = signal(false);
   login = signal('');
@@ -124,6 +136,7 @@ export class UsersPage {
 
   private async load(): Promise<void> {
     await this.run(async () => this.users.set(await this.api.get<UserRow[]>('/users')));
+    this.session.accountsToReview.set(this.toReview());
   }
 
   /** Exécute une action en affichant l'erreur du serveur telle quelle (message déjà rédigé pour l'utilisateur). */
@@ -164,6 +177,11 @@ export class UsersPage {
 
   async setScope(u: UserRow, readScope: 'tout' | 'metier'): Promise<void> {
     await this.update(u, { readScope });
+  }
+
+  async confirmAccount(u: UserRow): Promise<void> {
+    await this.run(() => this.api.post(`/users/${u.id}/confirmer`, {}));
+    await this.load();
   }
 
   async toggle(u: UserRow): Promise<void> {

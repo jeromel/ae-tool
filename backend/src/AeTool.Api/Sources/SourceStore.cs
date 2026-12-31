@@ -36,15 +36,20 @@ public sealed class SourceStore
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly object _gate = new();
     private readonly string _path;
+    private readonly PrivateFiles _files;
     private readonly IDataProtector _protector;
     private readonly Dictionary<string, StoredSource> _sources;
 
-    public SourceStore(DataPaths paths, IDataProtectionProvider protection)
+    private readonly ComparisonScheduleStore? _schedules;
+
+    public SourceStore(DataPaths paths, IDataProtectionProvider protection, ComparisonScheduleStore? schedules = null)
     {
+        _schedules = schedules;
+        _files = paths.Files;
         _path = paths.File("sources.json");
         _protector = protection.CreateProtector("ae-tool.sources.secret.v1");
         _sources = File.Exists(_path)
-            ? (JsonSerializer.Deserialize<List<StoredSource>>(File.ReadAllText(_path), Json) ?? new()).ToDictionary(s => s.Profile.Key)
+            ? (JsonSerializer.Deserialize<List<StoredSource>>(_files.Text(_path), Json) ?? new()).ToDictionary(s => s.Profile.Key)
             : new();
         foreach (var s in _sources.Values)
         {
@@ -86,6 +91,18 @@ public sealed class SourceStore
         lock (_gate) return _sources.TryGetValue(key, out var s) ? Copy(s.Profile) : null;
     }
 
+    // La référence du profil change à chaque écriture, même si seul le secret change.
+    internal (SourceProfile Profile, object Revision)? Snapshot(string key)
+    {
+        lock (_gate) return _sources.TryGetValue(key, out var item) ? (Copy(item.Profile), item.Profile) : null;
+    }
+
+    internal T IfCurrent<T>(string key, object revision, Func<T> action, T stale)
+    {
+        lock (_gate) return _sources.TryGetValue(key, out var item) && ReferenceEquals(item.Profile, revision)
+            ? action() : stale;
+    }
+
     public bool HasSecret(string key)
     {
         lock (_gate) return _sources.TryGetValue(key, out var s) && s.ProtectedSecret is not null;
@@ -105,7 +122,7 @@ public sealed class SourceStore
             catch (System.Security.Cryptography.CryptographicException)
             {
                 // Clés de chiffrement perdues ou remplacées : message sans détail, le secret est à ressaisir.
-                throw new SourceAccessException("Le secret enregistré est illisible : saisissez-le à nouveau.");
+                throw new SourceAccessException("Le secret enregistré est illisible : saisissez-le à nouveau.", SourceFailure.InvalidSettings);
             }
         }
     }
@@ -120,6 +137,9 @@ public sealed class SourceStore
         lock (_gate)
         {
             var stored = _sources.GetValueOrDefault(profile.Key) ?? new StoredSource();
+            if (stored.Profile.Kind == SourceProfile.KindApi && (profile.Kind != SourceProfile.KindApi ||
+                ComparisonWorker.Scope(profile) != ComparisonWorker.Scope(stored.Profile)))
+                ForgetSchedule(profile.Key);
             stored.Profile = Copy(profile);
             var origin = Origin(profile);
             var cleared = false;
@@ -147,13 +167,18 @@ public sealed class SourceStore
     {
         lock (_gate)
         {
-            if (!_sources.Remove(key)) return false;
+            if (!_sources.ContainsKey(key)) return false;
+            ForgetSchedule(key);
+            _sources.Remove(key);
             Persist();
             return true;
         }
     }
 
+    private void ForgetSchedule(string key) => _schedules?.Update(state => state.Sources.ContainsKey(key)
+        ? state with { Sources = state.Sources.Remove(key) } : state);
+
     private static SourceProfile Copy(SourceProfile p) => JsonSerializer.Deserialize<SourceProfile>(JsonSerializer.Serialize(p, Json), Json)!;
 
-    private void Persist() => AtomicFile.Write(_path, ownerOnly: true, content: JsonSerializer.SerializeToUtf8Bytes(_sources.Values.ToList(), Json));
+    private void Persist() => _files.Write(_path, JsonSerializer.SerializeToUtf8Bytes(_sources.Values.ToList(), Json));
 }

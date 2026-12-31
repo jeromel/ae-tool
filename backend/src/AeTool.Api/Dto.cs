@@ -6,14 +6,14 @@ namespace AeTool.Api;
 
 public sealed record ObjectInput(string? Name, string? TypeKey, string? Documentation, string? Owner,
     List<PropertyValue>? Properties, Visual? VisualOverride, bool? ClearVisualOverride);
-public sealed record RelationshipInput(string TypeKey, string SourceId, string TargetId, string? Name);
-public sealed record RelationshipUpdate(string? Name, string? TypeKey, List<PropertyValue>? Properties);
+public sealed record RelationshipInput(string TypeKey, string SourceId, string TargetId, string? Name, string? DestinationPort = null);
+public sealed record RelationshipUpdate(string? Name, string? TypeKey, List<PropertyValue>? Properties, string? DestinationPort = null);
 public sealed record ObjectTypeInput(string? Label, string? LayerKey, string? Description, List<string>? Roles, Visual? Visual);
 public sealed record RelationshipTypeInput(string? Label, string? ReverseLabel, string? Description, List<string>? Roles, string? LineStyle,
     string? SoftLine, string? Head, List<string>? AllowedPairs);
 public sealed record DisplayableInput(string Key, bool Displayable);
 public sealed record ImpactInput(string Nature, string? Comment);
-public sealed record BriefDto(string Id, string Name, string TypeKey, string TypeLabel, string Layer, string LayerLabel, string Source, string Status, string? Owner, string? Mark = null);
+public sealed record BriefDto(string Id, string Name, string TypeKey, string TypeLabel, string Layer, string LayerLabel, string Source, string Status, string? Owner, string? Mark = null, string? Icon = null);
 
 public static class Dto
 {
@@ -23,7 +23,7 @@ public static class Dto
         var layer = type?.LayerKey ?? "autre";
         return new BriefDto(o.Id, o.Name, o.TypeKey, type?.Label ?? o.TypeKey, layer,
             repo.Metamodel.Layers.FirstOrDefault(l => l.Key == layer)?.Label ?? layer, o.Source, o.ValidationStatus, o.Owner,
-            repo.Projection?.GetValueOrDefault(o.Id));
+            repo.Projection?.GetValueOrDefault(o.Id), repo.Metamodel.EffectiveVisual(o).Icon);
     }
 
     public static void Apply(ArchObject o, ObjectInput input)
@@ -87,6 +87,7 @@ public static class Dto
                 FontSize = int.TryParse(n.Style?.Font?.Size, out var size) ? size : 9,
                 Bold = n.Style?.Font?.Style?.Contains("bold") == true,
                 Shape = n.Shape ?? visual.Shape ?? "rectangle",
+                TypeShape = o is null ? null : visual.Shape ?? "rectangle",
                 Outlined = o is not null || n.Kind != "Label" || n.Style?.Line is not null,
                 Template = o is null ? null : visual.Template ?? DrawingDefaults.FallbackTemplate,
                 Glyph = o is null ? null : visual.Icon ?? DrawingDefaults.FallbackGlyph,
@@ -120,7 +121,7 @@ public static class Dto
 
         return new
         {
-            d.Id, d.Name, d.Documentation, d.Viewpoint, d.Source, Nodes = nodes, Layers = layers,
+            d.Id, d.Name, d.Documentation, d.Viewpoint, d.Source, d.Archived, Nodes = nodes, Layers = layers,
             // Périmètre « métier » : la vue a perdu des formes d'infrastructure. Un indicateur, jamais un nombre (décision 012, maquette).
             ScopeTrimmed = repo.Scope?.Diagrams.Contains(d.Id) == true,
             Layout = d.Layout is null ? null : new { Count = d.Layout.Count, By = d.LayoutBy, At = d.LayoutAt },
@@ -130,7 +131,7 @@ public static class Dto
                 var type = r is null ? null : meta.RelType(r.TypeKey);
                 return new
                 {
-                    c.Id, c.SourceNodeId, c.TargetNodeId, Mark = c.RelationshipId is null ? null : repo.Projection?.GetValueOrDefault(c.RelationshipId),
+                    c.Id, c.RelationshipId, c.SourceNodeId, c.TargetNodeId, Mark = c.RelationshipId is null ? null : repo.Projection?.GetValueOrDefault(c.RelationshipId),
                     Bendpoints = d.Moved(c.SourceNodeId) || d.Moved(c.TargetNodeId) ? new List<Point>() : c.Bendpoints, TypeKey = r?.TypeKey, TypeLabel = type?.Label, Name = r?.Name ?? c.Label,
                     LineStyle = type?.LineStyle ?? (c.Dashed ? "tirets" : "plein"),
                     SoftLine = type?.SoftLine ?? (c.Head is null ? DrawingDefaults.FallbackLine : c.Dashed ? "tirets" : "plein"),
@@ -138,6 +139,7 @@ public static class Dto
                     Flow = r is not null && meta.RelIsA(r.TypeKey, Roles.Flow),
                     // Code du flux (catalogue) : il sert de pastille en rendu lisible (charte §3.3).
                     Code = r?.Properties.FirstOrDefault(p => p.Key == CatalogueModel.Code)?.Value,
+                    DestinationPort = r is null ? null : meta.DestinationPort(r),
                     Protocol = r?.Properties.FirstOrDefault(p => p.Key == meta.Settings.FlowProtocolKey)?.Value,
                     Encryption = r?.Properties.FirstOrDefault(p => p.Key == meta.Settings.FlowEncryptionKey)?.Value,
                     Carried = r is not null && carried.TryGetValue(r.Id, out var list) ? list : null,

@@ -1,3 +1,4 @@
+using AeTool.Application.Projects;
 using System.Text;
 using System.Text.Json;
 using AeTool.Connectors;
@@ -41,23 +42,11 @@ public static class PortfolioEndpoints
             return Results.Ok(new { Assessment = a, Result = ScoringEngine.Evaluate(repo.Metamodel.Scoring, a, an.IsRetired(o)), Grid = repo.Metamodel.Scoring });
         }));
 
-        api.MapPut("/portfolio/{id}", (Workspace ws, string id, Assessment input, HttpRequest req) => ws.Write(repo =>
+        api.MapPut("/portfolio/{id}", (Workspace ws, string id, Assessment input, HttpRequest req) =>
         {
-            if (!repo.Objects.TryGetValue(id, out var o)) return Results.NotFound();
-            if (input.Cm is < 1 or > 4) return Results.BadRequest(new { error = "La criticité métier (CM) va de 1 à 4." });
-            var allowed = new[] { "0", "0.5", "1", "N/A", "NC" };
-            foreach (var e in input.Evidences)
-            {
-                e.Value = (e.Value ?? "NC").Trim().Replace(',', '.');
-                if (!allowed.Contains(e.Value)) return Results.BadRequest(new { error = $"Preuve « {e.SubCriterion} » : valeur {e.Value} hors liste (0, 0.5, 1, N/A, NC)." });
-            }
-            input.ObjectId = id;
-            ScoringEngine.Complete(repo.Metamodel.Scoring, input);
-            // L'ancienne notation est remplacée, non modifiée : on peut la comparer telle quelle.
-            var changes = ChangeSet.Between(repo.Assessments.GetValueOrDefault(id), input);
-            repo.Assessments[id] = input;
-            if (changes.Count > 0) repo.Log(User(req), "Notation modifiée", JournalKinds.Assessment, id, changes, o.Name);
-            return Results.Ok(new { Assessment = input, Result = ScoringEngine.Evaluate(repo.Metamodel.Scoring, input, new Analyzer(repo).IsRetired(o)) });
-        }));
+            var outcome = ws.Write(repo => PlanningCommands.Rate(repo, id, input, User(req)));
+            if (outcome.Error is { } error) return Results.BadRequest(new { error });
+            return outcome.Value is null ? Results.NotFound() : Results.Ok(outcome.Value);
+        });
     }
 }

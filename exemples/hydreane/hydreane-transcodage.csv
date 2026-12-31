@@ -1,0 +1,6 @@
+Code;Nom;Catégorie;Affectation;État
+INV-401;PC-RH-101;Informatique/Postes/Portables;Siège/Ressources humaines;actif
+INV-402;PC-RH-102;Informatique/Postes/Fixes;Siège/Ressources humaines;actif
+INV-403;PC-DAF-104;Informatique/Postes/Portables;Siège/Finances;stock
+INV-404;SRV-RH-01;Informatique/Serveurs/Virtuels;Siège/Numérique;actif
+INV-405;SRV-ARCH-01;Informatique/Serveurs/Physiques;Siège/Archives;arrêt

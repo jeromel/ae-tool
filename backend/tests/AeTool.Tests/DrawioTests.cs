@@ -1,3 +1,7 @@
+using AeTool.Application.Qualification;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Xml.Linq;
 using System.IO.Compression;
 using System.Text;
 using AeTool.Api.Auth;
@@ -64,6 +68,133 @@ public static class DrawioTests
 
     public static void Run()
     {
+        Test("Retour draw.io : propriété métier concurrente et autorité CMDB", () =>
+        {
+            var repo = new Repository();
+            repo.Metamodel.PropertyDefinitions.Add(new PropertyDefinition { Key = "suivi", Label = "Suivi" });
+            var obj = new ArchObject { Id = "fiche", Name = "Facturation", TypeKey = "application" };
+            obj.Set("suivi", "Local");
+            repo.Objects[obj.Id] = obj;
+            var view = new Diagram { Id = "vue", Nodes = [new DiagramNode { Id = "app", ElementId = obj.Id, W = 100, H = 50 }] };
+            var page = new DrawingPage("v", [new("app", obj.Id, obj.Name, new Box(0,0,100,50), "1")], []);
+            var baseline = new DrawingBaseline("", new() { [obj.Id] = [new() { Key = "suivi", Value = "Initial" }] });
+            DrawingReturn Compare() => new(repo, view, page, page, baseline, new()
+            {
+                ["app"] = new("app", obj.Name, obj.TypeKey, obj.Id, null, null, null, null, null, null, "",
+                    new() { ["suivi"] = "Dessin", ["inconnue"] = "ignorée" })
+            });
+            var diff = Compare();
+            True(diff.Rows.Single().Conflict, "conflit de propriété");
+            Equal("Initial", diff.Rows.Single().Before, "valeur à l’export");
+            repo.FieldOrigins[obj.Id] = new() { ["suivi"] = new() { Authority = "cmdb" } };
+            var locked = Compare();
+            True(locked.Token != diff.Token && locked.Rows.Single().Locked, "autorité prioritaire");
+            try { locked.Apply(repo, view, [0], "test"); throw new Exception("écriture acceptée"); }
+            catch (ArgumentException) { }
+            Equal("Local", obj.Get("suivi"), "valeur intacte");
+            repo.FieldOrigins.Clear();
+            Compare().Apply(repo, view, [0], "test");
+            Equal("Dessin", obj.Get("suivi"), "arbitrage");
+            True(obj.Get("inconnue") == null, "pas de création hors métamodèle");
+        });
+
+        Test("Retour draw.io : séquence BPMN, validation atomique, condition et renommage liés", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            var content = Convert.ToBase64String(Encoding.UTF8.GetBytes(File(("p1", "Atelier", Page()))));
+            var import = client.PostAsJsonAsync("/api/import/drawio", new { name = "atelier.drawio", content }).Result;
+            var id = import.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result.GetProperty("views")[0].GetString();
+            var path = "/api/import/qualification/drawing/" + id;
+            XElement Export() => XElement.Parse(client.PostAsJsonAsync(path + "/export", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result);
+            JsonElement Compare(XElement xml) => client.PostAsJsonAsync(path + "/compare", new { content = xml.ToString() })
+                .Result.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result;
+            System.Net.HttpStatusCode Apply(XElement xml, JsonElement review, params int[] indexes) =>
+                client.PostAsJsonAsync(path + "/apply", new { content = xml.ToString(), token = review.GetProperty("token").GetString(), indexes }).Result.StatusCode;
+            var xml = Export();
+            var root = xml.Descendants("root").Single();
+            foreach (var name in new[] { "Contrôler la facture", "Valider le montant", "Demander un avis" })
+                root.Add(new XElement("mxCell", new XAttribute("id", "n" + name[0]), new XAttribute("value", name),
+                    new XAttribute("style", "shape=mxgraph.bpmn.task;"), new XAttribute("vertex", "1"), new XAttribute("parent", "1"),
+                    new XElement("mxGeometry", new XAttribute("width", "150"), new XAttribute("height", "50"), new XAttribute("as", "geometry"))));
+            root.Add(XElement.Parse("""<mxCell id="sequence" value="Conforme" source="nC" target="nV" edge="1" parent="1" style="endArrow=classic;"/>"""));
+            var review = Compare(xml);
+            Equal(4, review.GetProperty("rows").GetArrayLength(), review.ToString());
+            Equal(System.Net.HttpStatusCode.BadRequest, Apply(xml, review, 0, 3), "extrémité manquante");
+            Equal(4, Compare(xml).GetProperty("rows").GetArrayLength(), "aucune écriture partielle");
+            Equal(System.Net.HttpStatusCode.OK, Apply(xml, review, 0, 1, 2, 3), "créations");
+            Equal(0, Compare(xml).GetProperty("rows").GetArrayLength(), "rejeu");
+            var next = Export();
+            XElement Find(string key) => next.Descendants("object").Single(n => (string?)n.Attribute("id") == key);
+            Find("nC").SetAttributeValue("label", "Examiner la facture");
+            Find("sequence").SetAttributeValue("label", "Avis requis");
+            Find("sequence").Element("mxCell")!.SetAttributeValue("target", "nD");
+            var second = Compare(next);
+            Equal(2, second.GetProperty("rows").GetArrayLength(), second.ToString());
+            Equal(System.Net.HttpStatusCode.OK, Apply(next, second, 0, 1), "renommage et redirection");
+            next = Export();
+            Equal("Avis requis", (string?)Find("sequence").Attribute("label"), "condition");
+            Equal("nD", (string?)Find("sequence").Element("mxCell")!.Attribute("target"), "destination");
+            Equal("Examiner la facture", (string?)Find("nC").Attribute("label"), "nom");
+        });
+
+        Test("Retour draw.io : groupe déplacé en bloc et enfant regroupé localement", () =>
+        {
+            var repo = new Repository();
+            var child = new DiagramNode { Id = "child", X = 20, Y = 40, W = 50, H = 30 };
+            var group = new DiagramNode { Id = "group", W = 120, H = 100, Children = [child] };
+            var view = new Diagram { Id = "vue", Nodes = [group] };
+            DrawingPage PageAt(int x) => new("v", [
+                new("group", null, "Couloir", new Box(x, 0, 120, 100), "1"),
+                new("child", null, "Tâche", new Box(x + 20, 40, 50, 30), "group")], []);
+            var review = new DrawingLayout(repo, view, PageAt(0), PageAt(50));
+            try { review.Apply(repo, view, [0], "test"); throw new Exception("sélection partielle acceptée"); }
+            catch (ArgumentException) { }
+            True(view.Layout == null, "aucune écriture");
+            Equal(2, review.Apply(repo, view, [0, 1], "test"), "groupe complet");
+            Equal(70, view.Placed(child).X, "coordonnée absolue enfant");
+            group.Children.Clear();
+            view.Nodes.Add(child);
+            var next = new DrawingLayout(repo, view, PageAt(50), PageAt(100));
+            True(next.Rows.All(r => r.Id != "child"), "parent modifié localement");
+        });
+
+        Test("Retour draw.io : copie, groupe, conflit, sélection, rejeu et version étrangère", () =>
+        {
+            using var server = new ApiTests.Server();
+            var client = server.Client;
+            var content = Convert.ToBase64String(Encoding.UTF8.GetBytes(File(("p1", "Atelier", Page()), ("p2", "Autre", Page()))));
+            var import = client.PostAsJsonAsync("/api/import/drawio", new { name = "atelier.drawio", content }).Result;
+            var views = import.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result.GetProperty("views");
+            var id = views[0].GetString();
+            const string root = "/api/import/qualification/drawing/";
+            var path = root + id;
+            var xml = client.PostAsJsonAsync(path + "/export", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result;
+            var page = DrawioReader.Read(S(xml)).Single();
+            var doc = XElement.Parse(xml);
+            var shape = doc.Descendants("object").Single(n => (string?)n.Attribute("label") == "Note libre");
+            var key = (string)shape.Attribute("id")!;
+            shape.Descendants("mxGeometry").Single().SetAttributeValue("x", 98);
+            shape.SetAttributeValue("label", "Ne pas renommer");
+            var changed = new { content = doc.ToString() };
+            var box = new Box(60, 200, 100, 40);
+            client.PutAsJsonAsync($"/api/diagrams/{id}/layout", new { boxes = new Dictionary<string,Box> { [key] = box } }).Result.EnsureSuccessStatusCode();
+            var review = client.PostAsJsonAsync(path + "/compare", changed).Result.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>().Result;
+            Equal(1, review.GetProperty("rows").GetArrayLength(), "géométrie absolue des enfants inchangée");
+            True(review.GetProperty("rows")[0].GetProperty("conflict").GetBoolean(), "conflit de position");
+            Equal(1, review.GetProperty("warnings").GetArrayLength(), "libellé ignoré");
+            var payload = new { changed.content, token = review.GetProperty("token").GetString(), indexes = new[] { 0 } };
+            client.PostAsJsonAsync(path + "/apply", payload).Result.EnsureSuccessStatusCode();
+            Equal(System.Net.HttpStatusCode.Conflict, client.PostAsJsonAsync(path + "/apply", payload).Result.StatusCode, "aperçu périmé");
+            Equal(System.Net.HttpStatusCode.BadRequest, client.PostAsJsonAsync(root + views[1].GetString() + "/compare", changed).Result.StatusCode, "autre vue");
+            var next = client.PostAsJsonAsync(path + "/export", new { }).Result.EnsureSuccessStatusCode().Content.ReadAsStringAsync().Result;
+            var cell = DrawioReader.Read(S(next)).Single().Cells.Single(c => c.Id == key);
+            Equal(98d, cell.X, "position enregistrée");
+            Equal("Note libre", cell.Label, "libellé conservé");
+            var packed = new { content = File((page.Id, page.Name, Packed(doc.Descendants("mxGraphModel").Single().ToString()))) };
+            client.PostAsJsonAsync(path + "/compare", packed).Result.EnsureSuccessStatusCode();
+        });
+
         Console.WriteLine("Import draw.io");
 
         Test("lecture : page en clair, page compressée et SVG modifiable donnent le même dessin", () =>
@@ -120,6 +251,28 @@ public static class DrawioTests
             Equal<DrawioConcept?>(null, DrawioConcepts.Relation(Line("html=1;")), "flèche ordinaire");
         });
 
+        Test("atelier interactif : une cible disparue invalide le lot avant création", () =>
+        {
+            var repo = Imported(out _);
+            var before = Canonical(repo);
+            var decisions = new Dictionary<string, DrawioDecision>
+            {
+                ["p1/a"] = new() { Action = DrawioItem.Link, TargetId = "disparu" },
+                ["p1/b"] = new() { Action = DrawioItem.Create, TypeKey = "application" }
+            };
+            var result = DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "test", decisions, explicitOnly: true);
+            True(result.Anomalies.Any(a => a.Code == "decision-obsolete"), "cible à revoir");
+            Equal(before, Canonical(repo));
+        });
+
+        Test("atelier interactif : une proposition sans décision ne crée rien", () =>
+        {
+            var repo = Imported(out _);
+            var before = repo.Objects.Count;
+            DrawioImporter.Apply(S(File(("p1", "Vue", Page()))), "si.drawio", repo, "test", null, explicitOnly: true);
+            Equal(before, repo.Objects.Count);
+        });
+
         Test("analyse : rapproche par nom, propose de créer, garde le reste en dessin, sans rien écrire", () =>
         {
             var repo = Imported(out _);
@@ -156,6 +309,8 @@ public static class DrawioTests
                 <object id="f" label="Serveur batch" archimate.type="Node" vlan.id="12"><mxCell style="rounded=1;" vertex="1" parent="1"><mxGeometry x="200" y="400" width="80" height="40" as="geometry"/></mxCell></object>
                 """;
             var a = DrawioImporter.Analyse(S(File(("p1", "Vue", Page(extra)))), "si.drawio", repo);
+            Equal("arrondi", Item(a, "p1/f").Shape);
+            Equal("12", Item(a, "p1/f").Properties!["vlan.id"]);
             Equal("id-report", Item(a, "p1/d").TargetId);
             Equal(DrawioConcepts.ByData, Item(a, "p1/f").ConceptHow);
             Equal(DrawioItem.Create, Item(a, "p1/f").Proposal);
@@ -400,7 +555,7 @@ public static class DrawioTests
             Equal(0, r.Anomalies.Count(x => x.Severity == "erreur"), "la vue exportée se réimporte");
         });
 
-        Test("BPMN en formes ordinaires : passerelle et événements en dessin, couloir en rôle, tâche liée seulement si le processus existe", () =>
+        Test("BPMN en formes ordinaires : passerelle et événements en dessin, couloir en rôle, tâche nommée proposée ou liée", () =>
         {
             var repo = Imported(out _);
             var tr = new Transcoder(repo.Metamodel);
@@ -414,7 +569,8 @@ public static class DrawioTests
             Equal(DrawioItem.Create, Item(a, "p1/l2").Proposal, "couloir nommé sans rôle : création proposée");
             Equal(DrawioItem.Drawing, Item(a, "p1/l3").Proposal, "couloir au nom par défaut");
             Equal(DrawioItem.Drawing, Item(a, "p1/start").Proposal, "événement sans nom");
-            Equal(DrawioItem.Drawing, Item(a, "p1/t1").Proposal, "tâche sans processus du même nom");
+            Equal("Demandeur", Item(a, "p1/t1").Container);
+            Equal(DrawioItem.Create, Item(a, "p1/t1").Proposal, "tâche sans processus du même nom");
             Equal(DrawioItem.Link, Item(a, "p1/t2").Proposal, "tâche au nom d'un processus"); Equal("id-proc", Item(a, "p1/t2").TargetId);
             var gw = Item(a, "p1/gw");
             Equal(DrawioItem.Drawing, gw.Proposal, "passerelle"); True(gw.Reason.Contains("jonction"), gw.Reason);
@@ -423,9 +579,47 @@ public static class DrawioTests
             Equal(DrawioItem.Drawing, Item(a, "p1/s1").Proposal, "flux vers une tâche gardée en dessin");
             var report = DrawioImporter.Apply(S(File(("p1", "Achat", Bpmn))), "achat.drawio", repo, "claire", null);
             Equal(0, report.Anomalies.Count(x => x.Severity == "erreur"), "erreurs");
-            Equal(1, report.For("Objets").Added, "seul le rôle Valideur est créé");
+            Equal(2, report.For("Objets").Added, "rôle et tâche créés");
             True(repo.ActiveRelationships.Any(r => r.SourceId == "id-role" && r.TargetId == "id-proc"), "affectation créée");
             True(!repo.Objects.Values.Any(o => o.Name == "Valide ?"), "aucune passerelle au référentiel");
+        });
+
+        Test("BPMN : les branches, accès et messages restent distincts au réimport", () =>
+        {
+            foreach (var (symbol, nature) in new[] { ("exclusiveGw", "exclusive"), ("parallelGw", "parallèle"), ("inclusiveGw", "inclusive") })
+            {
+                var repo = Imported(out _);
+                var model = Bpmn.Replace("value=\"Pool\"", "value=\"Commande locale\"")
+                    .Replace("rhombus;", $"rhombus;symbol={symbol};")
+                    .Replace("id=\"s2\"", "id=\"s2\" value=\"Oui\"")
+                    .Replace("</root>", """
+                      <mxCell id="second" value="Valide ?" vertex="1" parent="l1" style="rhombus;symbol=inclusiveGw;"/>
+                      <mxCell id="no" value="Non" source="gw" target="t2" edge="1" parent="pool"/>
+                      <mxCell id="data" value="Dossier achat" vertex="1" parent="l1" style="shape=mxgraph.bpmn.dataObject;"/>
+                      <mxCell id="read" source="data" target="t1" edge="1" parent="pool" style="dashed=1;"/>
+                      <mxCell id="write" source="t1" target="data" edge="1" parent="pool"/>
+                      <mxCell id="other" value="Fournisseur externe" vertex="1" parent="1" style="swimlane;childLayout=stackLayout;"/>
+                      <mxCell id="msg" source="t1" target="other" edge="1" parent="1" style="dashed=1;startArrow=oval;"/>
+                      <mxCell id="bad" source="t1" target="other" edge="1" parent="1"/>
+                      </root>
+                      """);
+                var xml = File(("p1", "Commande", model));
+                var a = DrawioImporter.Analyse(S(xml), "test.drawio", repo);
+                Equal(nature, Item(a, "p1/gw").Gateway);
+                Equal("Message", Item(a, "p1/msg").BpmnKind);
+                Equal(DrawioItem.Drawing, Item(a, "p1/bad").Proposal);
+                Equal("Composition", Item(a, "p1/pool>t1").Concept);
+                DrawioImporter.Apply(S(xml), "test.drawio", repo, "claire", null);
+                True(repo.ActiveObjects.Any(o => o.Properties.Any(p => p.Key == ShippedProperties.GatewayNature && p.Value == nature)), "nature conservée");
+                foreach (var label in new[] { "Oui", "Non" })
+                    True(repo.ActiveRelationships.Any(r => r.Properties.Any(p => p.Key == ShippedProperties.Condition && p.Value == label)), label);
+                foreach (var mode in new[] { "read", "write" })
+                    True(repo.ActiveRelationships.Any(r => r.AccessType == mode), mode);
+                var again = DrawioImporter.Analyse(S(xml), "test.drawio", repo);
+                True(Item(again, "p1/gw").TargetId != Item(again, "p1/second").TargetId, "deux passerelles homonymes");
+                foreach (var id in new[] { "s2", "no", "msg", "read", "write", "pool>t1" })
+                    Equal(DrawioItem.Link, Item(again, "p1/" + id).Proposal, id);
+            }
         });
 
         Test("un simple conteneur draw.io n'est pas un couloir BPMN : son contenu garde le rapprochement ordinaire", () =>
