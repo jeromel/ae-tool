@@ -29,3 +29,7 @@ Sur proposition de l’architecte, les identités locales du créateur, du derni
 Attributions facultatives, absentes des historiques et neutralisées à l’import et à la copie. Le JSON d’échange les exclut, contrairement à la sauvegarde. Un retour à un ancien binaire peut les perdre. Conserver une sauvegarde protégée avant retour arrière. Ne pas réinterpréter un ancien journal.
 
 L’application recalcule et valide la publication et son jeton sous le verrou de Workspace avant toute sauvegarde. L’API traduit les refus. Le jour civil suit le registre des décisions (Europe/Paris, repli UTC si la zone est indisponible). À confirmer pour un autre site.
+
+## S3 et S4 · Limiter la portée des conclusions
+
+Sans mesures, la recette Windows signale des preuves incomplètes. Le rapport du ZIP indique le nombre de réponses et la page contrôlées. Les correspondances à relire ne prouvent ni une fuite ni son absence. Les postes Windows et les outils externes restent à qualifier. Les échanges réels demeurent soumis à l’avis du RSSI.

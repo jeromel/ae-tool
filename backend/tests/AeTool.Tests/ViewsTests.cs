@@ -235,7 +235,7 @@ public static class ViewsTests
                 True(names.Contains(f), "contient " + f);
             string Read(string n) { using var s = new StreamReader(zip.GetEntry(n)!.Open()); return s.ReadToEnd(); }
             True(Read("index.html").Contains("window.__AE_STATIQUE__ = true"), "ouverture sans serveur");
-            True(Read("fouille.txt").Contains("Aucune fuite"), "rapport de fouille");
+            True(Read("fouille.txt").Contains("Relisez les textes libres") && !Read("fouille.txt").Contains("Aucune fuite"), "rapport de fouille");
             True(Read("rapport.txt").Contains("Routes sautées"), "rapport des routes sautées");
             var apps = Read("data/existant/spaces~2Fapplications.js");
             True(apps.StartsWith("__aeData(\"spaces~2Fapplications\",") && apps.Contains("TRESO") && !apps.Contains("ONDINE"), "applications de la vue seulement");

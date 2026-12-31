@@ -161,7 +161,7 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
                 + (search.Leaks.Count > 1 ? $" ({search.Leaks.Count} chaînes trouvées en tout)." : "."));
         }
         files["index.html"] = Encoding.UTF8.GetBytes(index);
-        files["fouille.txt"] = Encoding.UTF8.GetBytes(Report(search, title, at));
+        files["fouille.txt"] = Encoding.UTF8.GetBytes(Report(search, title, at, routes));
         files["rapport.txt"] = Encoding.UTF8.GetBytes($"Export « {title} », {at:dd/MM/yyyy HH:mm}, version {Hosting.Version}\n\n"
             + $"Routes exportées : {routes}.\nRoutes sautées, sans objet pour cet élément ({skipped.Count}) :\n" + string.Concat(skipped.Select(s => $"- {s}\n")));
 
@@ -210,10 +210,10 @@ public sealed class ViewExport(Workspace ws, IServiceProvider services, Endpoint
             """;
     }
 
-    private static string Report(LeakSearch search, string title, DateTime at)
+    private static string Report(LeakSearch search, string title, DateTime at, int routes)
     {
-        var sb = new StringBuilder($"Fouille de l'export « {title} », {at:dd/MM/yyyy HH:mm}\n\nAucune fuite.\n");
-        sb.Append($"\nCorrespondances dans les textes et libellés autorisés ({search.Ignored.Count}) : ignorées (026, point 4), à relire.\n");
+        var sb = new StringBuilder($"Fouille de l'export « {title} », {at:dd/MM/yyyy HH:mm}\n\nContrôle automatique terminé sans blocage sur {routes} réponses et la page d’accueil. Relisez les textes libres avant diffusion.\n");
+        sb.Append($"\nCorrespondances dans les textes et libellés autorisés ({search.Ignored.Count}) : à vérifier manuellement (026, point 4).\n");
         // Le rapport quitte le poste. La provenance peut nommer une fiche hors périmètre.
         foreach (var i in search.Ignored) sb.Append($"- {i.File}, {i.Field}\n");
         return sb.ToString();

@@ -1,6 +1,8 @@
 # Couverture du cahier des charges
 
-> État historique en version 0.15.0. Consulter le [tableau d’avancement actuel](avancement.md).
+> **Photographie historique de la version 0.15.0.** Pour statuer sur la livraison, utiliser le [tableau actuel](avancement.md) et la [matrice de preuves](matrice-produit.md).
+>
+> Depuis cet état, les avis d’architecture (EF-24, 2d), la fraîcheur par propriétaire (EF-53, 1d) et le registre des décisions (EF-54, 4b) ont été vérifiés sur les parcours convenus. La réouverture d’un filtre est vérifiée en 1c. Le choix de tout attribut reste partiel (EF-03).
 
 État de la version 0.15.0 face à chaque exigence du cahier des charges (révision du 13 novembre 2026).
 **Couvert** : fait et vérifié par un test ou par la recette dans un navigateur. **Partiel** : une partie manque, elle est nommée.

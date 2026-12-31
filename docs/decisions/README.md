@@ -18,7 +18,7 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [011](011-stockage-fichier-generalisation.md) | Le stockage par fichier est conservé pour la généralisation ; remplace la 004 | Acceptée |
 | [012](012-acces-reserve-a-des-personnes-nommees.md) | Données sensibles : des personnes nommées, un périmètre de lecture selon le besoin d'en connaître | Acceptée |
 | [013](013-description-openapi-generee-sans-paquet.md) | La description OpenAPI est produite par l'outil à partir de ses routes, sans paquet ; cible : API publique de lecture | Acceptée |
-| [014](014-maitre-juge-objet-par-objet.md) | Le maître se juge objet par objet ; un objet revenu d'Archi devient un objet d'Archi | Remplacée par la 017 |
+| [014](014-maitre-juge-objet-par-objet.md) | Le maître se juge objet par objet ; un objet revenu d'Archi devient un objet d'Archi | Cible 017. Règle encore appliquée à la publication selon 042 |
 | [015](015-relation-revenue-d-archi.md) | Une relation revenue d'Archi devient une relation d'Archi ; nom et description au compte rendu du premier retour | Point 1 remplacé par la 017 |
 | [016](016-derogation-police-nunito.md) | Dérogation à la 006 : la police Nunito, un fichier OFL servi par l'outil, aucun appel externe | Acceptée |
 | [017](017-outil-maitre-transpositions.md) | L'outil est maître de son référentiel ; Archi devient une transposition parmi d'autres ; remplace la 001 et la 014 | Acceptée sur le principe |
@@ -43,7 +43,7 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [036](036-qualification-echanges.md) | Qualification progressive Archi et draw.io, BPMN et échanges CMDB | Orientation validée |
 | [037](037-coordination-sofia.md) | SOFIA, cadrage préalable, nombre d’agents et conservation minimale | Acceptée |
 | [038](038-confidentialite-poste.md) | Confidentialité élevée sur poste bureautique et interopérabilité | Exigence adoptée, solution à éprouver |
-| [039](039-avis-d-architecture-et-comparaison-planifiee.md) | Avis d'architecture distinct de la décision, dans le dossier du projet ; comparaison planifiée des sources, sans application | Acceptée, en construction |
+| [039](039-avis-d-architecture-et-comparaison-planifiee.md) | Avis d'architecture distinct de la décision, dans le dossier du projet ; comparaison planifiée des sources, sans application | Acceptée. Parcours 2d vérifié sur données fictives |
 | [040](040-dessin-dans-l-outil.md) | Dessin dans l'outil et échange de fichiers à la place d'un éditeur draw.io intégré (EV-02) | Acceptée |
 | [041](041-aller-retour-projet.md) | Emporter un scénario en brouillon, le modifier hors ligne et trier le retour | Acceptée |
 | [042](042-publication-du-realise.md) | Constater le réalisé d'une étape et le publier dans l'existant | Acceptée |

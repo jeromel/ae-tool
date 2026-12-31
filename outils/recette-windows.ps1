@@ -48,9 +48,10 @@ function Exiger([string]$Controle, [bool]$Vrai, [string]$Detail = '') {
 
 function Ecrire-Resultats([bool]$Complet) {
     $ecarts = @($Resultats | Where-Object { $_.etat -eq 'ECART' }).Count
+    if (-not $Mesures -and $Complet) { Noter 'NON ESSAYE' 'Mesures à 6 et 50 Mo' 'relancer avec -Mesures sur un poste équipé' }
     $manques = @($Resultats | Where-Object { $_.etat -eq 'NON ESSAYE' }).Count
     $verdict = if (-not $Complet) { 'INTERROMPU' } elseif ($ecarts) { 'ECARTS' } elseif (-not $SousWindows) { 'ESSAI HORS WINDOWS, NE QUALIFIE RIEN' }
-        elseif ($manques) { 'CONFORME, PREUVES INCOMPLETES' } else { 'CONFORME' }
+        elseif ($manques) { 'PREUVES INCOMPLETES' } else { 'CONFORME' }
     $bilan = [ordered]@{
         etape = $Etape; date = (Get-Date).ToString('yyyy-MM-dd'); systeme = [Environment]::OSVersion.Version.ToString()
         powershell = $PSVersionTable.PSVersion.ToString(); outil = $script:Version; verdict = $verdict; controles = $Resultats

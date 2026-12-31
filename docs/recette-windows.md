@@ -59,10 +59,12 @@ Le script demande seulement le mot de passe du fichier de secours.
 
 ## 4. Lire le résultat
 
+Sans `-Mesures`, le verdict indique désormais **PREUVES INCOMPLETES** si aucun autre écart ne prime. Le verdict CONFORME porte uniquement sur les contrôles exécutés. Pour qualifier S3, joindre les mesures à 6 et 50 Mo, vérifier les seuils avec l’exploitation et confronter les résultats des deux postes.
+
 | Verdict | Que faire |
 |---|---|
 | CONFORME | Transmettre les deux fichiers `resultat-poste1.json` et `resultat-poste2.json` |
-| CONFORME, PREUVES INCOMPLETES | Les transmettre aussi. Les lignes `NON ESSAYE` disent ce qu’il reste à prouver autrement |
+| PREUVES INCOMPLETES | Les transmettre aussi. Les lignes `NON ESSAYE` disent ce qu’il reste à prouver autrement |
 | ECARTS | Les transmettre aussi. Chaque ligne `ECART` dit quel contrôle n’a pas donné le résultat attendu |
 | INTERROMPU | Copier le résultat ailleurs, lancer `Nettoyer`, puis recommencer une fois. Si cela se répète, transmettre le résultat et la dernière ligne rouge, en masquant les noms de dossiers |
 
