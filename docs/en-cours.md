@@ -2,15 +2,23 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Reprise · Corrections de l’audit d0057d1
+## Reprise · Audit d0057d1 corrigé sur la branche Codex
 
-Les étapes ci-dessous restent dans les quatre lots de R1. Voir [044](decisions/044-fiabilite.md).
+Le travail de Claude à d0057d1 est inclus. Aucun fichier réservé. Les points suivants sont des commits de reprise dans les lots existants. [Choix et limites dans la décision 044](decisions/044-fiabilite.md).
 
-- 2d · Révision des profils de lecture. Tests SourcesApi réussis pour le changement d’URL, la réponse tardive, le champ pivot des postes et le redémarrage. Suite ciblée interrompue sans bilan final. Voir 802cc11.
-- 1c · Les exports CSV et Excel gardent les occurrences répétées. Rejouer `python3 outils/recette-valeurs.py` après compilation Release. Suite du travail sur les extraits et la publication.
-- 4c et 4d · Masquage des noms de projets, attributions locales et date de réalisation. Tests HorsLigne et Realise passés avant la retouche du guide hors ligne. Relancer la recette complète ciblée. Le contrôle SVG reste ouvert.
-- S3 et S4 · Verdict Windows incomplet sans mesures, rapport de diffusion borné aux contrôles réalisés. Recette Windows non exécutée ici.
-- 3d · SVG vérifié dans Chromium avec `outils/recette-image.py`. Les deux marqueurs privés sont absents et le libellé visible est présent. PNG et zoom vérifiés. Compilation Angular et statique réussie, dépassement initial de 3,21 ko.
+| Lot | Commit | Ce qui a été vérifié |
+|---|---|---|
+| 2 · 2d | 802cc11 | Changement d’URL sans changement de mappage, comparaison tardive, champ pivot des postes et redémarrage. Relire les anciens rapports. |
+| 1 · 1c | 3bbc7b1 | Deux occurrences de la même propriété retrouvées sur la même fiche dans les cellules CSV et Excel avec `python3 outils/recette-valeurs.py`. |
+| 4 · 4c et 4d | 3397f17 | Masquage des noms de projets dans le contenu déchiffré, distinction des rôles sur deux publications et date de réalisation au changement de jour à Paris. |
+| S3 et S4 | 44a58b2 | Rapport du ZIP vérifié sous Linux. Verdict Windows modifié, non exécuté dans cette reprise. |
+| 3 · 3d | 94532a7 | PNG et SVG sous Chromium avec `outils/recette-image.py`, attente allongée. Deux marqueurs privés absents et libellé visible présent. |
+
+**Bilan après 94532a7.** Compilation .NET Release, Angular et regroupement statique réussis. Dépassement du budget Angular initial de 3,21 ko. 279/279 tests interface et 162/162 tests serveur ciblés. La suite serveur complète antérieure à ces modifications ne vaut pas validation de cette révision. Contrôle SOFIA de la mission fiabilite réussi pour les quatre rôles. La première revue sécurité interrompue a été reprise indépendamment.
+
+**Rejouer les tests serveur ciblés** depuis la racine avec `dotnet run --project backend/tests/AeTool.Tests -c Release -- --domaine HorsLigne,Realise,Export,SourcesApi,ImportAll,Trajectory,Views,Composition,Registre`.
+
+**Suite à périmètre constant.** R1 reste à 16/16, quatre lots clos, architecture 3/3 et sécurité 2/4. Prochaine vérification S3 sur deux postes Windows. En S4 contrôler les destinataires, les rendus tiers et les échanges réels autorisés. Utiliser uniquement des données fictives en attendant l’avis du RSSI. L’ajout de matériels et de flux hors ligne reste une demande en note conformément à 041. La lecture autonome via file:// n’a pas été validée ici.
 
 ## Reprise · S3 à essayer sur Windows
 
