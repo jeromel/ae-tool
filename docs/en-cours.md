@@ -6,7 +6,8 @@
 
 Les étapes ci-dessous restent dans les quatre lots de R1. Voir [044](decisions/044-fiabilite.md).
 
-- 2d · Révision des profils de lecture. Tests SourcesApi réussis pour le changement d’URL, la réponse tardive, le champ pivot des postes et le redémarrage. Suite ciblée interrompue sans bilan final. Reprendre ensuite les exports, les extraits et la publication.
+- 2d · Révision des profils de lecture. Tests SourcesApi réussis pour le changement d’URL, la réponse tardive, le champ pivot des postes et le redémarrage. Suite ciblée interrompue sans bilan final. Voir 802cc11.
+- 1c · Les exports CSV et Excel gardent les occurrences répétées. Rejouer `python3 outils/recette-valeurs.py` après compilation Release. Suite du travail sur les extraits et la publication.
 
 ## Reprise · S3 à essayer sur Windows
 

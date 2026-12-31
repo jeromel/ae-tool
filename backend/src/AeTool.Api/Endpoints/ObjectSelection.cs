@@ -20,14 +20,4 @@ internal static class ObjectSelection
         }
         return query;
     }
-
-    internal static IEnumerable<string?[]> Rows(IEnumerable<ArchObject> selection, Repository repo)
-    {
-        var objects = selection.OrderBy(o => o.TypeKey).ThenBy(o => o.Name).ToList();
-        var keys = objects.SelectMany(o => o.Properties.Select(p => p.Key)).Distinct().OrderBy(k => k).ToList();
-        yield return new[] { "id", "type", "couche", "nom", "source", "statut" }.Concat(keys).ToArray();
-        foreach (var o in objects)
-            yield return new[] { o.Id, o.TypeKey, repo.Metamodel.LayerOf(o.TypeKey), o.Name, o.Source, o.ValidationStatus }
-                .Concat(keys.Select(k => o.Get(k))).ToArray();
-    }
 }

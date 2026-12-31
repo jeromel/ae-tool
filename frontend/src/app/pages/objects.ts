@@ -46,7 +46,7 @@ import { Session } from '../session';
             </span>
           }
         </div>
-        <p class="small muted notice">Le filtre contient vos critères. Les exports incluent toutes les propriétés des résultats, même au-delà des lignes affichées. Conservez ces fichiers en lieu sûr.</p>
+        <p class="small muted notice">Le filtre contient vos critères. Les exports incluent toutes les propriétés des résultats, même au-delà des lignes affichées. Les valeurs multiples occupent des colonnes numérotées. Conservez ces fichiers en lieu sûr.</p>
       }
       @if (error()) { <p class="error notice" role="alert">{{ error() }}</p> }
       <div class="scroll tall" style="--above: 290px">

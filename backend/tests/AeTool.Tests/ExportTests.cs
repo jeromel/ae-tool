@@ -10,6 +10,19 @@ public static class ExportTests
     public static void Run()
     {
         Console.WriteLine("Export et réversibilité");
+        Test("CSV et Excel : chaque occurrence garde sa colonne, même en cas de clé homonyme", () =>
+        {
+            var repo = Imported(out _);
+            var one = new ArchObject { Id = "1", Name = "A", Properties = [
+                new() { Key = "usage", Value = "un" }, new() { Key = "usage", Value = "deux" },
+                new() { Key = "usage [2]", Value = "autre" }, new() { Key = "usage", Value = "deux" }] };
+            var two = new ArchObject { Id = "2", Name = "B", Properties = [new() { Key = "usage", Value = "trois" }] };
+            var rows = Application.Catalogue.ObjectTable.Rows([two, one], repo.Metamodel).ToArray();
+            Equal(3, rows.Length);
+            Equal("usage|usage [2]|usage [2]_|usage [3]", string.Join("|", rows[0].Skip(6)));
+            Equal("un|autre|deux|deux", string.Join("|", rows[1].Skip(6)));
+            Equal("trois|||", string.Join("|", rows[2].Skip(6)));
+        });
 
         Test("export puis réimport dans un référentiel vierge : état identique", () =>
         {

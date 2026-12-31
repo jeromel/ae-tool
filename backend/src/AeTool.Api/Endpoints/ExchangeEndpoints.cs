@@ -194,7 +194,7 @@ public static class ExchangeEndpoints
         ws.Read<IResult>((repo, _) =>
         {
             response.Headers.CacheControl = "no-store";
-            var rows = ObjectSelection.Rows(ObjectSelection.Filter(repo, type, layer, q, status), repo);
+            var rows = AeTool.Application.Catalogue.ObjectTable.Rows(ObjectSelection.Filter(repo, type, layer, q, status), repo.Metamodel);
             if (excel)
             {
                 try

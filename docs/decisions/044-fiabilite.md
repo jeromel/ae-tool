@@ -13,3 +13,7 @@ Un rapport ancien sans révision doit être recalculé. Sur un profil antérieur
 - L’urbaniste a demandé le contrôle de la source jusqu’à l’écriture, la séparation des rôles et la limitation des extraits avant les travaux.
 - Le développement a retenu une révision technique indépendante de la provenance métier. La sécurité a demandé d’étendre le contrôle au comptage des postes.
 - Les avis détaillés restent sur le bus privé. Les preuves et le point de reprise sont dans [le relais](../en-cours.md).
+
+## 1c · Restituer les propriétés répétées
+
+Une fiche conserve une ligne. Pour garder les cellules directement utilisables dans un tableur, chaque occurrence après la première ajoute une colonne en fin de tableau, par exemple « usage [2] ». Un suffixe _ évite les collisions avec des clés existantes. Les colonnes à valeur unique restent simples. Ce choix évite d’imposer un décodage JSON. Les consommateurs à gabarit fixe doivent accepter des colonnes supplémentaires. Aucun changement de format pour les profils CMDB.
