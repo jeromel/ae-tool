@@ -26,6 +26,50 @@ public static class StepPublishingTests
         Console.WriteLine("Constat et publication d'une étape (042)");
         var dir = ExampleDatasetTests.Locate()!;
 
+        Test("044 : attribution du plan, décision et publication indépendantes sur deux étapes", () =>
+        {
+            foreach (var (author, voter, publisher) in new[] {
+                ("a", "b", "c"), ("a", "b", "b"), ("a", "a", "b"), ("a", "b", "a"), ("a", "a", "a") })
+            {
+                var repo = Small();
+                var scenario = repo.Scenarios["s"];
+                scenario.Status = ScenarioStatus.Proposed;
+                True(ScenarioEdits.Apply(repo, "s", author, "préparation", (_, _) => null) is null, "préparation locale");
+                var verdict = new VerdictInput(ScenarioStatus.Retained, "Décision motivée", true, ScenarioVerdict.Token(repo, "s"));
+                True(ScenarioVerdict.Apply(repo, "s", verdict, voter, Now) is null, "décision");
+                Equal(author == voter, repo.Journal.Last().Detail!.Contains("plan et la décision"));
+                foreach (var step in new[] { "e1", "e2" })
+                {
+                    var input = Input(repo, "s", step);
+                    var plan = StepPublishing.Plan(repo, "s", step, input, publisher, Now);
+                    var check = PublicationCheck.Confirm(repo, "s", step, input with { Token = plan.Token }, publisher, Now);
+                    True(check.Approved != null, "publication possible");
+                    check.Approved!.Write(repo);
+                    var detail = repo.Journal.Last().Detail!;
+                    Equal(author == publisher, detail.Contains("plan et la publication"));
+                    Equal(voter == publisher, detail.Contains("décision et la publication"));
+                }
+                True(Projection.CloneScenario(scenario, key => Guid.NewGuid().ToString()).Participants is null, "copie neutre");
+            }
+            var legacy = Small().Scenarios["s"];
+            legacy.UpdatedBy = legacy.CreatedBy;
+            True(!ScenarioVerdict.SamePerson(legacy, legacy.CreatedBy), "pas de déduction sur un historique");
+        });
+
+        Test("044 : la date de réalisation bascule à minuit à Paris, jamais à J+1", () =>
+        {
+            foreach (var utc in new[] { new DateTime(2027, 5, 3, 22, 0, 0, DateTimeKind.Utc),
+                                       new DateTime(2027, 1, 3, 23, 0, 0, DateTimeKind.Utc) })
+            {
+                var repo = Small();
+                var input = Input(repo, "s", "e1") with { On = DateOnly.FromDateTime(utc).AddDays(1) };
+                True(Preview(repo, "s", "e1", input, utc.AddSeconds(-1)).Problems.Any(p => p.Message.Contains("avenir")), "veille");
+                Equal(0, Preview(repo, "s", "e1", input, utc).Problems.Count);
+                var check = PublicationCheck.Confirm(repo, "s", "e1", input, "vera", utc);
+                True(check.Approved is null && check.Refusal?.Kind == ScenarioFailure.Conflict, "sans jeton");
+            }
+        });
+
         Test("Hydréane J1 : écarts d'objet et de flux publiés, demandes à Archi, plan et existant d'avant intacts jusqu'à l'écriture", () =>
         {
             var repo = ProjectPageTests.Itsm(dir);
@@ -420,6 +464,8 @@ public static class StepPublishingTests
             True(Disk().Scenarios["s"].Status == ScenarioStatus.Proposed && Disk().Journal[^1] is { Action: "Décision annulée", TargetKind: "scenario", TargetId: "s" }, "tracée sur le scénario");
             token = rig.Validator.GetJson(Verdict).GetProperty("token").GetString();
             Equal(HttpStatusCode.NoContent, rig.Validator.Post(Verdict, new { verdict = "Retenu", reason = "Le moins cher", attested = true, token }).StatusCode);
+            True(Disk().Scenarios["s"].Participants?.Decider != null, "décideur conservé localement");
+            True(!rig.Admin.GetJson("/api/export/json").GetProperty("Scenarios").GetProperty("s").TryGetProperty("Participants", out _), "attributions locales exclues des échanges");
             Equal(HttpStatusCode.Conflict, rig.Contributor.Put("/api/scenarios/s", new { description = "Après" }).StatusCode, "figé");
 
             object Body(string? t) => new { on = "2026-01-05", token = t, lines = new object[] {
@@ -535,7 +581,15 @@ public static class StepPublishingTests
                 new JsonFileStore(file).Save(Small());
                 var store = new Flaky(new JsonFileStore(file));
                 var ws = new Workspace(store, TimeProvider.System);
-                void Try() => ws.Publish("s", "e1", "vera", (repo, now) => Preview(repo, "s", "e1", Input(repo, "s", "e1") with { On = new(2026, 1, 1) }, now));
+                void Try()
+                {
+                    var input = ws.Read((r, _) =>
+                    {
+                        var draft = Input(r, "s", "e1") with { On = new(2026, 1, 1) };
+                        return draft with { Token = Preview(r, "s", "e1", draft).Token };
+                    });
+                    ws.Publish("s", "e1", "vera", input);
+                }
                 store.BackupFails = true;
                 Throws<IOException>(Try, "sauvegarde");
                 (store.BackupFails, store.SaveFails) = (false, true);

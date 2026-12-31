@@ -20,6 +20,8 @@
     const input = el(f.lines ? 'textarea' : 'input');
     const name = f.key.endsWith(':nom');
     input.id = id;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
     // Plusieurs champs ont le même libellé : le lecteur d'écran annonce aussi l'élément.
     input.setAttribute('aria-label', f.label + ' · ' + f.owner);
     if (date) { input.type = 'date'; input.max = '9999-12-31'; }

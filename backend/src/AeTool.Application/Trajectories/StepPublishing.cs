@@ -152,7 +152,7 @@ public sealed class StepPublishing
         var flows = input.Flows ?? [];
         var record = new StepPublication { By = user, At = now, Lines = lines };
         if (input.On is not { } on) Problem("Indiquez la date de réalisation.");
-        else if (on > DateOnly.FromDateTime(now).AddDays(1) || on.Year < 2000) Problem("La date de réalisation ne peut pas être dans l'avenir.");
+        else if (on > BusinessDate.At(now) || on.Year < 2000) Problem("La date de réalisation ne peut pas être dans l'avenir.");
         else record.On = on;
         if (flows.Count > MaxFlows) Problem($"Pas plus de {MaxFlows} flux non prévus par étape.");
 
@@ -713,11 +713,10 @@ public sealed class StepPublishing
         }
         _step.Status = cancelled ? StepStatus.Cancelled : StepStatus.Delivered;
         _step.Publication = record;
-        var alone = record.By == _s.CreatedBy || record.By == _s.UpdatedBy;
         (_s.UpdatedBy, _s.UpdatedAt) = (record.By, record.At);
         repo.Log(record.By, cancelled ? "Étape annulée" : "Étape publiée dans l'existant", "scenario", _s.Id, gaps,
             $"« {_s.Name} » · « {_step.Name} » · réalisée le {record.On:dd/MM/yyyy} · {effects.Count} écriture(s), {record.Requests.Count(r => !r.Here)} demande(s) à corriger dans l'outil d'origine"
-            + (alone ? " · même personne pour le plan et la publication" : ""));
+            + _s.Participants?.PublicationNote(record.By));
     }
 
     private IEnumerable<FieldChange> Gap(PublishedLine l, string label)

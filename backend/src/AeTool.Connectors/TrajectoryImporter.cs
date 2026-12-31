@@ -96,6 +96,7 @@ public static class TrajectoryImporter
         foreach (var s in accepted)
         {
             if (removed.Contains(s.Id)) tally.Updated++; else tally.Added++;
+            s.Participants = null; // Les attributions locales ne se déclarent pas dans un fichier.
             s.CreatedBy = string.IsNullOrEmpty(s.CreatedBy) ? user : s.CreatedBy;
             if (s.CreatedAt == default) s.CreatedAt = now;
             s.UpdatedBy = user; s.UpdatedAt = now;

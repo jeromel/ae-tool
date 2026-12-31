@@ -17,3 +17,15 @@ Un rapport ancien sans révision doit être recalculé. Sur un profil antérieur
 ## 1c · Restituer les propriétés répétées
 
 Une fiche conserve une ligne. Pour garder les cellules directement utilisables dans un tableur, chaque occurrence après la première ajoute une colonne en fin de tableau, par exemple « usage [2] ». Un suffixe _ évite les collisions avec des clés existantes. Les colonnes à valeur unique restent simples. Ce choix évite d’imposer un décodage JSON. Les consommateurs à gabarit fixe doivent accepter des colonnes supplémentaires. Aucun changement de format pour les profils CMDB.
+
+## 4c · Emporter un brouillon
+
+Les libellés, titres de notes et champs des objets envisagés excluent aussi les futurs noms des autres projets. Les textes saisis restent à relire avant transmission. Le rappel sur le terrain distingue demande, ouverture et vérification d’un flux. L’échéance limite le retour, pas la lecture. Le mot de passe est masqué à l’ouverture. Aucun ajout automatique de machine ou de flux depuis les notes.
+
+## 4d · Distinguer les interventions locales
+
+Sur proposition de l’architecte, les identités locales du créateur, du dernier intervenant sur le plan et du décideur sont séparées de la dernière écriture. L’étape conserve déjà son publieur. Une redirection technique après fusion de projets n’est pas une rédaction. Le contributeur qui reprend des lignes hors ligne intervient sur le plan, sans attester l’identité de l’auteur distant. Les intervenants intermédiaires restent dans le journal. Ce contrôle signale les cumuls connus, sans imposer une séparation des rôles.
+
+Attributions facultatives, absentes des historiques et neutralisées à l’import et à la copie. Le JSON d’échange les exclut, contrairement à la sauvegarde. Un retour à un ancien binaire peut les perdre. Conserver une sauvegarde protégée avant retour arrière. Ne pas réinterpréter un ancien journal.
+
+L’application recalcule et valide la publication et son jeton sous le verrou de Workspace avant toute sauvegarde. L’API traduit les refus. Le jour civil suit le registre des décisions (Europe/Paris, repli UTC si la zone est indisponible). À confirmer pour un autre site.

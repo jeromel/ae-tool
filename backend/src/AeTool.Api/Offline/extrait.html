@@ -9,16 +9,22 @@
 <style>@STYLE@</style>
 </head>
 <body>
-<header><h1 id="titre" tabindex="-1">Scénario hors ligne</h1><p>À rapporter avant le <strong>@DUE@</strong>. Supprimez ce fichier et ses copies après usage.</p></header>
+<header><h1 id="titre" tabindex="-1">Scénario hors ligne</h1><p>À rapporter avant le <strong>@DUE@</strong>. Après cette date, le fichier reste lisible avec le mot de passe. Supprimez ce fichier et ses copies après usage.</p></header>
 <main>
 <form id="ouvrir">
   <label for="mdp">Mot de passe reçu à part</label>
-  <input id="mdp" autocomplete="off" spellcheck="false" required>
+  <input id="mdp" type="password" autocomplete="off" spellcheck="false" required>
   <button>Ouvrir</button>
   <p id="etat" role="status">Tout se passe sur ce poste. La page n'envoie rien et ne garde rien quand vous la fermez.</p>
 </form>
 <div id="travail" hidden>
   <p>Modifiez les champs, puis enregistrez le fichier de retour. Il se rapporte dans la page du projet. Rien ne change dans le référentiel avant le tri des lignes.</p>
+  <details>
+    <summary>Comment noter une intervention sur site ?</summary>
+    <p>Dans la note du changement ou la description de l’étape, précisez ce qui a été fait et ce qui reste à confirmer. Pour un remplacement, indiquez le serveur remplacé, son remplaçant et les applications reprises.</p>
+    <p>Pour un flux, indiquez la source, la destination, le protocole et le port d’écoute de destination. Précisez si le flux est demandé, ouvert ou vérifié. N’inscrivez aucun mot de passe ni information étrangère au projet.</p>
+    <p>Ces notes seront relues au retour. Elles ne créent ni machine ni flux automatiquement.</p>
+  </details>
   <div id="contenu"></div>
   <footer>
     <label for="auteur">Votre nom</label>

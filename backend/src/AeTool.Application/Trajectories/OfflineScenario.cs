@@ -41,11 +41,12 @@ public static class OfflineScenario
             .GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First().Relation!);
         ArchObject? Find(string? key) => key is null ? null
             : chain.Select(x => x.Envisioned.GetValueOrDefault(key)).FirstOrDefault(o => o is not null) ?? repo.Objects.GetValueOrDefault(key);
+        bool OtherProject(ArchObject o) => o.Id != s.ProjectId && repo.Metamodel.IsA(o.TypeKey, Roles.Project);
         // Une relation peut en viser une autre : la profondeur est bornée pour ne pas suivre un cycle.
         string Name(string? key, int depth = 0)
         {
             // 041 §3 : un autre projet cité par un changement ne se nomme pas.
-            if (Find(key) is { } other && other.Id != s.ProjectId && repo.Metamodel.IsA(other.TypeKey, Roles.Project)) return "un autre projet";
+            if (Find(key) is { } other && OtherProject(other)) return "un autre projet";
             if (Find(key) is { } o) return $"« {o.Name} » ({repo.Metamodel.Type(o.TypeKey)?.Label ?? o.TypeKey})";
             if (key is null || depth > 3) return "un élément";
             if (links.TryGetValue(key, out var plan)) return Link(plan.SourceId, plan.TargetId, depth);
@@ -59,13 +60,13 @@ public static class OfflineScenario
             ChangeOps.Add => "Ajout · " + (c.Relation is { } r ? Link(r.SourceId, r.TargetId, 0) : Name(c.ElementId)),
             ChangeOps.Remove => "Retrait · " + Name(c.ElementId),
             ChangeOps.Replace => $"Remplacement · {Name(c.ElementId)} par {Name(c.ReplacementId)}",
-            _ => "Modification · " + Name(c.ElementId) + (c.NewName is null ? "" : $", nouveau nom « {c.NewName} »"),
+            _ => "Modification · " + Name(c.ElementId) + (c.NewName is null || Find(c.ElementId) is not { } target || OtherProject(target) ? "" : $", nouveau nom « {c.NewName} »"),
         };
         return new(repo.Objects[s.ProjectId].Name, s.Name,
             s.Steps.OrderBy(x => x.Order).Select(x => new OfflineStep(x.Name, x.Status, Day(x.Date), x.After is not null,
                 x.Status == Planned ? StepFields(x).ToList() : [],
                 x.Changes.Select(c => new OfflineChange(Describe(c), x.Status == Planned ? NoteField(x, c, Describe(c)) : null)).ToList())).ToList(),
-            s.Envisioned.Values.OrderBy(o => o.Name, StringComparer.Ordinal).SelectMany(ObjectFields).ToList());
+            s.Envisioned.Values.Where(o => !OtherProject(o)).OrderBy(o => o.Name, StringComparer.Ordinal).SelectMany(ObjectFields).ToList());
     }
 
     /// <summary>Tous les champs modifiables, avec leur valeur présente. La même liste sert au départ et au retour.</summary>
@@ -157,6 +158,7 @@ public static class OfflineScenario
                 default: s.Steps.SelectMany(x => x.Changes).First(c => c.Id == target).Note = row.Returned; break;
             }
         }
+        s.Participants = (s.Participants ?? new ScenarioParticipants()) with { Editor = user };
         s.UpdatedBy = user;
         s.UpdatedAt = now;
         repo.Log(user, "Retour hors ligne repris", "scenario", id,

@@ -8,6 +8,7 @@ Les étapes ci-dessous restent dans les quatre lots de R1. Voir [044](decisions/
 
 - 2d · Révision des profils de lecture. Tests SourcesApi réussis pour le changement d’URL, la réponse tardive, le champ pivot des postes et le redémarrage. Suite ciblée interrompue sans bilan final. Voir 802cc11.
 - 1c · Les exports CSV et Excel gardent les occurrences répétées. Rejouer `python3 outils/recette-valeurs.py` après compilation Release. Suite du travail sur les extraits et la publication.
+- 4c et 4d · Masquage des noms de projets, attributions locales et date de réalisation. Tests HorsLigne et Realise passés avant la retouche du guide hors ligne. Relancer la recette complète ciblée. Le contrôle SVG reste ouvert.
 
 ## Reprise · S3 à essayer sur Windows
 

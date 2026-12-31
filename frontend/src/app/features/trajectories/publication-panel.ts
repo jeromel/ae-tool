@@ -72,7 +72,7 @@ import { asText, balance, body, emptyLine, Flow, Line, MasterRequest, Plan, prop
         <p class="muted small">Le plan reste tel quel. L'existant reçoit ce que vous constatez. Rien ne s'écrit avant l'aperçu.</p>
         @for (w of s.warnings; track w) { <p class="issue">{{ w }}</p> }
         <div class="bar">
-          <label>Réalisé le <input type="date" [value]="on()" (input)="on.set($any($event.target).value); touch()" /></label>
+          <label>Réalisé le (heure de Paris) <input type="date" [value]="on()" (input)="on.set($any($event.target).value); touch()" /></label>
           @if (waiting()) { <button type="button" class="ghost" (click)="rest()">Marquer le reste comme prévu ({{ waiting() }})</button> }
         </div>
         <div class="wide" role="region" aria-label="Changements prévus"><table class="plan">
@@ -166,7 +166,7 @@ import { asText, balance, body, emptyLine, Flow, Line, MasterRequest, Plan, prop
           }
           @for (n of p.notes; track $index) { <p class="muted small">{{ n }}</p> }
         }
-        @if (alone()) { <p class="muted small">Vous avez aussi modifié ou décidé ce scénario. Le journal le dira.</p> }
+        @if (alone()) { <p class="muted small">Vous avez aussi participé à la préparation ou à la décision sur ce scénario. Le journal le dira.</p> }
         @if (error()) { <p #alert tabindex="-1" class="error" role="alert">{{ error() }}</p> }
         <div class="bar">
           @if (plan() && !plan()!.problems.length) {

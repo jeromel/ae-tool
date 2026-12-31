@@ -27,12 +27,13 @@ public static class OfflineTests
         {
             using var rig = Rig();
             var (html, password, name) = Take(rig);
+            True(html.Contains("type=\"password\"") && html.Contains("reste lisible") && html.Contains("port d’écoute"), "mot de passe masqué, limite et aide terrain");
             foreach (var secret in new[] { "Plan discret", "id-srv", "Projet retenu", "onerror=alert", "paul", password, password.Replace("-", "") })
                 True(!html.Contains(secret) && !name.Contains(secret), "en clair : " + secret);
             True(!html.Contains("unsafe-inline") && html.Contains("base-uri 'none'") && html.Contains("form-action 'none'"), "politique de contenu");
             var text = Payload(html, password)["content"]!.ToJsonString(Plain);
             True(text.Contains("Plan discret") && text.Contains("Prévu"), "scénario présent");
-            foreach (var other in new[] { "Voisin", "10.9.8.7", "Autre projet", "2031", "autre-scn", "Scénario voisin", "vieux nom" })
+            foreach (var other in new[] { "Voisin", "10.9.8.7", "Autre projet", "Futur confidentiel", "2031", "autre-scn", "Scénario voisin", "vieux nom" })
                 True(!text.Contains(other), "hors périmètre : " + other);
             True(!Fields(html, password).ContainsKey("etape:e2:date"), "date liée à un autre projet");
             True(!Fields(html, password).Keys.Any(k => k.StartsWith("etape:e3")), "étape livrée en lecture seule");
@@ -202,6 +203,7 @@ public static class OfflineTests
                 {
                     new() { Id = "c1", Op = ChangeOps.Replace, ElementId = "id-srv", ReplacementId = "env", BeforeName = "vieux nom" },
                     new() { Id = "c3", Op = ChangeOps.Remove, ElementId = "p2" },
+                    new() { Id = "c4", Op = ChangeOps.Modify, ElementId = "p2", NewName = "Futur confidentiel" },
                     new() { Id = "c2", Op = ChangeOps.Modify, ElementId = "id-srv", Set = [new() { Key = "adresse-ip", Value = "10.9.8.7" }] },
                 } },
                 new TrajectoryStep { Id = "e2", Name = "Suite", Order = 2, After = new() { ScenarioId = "autre-scn", StepId = "autre-etape" } },

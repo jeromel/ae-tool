@@ -49,6 +49,9 @@ public static class ProjectionMarks
 /// </summary>
 public sealed class Scenario
 {
+    /// <summary>Attributions locales uniquement. Inconnues sur les historiques et imports.</summary>
+    public ScenarioParticipants? Participants { get; set; }
+
     public string Id { get; set; } = "";
     /// <summary>Objet « projet » du référentiel (rôle projet).</summary>
     public string ProjectId { get; set; } = "";
@@ -370,6 +373,7 @@ public static class Projection
     public static Scenario CloneScenario(Scenario s, Func<string, string> newId)
     {
         var copy = s.Copy();
+        copy.Participants = null;
         copy.Id = newId("scn");
         // Un nouveau plan ne porte pas le constat d'un autre.
         foreach (var step in copy.Steps) step.Publication = null;

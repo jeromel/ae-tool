@@ -16,7 +16,7 @@ public static class ScenarioVerdict
     /// <summary>Empreinte de ce que le comité a vu, scénarios de départ compris.</summary>
     public static string Token(Repository repo, string id) => StepPublishing.Stamp(Projection.ScenariosOf(repo, repo.Scenarios[id]));
 
-    public static bool SamePerson(Scenario s, string user) => s.CreatedBy == user || s.UpdatedBy == user;
+    public static bool SamePerson(Scenario s, string user) => s.Participants?.PreparedBy(user) == true;
 
     public static ScenarioRefusal? Apply(Repository repo, string id, VerdictInput input, string user, DateTime now)
     {
@@ -31,6 +31,7 @@ public static class ScenarioVerdict
             && repo.Scenarios.GetValueOrDefault(from) is { Status: not (ScenarioStatus.Retained or ScenarioStatus.Done) } start)
             return ScenarioRefusal.Conflict($"Ce scénario part de « {start.Name} », qui n'est pas retenu : décidez d'abord de celui-ci.");
         var alone = SamePerson(s, user);
+        s.Participants = (s.Participants ?? new ScenarioParticipants()) with { Decider = user };
         var before = s.Motif;
         (s.Status, s.Motif, s.UpdatedBy, s.UpdatedAt) = (input.Verdict, reason, user, now);
         repo.Log(user, input.Verdict == ScenarioStatus.Retained ? "Scénario retenu" : "Scénario écarté", "scenario", id, [new("Motif", before, reason)],

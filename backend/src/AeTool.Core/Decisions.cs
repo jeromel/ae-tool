@@ -129,17 +129,8 @@ public static class DecisionRegister
     public const string Attestation = DecisionEnactment.Attestation;
     public const string Kind = "décision";
     public const string OpinionChangeField = "avis d’architecture cité";
-    private static readonly TimeZoneInfo Paris = FindParis();
-
-    private static TimeZoneInfo FindParis()
-    {
-        foreach (var id in new[] { "Europe/Paris", "Romance Standard Time" })
-            try { return TimeZoneInfo.FindSystemTimeZoneById(id); } catch (TimeZoneNotFoundException) { }
-        return TimeZoneInfo.Utc;
-    }
-
     /// <summary>Aujourd'hui, en date civile au fuseau Europe/Paris, sur une horloge qu'on remplace dans les tests (§3 règle 4).</summary>
-    public static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Paris).DateTime);
+    public static DateOnly Today(TimeProvider clock) => BusinessDate.At(clock.GetUtcNow());
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 

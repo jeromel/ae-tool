@@ -23,7 +23,7 @@ import type { Scenario } from './scenario';
         @if (reason().trim().length < 3) { <p class="muted small" style="margin:0">Motif : 3 caractères au minimum.</p> }
         <p class="muted small" style="margin:0">Ce motif est lu par tous ceux qui voient le projet, et il figure dans l'export de la vue Projet. Un scénario décidé ne se modifie plus.</p>
         <label><input type="checkbox" [checked]="attested()" (change)="attested.set($any($event.target).checked)" /> J'atteste que cette décision a été prise en comité.</label>
-        @if (alone()) { <p class="muted small" style="margin:0">Vous avez aussi rédigé ce scénario. Le journal le dira.</p> }
+        @if (alone()) { <p class="muted small" style="margin:0">Vous avez aussi participé à la préparation de ce scénario. Le journal le dira.</p> }
         <div class="bar">
           <button type="button" [disabled]="busy() || !verdict() || reason().trim().length < 3 || !attested()" (click)="save()">Enregistrer la décision</button>
           <button type="button" class="ghost" (click)="close()">Fermer</button>

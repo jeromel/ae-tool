@@ -26,6 +26,7 @@ public static class ScenarioEdits
         if (!Editable(scenario.Status)) return ScenarioRefusal.Conflict("Ce scénario a été décidé en comité : il ne se modifie plus. Copiez-le pour proposer autre chose.");
         var failure = change(repo, scenario);
         if (failure is not null) return failure;
+        scenario.Participants = (scenario.Participants ?? new ScenarioParticipants()) with { Editor = user };
         scenario.UpdatedBy = user;
         scenario.UpdatedAt = DateTime.UtcNow;
         repo.Log(user, action, "scenario", scenario.Id, null, $"« {scenario.Name} »");
@@ -167,7 +168,7 @@ public static class ScenarioEdits
         {
             Id = newId("scn"), ProjectId = id, Name = input.Name.Trim(), Description = input.Description,
             StartScenarioId = input.StartScenarioId, StartStepId = input.StartScenarioId is null ? null : input.StartStepId,
-            CreatedBy = user, CreatedAt = now,
+            CreatedBy = user, CreatedAt = now, Participants = new(Creator: user),
             Steps = { new TrajectoryStep { Id = newId("etp"), Name = "Étape 1", Order = 1 } },
         };
         repo.Scenarios[s.Id] = s;
@@ -189,6 +190,7 @@ public static class ScenarioEdits
     {
         var copy = Projection.CloneScenario(s, newId);
         copy.Name = s.Name + " (copie)"; copy.Status = ScenarioStatus.Draft;
+        copy.Participants = new(Creator: user);
         copy.CreatedBy = user; copy.CreatedAt = DateTime.UtcNow; copy.UpdatedAt = null; copy.UpdatedBy = null;
         repo.Scenarios[copy.Id] = copy;
         repo.Log(user, "Scénario copié", "scenario", copy.Id, null, $"« {copy.Name} »");

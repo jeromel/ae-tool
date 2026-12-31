@@ -404,14 +404,14 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
     /// 042 : publier une étape. Le calcul se fait sur des copies ; la sauvegarde n'est prise qu'une fois les contrôles passés, et
     /// rien n'entre en mémoire qui ne soit aussi sur le disque.
     /// </summary>
-    public PublishPlan? Publish(string scenarioId, string stepId, string user, Func<Repository, DateTime, PublishPlan?> plan)
+    public PublicationCheck Publish(string scenarioId, string stepId, string user, PublishInput input)
     {
         ScopeClosedException.ThrowIfBusiness();
         lock (_gate)
         {
             RefuseIfReadOnly();
-            var result = plan(_repo, _clock.GetUtcNow().UtcDateTime);
-            if (result is null) return null;
+            var check = PublicationCheck.Confirm(_repo, scenarioId, stepId, input, user, _clock.GetUtcNow().UtcDateTime);
+            if (check.Approved is not { } result) return check;
             DailyBackup();
             _store.Backup(_repo, BackupReasons.Publication, Now());
             var before = JsonSerializer.SerializeToUtf8Bytes(_repo, SnapshotOptions);
@@ -428,7 +428,7 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
             SaveOr(() => Rewind(before), journal, new JournalEntry { At = DateTime.UtcNow, User = user, Action = "Publication non enregistrée", TargetKind = "scenario", TargetId = scenarioId });
             _writes++;
             _undo = new UndoSlot(user, "Publication d'une étape", before, _writes, Now(), null, result.Effects, scenarioId, stepId);
-            return result;
+            return check;
         }
     }
 

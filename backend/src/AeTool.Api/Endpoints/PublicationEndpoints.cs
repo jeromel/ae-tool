@@ -18,7 +18,7 @@ public static class PublicationEndpoints
                 : Results.Ok(new { Token = ScenarioVerdict.Token(repo, id), SamePerson = ScenarioVerdict.SamePerson(repo.Scenarios[id], User(req)) }))));
 
         api.MapPost("/scenarios/{id}/verdict", (Workspace ws, HttpRequest req, string id, VerdictInput input) => Fresh(req, () =>
-            ws.WriteUndoable<IResult>(repo => ScenarioVerdict.Apply(repo, id, input, User(req), DateTime.UtcNow) is { } refusal ? Refuse(refusal) : Results.NoContent(),
+            ws.WriteUndoable<IResult>(repo => ScenarioVerdict.Apply(repo, id, input, User(req), ws.Clock.GetUtcNow().UtcDateTime) is { } refusal ? Refuse(refusal) : Results.NoContent(),
                 r => r is IStatusCodeHttpResult { StatusCode: StatusCodes.Status204NoContent }, User(req), _ => "Décision sur un scénario", _ => null, id))).WithMetadata(small);
 
         api.MapGet("/scenarios/{id}/etapes/{stepId}/publication", (Workspace ws, HttpRequest req, string id, string stepId) => Fresh(req, () => ws.ReadCurrent<IResult>((repo, _) =>
@@ -31,25 +31,20 @@ public static class PublicationEndpoints
                         Requests = done.Requests.Select(r => new { r.ElementId, r.Label, r.Master, r.Field, r.Wanted, r.Here, r.Superseded, Object = repo.Objects.ContainsKey(r.ElementId), Done = r.Done(repo) }).ToList() },
                 });
             return StepPublishing.Closed(repo, id, stepId) is { } closed ? Refuse(closed)
-                : Results.Ok(new { Sheet = StepPublishing.Sheet(repo, id, stepId), SamePerson = ScenarioVerdict.SamePerson(repo.Scenarios[id], User(req)) });
+                : Results.Ok(new { Sheet = StepPublishing.Sheet(repo, id, stepId), SamePerson = repo.Scenarios[id].Participants?.PreviouslyInvolved(User(req)) == true });
         })));
 
         api.MapPost("/scenarios/{id}/etapes/{stepId}/publication/apercu", (Workspace ws, HttpRequest req, string id, string stepId, PublishInput input) => Fresh(req, () =>
             ws.ReadCurrent<IResult>((repo, _) => StepPublishing.Closed(repo, id, stepId) is { } closed ? Refuse(closed)
-                : Results.Ok(StepPublishing.Plan(repo, id, stepId, input, User(req), DateTime.UtcNow))))).WithMetadata(limit);
+                : Results.Ok(StepPublishing.Plan(repo, id, stepId, input, User(req), ws.Clock.GetUtcNow().UtcDateTime))))).WithMetadata(limit);
 
         api.MapPost("/scenarios/{id}/etapes/{stepId}/publication", (Workspace ws, HttpRequest req, string id, string stepId, PublishInput input) => Fresh(req, () =>
         {
-            IResult? refused = null;
-            var done = ws.Publish(id, stepId, User(req), (repo, now) =>
-            {
-                if (StepPublishing.Closed(repo, id, stepId) is { } closed) { refused = Refuse(closed); return null; }
-                var plan = StepPublishing.Plan(repo, id, stepId, input, User(req), now);
-                if (plan.Token != input.Token) { refused = Results.Conflict(new { error = "Le référentiel ou le constat a changé depuis l'aperçu. Relisez l'aperçu avant de publier." }); return null; }
-                if (plan.Problems.Count > 0) { refused = Results.BadRequest(new { error = plan.Problems[0].Message, plan.Problems }); return null; }
-                return plan;
-            });
-            return done is null ? refused! : Results.Ok(new { Written = done.Effects.Count, Requests = done.Requests.Count(r => !r.Here), done.Cancelled });
+            var check = ws.Publish(id, stepId, User(req), input);
+            if (check.Refusal is { } refusal) return Refuse(refusal);
+            if (check.Problems is { } problems) return Results.BadRequest(new { error = problems[0].Message, problems });
+            var done = check.Approved!;
+            return Results.Ok(new { Written = done.Effects.Count, Requests = done.Requests.Count(r => !r.Here), done.Cancelled });
         })).WithMetadata(limit);
     }
 

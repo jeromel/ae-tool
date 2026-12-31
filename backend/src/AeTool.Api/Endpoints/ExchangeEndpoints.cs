@@ -22,6 +22,8 @@ public static class ExchangeEndpoints
             {
                 if (info.Type == typeof(Repository))
                     info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(Repository.Opinions)));
+                if (info.Type == typeof(Scenario))
+                    info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(Scenario.Participants)));
                 if (info.Type == typeof(ArchDecision))
                     info.Properties.Remove(info.Properties.Single(p => p.Name == nameof(ArchDecision.OpinionId)));
                 if (info.Type == typeof(DecisionEvent))
