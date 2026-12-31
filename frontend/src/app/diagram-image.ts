@@ -83,6 +83,8 @@ const origin = new WeakMap<Element, Element>();
 function outside(source: Element, frame: DOMRect): boolean {
   if (!(source instanceof SVGElement) || source instanceof SVGSVGElement || source.closest('defs')) return false;
   const r = source.getBoundingClientRect();
+  if (source.localName === 'tspan' || (source.localName === 'text' && !source.querySelector('tspan')))
+    return r.left < frame.left || r.top < frame.top || r.right > frame.right || r.bottom > frame.bottom;
   return r.right < frame.left || r.left > frame.right || r.bottom < frame.top || r.top > frame.bottom;
 }
 
@@ -175,14 +177,22 @@ async function raster(stage: HTMLElement, type: string, scale: number): Promise<
 /** SVG vectoriel. Les noms deviennent du texte SVG : beaucoup de logiciels de dessin ignorent le HTML embarqué. */
 function vector(stage: HTMLElement): Blob {
   const s = snapshotOf(stage);
+  const frame = s.svg.getBoundingClientRect();
   const ns = 'http://www.w3.org/2000/svg';
   Array.from(s.copy.querySelectorAll('foreignObject')).forEach((box) => {
     const source = origin.get(box)!;
+    const bounds = source.getBoundingClientRect();
     const matrix = (source as unknown as SVGGraphicsElement).getScreenCTM()?.inverse();
     const lines = document.createElementNS(ns, 'g');
     for (const span of Array.from(source.querySelectorAll('span'))) {
       const r = span.getBoundingClientRect();
-      if (!matrix || !r.width || !span.textContent?.trim()) continue;
+      // Un éditeur SVG pourrait révéler des lignes rognées par la fenêtre.
+      // Une ligne nowrap peut avoir de l’encre hors de sa hauteur CSS. Vérifier la boîte de ligne, pas scrollHeight.
+      if (!matrix || !r.width || !r.height || !span.textContent?.trim() ||
+          span.scrollWidth > span.clientWidth || parseFloat(getComputedStyle(span).lineHeight) > span.clientHeight + 0.5 ||
+          r.left < bounds.left - 0.5 || r.top < bounds.top - 0.5 ||
+          r.right > bounds.right + 0.5 || r.bottom > bounds.bottom + 0.5 ||
+          r.left < frame.left || r.top < frame.top || r.right > frame.right || r.bottom > frame.bottom) continue;
       const css = getComputedStyle(span);
       const size = parseFloat(css.fontSize);
       const at = new DOMPoint(r.left, r.top + r.height / 2).matrixTransform(matrix);

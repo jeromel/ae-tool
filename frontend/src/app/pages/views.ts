@@ -119,7 +119,7 @@ import { readPref, readText, writePref, writeText } from '../prefs';
                     <button type="button" class="ghost" [disabled]="loading() || saving() || !!exporting()" (click)="exportImage('svg')">En SVG</button>
                     <button type="button" class="ghost" [disabled]="loading() || saving() || !!exporting()" (click)="exportImage('pdf')">En PDF (A4)</button>
                   </div>
-                  <span class="muted small">Dessin visible sans les menus ni la légende. Protégez cette copie locale et supprimez-la après usage.</span>
+                  <span class="muted small">Dessin sans menus ni légende. En SVG, les lignes de texte coupées par le cadre sont omises. Protégez cette copie locale et supprimez-la après usage.</span>
                   @if (imageError()) { <span role="alert">Image indisponible. Réduisez la fenêtre ou réessayez.</span> }
                 }
                 <div class="actions">

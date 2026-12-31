@@ -10,6 +10,7 @@ Les étapes ci-dessous restent dans les quatre lots de R1. Voir [044](decisions/
 - 1c · Les exports CSV et Excel gardent les occurrences répétées. Rejouer `python3 outils/recette-valeurs.py` après compilation Release. Suite du travail sur les extraits et la publication.
 - 4c et 4d · Masquage des noms de projets, attributions locales et date de réalisation. Tests HorsLigne et Realise passés avant la retouche du guide hors ligne. Relancer la recette complète ciblée. Le contrôle SVG reste ouvert.
 - S3 et S4 · Verdict Windows incomplet sans mesures, rapport de diffusion borné aux contrôles réalisés. Recette Windows non exécutée ici.
+- 3d · SVG vérifié dans Chromium avec `outils/recette-image.py`. Les deux marqueurs privés sont absents et le libellé visible est présent. PNG et zoom vérifiés. Compilation Angular et statique réussie, dépassement initial de 3,21 ko.
 
 ## Reprise · S3 à essayer sur Windows
 

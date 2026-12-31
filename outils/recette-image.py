@@ -50,10 +50,27 @@ def check(page, base, folder, csrf):
     second = capture()
     assert ImageChops.difference(first, second).getbbox()
     menu.click()
+    # Le parent reste visible, mais cette ligne supplémentaire dépasse entièrement du cadre.
+    stage.locator('foreignObject span').first.evaluate("""span => {
+        const hidden = span.cloneNode(true);
+        hidden.textContent = 'LIGNE-PRIVEE-HORS-CADRE';
+        Object.assign(hidden.style, {position:'absolute', top:'-10000px'});
+        span.parentElement.append(hidden);
+        const clipped = span.cloneNode(true);
+        clipped.textContent = 'TEXTE-TRONQUE-PRIVE';
+        Object.assign(clipped.style, {position:'absolute', width:'4px', overflow:'hidden'});
+        span.parentElement.append(clipped);
+    }""")
+    with page.expect_download() as vector:
+        page.get_by_role('button', name='En SVG', exact=True).click()
+    svg = vector.value.path().read_text()
+    assert 'LIGNE-PRIVEE-HORS-CADRE' not in svg, 'ligne hors cadre'
+    assert 'TEXTE-TRONQUE-PRIVE' not in svg, 'texte tronqué'
+    assert 'Supervision' in svg, 'libellé visible absent'
     page.evaluate('() => { HTMLCanvasElement.prototype.toBlob = callback => callback(null) }')
     button.click()
     expect(page.get_by_role('alert').filter(has_text='Image indisponible')).to_be_visible()
-    assert len(downloads) == 2 and not calls
+    assert len(downloads) == 3 and not calls
     print('PNG local, dimensions, rendu, zoom et échec sans fichier vérifiés.')
 
 

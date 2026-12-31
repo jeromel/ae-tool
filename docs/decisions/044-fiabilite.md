@@ -33,3 +33,11 @@ L’application recalcule et valide la publication et son jeton sous le verrou d
 ## S3 et S4 · Limiter la portée des conclusions
 
 Sans mesures, la recette Windows signale des preuves incomplètes. Le rapport du ZIP indique le nombre de réponses et la page contrôlées. Les correspondances à relire ne prouvent ni une fuite ni son absence. Les postes Windows et les outils externes restent à qualifier. Les échanges réels demeurent soumis à l’avis du RSSI.
+
+## 3d · Export SVG
+
+Une ligne tronquée ne doit pas redevenir lisible quand le destinataire ouvre le SVG dans un éditeur. Les lignes coupées par le cadre ou leur boîte sont omises. Le PNG et le PDF gardent le rendu matriciel. Vérification dans Chromium sur un nom lisible, une ligne hors champ et une ligne tronquée.
+
+## Relecture
+
+Après interruption de la première revue sécurité, une seconde lecture indépendante a vérifié la protection du comptage, le retrait des attributions locales du JSON, les libellés SVG et les noms de projets dans l’extrait. Le contrôle automatique des pièces SOFIA a réussi pour les quatre rôles. Le réglage de la hauteur des lignes SVG a ensuite été affiné et vérifié par la coordination dans Chromium. Les éditeurs tiers restent à éprouver.
