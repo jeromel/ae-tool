@@ -29,3 +29,9 @@ Séparer stockage interne et formats d’échange. Projeter les données autoris
 4. Comparer les résultats lecteur métier et lecteur complet, y compris les liens, totaux et exports statiques. Tester la lecture par chaque outil tiers et le réimport des formats prévus, sans secrets ni données hors périmètre.
 
 La revue documentaire ne vaut ni recette exécutée ni homologation. Voir [l’auto-évaluation](../securite.md).
+
+### S4 · Classement des vues Archi
+
+Seul le modèle complet transporte les dossiers Archi. Un extrait de vues omet le bloc `organizations`, y compris les ancêtres partagés. Les noms et les descriptions de ces dossiers peuvent révéler d’autres projets. Le destinataire perd donc le chemin de classement dans un extrait. Les droits restent inchangés. Cette omission évite de sérialiser l’arborescence et ne nécessite aucun service supplémentaire.
+
+Le propriétaire du référentiel vérifie les textes libres et les propriétés avant remise. L’exploitation et le RSSI précisent les conditions de conservation des copies lisibles. Un retour partiel de même identifiant peut entraîner des archivages lors d’un import complet. Utiliser un référentiel vierge pour la [recette des vues](../recette-vues.md).

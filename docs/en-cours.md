@@ -2,7 +2,13 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-**A2 · Pilote CSV terminé** sur codex/architecture-pilote, code `7d7cbb7`. [Bilan des trois actions](consolidation-a2.md). SOFIA `csv-deux` et `csv-trois` vérifiées. Release sans avertissement, 70/70 tests VueProjet et SourcesApi puis 31/31 VueProjet après renforcement de la seule assertion de contenu, 9/9 tests interface ciblés. Recette Chromium sur le frontend déjà construit, quatre objets Hydréane avec code et nom. Aucun essai CMDB réelle. Fichiers libérés. Reprendre S4 avec `python3 outils/mission.py S4 --mode recette` pour les échanges Archi et draw.io. S3 reste à qualifier sur Windows.
+## S4 · Extraits Archi et draw.io · f47a933
+
+Sur codex/architecture-pilote, 42/43 avant correction (classement Archi transmis), puis 93/93 sur les sept domaines de la [recette des vues](recette-vues.md). Compilation Release sans avertissement. SOFIA vues-s4 vérifiée, urbaniste, sécurité et qualité. Fichiers libérés.
+
+**Suite.** Qualifier les deux éditeurs sur poste avec données fictives. Pour Archi, retour dans un référentiel vierge uniquement. Évaluer la prévention de l’archivage involontaire lors du retour partiel de même identifiant. S4 reste partiel, essais CMDB et arbitrage sur le rapport de fouille en attente. S3 reste à qualifier sur Windows.
+
+**A2 · Pilote CSV terminé** sur codex/architecture-pilote, code `7d7cbb7`. [Bilan des trois actions](consolidation-a2.md). SOFIA `csv-deux` et `csv-trois` vérifiées. Release sans avertissement, 70/70 tests VueProjet et SourcesApi puis 31/31 VueProjet après renforcement de la seule assertion de contenu, 9/9 tests interface ciblés. Recette Chromium sur le frontend déjà construit, quatre objets Hydréane avec code et nom. Aucun essai CMDB réelle. Fichiers libérés.
 
 ## Reprise · S4, CSV CMDB après cbc5e60 · 2027-01-01
 
