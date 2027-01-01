@@ -1,5 +1,7 @@
 # Dossier d'architecture de l'outil
 
+Pour intervenir sur le code actuel, consulter la [carte des parcours](carte-du-code.md) et le [lot de maintenance](maintenance.md).
+
 Version décrite : 0.15.0 (pilote). Ce document dit ce qu'est l'outil, comment il est construit et pourquoi.
 Les choix structurants sont détaillés dans [les décisions d'architecture](decisions/README.md).
 

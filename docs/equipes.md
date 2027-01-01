@@ -2,7 +2,9 @@
 
 Le [suivi](avancement.md) est la référence commune. Chaque équipe peut utiliser son propre fournisseur et ses propres modèles. La coordination passe par des branches Git, des contrats de rôle versionnés et des preuves rejouables. Les équipes n’ont pas besoin de partager leurs sessions.
 
-Pour une mission de consolidation A2, consulter [le périmètre et les critères de fin](consolidation-a2.md) avant de réserver les fichiers.
+Pour le lot technique de maintenance A2, utiliser [les huit actions et leur mandat](maintenance.md) avec la [carte du code](carte-du-code.md).
+
+Pour le pilote CSV de consolidation A2, consulter [le périmètre et les critères de fin](consolidation-a2.md) avant de réserver les fichiers.
 
 ## Démarrer depuis un dépôt à jour
 

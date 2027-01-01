@@ -45,6 +45,7 @@ n'a pas été validée et laisse les tests trancher ; pour revenir au SDK 8 s'il
 | [Installation](docs/installation.md) | poste de l'architecte, serveur Windows derrière IIS, Linux derrière un mandataire ; réglages ; mise à jour |
 | [Exploitation](docs/exploitation.md) | dossier de données, sauvegardes, restauration, comptes, supervision, incidents |
 | [Sécurité](docs/securite.md) | mesures en place, risques résiduels, liste de contrôle avant mise en service |
+| [Carte du code](docs/carte-du-code.md) · [Maintenance](docs/maintenance.md) | où modifier une règle, la vérifier et reprendre les huit actions techniques |
 | [Architecture](docs/architecture.md) | l'outil décrit par couche, ses flux, son stockage, ses limites |
 | [Couverture du cahier des charges](docs/couverture-cahier-des-charges.md) | l'état de chaque exigence, lot par lot |
 | [Jeu de démonstration](exemples/hydreane/README.md) | Hydréane, entreprise fictive : modèle Archi, classeur et présentation, à importer pour essayer l'outil |
