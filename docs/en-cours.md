@@ -2,7 +2,7 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-**Proposition A2 à arbitrer** — [Consolidation de l’export CMDB en trois actions](consolidation-a2.md). Aucun développement engagé. Après accord, commencer par CSV-1. S3 et S4 restent ouverts.
+**A2 · CSV-1 vérifiée** sur codex/architecture-pilote, code `a4a7b82`. [Bilan et arbitrage CSV-2](consolidation-a2.md). Une séance de réalisation utilisée, tokens non mesurés. Revue qualité SOFIA `csv-un`, deux observations intégrées. Compilation Release, 69/69 tests VueProjet et SourcesApi, 9/9 tests interface architecture et CMDB. Aucun changement produit, aucune recette externe. Fichiers libérés. Après arbitrage, lancer `python3 outils/mission.py A2 --mode realisation` pour CSV-2, puis cadrage urbaniste et sécurité avant conception. S3 et S4 restent ouverts.
 
 ## Reprise · S4, CSV CMDB après cbc5e60 · 2027-01-01
 

@@ -1,6 +1,6 @@
 # A2 · Rendre l’export CMDB plus facile à modifier sans fragiliser les contrôles
 
-**Proposition à arbitrer · aucune action engagée.** Un seul lot technique rattaché à A2. Les quatre lots produit, les seize jalons et les compteurs du [suivi](avancement.md) restent inchangés. Le 3/3 constate la livraison des critères A1 à A3. Il ne mesure pas la qualité globale du code. Les notes sur dix évoquées en discussion ne constituent pas une mesure de référence.
+**Pilote accepté · CSV-1 vérifiée, CSV-2 soumise à arbitrage.** Un seul lot technique rattaché à A2. Les quatre lots produit, les seize jalons et les compteurs du [suivi](avancement.md) restent inchangés. Le 3/3 constate la livraison des critères A1 à A3. Il ne mesure pas la qualité globale du code. Les notes sur dix évoquées en discussion ne constituent pas une mesure de référence.
 
 ## Pourquoi commencer ici
 
@@ -10,10 +10,10 @@ Conserver le monolithe, le stockage, l’API, les formats, les droits et le fonc
 
 ## Trois actions dans l’ordre
 
-| Action | État initial | Responsable et périmètre | Preuve de fin |
+| Action | État | Responsable et périmètre | Preuve de fin |
 |---|---|---|---|
-| CSV-1 · Établir le comportement actuel | Proposée | Qualité, tests SourcesApi et VueProjet. Inventorier les cas déjà couverts et ajouter uniquement les manques. | Succès avec une seule trace, refus sans trace de succès après changement de secret ou de données exportées, refus en projection, propriété répétée après la ligne 20. Citer les tests et les lacunes. |
-| CSV-2 · Isoler la décision d’export | Attend CSV-1 et arbitrage de poursuite | Développement, Application/Sources et CmdbExportEndpoints. Examiner le précédent ActDecision. Déplacer la règle de validation et la préparation de la trace dans le cas d’usage. | Tests sans HTTP ni disque pour acceptation et refus. Le métier ne dépend ni de Workspace ni d’ASP.NET. Même ordre de verrous source puis référentiel, contrôle et écriture atomiques. Aucun secret ni contenu de cellule ajouté au journal. |
+| CSV-1 · Établir le comportement actuel | Vérifiée · `a4a7b82` | Qualité, tests SourcesApi et VueProjet. Inventorier les cas déjà couverts et ajouter uniquement les manques. | Succès avec une seule trace, refus sans trace de succès après changement de secret ou de données exportées, refus en projection, propriété répétée après la ligne 20. Citer les tests et les lacunes. |
+| CSV-2 · Isoler la décision d’export | Attend arbitrage de poursuite | Développement, Application/Sources et CmdbExportEndpoints. Examiner le précédent ActDecision. Déplacer la règle de validation et la préparation de la trace dans le cas d’usage. | Tests sans HTTP ni disque pour acceptation et refus. Le métier ne dépend ni de Workspace ni d’ASP.NET. Même ordre de verrous source puis référentiel, contrôle et écriture atomiques. Aucun secret ni contenu de cellule ajouté au journal. |
 | CSV-3 · Vérifier le gain | Attend CSV-2 | Revue indépendante qualité et sécurité. Contrôler le diff, les tests de frontières et la recette Chromium. | Rejouer CSV-1. Vérifier que la route délègue la décision, que le fichier correspond à l’aperçu et que droits et non-conservation sont inchangés. Documenter le gain ou proposer le retrait du changement isolé. |
 
 **Budget proposé** — deux séances de réalisation au maximum, puis une revue courte. Une seule équipe écrit à la fois. Après CSV-1, arrêter si les règles sont déjà testables isolément ou si le coût dépasse cette enveloppe. Si une migration, une modification du contrat public ou un élargissement des droits paraît nécessaire, suspendre et soumettre le choix au propriétaire. Tout défaut de confidentialité constaté doit être signalé immédiatement.
@@ -21,6 +21,12 @@ Conserver le monolithe, le stockage, l’API, les formats, les droits et le fonc
 **Critère de clôture** — une règle d’acceptation peut être modifiée et testée dans la couche application sans changer le contrôleur. Comparer les tests avant et après et vérifier les garanties existantes. En cas d’arrêt anticipé, garder les tests utiles et consigner le motif sans déclarer les actions restantes réalisées.
 
 Ne pas généraliser automatiquement à CreationPlan, Workspace, DrawioImporter ou au Repository partagé. Leur taille seule ne justifie aucune refonte. Réexaminer un autre parcours lors d’une évolution réelle si une règle dupliquée, une régression ou un couplage coûteux est démontré. Toute extension demande un arbitrage distinct.
+
+## Bilan CSV-1
+
+Dans `SourcesApiTests.cs`, les tests « CSV-1 » et « S4 CSV » partent d’un jeton renseigné, puis changent respectivement le nom du même objet et le secret du profil. Ils exigent un refus 409 sans pièce jointe ni trace de succès, puis une seule trace après téléchargement actualisé. Le test S4 vérifie aussi le refus en projection. Dans `ProjectPageTests.cs`, le contrôle de propriété répétée à la ligne 21 s’exécute désormais même sans Hydréane.
+
+**Recommandation au propriétaire.** Poursuivre CSV-2 seulement sur la décision d’acceptation et la préparation de la trace, encore vérifiables uniquement via HTTP. Garder la préparation des lignes existante et le verrouillage dans les adaptateurs. Une séance de réalisation reste disponible avant la revue CSV-3. Si cette limite ne suffit pas, conserver les tests de CSV-1 et présenter le coût supplémentaire avant toute extension.
 
 ## Relais Claude, Codex ou autre équipe
 
