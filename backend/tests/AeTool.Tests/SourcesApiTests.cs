@@ -363,6 +363,37 @@ public static class SourcesApiTests
             Equal("MAT-01", objects.GetProperty(original).GetProperty("ExternalRefs").GetProperty("cmdb").GetString(), "code matériel");
         });
 
+        Test("S4 CSV : un changement de secret invalide l’aperçu même si les cellules sont identiques", () =>
+        {
+            using var server = ServerWithModel();
+            const string path = "/api/sources/cmdb-test";
+            string Profile(string secret) => ProfileJson(TypeOf(server, "id-srv"), "https://cmdb.example", secret);
+            string Body(string? token = null) => JsonSerializer.Serialize(new
+            {
+                mode = "selection", objectIds = new[] { "id-srv" }, columns = new[] { "@name" }, token
+            });
+            Ok(server, HttpMethod.Put, path, Profile(Secret));
+            using var options = server.Client.GetAsync(path + "/export-options").Result;
+            True(options.IsSuccessStatusCode && options.Headers.CacheControl?.NoStore == true, "options non conservées");
+            using var projected = server.Client.GetAsync(path + "/export-options?etat=s:j").Result;
+            True(projected.StatusCode == HttpStatusCode.Forbidden && projected.Headers.CacheControl?.NoStore == true, "options en projection refusées");
+            foreach (var route in new[] { "/export-preview", "/export.csv" })
+            {
+                using var denied = server.Client.PostAsync(path + route + "?etat=s:j", new StringContent(Body(), Encoding.UTF8, "application/json")).Result;
+                True(denied.StatusCode == HttpStatusCode.Forbidden && denied.Headers.CacheControl?.NoStore == true, "projection refusée");
+            }
+            using var first = server.Client.PostAsync(path + "/export-preview", new StringContent(Body(), Encoding.UTF8, "application/json")).Result;
+            True(first.IsSuccessStatusCode && first.Headers.CacheControl?.NoStore == true, "aperçu non conservé");
+            var token = Token(JsonDocument.Parse(first.Content.ReadAsStringAsync().Result).RootElement);
+            Ok(server, HttpMethod.Put, path, Profile(Secret + "-nouveau"));
+            using var stale = server.Client.PostAsync(path + "/export.csv", new StringContent(Body(token), Encoding.UTF8, "application/json")).Result;
+            True(stale.StatusCode == HttpStatusCode.Conflict && stale.Headers.CacheControl?.NoStore == true, "ancien aperçu refusé");
+            var fresh = Ok(server, HttpMethod.Post, path + "/export-preview", Body());
+            using var file = server.Client.PostAsync(path + "/export.csv", new StringContent(Body(Token(fresh)), Encoding.UTF8, "application/json")).Result;
+            True(file.IsSuccessStatusCode && file.Headers.CacheControl?.NoStore == true, "CSV non conservé");
+            True(!file.Content.ReadAsStringAsync().Result.Contains(Secret), "aucun secret");
+        });
+
         Test("Export CMDB : colonnes choisies, dédoublonnage, aperçu lié au périmètre", () =>
         {
             using var server = ServerWithModel();

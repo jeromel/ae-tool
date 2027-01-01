@@ -3,7 +3,7 @@ export interface Options {
   columns:{key:string; label:string}[];
   projects:{id:string; name:string; steps:Step[]}[];
 }
-export interface Preview { headers:string[]; rows:string[][]; total:number; warnings:string[]; token:string }
+export interface Preview { label:string; headers:string[]; rows:string[][]; total:number; warnings:string[]; token:string }
 export interface Draft {
   mode:'selection' | 'current' | 'target' | 'delta';
   objectIds:string[];
@@ -23,4 +23,8 @@ export function request(draft: Draft) {
   if (mode === 'delta' && !columns.includes('@change')) columns.unshift('@change');
   if (!columns.length) return null;
   return {mode, objectIds, projectId, columns, ...(projected ? {scenarioId:step!.scenarioId,stepId:step!.stepId} : {})};
+}
+
+export function initialColumns(columns: Options['columns']): string[] {
+  return columns.some(column => column.key === '@id') ? ['@id'] : [];
 }

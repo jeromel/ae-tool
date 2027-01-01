@@ -2,6 +2,14 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Reprise · S4, CSV CMDB après cbc5e60 · 2027-01-01
+
+**Livré.** L’assistant présélectionne uniquement le code externe, avec le changement obligatoire en mode écarts. L’aperçu nomme le profil. Le téléchargement refuse une révision périmée, y compris après remplacement du secret. Une valeur multiple dans une colonne sélectionnée bloque la préparation, même hors des 20 lignes visibles. Les réponses des sources demandent au client de ne pas les conserver. La projection globale est refusée sur les trois routes CSV.
+
+**Contrôles.** SOFIA `csv-s4` vérifiée avec urbaniste et sécurité. .NET 10 Release, 68 tests réussis sur VueProjet et SourcesApi avant le dernier ajustement HTTP, 280 tests d’interface et compilation Angular (503,21 ko pour 500 ko). Après ajustement de l’en-tête à l’envoi de la réponse, Chromium 1920 × 1080 a contrôlé les erreurs 401 et 400, puis les quatre lignes et les deux colonnes code et nom du projet ITSM Hydréane. Voir [recette CMDB](recette-cmdb.md) et [ADR 044](decisions/044-fiabilite.md).
+
+**Suite.** Vérifier les échanges Archi et draw.io sur données fictives. Les essais externes CMDB et la validation RSSI du transfert restent nécessaires. Reprendre aussi S3 sur Windows comme indiqué ci-dessous. Aucun changement de périmètre ni de compteur. Fichiers libérés.
+
 ## Reprise · S3, contrôle des droits après 052a373
 
 **Livré sur la branche Codex.** L’ouverture du [stockage protégé](stockage-protege.md) et les transferts contrôlent maintenant les permissions avant lecture du contenu. Aucun changement automatique des permissions. L’urbaniste a demandé le refus en cas de doute. La revue sécurité a conduit à contrôler aussi le temporaire du repère, le verrou et l’accès avant inventaire. Mission SOFIA `droits-s3` vérifiée, deux rôles.

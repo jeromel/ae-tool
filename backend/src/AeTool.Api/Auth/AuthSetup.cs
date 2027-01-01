@@ -232,6 +232,15 @@ public static class AuthSetup
     internal static Task SecurityHeaders(HttpContext context, RequestDelegate next)
     {
         var h = context.Response.Headers;
+        if (context.Request.Path.StartsWithSegments("/api/sources"))
+        {
+            // Une erreur de désérialisation peut effacer les en-têtes avant la réponse.
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Task.CompletedTask;
+            });
+        }
         h["X-Content-Type-Options"] = "nosniff";
         h["Referrer-Policy"] = "same-origin";
         h["X-Frame-Options"] = "DENY";

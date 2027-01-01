@@ -41,3 +41,9 @@ Une ligne tronquée ne doit pas redevenir lisible quand le destinataire ouvre le
 ## Relecture
 
 Après interruption de la première revue sécurité, une seconde lecture indépendante a vérifié la protection du comptage, le retrait des attributions locales du JSON, les libellés SVG et les noms de projets dans l’extrait. Le contrôle automatique des pièces SOFIA a réussi pour les quatre rôles. Le réglage de la hauteur des lignes SVG a ensuite été affiné et vérifié par la coordination dans Chromium. Les éditeurs tiers restent à éprouver.
+
+### Application à l’export occasionnel CMDB · S4
+
+Le jeton de l’aperçu inclut la révision du profil source, y compris le remplacement du secret. Un réglage de comptage seul ne change pas cette révision. Au téléchargement, la vérification de la source entoure le recalcul dans le référentiel, dans le même ordre de verrouillage que les imports. Le CSV ne résout jamais implicitement une propriété multivaluée en prenant sa première valeur.
+
+La projection globale est refusée pour les trois routes CSV. L’utilisateur choisit explicitement l’étape du projet dans l’assistant pour une cible ou un écart. La politique HTTP de non-conservation des sources ne protège pas la copie téléchargée. Voir la [recette CMDB](../recette-cmdb.md).

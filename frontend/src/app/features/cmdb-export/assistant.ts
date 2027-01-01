@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Api, type Brief } from '../../api';
 import { ObjectSearch } from '../../object-search';
 import { Session } from '../../session';
-import { request, type Draft, type Options, type Preview, type Step } from './model';
+import { initialColumns, request, type Draft, type Options, type Preview, type Step } from './model';
 
 interface Profile {key:string; label:string}
 
@@ -112,7 +112,7 @@ export class CmdbExport {
     if (!key) return;
     return this.run(() => this.api.get<Options>(this.path + '/export-options'), options => {
       this.options.set(options);
-      this.selected.set(options.columns.filter(c => c.key !== '@change').map(c => c.key));
+      this.selected.set(initialColumns(options.columns));
       if (!options.projects.some(p => p.id === this.projectId())) this.projectId.set(null);
     });
   }

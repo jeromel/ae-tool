@@ -36,7 +36,7 @@ public static class CmdbExport
         }).ToArray()
     };
 
-    public static ExportBatch Prepare(Repository repo, SourceProfile profile, ExportRequest request)
+    public static ExportBatch Prepare(Repository repo, SourceProfile profile, ExportRequest request, Guid profileRevision = default)
     {
         var selection = request.Mode == "selection";
         var projected = request.Mode is "target" or "delta";
@@ -111,12 +111,20 @@ public static class CmdbExport
                 var matches = profile.Mapping.Types.Where(t => t.TypeKey == obj.TypeKey && !t.Descendants).ToArray();
                 return matches.Length == 1 ? matches[0].SourceValue : null;
             }
+            string? SingleValue(string key, int index)
+            {
+                // Une colonne de destination a une seule valeur. Ne pas décider à la place du gestionnaire.
+                var values = obj.Properties.Where(p => p.Key == key).Take(2).ToArray();
+                if (values.Length > 1)
+                    throw new ArgumentException($"La colonne « {headers[index]} » contient plusieurs valeurs pour un objet. Décochez-la ou corrigez la fiche avant l’export.");
+                return values.FirstOrDefault()?.Value;
+            }
             rows.Add(request.Columns.Select((k, index) =>
             {
                 var value = k switch
                 {
                     "@name" => obj.Name, "@id" => external, "@category" => Category(),
-                    "@change" => mark, _ => obj.Get(k["property:".Length..])
+                    "@change" => mark, _ => SingleValue(k["property:".Length..], index)
                 };
                 if (string.IsNullOrWhiteSpace(value)) missing[index]++;
                 return value ?? "";
@@ -125,7 +133,7 @@ public static class CmdbExport
         for (int i = 0; i < headers.Length; i++)
             if (missing[i] > 0) warnings.Add($"{headers[i]} — {missing[i]} valeur(s) manquante(s) ou ambiguë(s).");
         if (rows.Count == 0) warnings.Add("Aucun objet à exporter dans ce périmètre.");
-        var token = StableIds.Of("csv", profile.Key, FieldOrigin.Version(profile),
+        var token = StableIds.Of("csv", profile.Key, profileRevision.ToString("N"), FieldOrigin.Version(profile),
             JsonSerializer.Serialize(new { scope = request with { Token = null }, headers, rows, warnings }));
         return new(headers, rows, warnings, token);
     }

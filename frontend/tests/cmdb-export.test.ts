@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { request, type Draft } from '../src/app/features/cmdb-export/model.ts';
+import { initialColumns, request, type Draft } from '../src/app/features/cmdb-export/model.ts';
 
 const draft: Draft = {mode:'selection',objectIds:['a','a','b'],projectId:'p',step:{scenarioId:'s',stepId:'j',label:'J'},columns:['nom']};
 
@@ -20,4 +20,10 @@ test('Existant sans étape, cible et écarts avec étape et projet obligatoires'
     assert.deepEqual(q.columns,mode === 'delta' ? ['@change','nom'] : ['nom']);
   }
   assert.deepEqual(request({...draft,mode:'delta',columns:['@change']})?.columns,['@change']);
+});
+
+test('Le profil ne présélectionne que l’identifiant externe, sans repli sur les autres champs', () => {
+  const fields = [{key:'@name',label:'Nom'}, {key:'ip',label:'Adresse IP'}];
+  assert.deepEqual(initialColumns(fields), []);
+  assert.deepEqual(initialColumns([...fields, {key:'@id',label:'Code'}]), ['@id']);
 });

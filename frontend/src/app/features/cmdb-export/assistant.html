@@ -7,6 +7,7 @@
         <button type="button" class="ghost end" [disabled]="busy()" (click)="open.set(false)">Fermer</button>
       </div>
       <p class="muted small">Le CSV contient les valeurs consolidées, sans inversion automatique des transformations du profil. Le téléchargement est journalisé. Aucune écriture dans la CMDB.</p>
+      <p class="small">Seul l’identifiant externe est présélectionné. Pour les nouveaux objets, ajoutez le nom. Le CSV est en clair. Transmettez-le par un canal sécurisé puis supprimez-le.</p>
       <fieldset [disabled]="busy()">
         <div class="line">
           <label>Profil cible
@@ -72,6 +73,7 @@
             @if (!body()) { <span class="small muted">Complétez le périmètre et choisissez au moins une colonne.</span> }
           </div>
           @if (preview(); as pv) {
+            <p class="small">Profil {{ pv.label }} ({{ key() }}) · {{ pv.headers.length }} colonne(s)</p>
             @for (warning of pv.warnings; track $index) { <p class="note">{{ warning }}</p> }
             <div class="line">
               <strong>{{ pv.rows.length }} lignes affichées sur {{ pv.total }}</strong>

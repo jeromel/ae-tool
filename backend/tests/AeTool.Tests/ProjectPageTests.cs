@@ -60,6 +60,25 @@ public static class ProjectPageTests
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
 
+        Test("S4 CSV : contrôler la ligne 21 même hors aperçu, sans bloquer les autres colonnes", () =>
+        {
+            var repo = new Repository();
+            var profile = SourceProfile.FileTemplate();
+            profile.Mapping.Fields = [new() { SourceField = "usage", PropertyKey = "usage" }];
+            for (var i = 1; i <= 21; i++)
+            {
+                var id = $"id-{i:D2}";
+                repo.Objects[id] = new ArchObject { Id = id, Name = id };
+            }
+            repo.Objects["id-21"].Properties = [new() { Key = "usage", Value = "A" }, new() { Key = "usage", Value = "B" }];
+            var request = new ExportRequest(repo.Objects.Keys.ToArray(), null, "selection", ["property:usage"]);
+            try { CmdbExport.Prepare(repo, profile, request); throw new Exception("valeur choisie silencieusement"); }
+            catch (ArgumentException e) { True(e.Message.Contains("plusieurs valeurs"), e.Message); }
+            var batch = CmdbExport.Prepare(repo, profile, request with { Columns = ["@name"] });
+            Equal(21, batch.Rows.Count);
+            True(batch.Rows.All(row => row.Length == 1 && row[0].StartsWith("id-")), "seul le nom");
+        });
+
         Test("Export CMDB Hydréane : écarts cumulés à J2, hors relations, sans modifier l’existant", () =>
         {
             var repo = Itsm(dir);
