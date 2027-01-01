@@ -1,5 +1,35 @@
 {
   "Scenarios": {
+    "scn-fac-terrain-depart": {
+      "Id": "scn-fac-terrain-depart",
+      "ProjectId": "id-1e234036189855199b23efe756fbb337",
+      "Name": "S0 · Préparer l'intervention sur les deux serveurs",
+      "Status": "Proposé",
+      "Description": "Départ fictif pour le dossier de terrain : conserver VM-FACT-01 et VM-FIN-01, sans ajouter de serveur dans le scénario initial.",
+      "Envisioned": {},
+      "Steps": [
+        {
+          "Id": "etp-fac-terrain-depart-j1",
+          "Name": "J1 · Vérifier les deux serveurs sur site",
+          "Order": 1,
+          "Date": "2027-04-15",
+          "Description": "Deux serveurs existants et leur flux SQL à confirmer. Le dossier de terrain permettra d'ajouter le troisième serveur réellement installé.",
+          "Changes": [
+            {
+              "Id": "chg-fac-depart-flux",
+              "Op": "modification",
+              "Target": "relation",
+              "ElementId": "id-flux-serveurs-fin",
+              "NewName": "Transmission des écritures à SQL Server (à confirmer)",
+              "BeforeName": "Transmission des écritures à SQL Server",
+              "Note": "Le nom du flux est à confirmer sur place ; les deux serveurs restent inchangés dans ce scénario de départ."
+            }
+          ]
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2027-04-01T00:00:00Z"
+    },
     "scn-fac-intervention-prevue": {
       "Id": "scn-fac-intervention-prevue",
       "ProjectId": "id-1e234036189855199b23efe756fbb337",

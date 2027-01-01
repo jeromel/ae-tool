@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -23,9 +24,12 @@ public sealed class OfflineFile(IDataProtectionProvider protection, TimeProvider
 
     public sealed record Issued(string FileName, string Html, string Password, DateTimeOffset Due, string Mark);
     public sealed record Opened(IReadOnlyDictionary<string, OfflineField> Start, IReadOnlyList<OfflineValue> Values, string? Author, string Mark);
+    public sealed record FieldOpened(FieldPack Start, FieldPack Returned, string Author, DateOnly InterventionOn, string Mark, string Fingerprint);
     private sealed record Seal(string Scenario, DateTimeOffset Due, string Key, List<OfflineField> Start);
+    private sealed record FieldSeal(string Scenario, string Step, DateTimeOffset Due, string Key, FieldPack Start);
     private sealed record Envelope(string? Format, int Version, string? Seal, string? Iv, string? Data);
     private sealed record Body(string? Author, List<OfflineValue>? Values);
+    private sealed record FieldBody(string? Author, string? InterventionOn, FieldPack? Content);
 
     public Issued Issue(string scenario, OfflineContent content, IReadOnlyCollection<OfflineField> start)
     {
@@ -52,6 +56,54 @@ public sealed class OfflineFile(IDataProtectionProvider protection, TimeProvider
         // Le nom du fichier ne dit ni le projet ni le scénario.
         return new($"scenario-hors-ligne-{clock.GetUtcNow():yyyy-MM-dd}.html", html,
             string.Join('-', password.Chunk(5).Select(c => new string(c))), due, MarkOf(seal));
+    }
+
+    public Issued IssueField(string scenario, string step, FieldPack content)
+    {
+        var due = clock.GetUtcNow().AddDays(Days);
+        var key = RandomNumberGenerator.GetBytes(32);
+        var seal = _seal.Protect(JsonSerializer.SerializeToUtf8Bytes(new FieldSeal(scenario, step, due, Convert.ToBase64String(key), content), Json));
+        var plain = JsonSerializer.SerializeToUtf8Bytes(new { content, key = Convert.ToBase64String(key), seal = Convert.ToBase64String(seal) }, Json);
+        if (plain.Length > MaxBytes / 2) throw new OfflineRefused("Ce dossier de terrain est trop volumineux pour être emporté.");
+        var password = RandomNumberGenerator.GetString(Alphabet, 20);
+        var (salt, iv) = (RandomNumberGenerator.GetBytes(16), RandomNumberGenerator.GetBytes(12));
+        var derived = Rfc2898DeriveBytes.Pbkdf2(Encoding.ASCII.GetBytes(password), salt, Rounds, HashAlgorithmName.SHA256, 32);
+        var data = JsonSerializer.Serialize(new
+        {
+            salt = Convert.ToBase64String(salt), iv = Convert.ToBase64String(iv), rounds = Rounds, data = Convert.ToBase64String(Encrypt(derived, iv, plain)),
+            name = OfflineScenario.NameSize, text = OfflineScenario.TextSize,
+        }, Json);
+        var (script, style) = (Resource("terrain.js"), Resource("terrain.css"));
+        var csp = $"default-src 'none'; script-src 'sha256-{Hash(script)}'; style-src 'sha256-{Hash(style)}'; base-uri 'none'; form-action 'none'";
+        var html = Resource("terrain.html").Replace("@CSP@", csp).Replace("@STYLE@", style).Replace("@SCRIPT@", script)
+            .Replace("@DUE@", due.ToString("dd/MM/yyyy")).Replace("@DATA@", data);
+        return new($"dossier-terrain-{clock.GetUtcNow():yyyy-MM-dd}.html", html,
+            string.Join('-', password.Chunk(5).Select(c => new string(c))), due, MarkOf(seal));
+    }
+
+    public FieldOpened OpenField(string scenario, byte[] file)
+    {
+        const string foreign = "Ce fichier n'est pas un retour de ce dossier de terrain, ou il a été modifié.";
+        Envelope? envelope;
+        FieldSeal seal;
+        FieldBody? body;
+        try
+        {
+            envelope = JsonSerializer.Deserialize<Envelope>(file, Json);
+            if (envelope is not { Format: "ae-tool-retour", Version: 2, Seal: { } s, Iv: { } i, Data: { } d }) throw new OfflineRefused(foreign);
+            seal = JsonSerializer.Deserialize<FieldSeal>(_seal.Unprotect(Convert.FromBase64String(s)), Json)!;
+            body = JsonSerializer.Deserialize<FieldBody>(Decrypt(Convert.FromBase64String(seal.Key), Convert.FromBase64String(i), Convert.FromBase64String(d)), Json);
+        }
+        catch (Exception e) when (e is JsonException or FormatException or CryptographicException or ArgumentException) { throw new OfflineRefused(foreign); }
+        if (seal.Scenario != scenario || seal.Step != body?.Content?.StepId) throw new OfflineRefused(foreign);
+        if (seal.Due < clock.GetUtcNow()) throw new OfflineRefused("Ce dossier a dépassé sa date de retour. Emportez-en un nouveau.");
+        if (string.IsNullOrWhiteSpace(body?.Author)) throw new OfflineRefused("L'auteur de l'intervention est obligatoire.");
+        var author = AeTool.Core.Text.Visible(body.Author.ReplaceLineEndings(" ")).Trim();
+        if (author.Length is 0 or > 100 || AeTool.Core.Text.Hidden(author, false)) throw new OfflineRefused("Le nom de l'auteur n'est pas valide.");
+        if (!DateOnly.TryParseExact(body.InterventionOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var interventionOn))
+            throw new OfflineRefused("La date de l'intervention est obligatoire, au format AAAA-MM-JJ.");
+        if (FieldScenario.Check(seal.Start, body.Content) is { } problem) throw new OfflineRefused(problem);
+        return new(seal.Start, body.Content!, author, interventionOn, MarkOf(Convert.FromBase64String(envelope.Seal)), Convert.ToHexStringLower(SHA256.HashData(file)));
     }
 
     public Opened Open(string scenario, byte[] file)

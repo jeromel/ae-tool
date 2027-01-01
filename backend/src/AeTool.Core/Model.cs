@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace AeTool.Core;
@@ -265,6 +266,58 @@ public sealed class Diagram
             foreach (var c in Flatten(n.Children)) yield return c;
         }
     }
+
+    public Diagram Copy() => JsonSerializer.Deserialize<Diagram>(JsonSerializer.SerializeToUtf8Bytes(this))!;
+}
+
+/// <summary>Partie d'une vue modifiée par un scénario. Les formes et traits absents restent inchangés.</summary>
+public sealed class PlannedView
+{
+    public string? Name { get; set; }
+    public string? Documentation { get; set; }
+    public bool DocumentationSet { get; set; }
+    public List<DiagramNode> Nodes { get; set; } = new();
+    public List<DiagramConnection> Connections { get; set; } = new();
+    public List<string> RemovedNodeIds { get; set; } = new();
+    public List<string> RemovedConnectionIds { get; set; } = new();
+    public Dictionary<string, Box> Layout { get; set; } = new();
+
+    internal PlannedView Copy() => JsonSerializer.Deserialize<PlannedView>(JsonSerializer.SerializeToUtf8Bytes(this))!;
+
+    public void ApplyTo(Diagram diagram)
+    {
+        foreach (var id in RemovedConnectionIds) diagram.Connections.RemoveAll(x => x.Id == id);
+        foreach (var id in RemovedNodeIds) { RemoveNode(diagram.Nodes, id); diagram.Layout?.Remove(id); }
+        foreach (var node in Nodes) UpsertNode(diagram.Nodes, node);
+        foreach (var link in Connections)
+        {
+            diagram.Connections.RemoveAll(x => x.Id == link.Id);
+            diagram.Connections.Add(link);
+        }
+        if (Name is not null) diagram.Name = Name;
+        if (DocumentationSet) diagram.Documentation = Documentation;
+        if (Layout.Count > 0)
+        {
+            diagram.Layout ??= new();
+            foreach (var (id, box) in Layout) diagram.Layout[id] = box;
+        }
+    }
+
+    private static bool RemoveNode(List<DiagramNode> nodes, string id)
+    {
+        var removed = nodes.RemoveAll(n => n.Id == id) > 0;
+        foreach (var n in nodes) removed |= RemoveNode(n.Children, id);
+        return removed;
+    }
+
+    private static bool UpsertNode(List<DiagramNode> nodes, DiagramNode value)
+    {
+        var index = nodes.FindIndex(n => n.Id == value.Id);
+        if (index >= 0) { nodes[index] = value; return true; }
+        foreach (var n in nodes) if (UpsertNode(n.Children, value)) return true;
+        nodes.Add(value);
+        return true;
+    }
 }
 
 /// <summary>Impact d'un projet sur un objet. Entité dédiée, exportable en association ArchiMate.</summary>
@@ -315,7 +368,7 @@ public sealed class Repository : IDecisionBook
         Journal.Add(new JournalEntry { At = at, User = user, Action = "Décision " + action, TargetKind = DecisionRegister.Kind, TargetId = id });
 
 
-    public const int CurrentSchemaVersion = 17;
+    public const int CurrentSchemaVersion = 18;
 
     /// <summary>Version du format de stockage. Un fichier sans cette propriété est en version 1 (voir <see cref="RepositoryUpgrader"/>).</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -333,6 +386,8 @@ public sealed class Repository : IDecisionBook
     public List<JournalEntry> Journal { get; set; } = new();
     /// <summary>Scénarios et étapes de transition des projets.</summary>
     public Dictionary<string, Scenario> Scenarios { get; set; } = new();
+    /// <summary>046 : empreintes des retours de terrain déjà utilisés, conservées après suppression d'un brouillon.</summary>
+    public Dictionary<string, FieldReturnProvenance> FieldReturnReceipts { get; set; } = new();
     /// <summary>Attributs métier des objets de données (catalogue) : identifiant de l'objet de données → attributs.</summary>
     public Dictionary<string, List<DataAttribute>> DataAttributes { get; set; } = new();
     /// <summary>Listes de valeurs de référence du catalogue (onglet « Listes ») : nom de liste → valeurs.</summary>

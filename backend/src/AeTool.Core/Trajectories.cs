@@ -63,6 +63,8 @@ public sealed class Scenario
     /// <summary>Point de départ : une étape d'un autre scénario (variante), ou l'existant si vide.</summary>
     public string? StartScenarioId { get; set; }
     public string? StartStepId { get; set; }
+    /// <summary>046 : origine d'un constat de terrain. Distinct de l'héritage de variante ci-dessus.</summary>
+    public FieldReturnProvenance? FieldReturn { get; set; }
     public List<TrajectoryStep> Steps { get; set; } = new();
     /// <summary>Objets qui n'existent que dans ce scénario (une offre à l'étude). Ils n'entrent au référentiel qu'à la bascule.</summary>
     public Dictionary<string, ArchObject> Envisioned { get; set; } = new();
@@ -75,10 +77,26 @@ public sealed class Scenario
     internal Scenario Copy()
     {
         var copy = (Scenario)MemberwiseClone();
+        copy.FieldReturn = FieldReturn?.Copy();
         copy.Steps = Steps.Select(step => step.Copy()).ToList();
         copy.Envisioned = Envisioned.ToDictionary(kv => kv.Key, kv => kv.Value.Copy());
         return copy;
     }
+}
+
+/// <summary>046 : lien durable entre un brouillon de constat et le dossier de terrain dont il vient.</summary>
+public sealed class FieldReturnProvenance
+{
+    public string DraftScenarioId { get; set; } = "";
+    public string OriginScenarioId { get; set; } = "";
+    public string OriginStepId { get; set; } = "";
+    public string ExportMark { get; set; } = "";
+    public string ReturnFingerprint { get; set; } = "";
+    public string Author { get; set; } = "";
+    public DateOnly InterventionOn { get; set; }
+    public DateTime ReturnedAt { get; set; }
+
+    public FieldReturnProvenance Copy() => (FieldReturnProvenance)MemberwiseClone();
 }
 
 /// <summary>Un état du SI à atteindre, décrit par ses changements par rapport à l'étape précédente.</summary>
@@ -219,9 +237,13 @@ public sealed class TrajectoryChange
     public string? ElementId { get; set; }
     public string? ReplacementId { get; set; }
     public PlannedRelation? Relation { get; set; }
+    public PlannedView? View { get; set; }
     public string? NewName { get; set; }
+    public string? Documentation { get; set; }
+    public bool DocumentationSet { get; set; }
     public List<PropertyValue>? Set { get; set; }
     public string? BeforeName { get; set; }
+    public string? BeforeDocumentation { get; set; }
     public List<PropertyValue>? Before { get; set; }
     public string? Note { get; set; }
 
@@ -229,6 +251,7 @@ public sealed class TrajectoryChange
     {
         var copy = (TrajectoryChange)MemberwiseClone();
         copy.Relation = Relation?.Copy();
+        copy.View = View?.Copy();
         copy.Set = Set?.Select(p => p.Copy()).ToList();
         copy.Before = Before?.Select(p => p.Copy()).ToList();
         return copy;
@@ -370,24 +393,31 @@ public static class Projection
     }
 
     /// <summary>Copie d'un scénario avec de nouveaux identifiants (scénario, étapes, changements, objets envisagés).</summary>
-    public static Scenario CloneScenario(Scenario s, Func<string, string> newId)
+    public static Scenario CloneScenario(Scenario s, Func<string, string> newId) => Clone(s, newId, false, null);
+
+    /// <summary>046 : copie intégrale du plan pour un constat terrain, sans reprendre sa publication ni sa provenance.</summary>
+    public static Scenario CloneFieldReturn(Scenario s, Func<string, string> newId, IDictionary<string, string> ids) => Clone(s, newId, true, ids);
+
+    private static Scenario Clone(Scenario s, Func<string, string> newId, bool fieldReturn, IDictionary<string, string>? output)
     {
         var copy = s.Copy();
         copy.Participants = null;
+        copy.FieldReturn = null;
         copy.Id = newId("scn");
         // Un nouveau plan ne porte pas le constat d'un autre.
         foreach (var step in copy.Steps) step.Publication = null;
-        // 042 : ce qui est publié existe déjà. La copie y renvoie, et ne reprend d'une étape publiée que ce qui n'a pas été réalisé.
         var ids = new Dictionary<string, string>();
-        foreach (var (step, p) in s.Steps.Where(x => x.Publication is not null).Select(x => (x, x.Publication!)))
-        {
-            foreach (var (plan, real) in p.Aliases) ids[plan] = real;
-            var left = p.Lines.Where(l => l.Verdict == PublishVerdicts.NotDone).Select(l => l.ChangeId).ToHashSet();
-            var twin = copy.Steps.First(x => x.Id == step.Id);
-            twin.Status = StepStatus.Planned;
-            twin.Changes.RemoveAll(c => !left.Contains(c.Id));
-            if (twin.Changes.Count == 0) copy.Steps.Remove(twin);
-        }
+        if (!fieldReturn)
+            // 042 : ce qui est publié existe déjà. La copie y renvoie, et ne reprend d'une étape publiée que ce qui n'a pas été réalisé.
+            foreach (var (step, p) in s.Steps.Where(x => x.Publication is not null).Select(x => (x, x.Publication!)))
+            {
+                foreach (var (plan, real) in p.Aliases) ids[plan] = real;
+                var left = p.Lines.Where(l => l.Verdict == PublishVerdicts.NotDone).Select(l => l.ChangeId).ToHashSet();
+                var twin = copy.Steps.First(x => x.Id == step.Id);
+                twin.Status = StepStatus.Planned;
+                twin.Changes.RemoveAll(c => !left.Contains(c.Id));
+                if (twin.Changes.Count == 0) copy.Steps.Remove(twin);
+            }
         if (copy.Steps.Count == 0) copy.Steps.Add(new TrajectoryStep { Name = "Étape 1", Order = 1 });
         foreach (var k in copy.Envisioned.Keys.Where(ids.ContainsKey).ToList()) copy.Envisioned.Remove(k);
         foreach (var k in copy.Envisioned.Keys) ids[k] = newId("env");
@@ -395,15 +425,29 @@ public static class Projection
         copy.Envisioned = copy.Envisioned.ToDictionary(kv => ids[kv.Key], kv => { kv.Value.Id = ids[kv.Key]; return kv.Value; });
         foreach (var step in copy.Steps)
         {
+            var oldStep = step.Id;
             step.Id = newId("etp");
-            foreach (var c in step.Changes) ids[c.Id] = c.Id = newId("chg");
+            if (oldStep.Length > 0) ids[oldStep] = step.Id;
+            foreach (var c in step.Changes)
+            {
+                var oldChange = c.Id;
+                c.Id = newId("chg");
+                if (oldChange.Length > 0) ids[oldChange] = c.Id;
+            }
         }
         // Après le renommage de tous les changements : une extrémité peut citer une relation ajoutée par le scénario.
         foreach (var c in copy.Steps.SelectMany(x => x.Changes))
         {
             c.ElementId = Map(c.ElementId); c.ReplacementId = Map(c.ReplacementId);
             if (c.Relation is not null) { c.Relation.SourceId = Map(c.Relation.SourceId)!; c.Relation.TargetId = Map(c.Relation.TargetId)!; }
+            if (c.View is not null)
+            {
+                void MapNode(DiagramNode n) { n.ElementId = Map(n.ElementId); foreach (var child in n.Children) MapNode(child); }
+                foreach (var n in c.View.Nodes) MapNode(n);
+                foreach (var link in c.View.Connections) link.RelationshipId = Map(link.RelationshipId);
+            }
         }
+        if (output is not null) foreach (var (before, after) in ids) output[before] = after;
         return copy;
     }
 
@@ -455,6 +499,7 @@ public static class Projection
 
         public void Apply(TrajectoryStep s, TrajectoryChange c)
         {
+            if (c.Target == "vue") { ModifyView(s, c); return; }
             switch (c.Op)
             {
                 case ChangeOps.Add when c.Target == "relation": AddRelation(s, c); break;
@@ -525,19 +570,39 @@ public static class Projection
             var isObject = p.Objects.ContainsKey(c.ElementId);
             var props = isObject ? EditableObject(c.ElementId)!.Properties : EditableRelation(c.ElementId)!.Properties;
             var name = isObject ? p.Objects[c.ElementId].Name : p.Relationships[c.ElementId].Name;
+            var documentation = isObject ? p.Objects[c.ElementId].Documentation : p.Relationships[c.ElementId].Documentation;
             // L'existant a-t-il bougé depuis la saisie du changement ?
             var drift = (c.BeforeName is not null && c.BeforeName != name)
+                        || (c.DocumentationSet && c.BeforeDocumentation != documentation)
                         || (c.Before ?? new()).Any(b => (props.FirstOrDefault(x => x.Key == b.Key)?.Value ?? "") != (b.Value ?? ""));
             if (drift) Issue("avertissement", "a-revoir", $"« {name} » a changé depuis la saisie de cette modification : à revoir.", s, c);
             if (c.NewName is { Length: > 0 })
             {
                 if (isObject) p.Objects[c.ElementId].Name = c.NewName; else p.Relationships[c.ElementId].Name = c.NewName;
             }
+            if (c.DocumentationSet)
+            {
+                if (isObject) p.Objects[c.ElementId].Documentation = c.Documentation; else p.Relationships[c.ElementId].Documentation = c.Documentation;
+            }
             foreach (var v in c.Set ?? new())
             {
                 props.RemoveAll(x => x.Key == v.Key);
                 if (!string.IsNullOrEmpty(v.Value)) props.Add(new PropertyValue { Key = v.Key, Value = v.Value });
             }
+            Mark(c.ElementId, ProjectionMarks.Modified);
+        }
+
+        private void ModifyView(TrajectoryStep s, TrajectoryChange c)
+        {
+            if (c.ElementId is null || c.View is null || !p.Diagrams.TryGetValue(c.ElementId, out var current))
+            {
+                Issue("avertissement", "vue-absente", "La vue modifiée n'existe plus à cette étape.", s, c);
+                return;
+            }
+            if (ReferenceEquals(p.Diagrams, baseRepo.Diagrams)) p.Diagrams = new Dictionary<string, Diagram>(p.Diagrams);
+            var d = ReferenceEquals(current, baseRepo.Diagrams.GetValueOrDefault(c.ElementId)) ? current.Copy() : current;
+            p.Diagrams[c.ElementId] = d;
+            c.View.ApplyTo(d);
             Mark(c.ElementId, ProjectionMarks.Modified);
         }
 

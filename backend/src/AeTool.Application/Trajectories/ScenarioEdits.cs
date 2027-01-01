@@ -181,6 +181,8 @@ public static class ScenarioEdits
         if (!repo.Scenarios.TryGetValue(id, out var s)) return ScenarioRefusal.Missing();
         if (!ScenarioEdits.Editable(s.Status)) return ScenarioRefusal.Conflict("Un scénario décidé en comité ne se supprime pas.");
         if (repo.Scenarios.Values.Any(x => x.StartScenarioId == id)) return ScenarioRefusal.Conflict("D'autres scénarios partent de celui-ci : supprimez-les d'abord.");
+        if (repo.Scenarios.Values.Any(x => x.FieldReturn?.OriginScenarioId == id) || repo.FieldReturnReceipts.Values.Any(x => x.OriginScenarioId == id))
+            return ScenarioRefusal.Conflict("Un constat de terrain cite ce scénario : conservez-le pour garder la provenance.");
         repo.Scenarios.Remove(id);
         repo.Log(user, "Scénario supprimé", "scenario", id, null, $"« {s.Name} »");
         return null;

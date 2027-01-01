@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@CSP@">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dossier de terrain</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<header><h1 id="titre" tabindex="-1">Dossier de terrain</h1><p>À rapporter avant le <strong>@DUE@</strong>. Le fichier reste lisible avec le mot de passe après cette date, mais son retour sera refusé. Supprimez le fichier et ses copies après usage.</p></header>
+<main>
+<form id="ouvrir">
+  <label for="mdp">Mot de passe reçu à part</label>
+  <input id="mdp" type="password" autocomplete="off" spellcheck="false" required>
+  <button>Ouvrir le dossier</button>
+  <p id="etat" role="status">Tout se passe sur ce poste. La page n'envoie rien et ne garde rien quand vous la fermez.</p>
+</form>
+<div id="travail" hidden>
+  <nav id="etapes" aria-label="Sections du dossier">
+    <button type="button" data-section="options" class="actif">1 · Options</button>
+    <button type="button" data-section="calendrier">2 · Calendrier</button>
+    <button type="button" data-section="cartographie">3 · Cartographie</button>
+    <button type="button" data-section="changements">4 · Changements</button>
+    <button type="button" data-section="points">5 · Points à vérifier</button>
+  </nav>
+  <section data-page="options">
+    <h2>Options</h2>
+    <p>Indiquez qui est intervenu et quand. Ces deux informations sont obligatoires. Le nom reste déclaré, non vérifié par l'outil.</p>
+    <label for="auteur">Votre nom</label>
+    <input id="auteur" maxlength="100" autocomplete="off" required>
+    <label for="intervention">Date de l'intervention</label>
+    <input id="intervention" type="date" required>
+    <p class="note">Le retour créera un <strong>nouveau brouillon lié</strong>. Le scénario initial et le référentiel existant ne seront pas modifiés. Au retour, vous comparerez Prévu, Constaté sur site et Existant actuel, puis vous choisirez chaque ligne.</p>
+    <button type="button" data-next="calendrier">Continuer vers le Calendrier</button>
+  </section>
+  <section data-page="calendrier" hidden>
+    <h2>Calendrier</h2>
+    <p>Modifiez seulement ce qui a été constaté. Une date ou une description absente reste vide ; elle n'est pas supprimée par omission.</p>
+    <div id="calendrier-liste"></div>
+    <button type="button" data-next="cartographie">Continuer vers la Cartographie</button>
+  </section>
+  <section data-page="cartographie" hidden>
+    <h2>Cartographie</h2>
+    <p>Chaque vue liste ses formes et ses traits. Les positions sont en pixels, de gauche à droite et de haut en bas. Les autres éléments de la vue restent inchangés.</p>
+    <div id="vues-liste"></div>
+    <button type="button" data-next="changements">Continuer vers les Changements</button>
+  </section>
+  <section data-page="changements" hidden>
+    <h2>Changements</h2>
+    <p>Complétez les objets, leurs propriétés et les flux. Pour passer de deux à trois serveurs, ajoutez le troisième puis reliez-le dans le même dossier.</p>
+    <div id="ajouts"></div>
+    <div id="objets-liste"></div>
+    <button type="button" data-next="points">Continuer vers les Points à vérifier</button>
+  </section>
+  <section data-page="points" hidden>
+    <h2>Points à vérifier</h2>
+    <div id="bilan"></div>
+    <p>Enregistrez le JSON chiffré, puis rapportez-le dans le Dossier du projet. Ce fichier ne peut servir qu'une fois. Transmettez le mot de passe par un autre canal.</p>
+    <button type="button" id="sortir" disabled>Enregistrer le fichier de retour</button>
+  </section>
+</div>
+</main>
+<script type="application/json" id="donnees">@DATA@</script>
+<script>@SCRIPT@</script>
+</body>
+</html>

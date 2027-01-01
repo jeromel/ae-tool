@@ -1,19 +1,19 @@
 # AE Tool · Avancement de la version
 
-**Référence active · R2**, créée sur accord explicite du propriétaire du produit et consignée dans [la décision 045](decisions/045-pack-intervention-reference-r2.md), dont le cadrage architectural reste en attente. [R1 est archivée](archives/avancement-r1.md) avec ses compteurs historiques : produit 16/16, architecture 3/3, sécurité 2/4. Chaque lot R2 compte pour **un jalon de réception**, repris de la preuve de réception de la proposition approuvée ; aucun sous-jalon n’est créé.
+**Référence active · R2**, créée sur accord explicite du propriétaire du produit et consignée dans [la décision 045](decisions/045-pack-intervention-reference-r2.md), précisée pour le dossier de terrain par [la décision 046](decisions/046-dossier-terrain-retour-unique.md). [R1 est archivée](archives/avancement-r1.md) avec ses compteurs historiques : produit 16/16, architecture 3/3, sécurité 2/4. Chaque lot R2 compte pour **un jalon de réception**, repris de la preuve de réception de la proposition approuvée ; aucun sous-jalon n’est créé.
 
 | Périmètre | Jalons vérifiés | Prochaine preuve attendue |
 |---|---:|---|
 | R2-A · Comprendre | 0/1 | Faire recetter par un utilisateur les messages de statut, la prochaine action et la distinction des exports livrés dans `a719747` |
-| R2-B · Simplifier | 0/1 | Prototyper la navigation et faire réussir le parcours à 1920 × 1080 par des personnes non architectes |
-| R2-C · Intervenir | 0/1 | Faire cadrer par l’urbaniste puis examiner par la sécurité, et réaliser le pack hors ligne deux → trois serveurs |
-| R2-D · Consolider | 0/1 | Faire cadrer la provenance et les droits, puis prouver la comparaison à trois colonnes et les refus sans mutation |
+| R2-B · Simplifier | 0/1 | Faire réussir la navigation livrée à 1920 × 1080 par des personnes non architectes |
+| R2-C · Intervenir | 0/1 | Faire recetter le dossier hors ligne deux → trois serveurs et traiter les écarts de la revue qualité |
+| R2-D · Consolider | 0/1 | Faire recetter la comparaison à trois colonnes, la provenance et les refus sans mutation |
 | A · Architecture initiale reprise | 3/3 | Maintenir les dépendances et la navigation en non-régression ; organiser les revues requises par R2-C/D |
 | S · Sécurité ajoutée reprise | 2/4 | Qualifier S3 sur deux postes Windows et S4 avec les outils tiers réels autorisés |
 
 **Produit · 0/4 jalons vérifiés, 0/4 lots entièrement clos (référence R2).** R2-A est partiel ; R2-B, R2-C et R2-D sont à vérifier. Les compteurs A et S sont repris à l’identique de R1 : ils ne valent pas validation du nouveau périmètre R2.
 
-**Jalon en cours · R2-A.** Le jeu Hydréane, les messages « non calculé », les libellés des exports, les tests et le guide sont livrés dans [la PR #5](https://github.com/jeromel/ae-tool/pull/5), avec le correctif du faux « Vérifié, sans point » dans `a719747`. Reste la recette par un utilisateur, décrite dans [le guide](../exemples/hydreane/demo-scenarios.md#7-recette-utilisateur-r2-a-à-réaliser). La maintenance A2 reste à 5/8, avec l’action 6 comme première action non vérifiée. S3 et S4 restent ouverts.
+**Jalon en cours · R2-A.** Le jeu Hydréane, les messages « non calculé », les libellés des exports, les tests et le guide sont livrés dans [la PR #5](https://github.com/jeromel/ae-tool/pull/5), avec le correctif du faux « Vérifié, sans point » dans `a719747`. Les implémentations techniques R2-B/C/D ne changent pas les compteurs avant recette. Reste la recette par un utilisateur, décrite dans [le guide](../exemples/hydreane/demo-scenarios.md#8-recette-utilisateur-à-réaliser). La maintenance A2 reste à 5/8, avec l’action 6 comme première action non vérifiée. S3 et S4 restent ouverts.
 
 ## Règles de lecture
 
@@ -26,10 +26,10 @@
 
 | ID | Résultat attendu | État | Preuve disponible ou écart restant |
 |---|---|---|---|
-| R2-A | Retrouver seul les scénarios, leur statut, la prochaine action et le contenu de chaque export | Partiel | [PR #5](https://github.com/jeromel/ae-tool/pull/5), `a719747` : jeu PRJ-FAC, messages « non calculé », libellés des exports, guide et tests livrés. Huit faux contrôles « Vérifié » sans scénario retenu supprimés. Reste la recette par un utilisateur |
-| R2-B | Suivre le projet avec une navigation et une lecture simplifiées, à 1920 × 1080, clavier et retour conservés | À vérifier | [Proposition](proposition-simplification-scenarios.md) à prototyper avec l’UX ; aucune recette par des personnes non architectes |
-| R2-C | Emporter le périmètre nécessaire, consulter et amender hors ligne propriétés, flux, vues et identités, puis créer un brouillon de retour | À vérifier | Cas deux → trois serveurs documenté dans [le guide](../exemples/hydreane/demo-scenarios.md). Pack enrichi non construit ; cadrage urbaniste puis avis sécurité requis |
-| R2-D | Comparer prévu, constaté et existant actuel, arbitrer les conflits et ne publier qu’après validation | À vérifier | Provenance, comparaison à trois colonnes, droits et refus sans mutation non construits ; cadrage urbaniste puis avis sécurité requis |
+| R2-A | Retrouver seul les scénarios, leur statut, la prochaine action et le contenu de chaque export | Partiel | [PR #5](https://github.com/jeromel/ae-tool/pull/5), `a719747` puis dossier de terrain : jeu PRJ-FAC complété par S0, messages « non calculé », libellés des exports et guide. Huit faux contrôles « Vérifié » sans scénario retenu supprimés. Reste la recette par un utilisateur |
+| R2-B | Suivre le projet avec une navigation et une lecture simplifiées, à 1920 × 1080, clavier et retour conservés | À vérifier | Export unique, cinq sections et retour à trois colonnes implémentés ; recette à 1920 × 1080 par des personnes non architectes encore requise |
+| R2-C | Emporter le périmètre nécessaire, consulter et amender hors ligne propriétés, flux, vues et identités, puis créer un brouillon de retour | À vérifier | S0 et tests deux → trois serveurs disponibles dans [le guide](../exemples/hydreane/demo-scenarios.md) et le domaine `Terrain` ; revue qualité et recette utilisateur restantes |
+| R2-D | Comparer prévu, constaté et existant actuel, arbitrer les conflits et ne publier qu’après validation | À vérifier | Provenance, reçus à usage unique, trois colonnes, droits et refus atomiques implémentés et testés ; revue qualité et recette utilisateur restantes |
 | A1 | Maintenir les dépendances orientées vers le domaine et démontrer une commande via un port transactionnel | Vérifié | Résultat R1 repris à l’identique ; [archive](archives/avancement-r1.md) et tests de dépendances en non-régression |
 | A2 | Appliquer les principes hexagonaux, Onion et DDD aux parcours engagés | Vérifié | Résultat R1 repris à l’identique. La maintenance A2 est un suivi distinct, toujours à 5/8 avec l’action 6 à reprendre |
 | A3 | Uniformiser la navigation et les composants réutilisables, avec lisibilité à 1920 × 1080 | Vérifié | Résultat R1 repris pour son ancien périmètre. Il ne ferme pas R2-B, qui exige une nouvelle recette utilisateur |

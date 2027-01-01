@@ -8,6 +8,8 @@ namespace AeTool.Tests;
 public static class InterventionDatasetTests
 {
     private const string Project = "id-1e234036189855199b23efe756fbb337";
+    private const string Departure = "scn-fac-terrain-depart";
+    private const string DepartureStep = "etp-fac-terrain-depart-j1";
     private const string Planned = "scn-fac-intervention-prevue";
     private const string PlannedStep = "etp-fac-intervention-prevue-j1";
     private const string PlannedVm = "env-fac-prevu-vm-02";
@@ -28,15 +30,16 @@ public static class InterventionDatasetTests
         Test("le pack charge les scénarios ITSM et facturation sans écrasement au rejeu", () =>
         {
             var repo = Load(dir, withItsm: true);
-            Equal(6, repo.Scenarios.Count, "quatre scénarios ITSM et migration, deux scénarios facturation");
+            Equal(7, repo.Scenarios.Count, "quatre scénarios ITSM et migration, trois scénarios facturation");
+            Equal(ScenarioStatus.Proposed, repo.Scenarios[Departure].Status, "le départ terrain est proposé, sans décision de comité");
             Equal(ScenarioStatus.Proposed, repo.Scenarios[Planned].Status, "le prévu est proposé, sans décision de comité");
             Equal(ScenarioStatus.Draft, repo.Scenarios[Actual].Status, "le cas terrain reste un brouillon de démonstration");
             Equal(null, repo.Scenarios[Actual].StartScenarioId, "la copie terrain est autonome, pas une variante");
             var replay = Import(dir, repo, "trajectoires-prj-fac.json");
-            Equal(2, replay.Counts[TrajectoryImporter.Category].Updated, "deux scénarios remplacés");
+            Equal(3, replay.Counts[TrajectoryImporter.Category].Updated, "trois scénarios remplacés");
             Equal(0, replay.Counts[TrajectoryImporter.Category].Added, "aucun doublon");
             Equal(0, replay.Counts[TrajectoryImporter.Category].Archived, "aucun scénario retiré");
-            Equal(6, repo.Scenarios.Count, "les scénarios ITSM sont conservés");
+            Equal(7, repo.Scenarios.Count, "les scénarios ITSM sont conservés");
         });
 
         Test("le prévu et la copie terrain projettent trois serveurs sans modifier l'existant ni se rejouer", () =>
@@ -62,11 +65,30 @@ public static class InterventionDatasetTests
             Equal(before, System.Text.Json.JsonSerializer.Serialize(new { repo.Objects, repo.Relationships }), "existant intact après les deux projections");
         });
 
+        Test("le départ S0 emporte exactement les deux serveurs, leur flux et des vues utiles", () =>
+        {
+            var repo = Load(dir);
+            var (refusal, step) = FieldScenario.Open(repo, Departure, DepartureStep);
+            Equal(null, refusal);
+            var projected = Projection.Build(repo, Departure, step!);
+            True(projected.Repo.ActiveObjects.Any(o => o.Id == ExistingFact) && projected.Repo.ActiveObjects.Any(o => o.Id == ExistingFin), "les deux serveurs existants");
+            True(!projected.Repo.Objects.ContainsKey(PlannedVm) && !projected.Repo.Objects.ContainsKey(ActualVm), "aucun troisième ou quatrième serveur au départ");
+            var pack = FieldPackCapture.Capture(repo, Departure, step!, null, null);
+            Equal(2, pack.Objects.Count(o => o.TypeKey == repo.Objects[ExistingFact].TypeKey), "deux serveurs dans le dossier");
+            True(pack.Objects.Any(o => o.Id == ExistingFact) && pack.Objects.Any(o => o.Id == ExistingFin), "les deux identités sont emportées");
+            True(pack.Relations.Any(r => r.Id == "id-flux-serveurs-fin"), "le flux modifié est emporté");
+            True(pack.Views.Count > 0, "des vues utiles sont emportées");
+            var shown = pack.Views.SelectMany(v => v.Nodes).Select(n => n.ElementId).ToHashSet();
+            True(shown.Contains(ExistingFact) && shown.Contains(ExistingFin), "les deux serveurs ont une position modifiable");
+            True(pack.Objects.All(o => o.Id != PlannedVm && o.Id != ActualVm), "les serveurs des autres scénarios restent hors du pack");
+        });
+
         Test("la page projet actuelle distingue le scénario proposé de la copie terrain en brouillon", () =>
         {
             var repo = Load(dir);
             var page = ProjectPage.Build(repo, Project, new DateOnly(2027, 4, 17))!;
-            Equal(Planned, page.Scenarios.Single().Id, "seul le scénario proposé est étudié");
+            Equal(2, page.Scenarios.Count, "S0 et S1 sont proposés, T1 reste un brouillon");
+            True(page.Scenarios.Any(s => s.Id == Departure) && page.Scenarios.Any(s => s.Id == Planned), "les deux scénarios proposés sont étudiés");
             Equal(0, page.Milestones.Count, "aucun jalon sans scénario retenu");
             Equal(0, page.Changes.Count, "aucun changement P5 sans scénario retenu");
             Equal(0, page.States.Count, "aucune cartographie P4 sans scénario retenu");

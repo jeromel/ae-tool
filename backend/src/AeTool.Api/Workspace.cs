@@ -165,17 +165,35 @@ public sealed class Workspace : IDecisionTransaction, IQualificationWriter
     /// </summary>
     public T ReadProjectPage<T>(string projectId, Func<Repository, ViewFilter?, T> query)
     {
+        var filter = ProjectFilter(projectId);
+        lock (_gate) return query(_repo, filter);
+    }
+
+    /// <summary>Filtre applicable à une écriture ou un fichier qui porte sur ce projet.</summary>
+    public ViewFilter? ProjectFilter(string projectId)
+    {
         ViewFilter? filter = null;
         if (ScopeContext.View is { } view)
         {
             if (view.Viewpoint is not { IncludeInfrastructure: true } vp || view.OrgId is not null || (view.ProjectId is not null && view.ProjectId != projectId))
                 throw new ScopeClosedException();
             ScopeContext.MarkFiltered();
-            // Ce que la page écrit d'une propriété passe par le filtre de la vue (contrôle de Colbert, 031a).
             filter = vp.Filter(null) with { ForFile = ViewExport.Exporting.Value };
         }
         else ScopeClosedException.ThrowIfBusiness();
-        lock (_gate) return query(_repo, filter);
+        return filter;
+    }
+
+    /// <summary>Lit un scénario dans le périmètre de son projet, sans ouvrir le référentiel entier à une vue restreinte.</summary>
+    public T ReadScenarioPage<T>(string scenarioId, Func<Repository, ViewFilter?, T> query)
+    {
+        string projectId;
+        lock (_gate)
+        {
+            if (!_repo.Scenarios.TryGetValue(scenarioId, out var scenario)) throw new KeyNotFoundException("Scénario introuvable.");
+            projectId = scenario.ProjectId;
+        }
+        return ReadProjectPage(projectId, query);
     }
 
     /// <summary>SI à une étape d'un scénario (calculé une fois par version du référentiel), non filtré : fermé au périmètre « métier ».</summary>
@@ -308,7 +326,7 @@ public sealed class Workspace : IDecisionTransaction, IQualificationWriter
             _writes++;
             _store.Backup(_repo, BackupReasons.Reset, Now());
             var journal = _repo.Journal;
-            _repo = new Repository { Journal = journal };
+            _repo = new Repository { Journal = journal, FieldReturnReceipts = _repo.FieldReturnReceipts };
             _repo.Log(user, "Remise à zéro du référentiel");
             _analyzer = null; _projections.Clear(); _scoped.Clear();
             ArchObject.StampEntries(_repo, DateTime.UtcNow);
@@ -531,7 +549,9 @@ public sealed class Workspace : IDecisionTransaction, IQualificationWriter
                 || stepId != u.StepId || (u.StepId is null || scenarioId is not null) && scenarioId != u.ScenarioId) return null;
             RefuseIfReadOnly();
             var (current, journal) = (_repo, _repo.Journal.Count);
+            var receipts = _repo.FieldReturnReceipts;
             Rewind(u.Before);
+            foreach (var (fingerprint, receipt) in receipts) _repo.FieldReturnReceipts.TryAdd(fingerprint, receipt);
             if (u.Published is { } effects)
             {
                 foreach (var e in effects)
@@ -592,6 +612,7 @@ public sealed class Workspace : IDecisionTransaction, IQualificationWriter
             if (restored.ReadOnly) throw new ReadOnlyRepositoryException(restored.SchemaVersion);
             _store.Backup(_repo, BackupReasons.BeforeRestore, Now());
             _writes++;
+            foreach (var (fingerprint, receipt) in _repo.FieldReturnReceipts) restored.FieldReturnReceipts.TryAdd(fingerprint, receipt);
             restored.Journal = AeTool.Api.Storage.JournalFile.Union(_repo.Journal, restored.Journal);
             _repo = restored;
             _repo.Log(user, "Sauvegarde restaurée", JournalKinds.Import, null, null, name);

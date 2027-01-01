@@ -38,6 +38,8 @@ public static class TrajectoryEndpoints
                     var b = Dto.Brief(repo, o);
                     return new { Id = id, Kind = "objet", Name = o.Name, b.TypeLabel, b.LayerLabel, Mark = mark };
                 }
+                if (repo.Diagrams.TryGetValue(id, out var diagram))
+                    return new { Id = id, Kind = "vue", Name = diagram.Name, TypeLabel = "Vue", LayerLabel = "Vues", Mark = mark };
                 var r = repo.Relationships[id];
                 var label = $"{NameOf(repo, r.SourceId)} → {NameOf(repo, r.TargetId)}";
                 return new { Id = id, Kind = "relation", Name = r.Name is { Length: > 0 } n ? $"{n} ({label})" : label,
@@ -171,7 +173,8 @@ public static class TrajectoryEndpoints
     }
 
     private static string NameOf(Repository repo, string id) =>
-        repo.Objects.TryGetValue(id, out var o) ? o.Name : repo.Relationships.TryGetValue(id, out var r) ? r.Name ?? id : id;
+        repo.Objects.TryGetValue(id, out var o) ? o.Name : repo.Relationships.TryGetValue(id, out var r) ? r.Name ?? id
+            : repo.Diagrams.TryGetValue(id, out var d) ? d.Name : id;
 
     /// <summary>Scénario prêt à afficher : étapes, changements en clair, objets envisagés, et ce qui ne s'applique pas.</summary>
     public static object Describe(Repository repo, Scenario s)
@@ -186,7 +189,7 @@ public static class TrajectoryEndpoints
             : envisioned.TryGetValue(id, out var e) ? meta.Type(e.TypeKey)?.Label
             : repo.Objects.TryGetValue(id, out var o) ? meta.Type(o.TypeKey)?.Label
             : repo.Relationships.TryGetValue(id, out var r) ? meta.RelType(r.TypeKey)?.Label : null;
-        string Label(TrajectoryChange c) => c.Op switch
+        string Label(TrajectoryChange c) => c.Target == "vue" ? $"Modification de la vue « {Name(c.ElementId)} »" : c.Op switch
         {
             ChangeOps.Add when c.Target == "relation" => $"Ajout du lien « {Name(c.Relation!.SourceId)} → {Name(c.Relation.TargetId)} » ({meta.RelType(c.Relation.TypeKey)?.Label ?? c.Relation.TypeKey})"
                                                          + (c.Relation.Name is { Length: > 0 } n ? $" : {n}" : ""),
@@ -201,9 +204,15 @@ public static class TrajectoryEndpoints
         var start = s.StartScenarioId is not null && repo.Scenarios.TryGetValue(s.StartScenarioId, out var parent)
             ? new { ScenarioId = parent.Id, StepId = s.StartStepId, Label = $"{parent.Name} › {parent.Steps.FirstOrDefault(x => x.Id == s.StartStepId)?.Name}" }
             : null;
+        var fieldReturn = s.FieldReturn is null ? null : new
+        {
+            s.FieldReturn.OriginScenarioId, s.FieldReturn.OriginStepId, s.FieldReturn.ExportMark,
+            OriginScenario = repo.Scenarios.GetValueOrDefault(s.FieldReturn.OriginScenarioId)?.Name,
+            s.FieldReturn.Author, s.FieldReturn.InterventionOn, s.FieldReturn.ReturnedAt,
+        };
         return new
         {
-            s.Id, s.ProjectId, s.Name, s.Description, s.Status, s.Motif, Role = ScenarioRoles.Of(repo, s), Start = start,
+            s.Id, s.ProjectId, s.Name, s.Description, s.Status, s.Motif, Role = ScenarioRoles.Of(repo, s), Start = start, FieldReturn = fieldReturn,
             s.CreatedBy, s.CreatedAt, s.UpdatedBy, s.UpdatedAt,
             DateIssues = Milestones.DateIssues(repo, s),
             Envisioned = s.Envisioned.Values.OrderBy(o => o.Name).Select(o => new { o.Id, o.Name, o.TypeKey, TypeLabel = meta.Type(o.TypeKey)?.Label ?? o.TypeKey, Properties = o.Properties.Select(p => new { p.Key, p.Value }).ToList() }).ToList(),

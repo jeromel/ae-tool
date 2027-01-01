@@ -36,6 +36,7 @@ public static class RepositoryUpgrader
         // 14 -> 15 : aucune origine inventée pour les fiches existantes.
         // 15 -> 16 : avis vides par défaut.
         // 16 -> 17 (042) : constat de publication des étapes, absent par défaut.
+        // 17 -> 18 (046) : provenance et reçus des retours de terrain, absents par défaut ; aucune transformation.
         // Un fichier d'une version plus récente garde son numéro : le référentiel s'ouvre alors en lecture seule (033 §7).
         repo.SchemaVersion = Math.Max(version, Repository.CurrentSchemaVersion);
         return FinalizeRead(repo, version,

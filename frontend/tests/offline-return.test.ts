@@ -17,9 +17,10 @@ test('retour hors ligne : une date se lit en français et un champ effacé se di
   assert.equal(shown(row('etape:e:description', 'applicable'), null), 'Vide');
 });
 
-test('constat hors ligne : le libellé et le contenu limité sont explicites', () => {
-  assert.equal(OFFLINE_EXPORT_LABEL, 'Constat hors ligne — champs limités');
-  assert.equal(OFFLINE_RETURN_LABEL, 'Rapporter un constat hors ligne');
-  assert.match(OFFLINE_EXPORT_HELP, /date et description de l’étape/);
-  assert.match(OFFLINE_EXPORT_HELP, /Ni propriétés techniques, ni flux, ni vues modifiables/);
+test('dossier de terrain : un export unique et un périmètre explicite', () => {
+  assert.equal(OFFLINE_EXPORT_LABEL, 'Emporter le dossier de terrain');
+  assert.equal(OFFLINE_RETURN_LABEL, 'Rapporter un dossier de terrain');
+  assert.match(OFFLINE_EXPORT_HELP, /objets, propriétés, flux, vues et positions/);
+  assert.match(OFFLINE_EXPORT_HELP, /voisins directs/);
+  assert.match(OFFLINE_EXPORT_HELP, /Auteur et date d’intervention obligatoires/);
 });

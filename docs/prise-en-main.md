@@ -373,23 +373,25 @@ Dans **Architecture par jalon** et **Choix et calendrier**, seuls les scénarios
 4. Comme valideur, cliquez sur **Examiner le retour terrain**. Vérifiez le nom. La propriété texte d’infrastructure `adresse-ip` est proposée si le métamodèle l’autorise et si elle est modifiable. Utilisez **Appliquer les écarts au scénario** ou confirmez la conformité. En cas de conflit, rouvrez la comparaison.
 5. Le constat daté apparaît dans l’historique du remplacement (50 derniers retours) et le journal. Les corrections s’ajoutent au plan. Cette saisie manuelle ne publie rien dans le SI existant et ne synchronise aucune CMDB.
 
-### Rapporter quelques champs hors ligne (périmètre actuel 041)
+### Emporter et rapporter un dossier de terrain (046)
 
-Cette fonction ne modifie pas les propriétés techniques, les flux ou les vues et ne crée pas une copie du réalisé liée au scénario initial. Le [parcours Hydréane](../exemples/hydreane/demo-scenarios.md) montre les champs exacts et les limites ; la [proposition de simplification](proposition-simplification-scenarios.md) décrit le pack d’intervention visé.
+Un scénario **brouillon, proposé, en instruction ou retenu** peut être emporté depuis **Trajectoires**, avec le choix d’une étape prévue. **Emporter le dossier de terrain** produit une page HTML chiffrée contenant les éléments modifiés, leurs voisins directs et les vues utiles, jamais tout le référentiel. Le filtre de lecture du projet reste appliqué côté serveur.
 
-1. Sur un scénario en brouillon, cliquez sur **Constat hors ligne — champs limités**. Le texte sous le bouton liste les champs contenus. Pour un scénario proposé ou décidé, faites-en d'abord une copie. Notez le mot de passe, il ne s'affiche qu'une fois.
-2. Relisez les descriptions et les notes : elles partent avec le fichier. Transmettez le fichier et le mot de passe par deux canaux différents.
-3. Ouvrez le fichier dans un navigateur, sans connexion. Modifiez les dates, les descriptions, les noms d'objets envisagés et les notes, puis **Enregistrer le fichier de retour**. Fermer la page sans enregistrer perd la saisie.
-4. Dans la page du projet, **Rapporter un constat hors ligne** compare chaque ligne au départ et à aujourd'hui. Cochez ce que vous reprenez. Un conflit signale que le scénario a aussi changé depuis le départ.
+1. Notez le mot de passe affiché une seule fois et transmettez-le par un canal différent du fichier. Ouvrez le HTML dans un navigateur à jour, sans serveur.
+2. Dans **Options**, saisissez votre nom et la date d’intervention : ils sont obligatoires. Dans **Calendrier**, **Changements** et **Cartographie**, complétez les objets, identités, propriétés, flux, vues, formes et positions. **Points à vérifier** signale les dépendances à corriger avant l’enregistrement du JSON chiffré.
+3. Dans le même scénario, cliquez sur **Rapporter un dossier de terrain**. Comparez **Prévu**, **Constaté sur site** et **Existant actuel**. Rien n’est coché d’avance ; choisissez chaque ligne et les dépendances des nouvelles créations.
+4. **Créer le brouillon avec…** ajoute un **nouveau brouillon lié** au scénario et à l’export d’origine. Le scénario initial et l’existant ne changent pas. La provenance et l’auteur déclaré, non vérifié, restent visibles.
 
-Le retour est accepté pendant 30 jours. Il ne modifie que ce brouillon. Dans le périmètre actuel 041, le nom de l’auteur reste facultatif ; le rendre obligatoire avec la date d’intervention fait partie de la cible acceptée, pas de cette livraison R2-A. Pour demander un objet ou un flux de plus, écrivez-le dans une note. Utilisez des données fictives jusqu'à l'avis du RSSI ([041](decisions/041-aller-retour-projet.md)).
+Le retour expire après 30 jours. Le fichier est limité à 4 Mio et la requête à 5 Mio. Son empreinte est conservée dans un reçu durable : le même fichier est refusé une seconde fois, même après suppression du brouillon, annulation ou restauration. Le scénario d’origine cité par un constat ne peut pas être supprimé.
+
+Un ancien fichier 041 est reconnu avec un avertissement et garde son ancien comportement dans le brouillon courant. Les nouveaux exports utilisent tous le dossier de terrain enrichi. Le [parcours Hydréane](../exemples/hydreane/demo-scenarios.md) montre le cas complet de deux à trois serveurs. Utilisez des données fictives jusqu’à l’avis du RSSI ([046](decisions/046-dossier-terrain-retour-unique.md)).
 
 ### Publier ce qui a vraiment été réalisé
 
 Il faut le rôle valideur.
 
 1. Quand le comité a tranché, ouvrez le projet et cliquez sur **Consigner la décision du comité** sous le scénario proposé. Choisissez « Retenu » ou « Écarté » et donnez le motif.
-2. Une fois l'étape réalisée, cliquez sur **Constater et publier**. Indiquez la date, puis répondez pour chaque changement : comme prévu, autrement ou non réalisé.
+2. Une fois l'étape réalisée, cliquez sur **Constater et publier**. Indiquez la date, puis répondez pour chaque changement : comme prévu, autrement ou non réalisé. Une vue issue d’un dossier de terrain se publie **comme prévu** ou **non réalisée**, sans correction champ par champ.
 3. Cliquez sur **Voir l'effet exact**. L'outil montre chaque écriture dans l'existant et ce qui doit être corrigé dans Archi ou dans la CMDB.
 4. Cliquez sur **Publier dans l'existant**. L'étape passe à « Livrée ».
 
