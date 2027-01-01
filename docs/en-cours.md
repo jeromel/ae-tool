@@ -2,13 +2,17 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Lot technique de maintenance A2 · 2/8 actions vérifiées
+## Lot technique de maintenance A2 · 3/8 actions vérifiées
 
 Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit actions](maintenance.md) en `3aa1b27`. Action 2 en `0306ecd`. La modification des couches normalise les clés avant de vérifier unicité et références. Les refus 400 et 409 conservent le classement des couches et ne créent aucune trace de modification. Le contrôle porte sur PUT /api/metamodel/layers. La validation de l’import JSON est prévue à l’action 5.
 
 **Preuves.** Compilation Release sans avertissement. 76/76 tests Metamodel, MetamodelApi, MetamodelInsight, AccessRules, Scope et Views. Après renforcement des assertions HTTP, 12/12 MetamodelApi rejoués. Six tests de frontières frontend réussis. Missions SOFIA maintenance et couches-a2 vérifiées. Consommation de tokens indisponible. Fichiers libérés.
 
-**Suite.** Action 3 sur le registre. Exécuter `python3 outils/mission.py A2 --mode realisation` et joindre le mandat de maintenance. Partir de Workspace.Enact, ActDecision et des tests Registre. Conserver les protections transactionnelles. S3 et S4 restent ouverts.
+**Action 3** en `9ef0c9c`. ActDecision orchestre la validation sous verrou via IDecisionTransaction. ArchitectureOpinion détermine si un avis peut être cité. Format inchangé. Après une panne d’écriture, vérifier la fiche rouverte car le journal séparé peut conserver une tentative de validation. Voir [exploitation §4](exploitation.md#4-journal).
+
+**Preuves de l’action 3.** Release sans avertissement. 80/80 tests Registre, Avis, AccessRules, Scope et Construction. Après extension du test de panne, 39/39 Registre rejoués. 7/7 tests de frontières frontend. Mission SOFIA registre-maint vérifiée avec urbaniste, sécurité et qualité. Consommation de tokens indisponible. Fichiers libérés.
+
+**Suite.** Action 4 du [mandat de maintenance](maintenance.md). Exécuter `python3 outils/mission.py A2 --mode realisation`. Partir de ArchiIdentity.cs et isoler le rapprochement des identités Archi de la lecture XML. Rejouer Import, ImportAll et ArchiPending. S3 et S4 restent ouverts.
 
 ## Lot technique S4 · Retour partiel Archi · 6e29494
 

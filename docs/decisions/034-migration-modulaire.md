@@ -63,16 +63,20 @@ Ce pilote ne migre pas les anciens imports ni les autres services du monolithe. 
 
 ### Application au registre · acter un arbitrage (R1, A2)
 
-Le valideur atteste un arbitrage sur une version précise. Le port
-`IDecisionWriter.Enact` reçoit l'identifiant, la version, l'auteur et la demande.
-L'application ne manipule plus le référentiel sérialisé pour cette commande.
-Sous le verrou de Workspace, le registre contrôle la version et fournit seulement
-le statut et la nature à la règle de domaine. La création déjà actée partage
+Le valideur atteste un arbitrage sur une version précise. Depuis l’action 3
+du [lot de maintenance](../maintenance.md), ActDecision et ChangeDecision utilisent
+le même port IDecisionTransaction. Dans le rappel exécuté sous verrou, ActDecision
+recherche la version attendue puis demande au registre d’acter avec l’horloge fournie.
+Workspace gère la copie de travail, la sauvegarde, le journal et la reprise.
+L’avis détermine lui-même si son statut permet de citer son projet. Le registre
+vérifie que ce projet est lié à la décision. Une citation existante peut survivre au
+remplacement d’un avis. Une nouvelle citation exige un avis rendu.
+La création déjà actée partage
 l'attestation et la règle de suivi en conservant son historique initial.
 
 Le registre applique le résultat au fichier existant. Le commentaire reste dans
 l'historique de la décision. Le contrôle HTTP et le journal général conservent
-leurs contrats. Aucune migration de données. Le retour arrière sur refus métier
+leurs contrats. Aucune migration de données. Le [guide de reprise après erreur](../exploitation.md#4-journal) explique comment contrôler la version enregistrée. Le retour arrière sur refus métier
 ne garantit pas l'atomicité entre journal et fichier en cas de panne disque.
 
 ### Application au registre · consulter les décisions (R1, A2)

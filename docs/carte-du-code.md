@@ -10,6 +10,13 @@ Partir de la décision à modifier. Lire la règle, puis le cas d’usage qui l�
 4. [Workspace](../backend/src/AeTool.Api/Workspace.cs) porte la transaction. La route renvoie 400 pour une liste invalide, 409 pour une couche utilisée et 200 pour la liste acceptée.
 5. Pour changer la règle, commencer par [MetamodelTests](../backend/tests/AeTool.Tests/MetamodelTests.cs). Pour le contrat, lire [MetamodelApiTests](../backend/tests/AeTool.Tests/MetamodelApiTests.cs). L’import d’un métamodèle JSON est un autre chemin à vérifier séparément.
 
+## Exemple · Un valideur acte une décision
+
+1. [DecisionEndpoints](../backend/src/AeTool.Api/Endpoints/DecisionEndpoints.cs) traite l’accès et la réponse HTTP. [ActDecision](../backend/src/AeTool.Application/Decisions/ActDecision.cs) passe par le même [port de transaction](../backend/src/AeTool.Application/Decisions/IDecisionTransaction.cs) que les autres commandes du registre.
+2. [Workspace](../backend/src/AeTool.Api/Workspace.cs) exécute la commande sur une copie de travail sous verrou. [DecisionRegister](../backend/src/AeTool.Core/Decisions.cs) vérifie la version avant l’attestation. [DecisionEnactment](../backend/src/AeTool.Core/DecisionEnactment.cs) détermine le suivi à ouvrir.
+3. Pour une citation, consulter [ArchitectureOpinion.ProjectForCitation](../backend/src/AeTool.Core/Opinions.cs) pour le statut et `DecisionRegister.OpinionProblem` pour le lien au projet. La donnée persistée reste identique.
+4. Rejouer [DecisionTests](../backend/tests/AeTool.Tests/DecisionTests.cs) avec `--domaine Registre,Avis,AccessRules,Scope`. Distinguer une tentative déjà inscrite dans le journal séparé d’une décision effectivement enregistrée. Voir [ADR 034](decisions/034-migration-modulaire.md).
+
 ## Qui dépend de qui ?
 
 Les flèches représentent les références de projets .NET. Les appels métier entre objets du SI sont décrits dans le référentiel lui-même.
