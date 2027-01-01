@@ -60,6 +60,34 @@ public static class ImportAllTests
         return path;
     }
 
+    private static void DirectoryLink(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+        try
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+        catch (UnauthorizedAccessException) when (!Directory.Exists(link)) { }
+        var start = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in new[] { "/d", "/v:off", "/c", "mklink", "/J", link, target }) start.ArgumentList.Add(argument);
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEnd();
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        True(process.ExitCode == 0 && Directory.Exists(link), $"jonction Windows : {output}{error}");
+    }
+
     private static AeTool.Api.Sources.ImportAll Reopen(IServiceProvider s) => new(s.GetRequiredService<AeTool.Api.DataPaths>(), s.GetRequiredService<AeTool.Api.Workspace>(),
                 s.GetRequiredService<AeTool.Api.Sources.SourceStore>(), s.GetRequiredService<AeTool.Api.Sources.SourceService>(),
                 s.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>());
@@ -309,7 +337,7 @@ public static class ImportAllTests
             // Sans le code FA-009 que le jeu pose sur « envoie les ordres de travail », FA-009 et FA-021 en sont aussi proches
             // l'un que l'autre : à décider, tous deux, quel que soit l'ordre des lignes.
             var bare = Path.Combine(Outside(), "referentiel-sans-code.xml");
-            var xml = File.ReadAllText(F("hydreane-referentiel.xml"));
+            var xml = File.ReadAllText(F("hydreane-referentiel.xml")).ReplaceLineEndings("\n");
             var coded = "<property propertyDefinitionRef=\"propid-23\">\n          <value xml:lang=\"fr\">FA-009</value>\n        </property>\n";
             True(xml.Contains(coded), "le jeu pose FA-009 sur la relation d'Archi");
             File.WriteAllText(bare, xml.Replace(coded, ""));
@@ -425,7 +453,7 @@ public static class ImportAllTests
             var copy = Path.Combine(server.DataDirectory, "copie.xml");
             File.Copy(F("hydreane-referentiel.xml"), copy);
             var link = Path.Combine(Outside(), "lien");
-            Directory.CreateSymbolicLink(link, server.DataDirectory);
+            DirectoryLink(link, server.DataDirectory);
             foreach (var (bad, why) in new[] { (Entry("archi", copy), "dossier de données"), (Entry("archi", Path.Combine(link, "copie.xml")), "dossier de données"),
                                                (Entry("archi", F("hydreane-referentiel-urbanisation.xlsx")), "est attendu"), (Entry("drawio", F("hydreane-cmdb-postes.csv")), "est attendu") })
             {
@@ -443,12 +471,12 @@ public static class ImportAllTests
             File.WriteAllText(Path.Combine(outside, name), drawing);
             File.WriteAllText(Path.Combine(server.DataDirectory, name), drawing);
             var link = Path.Combine(Outside(), "lien");
-            Directory.CreateSymbolicLink(link, outside);
+            DirectoryLink(link, outside);
             Configure(server, Entry("drawio", Path.Combine(link, name)));
             var resume = Resume(Run(server));
             Equal(HttpStatusCode.OK, Send(server, HttpMethod.Get, resume).Status, "lien extérieur au dossier de données");
             Directory.Delete(link);
-            Directory.CreateSymbolicLink(link, server.DataDirectory);
+            DirectoryLink(link, server.DataDirectory);
             var (status, text) = Send(server, HttpMethod.Get, resume);
             Equal(HttpStatusCode.NotFound, status, $"lien repointé : {text}");
             True(text.Contains("refusé"), text);
