@@ -21,17 +21,18 @@ public static class WorkflowApiTests
 
         public HttpResponseMessage Get(string path) => _http.GetAsync(path).GetAwaiter().GetResult();
 
-        public HttpResponseMessage Send(HttpMethod method, string path, object? body = null)
+        public HttpResponseMessage Send(HttpMethod method, string path, object? body = null, bool expectContinue = false)
         {
             var token = Json(Get("/api/auth/session")).GetProperty("csrfToken").GetString();
             var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+            request.Headers.ExpectContinue = expectContinue;
             if (token is not null) request.Headers.Add("X-CSRF-TOKEN", token);
             return _http.SendAsync(request).GetAwaiter().GetResult();
         }
 
         public HttpResponseMessage SendRaw(HttpRequestMessage request) => _http.SendAsync(request).GetAwaiter().GetResult();
 
-        public HttpResponseMessage Post(string path, object? body = null) => Send(HttpMethod.Post, path, body);
+        public HttpResponseMessage Post(string path, object? body = null, bool expectContinue = false) => Send(HttpMethod.Post, path, body, expectContinue);
         public HttpResponseMessage Put(string path, object? body) => Send(HttpMethod.Put, path, body);
         public JsonElement GetJson(string path) { var r = Get(path); Equal(HttpStatusCode.OK, r.StatusCode, "GET " + path); return Json(r); }
 
