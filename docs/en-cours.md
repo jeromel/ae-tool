@@ -2,13 +2,13 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Proposition R2 · Démonstration des scénarios · `vibe/demo-scenarios-7a66c6`
+## Référence R2 · Démonstration des scénarios · `vibe/demo-scenarios-7a66c6`
 
-**Livré sur la branche.** `trajectoires-prj-fac.json` ajoute à Hydréane un scénario PRJ-FAC proposé et une copie terrain fictive en brouillon : deux serveurs existants conservés, un troisième projeté, des noms, dates, adresses IP fictives et ports distincts. Le rejeu ne double ni n’efface les scénarios ITSM. [Le guide](../exemples/hydreane/demo-scenarios.md) donne le chargement et les résultats attendus ; [la proposition](proposition-simplification-scenarios.md) décrit le pack unique et quatre lots R2 à arbitrer.
+**Direction produit ratifiée.** Le PO a explicitement accepté la création de R2 et l’archivage de R1, ainsi que les principes « consigner sans comité, publier après validation », « pack unique au Dossier » et « auteur et date obligatoires ». [La proposition](proposition-simplification-scenarios.md) et [la décision 045](decisions/045-pack-intervention-reference-r2.md) distinguent cet accord du cadrage architectural, encore en attente. Le jeu `trajectoires-prj-fac.json` ajoute à Hydréane un scénario PRJ-FAC proposé et une copie terrain fictive en brouillon : deux serveurs existants conservés, un troisième projeté, des adresses IP fictives et des ports distincts. [Le guide](../exemples/hydreane/demo-scenarios.md) donne le chargement et les résultats attendus.
 
-**Preuves.** .NET 10 Release sans avertissement. Nouveau domaine `InterventionDataset` 4/4, ensemble ciblé 130/130, construction complète 892/892 backend, 282/282 frontend et 8/8 contrôles d’architecture sous Linux. Bundle initial 503,21 ko, avertissement inchangé de 3,21 ko ; `statique/app.js` 1 664 944 octets. JSON et liens Markdown vérifiés. Compteurs inchangés : produit 16/16, architecture 3/3, sécurité 2/4, maintenance A2 5/8. Consommation de tokens indisponible. Fichiers libérés.
+**Preuves de la base `69dd1da`.** .NET 10 Release sans avertissement. Nouveau domaine `InterventionDataset` 4/4, ensemble ciblé 130/130, construction complète 892/892 backend, 282/282 frontend et 8/8 contrôles d’architecture sous Linux. Bundle initial 503,21 ko, avertissement inchangé de 3,21 ko ; `statique/app.js` 1 664 944 octets. La référence active est désormais **R2 0/4**, R2-A partiel ; R1 conserve son archive **16/16**. Architecture **3/3**, sécurité **2/4**, maintenance A2 **5/8**. Consommation de tokens indisponible.
 
-**Limites et suite.** T1 est une démonstration, pas un constat 4d ni une publication. Aucun changement du moteur, des statuts, des droits ou des exports. Aucune revue urbaniste, sécurité, UX ou qualité indépendante n’a été simulée. Le PO doit arbitrer les cinq points de la proposition avant R2 ; l’urbaniste puis la sécurité doivent être réellement consultés avant R2-C/D. A2-6 reste la première action de maintenance non vérifiée ; S3 et S4 restent ouverts.
+**Limites et prochaine action.** T1 est une démonstration, pas un constat 4d ni une publication. Aucun changement du moteur, des statuts, des droits ou des exports n’accompagne la ratification. Prochaine action : terminer R2-A par les messages « non calculé », les libellés distinguant les exports et une recette utilisateur. R2-B reste à prototyper avec l’UX. Aucune revue urbaniste, sécurité ou qualité indépendante n’a été simulée ; l’urbaniste seul puis la sécurité doivent être réellement consultés avant R2-C/D. A2-6 reste la première action de maintenance non vérifiée ; S3 et S4 restent ouverts.
 
 ## Lot technique de maintenance A2 · 5/8 actions vérifiées
 
@@ -78,7 +78,7 @@ Le travail de Claude à d0057d1 est inclus. Aucun fichier réservé. Les points 
 
 **Rejouer les tests serveur ciblés** depuis la racine avec `dotnet run --project backend/tests/AeTool.Tests -c Release -- --domaine HorsLigne,Realise,Export,SourcesApi,ImportAll,Trajectory,Views,Composition,Registre`.
 
-**Suite à périmètre constant.** R1 reste à 16/16, quatre lots clos, architecture 3/3 et sécurité 2/4. Prochaine vérification S3 sur deux postes Windows. En S4 contrôler les destinataires, les rendus tiers et les échanges réels autorisés. Utiliser uniquement des données fictives en attendant l’avis du RSSI. L’ajout de matériels et de flux hors ligne reste une demande en note conformément à 041. La lecture autonome via file:// n’a pas été validée ici.
+**Suite historique, avant création de R2.** R1 était alors à 16/16, quatre lots clos, architecture 3/3 et sécurité 2/4 ; ces résultats sont désormais archivés et la suite active est décrite en tête de page. Prochaine vérification S3 sur deux postes Windows. En S4 contrôler les destinataires, les rendus tiers et les échanges réels autorisés. Utiliser uniquement des données fictives en attendant l’avis du RSSI. À cette étape historique, l’ajout de matériels et de flux hors ligne restait une demande en note conformément à 041 ; la cible acceptée est maintenant suivie en R2-C/D. La lecture autonome via file:// n’a pas été validée ici.
 
 ## Reprise · S3 à essayer sur Windows
 
@@ -187,7 +187,7 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-Les seize jalons produit sont vérifiés. S2 est livré. Restent S3 et S4, qui demandent un poste Windows et des échanges réels. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+Dans l’historique R1, les seize jalons produit sont vérifiés ; la référence active R2 est à 0/4. S2 est livré. Restent S3 et S4, qui demandent un poste Windows et des échanges réels. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 
@@ -197,7 +197,9 @@ Réservations de 3d et 4d levées. Aucun fichier réservé.
 
 Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée par le propriétaire le 28 décembre 2026.
 
-## Arbitrages attendus du propriétaire
+## Arbitrages historiques antérieurs à R2
 
 1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
 2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.
+
+Les arbitrages R2 sont consignés dans [la proposition](proposition-simplification-scenarios.md#7-arbitrages-du-po) et [la décision 045](decisions/045-pack-intervention-reference-r2.md).

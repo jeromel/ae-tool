@@ -1,6 +1,6 @@
 # Proposition — simplifier les scénarios et unifier l’intervention terrain
 
-**Statut : proposition de travail soumise au propriétaire du produit, non ratifiée.** Cette note ne crée pas encore de référence de suivi et ne modifie aucun compteur. Les revues urbaniste, sécurité, UX et qualité indépendantes restent à organiser avant les décisions d’architecture et le code correspondant.
+**Statut : direction produit partiellement ratifiée.** Sur accord explicite du propriétaire du produit, les principes « consigner sans comité, publier après validation », « pack unique au Dossier » et « auteur et date d’intervention obligatoires » sont retenus. La référence [R2](avancement.md) est active à **0/4**, avec R2-A partiel ; [R1 est archivée](archives/avancement-r1.md) avec ses compteurs historiques. La [décision 045](decisions/045-pack-intervention-reference-r2.md) consignue cette direction sans valider la conception technique. La navigation reste à prototyper avec l’UX ; les revues urbaniste, sécurité et qualité indépendantes restent requises avant R2-C/D.
 
 ## 1. Besoin exprimé
 
@@ -98,7 +98,9 @@ Au réimport, l’outil crée un **constat terrain en brouillon**, lié au scén
 
 Chaque ligne est conforme, modifiée, ajoutée, retirée, déjà présente, en conflit ou impossible à appliquer. Rien n’est coché par défaut. Les conflits sont arbitrés individuellement. Le plan initial et l’existant restent intacts tant qu’une validation séparée n’a pas eu lieu.
 
-## 4. Gouvernance et confidentialité proposées
+## 4. Gouvernance et confidentialité
+
+Les principes de consignation, de validation et d’identification de l’intervention sont ratifiés. Les exigences de droits, de chiffrement et de qualification restent à faire valider dans le cadrage architectural et sécurité.
 
 - **Consigner sans comité** : autorisé pour créer un brouillon de constat. C’est nécessaire pour ne pas perdre le terrain.
 - **Retenir une solution ou publier dans l’existant** : reste soumis aux rôles et à la validation prévus. Une régularisation ultérieure ne réécrit pas l’historique du constat.
@@ -107,7 +109,7 @@ Chaque ligne est conforme, modifiée, ajoutée, retirée, déjà présente, en c
 - **Chiffrement et sceau d’origine**, durée de validité, canaux séparés pour le fichier et le mot de passe, contrôle des fichiers temporaires et absence de copie serveur du retour.
 - **Données fictives uniquement** jusqu’à l’avis du RSSI et la qualification des échanges réels. S3 et S4 restent des chantiers distincts.
 
-Le point à arbitrer explicitement par le PO est la conduite à tenir en urgence : enregistrement immédiat du constat, puis validation différée, est recommandé ; publication sans validation ne l’est pas.
+Le PO a retenu la conduite à tenir en urgence : enregistrement immédiat du constat dans un brouillon, puis validation différée ; la publication sans validation est exclue.
 
 ## 5. Simplification de l’expérience
 
@@ -135,11 +137,11 @@ Les adresses actuelles restent utilisables pendant la transition. **Avis** rejoi
 
 Réutiliser les mêmes en-têtes, cartes, pastilles, boutons, icônes, tableaux, espaces et retours que Chaînes et processus. Les tailles de texte du tableau de bord et des légendes doivent rester lisibles à distance normale d’écran ; les petits textes de SVG ne portent pas une information essentielle sans équivalent.
 
-## 6. Découpage proposé en nouveaux lots
+## 6. Découpage retenu en nouveaux lots
 
-Cette proposition de référence **R2** reste hors décompte tant que le PO ne l’a pas explicitement acceptée. R1 conserve ses quatre lots et ses compteurs.
+La référence **R2** est créée sur accord explicite du PO. Chaque lot compte pour un jalon de réception, sans sous-jalon inventé. R1 et ses seize jalons sont conservés dans [son archive](archives/avancement-r1.md) ; ils ne ferment aucun jalon R2.
 
-| Lot proposé | Contenu | Preuve de réception attendue |
+| Lot R2 | Contenu | Preuve de réception attendue |
 |---|---|---|
 | **R2-A · Comprendre** | Pack Hydréane complet, parcours guidé, vocabulaire des statuts, messages « non calculé » et distinction des exports. La présente livraison fournit le jeu, les tests et le guide ; les retouches d’écran restent à faire. | Un utilisateur retrouve seul les scénarios, leur statut, la prochaine action et le contenu de chaque export. |
 | **R2-B · Simplifier** | Navigation du projet, vue simple de P2 à P6, équivalent textuel, composants et typographie communs. | Parcours réussi à 1920 × 1080 par des personnes non architectes, clavier et retour conservés. |
@@ -148,13 +150,13 @@ Cette proposition de référence **R2** reste hors décompte tant que le PO ne l
 
 La qualification avec de vrais utilisateurs, la revue urbaniste puis sécurité et les essais sur poste font partie des critères de chaque lot. Elles ne sont pas remplacées par des tests automatisés.
 
-## 7. Arbitrages demandés au PO
+## 7. Arbitrages du PO
 
-1. Valider le principe **consigner sans comité, publier après validation**.
-2. Confirmer que l’export statique devient secondaire et que le pack d’intervention aura son point d’entrée dans le Dossier.
-3. Exiger le nom de l’auteur et la date d’intervention pour tout retour.
-4. Choisir la navigation cible à faire prototyper par l’UX.
-5. Autoriser ou non la création de la référence R2 et sa correspondance avec R1, notamment les anciens jalons 4c et 4d. En attendant, **16/16 produit, 3/3 architecture, 2/4 sécurité et A2 5/8 restent inchangés**.
+1. **Retenu** : consigner sans comité dans un brouillon, puis publier après validation.
+2. **Retenu** : le pack d’intervention a son point d’entrée dans le Dossier ; l’export statique devient secondaire.
+3. **Retenu** : le nom de l’auteur et la date d’intervention sont obligatoires pour tout retour. Hors ligne, l’auteur reste déclaré et non vérifié.
+4. **À prototyper** : la navigation cible est confiée à l’UX avant toute modification Angular transverse.
+5. **Retenu** : R2 et sa correspondance avec R1 sont créées, notamment pour les anciens jalons 4c et 4d. Le suivi actif est **0/4 produit**, avec **3/3 architecture**, **2/4 sécurité** et **A2 5/8** repris comme compteurs transverses ou distincts. R1 conserve son historique **16/16**, **3/3**, **2/4**.
 
 ## 8. Limites de cette proposition
 

@@ -32,13 +32,13 @@ def snapshot(root):
     checks = runpy.run_path(str(root / 'outils/verifier-avancement.py'))
     text = (root / 'docs/avancement.md').read_text(encoding='utf-8')
     score = checks['verifier'](text)
-    rows = checks['tableau'](text.split('## Critères de fin R1')[1].split('## Gestion')[0])
+    rows = checks['tableau'](text.split('## Critères de fin R2')[1].split('## Correspondance R1 → R2')[0])
     return score, {key: (goal, state, proof) for key, goal, state, proof in rows}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('jalon', nargs='?', help='Identifiant du tableau, par exemple 2d')
+    parser.add_argument('jalon', nargs='?', help='Identifiant du tableau, par exemple R2-A')
     parser.add_argument('--mode', choices=['recette', 'realisation'], default='recette')
     parser.add_argument('--comparer', nargs=2, metavar=('BRANCHE_A', 'BRANCHE_B'),
                         help='Comparer uniquement les commits déjà présents localement')
