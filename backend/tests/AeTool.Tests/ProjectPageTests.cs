@@ -57,9 +57,6 @@ public static class ProjectPageTests
             Equal(1, AeTool.Application.Projects.ProjectVision.Read(repo, "P").Count, "lien archivé");
         });
 
-        var dir = ExampleDatasetTests.Locate();
-        if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
-
         Test("S4 CSV : contrôler la ligne 21 même hors aperçu, sans bloquer les autres colonnes", () =>
         {
             var repo = new Repository();
@@ -78,6 +75,9 @@ public static class ProjectPageTests
             Equal(21, batch.Rows.Count);
             True(batch.Rows.All(row => row.Length == 1 && row[0].StartsWith("id-")), "seul le nom");
         });
+
+        var dir = ExampleDatasetTests.Locate();
+        if (dir is null) { Console.WriteLine("  (jeu exemples/hydreane introuvable)"); return; }
 
         Test("Export CMDB Hydréane : écarts cumulés à J2, hors relations, sans modifier l’existant", () =>
         {

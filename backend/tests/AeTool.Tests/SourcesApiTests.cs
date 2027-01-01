@@ -363,6 +363,47 @@ public static class SourcesApiTests
             Equal("MAT-01", objects.GetProperty(original).GetProperty("ExternalRefs").GetProperty("cmdb").GetString(), "code matériel");
         });
 
+        static void AssertExpired(ApiTests.Server server, string path, string body)
+        {
+            using var response = server.Client.PostAsync(path + "/export.csv",
+                new StringContent(body, Encoding.UTF8, "application/json")).Result;
+            Equal(HttpStatusCode.Conflict, response.StatusCode);
+            True(response.Headers.CacheControl?.NoStore == true, "refus non conservé");
+            True(response.Content.Headers.ContentDisposition == null, "aucun fichier joint");
+            using var error = JsonDocument.Parse(response.Content.ReadAsStringAsync().Result);
+            Equal("Actualisez l’aperçu avant de télécharger.", error.RootElement.GetProperty("error").GetString());
+        }
+
+        static int ExportCount(ApiTests.Server server) =>
+            server.GetJson("/api/export/json").GetProperty("Journal").EnumerateArray()
+                .Count(entry => entry.GetProperty("Action").GetString() == "Export CSV CMDB");
+
+        Test("CSV-1 : renommer le même objet invalide le fichier sans journaliser de succès", () =>
+        {
+            using var server = ServerWithModel();
+            const string path = "/api/sources/cmdb-test";
+            var typeKey = TypeOf(server, "id-srv");
+            Ok(server, HttpMethod.Put, path, FileProfile(typeKey, TypeOf(server, "id-itsm")));
+            var id = Ok(server, HttpMethod.Post, "/api/objects",
+                JsonSerializer.Serialize(new { typeKey, name = "Serveur initial" })).GetProperty("id").GetString();
+            string Body(string? token = null) => JsonSerializer.Serialize(new
+            {
+                mode = "selection", objectIds = new[] { id }, columns = new[] { "@name" }, token
+            });
+            var preview = Ok(server, HttpMethod.Post, path + "/export-preview", Body());
+            Equal("Serveur initial", preview.GetProperty("rows")[0][0].GetString());
+            Ok(server, HttpMethod.Put, "/api/objects/" + id, JsonSerializer.Serialize(new { typeKey, name = "Serveur renommé" }));
+            True(!string.IsNullOrWhiteSpace(Token(preview)), "jeton avant renommage");
+            AssertExpired(server, path, Body(Token(preview)));
+            Equal(0, ExportCount(server), "aucun succès pour un aperçu périmé");
+            var fresh = Ok(server, HttpMethod.Post, path + "/export-preview", Body());
+            Equal("Serveur renommé", fresh.GetProperty("rows")[0][0].GetString());
+            var file = Send(server, HttpMethod.Post, path + "/export.csv", Body(Token(fresh)));
+            Equal(HttpStatusCode.OK, file.Status);
+            True(file.Body.Contains("Serveur renommé") && !file.Body.Contains("Serveur initial"), "valeur actualisée");
+            Equal(1, ExportCount(server), "un seul export journalisé");
+        });
+
         Test("S4 CSV : un changement de secret invalide l’aperçu même si les cellules sont identiques", () =>
         {
             using var server = ServerWithModel();
@@ -386,12 +427,14 @@ public static class SourcesApiTests
             True(first.IsSuccessStatusCode && first.Headers.CacheControl?.NoStore == true, "aperçu non conservé");
             var token = Token(JsonDocument.Parse(first.Content.ReadAsStringAsync().Result).RootElement);
             Ok(server, HttpMethod.Put, path, Profile(Secret + "-nouveau"));
-            using var stale = server.Client.PostAsync(path + "/export.csv", new StringContent(Body(token), Encoding.UTF8, "application/json")).Result;
-            True(stale.StatusCode == HttpStatusCode.Conflict && stale.Headers.CacheControl?.NoStore == true, "ancien aperçu refusé");
+            True(!string.IsNullOrWhiteSpace(token), "jeton avant remplacement du secret");
+            AssertExpired(server, path, Body(token));
+            Equal(0, ExportCount(server), "projection et secret modifié sans trace de succès");
             var fresh = Ok(server, HttpMethod.Post, path + "/export-preview", Body());
             using var file = server.Client.PostAsync(path + "/export.csv", new StringContent(Body(Token(fresh)), Encoding.UTF8, "application/json")).Result;
             True(file.IsSuccessStatusCode && file.Headers.CacheControl?.NoStore == true, "CSV non conservé");
             True(!file.Content.ReadAsStringAsync().Result.Contains(Secret), "aucun secret");
+            Equal(1, ExportCount(server), "un seul export après renouvellement du secret");
         });
 
         Test("Export CMDB : colonnes choisies, dédoublonnage, aperçu lié au périmètre", () =>
