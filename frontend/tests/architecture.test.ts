@@ -48,10 +48,15 @@ test('Les parcours projet, métier, impact et terrain restent indépendants des 
 });
 
 test('Le registre consulte et modifie les décisions sans manipuler le modèle de stockage', () => {
-  for (const source of ['Application/Decisions/ChangeDecision', 'Application/Decisions/GetDecision', 'Application/Decisions/ListDecisions', 'Application/Decisions/ActDecision', 'Core/DecisionEnactment']) {
+  for (const source of ['Application/Decisions/ChangeDecision', 'Application/Decisions/GetDecision', 'Application/Decisions/ListDecisions', 'Application/Decisions/ActDecision', 'Application/Decisions/IDecisionTransaction', 'Core/DecisionEnactment']) {
     const code = readFileSync(resolve('../backend/src/AeTool.' + source + '.cs'), 'utf8');
     assert.doesNotMatch(code, /\b(Repository|ArchDecision|JsonFileStore|Workspace)\b|AeTool\.(Api|Connectors)\b|Microsoft\.AspNetCore|System\.Text\.Json/, source);
   }
+});
+
+test('Acter une décision reste une commande applicative sous transaction', () => {
+  const workspace = readFileSync(resolve('../backend/src/AeTool.Api/Workspace.cs'), 'utf8');
+  assert.doesNotMatch(workspace, /DecisionRegister\.(Find|Act)\s*\(/);
 });
 
 test('Les règles des commandes restent hors des routes HTTP et des adaptateurs JSON', () => {

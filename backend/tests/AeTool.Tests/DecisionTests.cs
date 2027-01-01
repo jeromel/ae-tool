@@ -67,6 +67,38 @@ public static class DecisionTests
     public static void Run()
     {
         Console.WriteLine("Registre des décisions (033, lot 1a)");
+        Test("Maintenance 3 : seule une citation existante peut garder un avis remplacé", () =>
+        {
+            var opinion = new ArchitectureOpinion("avis", "projet", null, new(), 1, "rendu", "anne", []);
+            Equal("projet", opinion.ProjectForCitation(true));
+            var previous = opinion with { Status = "remplace" };
+            Equal(null, previous.ProjectForCitation(true));
+            Equal("projet", previous.ProjectForCitation(false));
+            Equal(null, (opinion with { Status = "brouillon" }).ProjectForCitation(false));
+        });
+
+        Test("Maintenance 3 : acter vérifie la version avant l’attestation et restaure le registre sur panne", () =>
+        {
+            var repo = new Repository();
+            var d = DecisionRegister.Create(repo, new DecisionInput("Choix", "Solution", DecisionNatures.Target),
+                DecisionStatuses.Reported, false, "paul", Now, null);
+            var store = new CountingStore(repo);
+            var ws = new AeTool.Api.Workspace(store, new FixedClock(Now));
+            var before = Snapshot(repo);
+            ActDecision.Result? Act(string id, int version, bool attested) =>
+                ActDecision.Execute(ws, id, version, attested, true, "anne", "commentaire privé");
+            Equal(null, Act("absente", d.Version, false));
+            try { Act(d.Id, d.Version + 1, false); throw new Exception("conflit attendu"); }
+            catch (DecisionConflictException e) { Equal(d.Version, e.Current); }
+            Refused(() => Act(d.Id, d.Version, false), "attestation", "refus sans attestation");
+            Equal(0, store.Saves, "aucune écriture pour les refus");
+            Equal(before, Snapshot(repo), "aucun effet avant la sauvegarde");
+            try { Act(d.Id, d.Version, true); throw new Exception("panne attendue"); }
+            catch (IOException) { }
+            Equal(1, store.Saves, "une seule tentative");
+            Equal(before, ws.ReadCurrent((current, _) => Snapshot(current)), "version, suivi, historique et journal restaurés");
+        });
+
         Test("A2 : les rejeux ne déclenchent aucune écriture et un échec de sauvegarde laisse la version initiale en mémoire", () =>
         {
             var repo = new Repository();
@@ -91,36 +123,42 @@ public static class DecisionTests
             Equal(before, ws.ReadCurrent((current, _) => Snapshot(current)), "état restauré");
         });
 
-        Test("A2 : après une panne entre journal et fichier, la prochaine action reste tracée", () =>
-        {
-            var temp = Directory.CreateTempSubdirectory();
-            try
+        foreach (var operation in new[] { "acter", "corriger" })
+            Test($"A2 : panne entre journal et fichier pendant {operation}, la prochaine action reste tracée", () =>
             {
-                var path = Path.Combine(temp.FullName, "repo.json");
-                var store = new JsonFileStore(path);
-                var repo = new Repository();
-                var d = DecisionRegister.Create(repo, new("Choix", "Solution", DecisionNatures.Target),
-                    DecisionStatuses.Reported, false, "paul", Now, null);
-                store.Save(repo);
-                var ws = new AeTool.Api.Workspace(store, TimeProvider.System);
-                Directory.CreateDirectory(path + ".tmp");
+                var temp = Directory.CreateTempSubdirectory();
                 try
                 {
-                    ChangeDecision.Execute(ws, d.Id, d.Version, "alice", new ChangeDecision.Correct(new(Motive: "Refus"), null));
-                    throw new Exception("panne attendue");
+                    var path = Path.Combine(temp.FullName, "repo.json");
+                    var store = new JsonFileStore(path);
+                    var repo = new Repository();
+                    var d = DecisionRegister.Create(repo, new("Choix", "Solution", DecisionNatures.Target),
+                        DecisionStatuses.Reported, false, "paul", Now, null);
+                    store.Save(repo);
+                    var ws = new AeTool.Api.Workspace(store, TimeProvider.System);
+                    Directory.CreateDirectory(path + ".tmp");
+                    try
+                    {
+                        if (operation == "acter")
+                            ActDecision.Execute(ws, d.Id, d.Version, true, true, "alice", "commentaire privé");
+                        else
+                            ChangeDecision.Execute(ws, d.Id, d.Version, "alice", new ChangeDecision.Correct(new(Motive: "Refus"), null));
+                        throw new Exception("panne attendue");
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    Directory.Delete(path + ".tmp");
+                    Equal(d.Version, ws.ReadDecisionSheet(d.Id, false)!.Decision.Version, "version restaurée");
+                    ChangeDecision.Execute(ws, d.Id, d.Version, "bob", new ChangeDecision.Flag(null));
+                    var saved = new JsonFileStore(path).Load();
+                    True(saved.Decisions[d.Id].Flagged && saved.Decisions[d.Id].Motive == null, "seul le signalement a abouti");
+                    Equal(DecisionStatuses.Reported, saved.Decisions[d.Id].Status, "aucune validation enregistrée");
+                    var attempt = saved.Journal.Single(j => j.User == "alice");
+                    True(!JsonSerializer.Serialize(attempt).Contains("commentaire"), "commentaire absent de la trace persistée");
+                    Equal(1, saved.Journal.Count(j => j.User == "bob"), "trace de la reprise");
+                    Equal(saved.Journal.Count, ws.ReadCurrent((r, _) => r.Journal.Count), "journal cohérent");
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                Directory.Delete(path + ".tmp");
-                Equal(d.Version, ws.ReadDecisionSheet(d.Id, false)!.Decision.Version, "version restaurée");
-                ChangeDecision.Execute(ws, d.Id, d.Version, "bob", new ChangeDecision.Flag(null));
-                var saved = new JsonFileStore(path).Load();
-                True(saved.Decisions[d.Id].Flagged && saved.Decisions[d.Id].Motive == null, "seul le signalement a abouti");
-                Equal(1, saved.Journal.Count(j => j.User == "alice"), "trace de la tentative");
-                Equal(1, saved.Journal.Count(j => j.User == "bob"), "trace de la reprise");
-                Equal(saved.Journal.Count, ws.ReadCurrent((r, _) => r.Journal.Count), "journal cohérent");
-            }
-            finally { temp.Delete(true); }
-        });
+                finally { temp.Delete(true); }
+            });
 
         Test("034 : la liste combine trois filtres et garde les compteurs globaux sans stockage", () =>
         {

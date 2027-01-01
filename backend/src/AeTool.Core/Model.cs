@@ -309,9 +309,7 @@ public sealed class Repository : IDecisionBook
     ArchDecision? IDecisionBook.ByToken(string token) => Decisions.Values.FirstOrDefault(d => d.CreationToken == token);
     bool IDecisionBook.HasObject(string id) => Objects.ContainsKey(id);
     string? IDecisionBook.OpinionProject(string id, bool requireCurrent) =>
-        Opinions.TryGetValue(id, out var opinion) &&
-        (opinion.Status == "rendu" || (!requireCurrent && opinion.Status == "remplace"))
-            ? opinion.ProjectId : null;
+        Opinions.GetValueOrDefault(id)?.ProjectForCitation(requireCurrent);
     void IDecisionBook.AddDecision(ArchDecision decision) => Decisions.Add(decision.Id, decision);
     void IDecisionBook.RecordAction(string id, string action, string user, DateTime at) =>
         Journal.Add(new JournalEntry { At = at, User = user, Action = "Décision " + action, TargetKind = DecisionRegister.Kind, TargetId = id });

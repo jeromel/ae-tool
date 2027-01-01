@@ -53,7 +53,7 @@ public static class BackupReasons
 }
 
 /// <summary>État partagé de l'application : un référentiel en mémoire, protégé par un verrou, sauvegardé après chaque écriture.</summary>
-public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualificationWriter
+public sealed class Workspace : IDecisionTransaction, IQualificationWriter
 {
     private readonly IRepositoryStore _store;
     private readonly TimeProvider _clock;
@@ -452,19 +452,7 @@ public sealed class Workspace : IDecisionWriter, IDecisionTransaction, IQualific
         }
     }
 
-    ActDecision.Result? IDecisionWriter.Enact(string id, int version, string user, EnactmentRequest request) =>
-        CommitDecision((book, clock) =>
-        {
-            var current = DecisionRegister.Find(book, id, version);
-            if (current is null) return null;
-            var acted = DecisionRegister.Act(book, current, request, user, clock.GetUtcNow().UtcDateTime);
-            return new ActDecision.Result(acted.Id, acted.Version, acted.Status);
-        });
-
-    ActDecision.Result? IDecisionTransaction.Commit(Func<IDecisionBook, TimeProvider, ActDecision.Result?> apply) =>
-        CommitDecision(apply);
-
-    private ActDecision.Result? CommitDecision(Func<IDecisionBook, TimeProvider, ActDecision.Result?> apply)
+    ActDecision.Result? IDecisionTransaction.Commit(Func<IDecisionBook, TimeProvider, ActDecision.Result?> apply)
     {
         lock (_gate)
         {
