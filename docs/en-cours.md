@@ -2,6 +2,14 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Lot technique de maintenance A2 · 2/8 actions vérifiées
+
+Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit actions](maintenance.md) en `3aa1b27`. Action 2 en `0306ecd`. La modification des couches normalise les clés avant de vérifier unicité et références. Les refus 400 et 409 conservent le classement des couches et ne créent aucune trace de modification. Le contrôle porte sur PUT /api/metamodel/layers. La validation de l’import JSON est prévue à l’action 5.
+
+**Preuves.** Compilation Release sans avertissement. 76/76 tests Metamodel, MetamodelApi, MetamodelInsight, AccessRules, Scope et Views. Après renforcement des assertions HTTP, 12/12 MetamodelApi rejoués. Six tests de frontières frontend réussis. Missions SOFIA maintenance et couches-a2 vérifiées. Consommation de tokens indisponible. Fichiers libérés.
+
+**Suite.** Action 3 sur le registre. Exécuter `python3 outils/mission.py A2 --mode realisation` et joindre le mandat de maintenance. Partir de Workspace.Enact, ActDecision et des tests Registre. Conserver les protections transactionnelles. S3 et S4 restent ouverts.
+
 ## Lot technique S4 · Retour partiel Archi · 6e29494
 
 Sur codex/architecture-pilote, import classique et groupé sans archivage des absents, remplacement du classement sur choix explicite. Voir [guide](prise-en-main.md) et [recette](recette-vues.md). SOFIA retour-s4 vérifiée avec urbaniste, sécurité et qualité. Fichiers libérés.
