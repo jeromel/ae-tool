@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../api';
 import { Session } from '../../session';
 import { RetryNotice } from '../../design-system/molecules/retry-notice';
-import { byDate, frDay, shortLabel, verdict, type SheetPage } from '../../project-sheet-model';
+import { byDate, frDay, sheetNotices, shortLabel, verdict, type SheetPage } from '../../project-sheet-model';
 import { scope, sections, neighbours, type Matrix, type Project } from './model';
 
 @Component({
@@ -25,6 +25,7 @@ export class ProjectDashboard {
   readonly matrixFailed = signal(false);
   readonly related = computed(() => this.matrix() ? neighbours(this.matrix()!, this.id()) : []);
   readonly sheet = signal<SheetPage | null>(null);
+  readonly notices = computed(() => sheetNotices(this.sheet()));
   readonly failed = signal(false);
   readonly studyFailed = signal(false);
   readonly retry = signal(0);

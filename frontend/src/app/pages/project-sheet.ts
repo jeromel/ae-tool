@@ -6,8 +6,8 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api';
 import { Session } from '../session';
 import {
-  BANDS, byDate, changeRows, changesTsv, frDay, layerCount, layout, pointGroups, scene, shortCode, shortLabel, timeline, verdict,
-  type Scene, type SheetPage, type SheetScenario,
+  BANDS, STATIC_EXPORT_HELP, STATIC_EXPORT_LABEL, byDate, calculatedPointGroups, changeRows, changesTsv, frDay, layerCount, layout,
+  scene, sheetNotices, shortCode, shortLabel, timeline, verdict, type Scene, type SheetPage, type SheetScenario,
 } from '../project-sheet-model';
 
 /**
@@ -84,8 +84,9 @@ import {
       <div class="sheet" [class.statique]="!!session.statique()">
         <app-project-header active="page" [id]="p.project.id" [name]="p.project.name">
           <button type="button" class="btn ghost" (click)="print()">Imprimer (A3)</button>
-          @if (canExport()) { <button type="button" class="btn ghost" (click)="exportZip()" [disabled]="busy()">Exporter</button> }
+          @if (canExport()) { <button type="button" class="btn ghost" (click)="exportZip()" [disabled]="busy()" [title]="staticExportHelp">{{ staticExportLabel }}</button> }
         </app-project-header>
+        @if (canExport()) { <p class="muted small no-print">{{ staticExportHelp }}</p> }
         @if (exportError()) { <p class="error no-print">{{ exportError() }}</p> }
 
         <!-- P1 -->
@@ -95,7 +96,7 @@ import {
             <span class="meta">{{ meta() }}@if (missing()) { <span class="unset">{{ meta() ? ' · ' : '' }}{{ missing() }}</span> }</span>
           </div>
           @if (p.project.documentation) { <p class="doc" [title]="p.project.documentation">{{ p.project.documentation }}</p> }
-          <p class="retained" [class.none]="noneRetained()">{{ noneRetained() ? 'Retenu : aucun scénario encore' : p.project.retained }}</p>
+          <p class="retained" [class.none]="noneRetained()">{{ noneRetained() ? 'Aucun scénario retenu : P3 à P6 sont non calculés. Proposez un scénario dans Trajectoires, puis faites-le retenir par un valideur ou un administrateur.' : p.project.retained }}</p>
         </header>
 
         <div class="row">
@@ -112,13 +113,14 @@ import {
                 @if (s.motif) { <div class="motif small" [title]="s.motif">Motif : {{ s.motif }}</div> }
                 @if (s.touchedNames.length) { <div class="motif small" [title]="s.touchedNames.join(', ')">Touchait : {{ s.touchedNames.join(', ') }}</div> }
               </div>
-            } @empty { <p class="muted">Aucun scénario.</p> }
+            } @empty { <p class="muted">Aucun scénario proposé, retenu ou écarté. Les brouillons se consultent dans Trajectoires.</p> }
           </section>
 
           <!-- P3 -->
           <section>
             <h2><span class="code">P3</span>Trajectoire</h2>
-            @if (frise(); as t) {
+            @if (notices().timeline; as notice) { <p class="muted">{{ notice }}</p> }
+            @else if (frise(); as t) {
               <svg class="frise" [attr.width]="t.width + 40" [attr.viewBox]="'0 0 ' + (t.width + 40) + ' 160'" role="img" aria-label="Frise des jalons et des scénarios retenus">
                 <g transform="translate(20,0)">
                   @for (m of t.milestones; track m.stepId; let i = $index) {
@@ -150,7 +152,7 @@ import {
                   }
                 </g>
               </svg>
-            } @else { <p class="muted">Aucun jalon daté pour un scénario retenu.</p> }
+            }
             @for (i of p.dateIssues; track $index) { <p class="warn-date small">{{ i.message }}</p> }
           </section>
         </div>
@@ -158,6 +160,7 @@ import {
         <!-- P4 -->
         <section class="p4">
           <h2><span class="code">P4</span>Impacts</h2>
+          @if (notices().impacts; as notice) { <p class="muted">{{ notice }}</p> } @else {
           <div class="controls">
             @for (b of bands(); track b.key) {
               <label><input type="checkbox" [checked]="checked().has(b.key)" (change)="toggle(b.key)" /> {{ b.label }} ({{ count(b.key) }})</label>
@@ -184,6 +187,7 @@ import {
               </figure>
             }
           </div>
+          }
         </section>
 
         <ng-template #map let-sc>
@@ -238,8 +242,9 @@ import {
         <div class="row">
           <!-- P5 -->
           <section>
-            <h2><span class="code">P5</span>Changements ({{ p.changes.length }})
-              <button type="button" class="copy no-print" (click)="copy()">{{ copied() ? 'Copié' : 'Copier' }}</button></h2>
+            <h2><span class="code">P5</span>Changements@if (!notices().changes) { ({{ p.changes.length }}) }
+              @if (!notices().changes) { <button type="button" class="copy no-print" (click)="copy()">{{ copied() ? 'Copié' : 'Copier' }}</button> }</h2>
+            @if (notices().changes; as notice) { <p class="muted">{{ notice }}</p> } @else {
             <table class="changes">
               <thead><tr><th>Jalon</th><th>Action</th><th>Type</th><th>Élément</th><th>Scénario</th></tr></thead>
               <tbody>
@@ -251,15 +256,17 @@ import {
                     <td>@if (r.elementId && !session.statique()) { <a [routerLink]="['/objets', r.elementId]">{{ r.element }}</a> } @else { {{ r.element }} }</td>
                     <td>{{ r.scenario }}</td>
                   </tr>
-                } @empty { <tr><td colspan="5" class="muted">Aucun changement.</td></tr> }
+                }
               </tbody>
             </table>
+            }
           </section>
 
           <!-- P6 -->
           <section>
-            <h2><span class="code">P6</span>Points d'attention (calculés)</h2>
-            @if (points(); as g) {
+            <h2><span class="code">P6</span>Points d'attention</h2>
+            @if (notices().attention; as notice) { <p class="muted">{{ notice }}</p> }
+            @else if (points(); as g) {
               <ul class="points">
                 @for (l of g.anomalies; track $index) {
                   <li>
@@ -294,6 +301,9 @@ export class ProjectSheet {
   copied = signal(false);
   checked = signal<Set<string>>(new Set(['applications']));
   selectedStep = signal('');
+  readonly staticExportLabel = STATIC_EXPORT_LABEL;
+  readonly staticExportHelp = STATIC_EXPORT_HELP;
+  notices = computed(() => sheetNotices(this.page()));
 
   /** Au site « métier », pas de case Infrastructure (maquette Q1). */
   bands = computed(() => BANDS.filter((b) => !(b.key === 'infrastructure' && this.session.business())));
@@ -343,7 +353,7 @@ export class ProjectSheet {
   hiddenNote = computed(() => this.current()?.hidden.map((h) => `${h.label} (${h.count})`).join(', ') ?? '');
   frise = computed(() => { const p = this.page(); return p ? timeline(p.milestones, p.scenarios, 400) : null; });
   rows = computed(() => { const p = this.page(); return p ? changeRows(p.changes, p.milestones) : []; });
-  points = computed(() => { const p = this.page(); return p ? pointGroups(p.attention, p.milestones) : null; });
+  points = computed(() => calculatedPointGroups(this.page()));
 
   constructor() {
     // Une feuille A3 paysage (maquette §1), le temps que la page est ouverte. Une page nommée (@page a3 + page:) coupait la

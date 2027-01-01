@@ -95,7 +95,7 @@ public sealed class StepPublishing
         var s = repo.Scenarios[scenarioId];
         var step = s.Steps.First(x => x.Id == stepId);
         var e = new StepPublishing(repo, s, step);
-        return new(step.Changes.Select(c => new PublishRow(c.Id, c.Op != ChangeOps.Remove, e.Fields(c))).ToList(), e.Warnings(), repo.Metamodel.RelTypeKeysWith(Roles.Flow).ToList());
+        return new(step.Changes.Select(c => new PublishRow(c.Id, c.Target != "vue" && c.Op != ChangeOps.Remove, e.Fields(c))).ToList(), e.Warnings(), repo.Metamodel.RelTypeKeysWith(Roles.Flow).ToList());
     }
 
     private List<string> Warnings() =>
@@ -104,7 +104,7 @@ public sealed class StepPublishing
 
     private List<PublishField> Fields(TrajectoryChange c)
     {
-        if (c.Op == ChangeOps.Remove) return [];
+        if (c.Op == ChangeOps.Remove || c.Target == "vue") return [];
         var m = _repo.Metamodel;
         var id = c.Op == ChangeOps.Replace ? c.ReplacementId : c.Relation is null ? c.ElementId : null;
         var real = Resolve(id);
@@ -195,6 +195,7 @@ public sealed class StepPublishing
             if (l.Verdict != PublishVerdicts.AsPlanned) line.Reason = Note(l.Reason, "Donnez le motif de l'écart.");
             if (l.Verdict == PublishVerdicts.Different)
             {
+                if (c.Target == "vue") { Problem("Une vue se publie comme prévu ou non réalisée, sans correction champ par champ."); continue; }
                 var fields = Fields(c).ToDictionary(f => f.Key);
                 if (fields.Count == 0) Problem("Un retrait est réalisé ou non réalisé.");
                 var values = Read(l.Values, fields.Keys);
@@ -240,6 +241,7 @@ public sealed class StepPublishing
     {
         string? Name(string? planned) => line.Name ?? planned;
         List<PropertyValue> Values(IEnumerable<PropertyValue>? planned) => Merged(planned, line);
+        if (c.Target == "vue") { ApplyView(c, line); return; }
         switch (c.Op)
         {
             case ChangeOps.Add when c.Relation is { } spec:
@@ -261,6 +263,21 @@ public sealed class StepPublishing
                 break;
             default: Problem("Changement inconnu."); break;
         }
+    }
+
+    private void ApplyView(TrajectoryChange c, PublishedLine line)
+    {
+        if (line.Verdict == PublishVerdicts.Different) { Problem("Une vue se publie comme prévu ou non réalisée."); return; }
+        if (c.ElementId is null || c.View is null || !_p.Diagrams.TryGetValue(c.ElementId, out var current))
+        {
+            Problem("La vue prévue n'existe plus dans l'existant : marquez la ligne « Non réalisé ».");
+            return;
+        }
+        if (ReferenceEquals(_p.Diagrams, _repo.Diagrams)) _p.Diagrams = new Dictionary<string, Diagram>(_p.Diagrams);
+        var diagram = ReferenceEquals(current, _repo.Diagrams.GetValueOrDefault(c.ElementId)) ? current.Copy() : current;
+        _p.Diagrams[c.ElementId] = diagram;
+        c.View.ApplyTo(diagram);
+        Touch(c.ElementId);
     }
 
     private static List<PropertyValue> Merged(IEnumerable<PropertyValue>? planned, PublishedLine? line)
@@ -622,7 +639,8 @@ public sealed class StepPublishing
     }
 
     private string NameOf(string id) => _p.Objects.TryGetValue(id, out var o) ? o.Name
-        : _p.Relationships.TryGetValue(id, out var r) ? RelationLabel(_p, r) : _envisioned.TryGetValue(id, out var e) ? e.Name
+        : _p.Relationships.TryGetValue(id, out var r) ? RelationLabel(_p, r) : _p.Diagrams.TryGetValue(id, out var d) ? d.Name
+        : _envisioned.TryGetValue(id, out var e) ? e.Name
         : _step.Changes.FirstOrDefault(c => c.Id == id)?.Relation is { } spec ? $"{NameOf(Resolve(spec.SourceId))} → {NameOf(Resolve(spec.TargetId))}" : id;
 
     public static string LabelOf(Repository repo, string relationId) => repo.Relationships.TryGetValue(relationId, out var r) ? RelationLabel(repo, r) : relationId;
@@ -646,6 +664,12 @@ public sealed class StepPublishing
         var list = new List<PublishEffect>();
         foreach (var (id, change) in _touched)
         {
+            if (!_p.Objects.ContainsKey(id) && !_p.Relationships.ContainsKey(id) && _p.Diagrams.TryGetValue(id, out var view))
+            {
+                var viewChanges = ViewChanges(_repo.Diagrams.GetValueOrDefault(id), view);
+                if (viewChanges.Count > 0) list.Add(new("vue", id, view.Name, "modifié", change, viewChanges));
+                continue;
+            }
             var isObject = _p.Objects.ContainsKey(id);
             var before = isObject ? _repo.Objects.GetValueOrDefault(id)?.Archived : _repo.Relationships.GetValueOrDefault(id)?.Archived;
             var after = isObject ? _p.Objects[id].Archived : _p.Relationships[id].Archived;
@@ -671,6 +695,22 @@ public sealed class StepPublishing
         return list;
     }
 
+    private static List<FieldChange> ViewChanges(Diagram? before, Diagram after)
+    {
+        var changes = new List<FieldChange>();
+        if (before?.Name != after.Name) changes.Add(new("Nom", before?.Name, after.Name));
+        if (before?.Documentation != after.Documentation) changes.Add(new("Description", before?.Documentation, after.Documentation));
+        var oldGeometry = before is null ? null : JsonSerializer.Serialize(new { before.Nodes, before.Connections, before.Layout });
+        var newGeometry = JsonSerializer.Serialize(new { after.Nodes, after.Connections, after.Layout });
+        if (oldGeometry != newGeometry)
+        {
+            var oldMark = oldGeometry is null ? "absente" : Stamp(oldGeometry)[..8];
+            var newMark = Stamp(newGeometry)[..8];
+            changes.Add(new("Formes, traits et positions", $"{before?.AllNodes().Count() ?? 0} formes · {oldMark}", $"{after.AllNodes().Count()} formes · {newMark}"));
+        }
+        return changes;
+    }
+
     private ObjectState Entering(ArchObject o)
     {
         if (!_created.Contains(o.Id)) return ChangeSet.Capture(o);
@@ -692,6 +732,7 @@ public sealed class StepPublishing
         var gaps = record.Lines.Where(l => l.Verdict != PublishVerdicts.AsPlanned).SelectMany(l => Gap(l, labels[l.ChangeId])).ToList();
         foreach (var e in effects)
         {
+            if (e.Kind == "vue") { repo.Diagrams[e.Id] = _p.Diagrams[e.Id]; continue; }
             if (e.Kind == JournalKinds.Object)
             {
                 var o = repo.Objects[e.Id] = _p.Objects[e.Id];
@@ -703,6 +744,7 @@ public sealed class StepPublishing
         }
         foreach (var e in effects)
         {
+            if (e.Kind == "vue") { repo.Log(record.By, "Vue modifiée", "vue", e.Id, e.Changes, Reference); continue; }
             var isObject = e.Kind == JournalKinds.Object;
             repo.Log(record.By, isObject ? e.Action switch { "créé" => "Objet créé", "archivé" => "Objet archivé", _ => "Objet modifié" }
                 : e.Action switch { "créé" => "Relation créée", "archivé" => "Relation archivée", _ => "Relation modifiée" }, e.Kind, e.Id, e.Changes, Reference);

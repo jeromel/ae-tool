@@ -31,6 +31,9 @@
     <EmbeddedResource Include="Offline/extrait.css" LogicalName="hors-ligne/extrait.css" />
     <EmbeddedResource Include="Offline/extrait.html" LogicalName="hors-ligne/extrait.html" />
     <EmbeddedResource Include="Offline/extrait.js" LogicalName="hors-ligne/extrait.js" />
+    <EmbeddedResource Include="Offline/terrain.css" LogicalName="hors-ligne/terrain.css" />
+    <EmbeddedResource Include="Offline/terrain.html" LogicalName="hors-ligne/terrain.html" />
+    <EmbeddedResource Include="Offline/terrain.js" LogicalName="hors-ligne/terrain.js" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AeTool.Application/AeTool.Application.csproj" />

@@ -1,0 +1,164 @@
+{
+  "Scenarios": {
+    "scn-fac-terrain-depart": {
+      "Id": "scn-fac-terrain-depart",
+      "ProjectId": "id-1e234036189855199b23efe756fbb337",
+      "Name": "S0 · Préparer l'intervention sur les deux serveurs",
+      "Status": "Proposé",
+      "Description": "Départ fictif pour le dossier de terrain : conserver VM-FACT-01 et VM-FIN-01, sans ajouter de serveur dans le scénario initial.",
+      "Envisioned": {},
+      "Steps": [
+        {
+          "Id": "etp-fac-terrain-depart-j1",
+          "Name": "J1 · Vérifier les deux serveurs sur site",
+          "Order": 1,
+          "Date": "2027-04-15",
+          "Description": "Deux serveurs existants et leur flux SQL à confirmer. Le dossier de terrain permettra d'ajouter le troisième serveur réellement installé.",
+          "Changes": [
+            {
+              "Id": "chg-fac-depart-flux",
+              "Op": "modification",
+              "Target": "relation",
+              "ElementId": "id-flux-serveurs-fin",
+              "NewName": "Transmission des écritures à SQL Server (à confirmer)",
+              "BeforeName": "Transmission des écritures à SQL Server",
+              "Note": "Le nom du flux est à confirmer sur place ; les deux serveurs restent inchangés dans ce scénario de départ."
+            }
+          ]
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2027-04-01T00:00:00Z"
+    },
+    "scn-fac-intervention-prevue": {
+      "Id": "scn-fac-intervention-prevue",
+      "ProjectId": "id-1e234036189855199b23efe756fbb337",
+      "Name": "S1 · Ajouter VM-FACT-02 à la facturation",
+      "Status": "Proposé",
+      "Description": "Préparation fictive d’une intervention : conserver VM-FACT-01 et VM-FIN-01, ajouter VM-FACT-02 et son flux SQL.",
+      "Envisioned": {
+        "env-fac-prevu-vm-02": {
+          "Id": "env-fac-prevu-vm-02",
+          "Name": "VM-FACT-02",
+          "TypeKey": "noeud",
+          "Documentation": "Serveur fictif prévu pour la démonstration terrain, en coexistence avec VM-FACT-01.",
+          "Properties": [
+            {
+              "Key": "asset.subtype",
+              "Value": "VM"
+            },
+            {
+              "Key": "adresse-ip",
+              "Value": "192.0.2.20"
+            }
+          ]
+        }
+      },
+      "Steps": [
+        {
+          "Id": "etp-fac-intervention-prevue-j1",
+          "Name": "J1 · Intervention prévue sur site",
+          "Order": 1,
+          "Date": "2027-04-15",
+          "Description": "Fenêtre fictive prévue le 15/04/2027. Le port du nouveau flux reste à confirmer sur site.",
+          "Changes": [
+            {
+              "Id": "chg-fac-prevu-ajout-vm",
+              "Op": "ajout",
+              "Target": "objet",
+              "ElementId": "env-fac-prevu-vm-02",
+              "Note": "Ajout en coexistence : VM-FACT-01 et VM-FIN-01 restent en service."
+            },
+            {
+              "Id": "chg-fac-prevu-flux",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "flux",
+                "SourceId": "env-fac-prevu-vm-02",
+                "TargetId": "id-8f055c3a99a7543ca8008cdbe937a767",
+                "Properties": [
+                  {
+                    "Key": "connect.protocol",
+                    "Value": "SQL direct"
+                  }
+                ],
+                "Name": "Transmission des écritures à SQL Server"
+              },
+              "Note": "Port de destination à confirmer sur site."
+            }
+          ]
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2027-04-01T00:00:00Z"
+    },
+    "scn-fac-intervention-constat": {
+      "Id": "scn-fac-intervention-constat",
+      "ProjectId": "id-1e234036189855199b23efe756fbb337",
+      "Name": "T1 · Copie terrain fictive · VM-FACT-03",
+      "Status": "Brouillon",
+      "Description": "Matérialise, pour la démonstration, la copie autonome qu’un futur retour terrain devra créer. Ce brouillon ne vaut ni constat 4d, ni décision de comité, ni publication dans l’existant.",
+      "Envisioned": {
+        "env-fac-reel-vm-03": {
+          "Id": "env-fac-reel-vm-03",
+          "Name": "VM-FACT-03",
+          "TypeKey": "noeud",
+          "Documentation": "Serveur fictif effectivement installé pendant la démonstration terrain, en coexistence avec VM-FACT-01.",
+          "Properties": [
+            {
+              "Key": "asset.subtype",
+              "Value": "VM"
+            },
+            {
+              "Key": "adresse-ip",
+              "Value": "192.0.2.21"
+            }
+          ]
+        }
+      },
+      "Steps": [
+        {
+          "Id": "etp-fac-intervention-constat-j1",
+          "Name": "J1 · État fictif après intervention",
+          "Order": 1,
+          "Date": "2027-04-16",
+          "Description": "Valeurs fictives de démonstration : VM-FACT-03 au lieu du nom prévu VM-FACT-02, date décalée et port confirmé.",
+          "Changes": [
+            {
+              "Id": "chg-fac-reel-ajout-vm",
+              "Op": "ajout",
+              "Target": "objet",
+              "ElementId": "env-fac-reel-vm-03",
+              "Note": "Copie autonome : cet ajout ne rejoue pas l’objet VM-FACT-02 du scénario prévu."
+            },
+            {
+              "Id": "chg-fac-reel-flux",
+              "Op": "ajout",
+              "Target": "relation",
+              "Relation": {
+                "TypeKey": "flux",
+                "SourceId": "env-fac-reel-vm-03",
+                "TargetId": "id-8f055c3a99a7543ca8008cdbe937a767",
+                "Properties": [
+                  {
+                    "Key": "connect.protocol",
+                    "Value": "SQL direct"
+                  },
+                  {
+                    "Key": "flow.destination-port",
+                    "Value": "TCP 1433"
+                  }
+                ],
+                "Name": "Transmission des écritures à SQL Server"
+              },
+              "Note": "Port confirmé sur le flux réel pendant l’intervention fictive."
+            }
+          ]
+        }
+      ],
+      "CreatedBy": "jeu d'exemple",
+      "CreatedAt": "2027-04-16T18:00:00Z"
+    }
+  }
+}

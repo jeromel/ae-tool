@@ -2,6 +2,16 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Référence R2 · Démonstration des scénarios · `vibe/demo-scenarios-7a66c6`
+
+**Direction produit ratifiée.** Le PO a accepté la création de R2 et l’archivage de R1, puis les principes « consigner sans comité, publier après validation », « pack unique au Dossier » et « auteur et date obligatoires ». [La proposition](proposition-simplification-scenarios.md) et les [décisions 045](decisions/045-pack-intervention-reference-r2.md) et [046](decisions/046-dossier-terrain-retour-unique.md) conservent ces arbitrages. Les avis urbaniste, architecte, sécurité et UX ont été rendus séparément avant implémentation.
+
+**Livraison technique R2-C/D · `fa90fc8` et `5aa3333`.** Le Dossier propose **Emporter le dossier de terrain** puis **Rapporter un dossier de terrain** ; le ZIP reste un export secondaire en lecture seule. Le fichier chiffré v2 emporte le périmètre utile et permet hors ligne de compléter objets, propriétés, flux, vues et positions. Le retour compare **Prévu / Constaté sur site / Existant actuel**, sans choix présélectionné, et crée un nouveau brouillon lié : ni le scénario initial ni l’existant ne sont modifiés. L’ancien format 041 reste lisible avec son comportement historique. Dans Hydréane, S0 part de deux serveurs et le constat fictif en projette trois, avec propriétés, flux et vues.
+
+**Preuves finales sous Linux avec .NET 10.0.405.** Suite complète **899/899 backend**, ciblage `Terrain,InterventionDataset` **11/11**, frontend **287/287**, architecture **8/8**. Compilation Angular et regroupement statique réussis : bundle initial **503,21 ko**, avertissement inchangé de **3,21 ko**, `statique/app.js` **1 670 943 octets**. Syntaxe des deux scripts hors ligne et `git diff --check` validés. Le test `5aa3333` prouve aussi que l’annulation retire le brouillon sans rendre le fichier rejouable. Compteurs inchangés : **R2 0/4**, R2-A partiel, architecture **3/3**, sécurité **2/4**, maintenance A2 **5/8**. Consommation de tokens indisponible.
+
+**Limites et prochaine action.** La revue qualité indépendante sur `fa90fc8` n’a pas pu être réalisée : trois appels `mistral-large-latest` ont échoué avec `bad gateway`, sans résultat exploitable ; aucune revue n’a été simulée. Aucun navigateur ou Playwright n’est disponible dans le sandbox : la [recette utilisateur](../exemples/hydreane/demo-scenarios.md#8-recette-utilisateur-à-réaliser) à **1920 × 1080** reste entièrement à faire sur un poste. R2-B/C/D demeurent à vérifier et aucun jalon n’est clos. Replanifier la revue qualité, puis faire recetter le parcours complet. A2-6 reste la première action de maintenance non vérifiée ; S3, S4, le canal du mot de passe et le passage aux données réelles restent ouverts.
+
 ## Lot technique de maintenance A2 · 5/8 actions vérifiées
 
 Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit actions](maintenance.md) en `3aa1b27`. Action 2 en `0306ecd`. La modification des couches normalise les clés avant de vérifier unicité et références. Les refus 400 et 409 conservent le classement des couches et ne créent aucune trace de modification. Le contrôle porte sur PUT /api/metamodel/layers. La validation de l’import JSON est prévue à l’action 5.
@@ -70,7 +80,7 @@ Le travail de Claude à d0057d1 est inclus. Aucun fichier réservé. Les points 
 
 **Rejouer les tests serveur ciblés** depuis la racine avec `dotnet run --project backend/tests/AeTool.Tests -c Release -- --domaine HorsLigne,Realise,Export,SourcesApi,ImportAll,Trajectory,Views,Composition,Registre`.
 
-**Suite à périmètre constant.** R1 reste à 16/16, quatre lots clos, architecture 3/3 et sécurité 2/4. Prochaine vérification S3 sur deux postes Windows. En S4 contrôler les destinataires, les rendus tiers et les échanges réels autorisés. Utiliser uniquement des données fictives en attendant l’avis du RSSI. L’ajout de matériels et de flux hors ligne reste une demande en note conformément à 041. La lecture autonome via file:// n’a pas été validée ici.
+**Suite historique, avant création de R2.** R1 était alors à 16/16, quatre lots clos, architecture 3/3 et sécurité 2/4 ; ces résultats sont désormais archivés et la suite active est décrite en tête de page. Prochaine vérification S3 sur deux postes Windows. En S4 contrôler les destinataires, les rendus tiers et les échanges réels autorisés. Utiliser uniquement des données fictives en attendant l’avis du RSSI. À cette étape historique, l’ajout de matériels et de flux hors ligne restait une demande en note conformément à 041 ; la cible acceptée est maintenant suivie en R2-C/D. La lecture autonome via file:// n’a pas été validée ici.
 
 ## Reprise · S3 à essayer sur Windows
 
@@ -179,7 +189,7 @@ Suite serveur complète sur la première compilation intégrée, avant ajout de 
 
 ## Prochaine action
 
-Les seize jalons produit sont vérifiés. S2 est livré. Restent S3 et S4, qui demandent un poste Windows et des échanges réels. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
+Dans l’historique R1, les seize jalons produit sont vérifiés ; la référence active R2 est à 0/4. S2 est livré. Restent S3 et S4, qui demandent un poste Windows et des échanges réels. Le raccordement réel à la CMDB attend une source autorisée et un compte en lecture seule fournis par la DSI.
 
 ## Fichiers réservés
 
@@ -189,7 +199,9 @@ Réservations de 3d et 4d levées. Aucun fichier réservé.
 
 Intégrateur : équipe Claude, branche `claude/funny-hopper-bqy9qr`, désignée par le propriétaire le 28 décembre 2026.
 
-## Arbitrages attendus du propriétaire
+## Arbitrages historiques antérieurs à R2
 
 1. Raccordement réel de l'outil de projet, après 2d : accès et authentification.
 2. Le registre a une saisie depuis un avis. Le réexamen complet depuis l’interface reste à qualifier pour 4b.
+
+Les arbitrages R2 sont consignés dans [la proposition](proposition-simplification-scenarios.md#7-arbitrages-du-po) et [la décision 045](decisions/045-pack-intervention-reference-r2.md).

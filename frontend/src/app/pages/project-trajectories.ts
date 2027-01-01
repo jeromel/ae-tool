@@ -1,4 +1,5 @@
 import { Sym } from '../sym';
+import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Api, Brief } from '../api';
 import { ObjectSearch } from '../object-search';
@@ -24,7 +25,7 @@ interface Pick { id: string; name: string; }
  */
 @Component({
   selector: 'app-project-trajectories',
-  imports: [Sym, ObjectSearch, FieldReturn, DuplicateServer, ServerComparisonPanel, OfflinePanel, PublicationPanel, VerdictPanel],
+  imports: [DatePipe, Sym, ObjectSearch, FieldReturn, DuplicateServer, ServerComparisonPanel, OfflinePanel, PublicationPanel, VerdictPanel],
   styles: `
     .scenario { border: 1px solid var(--line, #d9e2e4); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
     .scenario header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -89,6 +90,7 @@ interface Pick { id: string; name: string; }
               <span class="chip" [class.warn]="s.status === 'Brouillon'">{{ s.status }}</span>
             }
             @if (s.start) { <span class="muted small">variante de {{ s.start.label }}</span> } @else { <span class="muted small">part de l'existant</span> }
+            @if (s.fieldReturn) { <span class="muted small">constat terrain de {{ s.fieldReturn.originScenario || 'un scénario' }} · {{ s.fieldReturn.author }} · {{ s.fieldReturn.interventionOn | date: 'dd/MM/yyyy' }}</span> }
             @if (editing(s)) {
               <span class="edit-actions right">
                 <button type="button" class="ghost" (click)="rename(s)">Renommer</button>
@@ -102,7 +104,7 @@ interface Pick { id: string; name: string; }
               <button type="button" class="ghost right" (click)="copy(s)">Copier</button>
             }
           </header>
-          @if (canEdit() && s.status === 'Brouillon') { <app-offline-panel [scenario]="s" (saved)="reload()" /> }
+          @if (canEdit() && !editing(s) && fieldOpen(s)) { <app-offline-panel [scenario]="s" (saved)="returned($event)" /> }
           @if (canPublish() && s.status === 'Proposé' && !editing(s)) { <app-verdict-panel [scenario]="s" (saved)="decided(s)" /> }
           @if (s.envisioned.length) {
             <p class="small" style="margin: 8px 0 0">Objets envisagés :
@@ -325,6 +327,10 @@ export class ProjectTrajectories {
 
   reload(): void { void this.load(this.projectId()); }
 
+  returned(id: string): void {
+    void this.load(this.projectId()).then(() => setTimeout(() => document.getElementById('scenario-' + id)?.focus()));
+  }
+
   duplicated(scenario: Scenario, stepId: string): void {
     this.replace(scenario);
     this.comparisonId.set(scenario.steps.find(step => step.id === stepId)?.changes.at(-1)?.id ?? null);
@@ -373,6 +379,10 @@ export class ProjectTrajectories {
 
   editable(s: Scenario): boolean {
     return s.status === 'Brouillon' || s.status === 'Proposé';
+  }
+
+  fieldOpen(s: Scenario): boolean {
+    return ['Brouillon', 'Proposé', 'En instruction', 'Retenu'].includes(s.status) && s.steps.some((st) => st.status === 'Prévue');
   }
 
   envisionedFree(s: Scenario): Envisioned[] {

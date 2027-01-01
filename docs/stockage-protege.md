@@ -1,7 +1,7 @@
 # Pilote de stockage protégé sur poste individuel
 
 **Données fictives uniquement.** Ce pilote de la [décision 038](decisions/038-confidentialite-poste.md) est facultatif. Le démarrage ne convertit aucun dossier existant. Une commande séparée réalise la migration hors ligne. L’installation standard conserve son fonctionnement et ses fichiers lisibles. Un seul processus peut écrire dans le dossier.
-**Passage au schéma 17 (constat de publication d’une étape, après le schéma 16 des avis d’architecture).** Conserver une copie complète du dossier et les moyens de récupération avant la mise à jour. Le pilote protégé refuse les fichiers de schéma incompatible. Pour les essais, repartir d’un dossier fictif compatible. Restaurer la copie avec son ancienne version du logiciel en cas de retour arrière. Les saisies postérieures à la copie seront perdues.
+**Passage au schéma 18 (provenance et reçus des dossiers de terrain, après le schéma 17 du constat de publication).** Conserver une copie complète du dossier et les moyens de récupération avant la mise à jour. Le pilote protégé refuse les fichiers de schéma incompatible. Pour les essais, repartir d’un dossier fictif compatible. Restaurer la copie avec son ancienne version du logiciel en cas de retour arrière. Les saisies postérieures à la copie seront perdues. Les reçus d’usage unique sont conservés lors d’une restauration dans la version courante.
 
 
 ## Périmètre
