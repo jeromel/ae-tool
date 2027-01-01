@@ -32,7 +32,7 @@ public static class ExchangeEndpoints
             } }
         }
     };
-    public sealed record Resolution(string Content, string Token, Dictionary<string,string?> Choices);
+    public sealed record Resolution(string Content, string Token, Dictionary<string,string?> Choices, bool ReplaceFolders = false);
     /// <summary>Nom de fichier affiché et gardé sur les vues : sans chemin, et jamais vide.</summary>
     private static string FileName(string? name)
     {
@@ -88,16 +88,16 @@ public static class ExchangeEndpoints
             try { xml = Convert.FromBase64String(input.Content ?? ""); }
             catch (FormatException) { return Results.BadRequest(new { error = "Fichier XML illisible." }); }
             var report = ws.Import(repo => ArchimateExchange.Import(new MemoryStream(xml), repo, User(req),
-                new IdentityAnswers(input.Token, input.Choices)), BackupReasons.ArchiImport);
+                new IdentityAnswers(input.Token, input.Choices), input.ReplaceFolders), BackupReasons.ArchiImport);
             if (report.Counts.Count == 0 && report.Anomalies.FirstOrDefault(a => a.Severity == "erreur") is { } problem)
                 return Results.Conflict(new { error = problem.Message });
             return Results.Ok(report);
         });
 
-        api.MapPost("/import/archimate", async (Workspace ws, HttpRequest req) =>
+        api.MapPost("/import/archimate", async (Workspace ws, HttpRequest req, bool? replaceFolders) =>
         {
             var body = await Body(req);
-            return ws.Import(repo => ArchimateExchange.Import(body, repo, User(req)), BackupReasons.ArchiImport);
+            return ws.Import(repo => ArchimateExchange.Import(body, repo, User(req), replaceFolders: replaceFolders == true), BackupReasons.ArchiImport);
         });
 
         // EV-19, décision 022 point 7 : Hydréane, incorporé à l'exe portable, se charge à la demande, dans un référentiel vide

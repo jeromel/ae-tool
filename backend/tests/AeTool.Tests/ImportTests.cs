@@ -54,14 +54,44 @@ public static class ImportTests
             Equal(8, second.Counts["Objets"].Unchanged); Equal(0, second.Counts["Objets"].Added + second.Counts["Objets"].Updated);
             Equal(6, second.Counts["Relations"].Unchanged); Equal(3, second.Counts["Vues"].Unchanged);
         });
-        Test("réimport : modification détectée, objet disparu archivé (suppression logique)", () =>
+        Test("S4 : le retour BI conserve le projet ITSM, ses liens, ses impacts et son classement", () =>
+        {
+            var repo = Imported(out _);
+            var folders = JsonSerializer.Serialize(repo.Folders);
+            var impacts = JsonSerializer.Serialize(repo.Impacts);
+            var xml = ArchimateExchange.Export(repo, ["id-v-bi"]);
+            var ns = xml.Root!.Name.Namespace;
+            xml.Descendants(ns + "view").Single().Element(ns + "name")!.Value = "BI corrigée";
+            var replacement = new System.Xml.Linq.XElement(ns + "organizations",
+                new System.Xml.Linq.XElement(ns + "item", new System.Xml.Linq.XElement(ns + "label", "Extrait")));
+            foreach (var withFolders in new[] { false, true })
+            {
+                if (withFolders) xml.Root.Add(replacement);
+                ArchimateExchange.Import(Fixtures.Stream(xml.ToString()), repo);
+                Equal("BI corrigée", repo.Diagrams["id-v-bi"].Name);
+                True(!repo.Diagrams["id-v-cible"].Archived && !repo.Objects["id-itsm"].Archived
+                    && !repo.Relationships["id-r1"].Archived, "éléments hors extrait actifs");
+                Equal(folders, JsonSerializer.Serialize(repo.Folders));
+                Equal(impacts, JsonSerializer.Serialize(repo.Impacts));
+            }
+            xml.Root.SetAttributeValue("identifier", "autre-modele");
+            var before = JsonSerializer.Serialize(repo);
+            var rejection = ArchimateExchange.Import(Fixtures.Stream(xml.ToString()), repo, replaceFolders: true);
+            True(rejection.Anomalies.Any(a => a.Severity == "erreur"), "classement étranger refusé");
+            Equal(before, JsonSerializer.Serialize(repo), "refus sans mutation");
+            var full = ArchimateExchange.Export(repo);
+            full.Root!.Element(ns + "organizations")!.ReplaceWith(replacement);
+            ArchimateExchange.Import(Fixtures.Stream(full.ToString()), repo, replaceFolders: true);
+            Equal("Extrait", repo.Folders.Single().Label);
+        });
+        Test("réimport : modification détectée, absents conservés (017)", () =>
         {
             var repo = Imported(out _);
             var report = ArchimateExchange.Import(Fixtures.Stream(Fixtures.Model(appName: "ITSM-SUITE v2", withLegacy: false)), repo);
             Equal("ITSM-SUITE v2", repo.Objects["id-itsm"].Name);
-            Equal(1, report.Counts["Objets"].Updated); Equal(1, report.Counts["Objets"].Archived);
-            True(repo.Objects["id-legacy"].Archived, "l'objet absent du fichier doit être archivé, pas supprimé");
-            True(repo.Relationships["id-r6"].Archived, "sa relation doit être archivée");
+            Equal(1, report.Counts["Objets"].Updated); Equal(0, report.Counts["Objets"].Archived);
+            True(!repo.Objects["id-legacy"].Archived, "objet absent conservé");
+            True(!repo.Relationships["id-r6"].Archived, "relation absente conservée");
         });
         Test("réimport : les données saisies dans l'outil sont conservées", () =>
         {
@@ -73,7 +103,7 @@ public static class ImportTests
             Equal("APP-001", repo.Objects["id-itsm"].Get("urba:ID")); Equal("#ff0000", repo.Objects["id-itsm"].VisualOverride!.Fill);
         });
         // Décision 014 : un objet revenu d'Archi devient un objet d'Archi ; Archi gagne, et le compte rendu le montre.
-        Test("décision 014 : un objet créé ici qui revient d'Archi bascule ; nom verrouillé, valeur effacée signalée, archivé s'il disparaît", () =>
+        Test("décision 014 : un objet créé ici qui revient d'Archi bascule ; nom verrouillé, valeur effacée signalée, conservé si absent (017)", () =>
         {
             var repo = Imported(out _);
             var created = new ArchObject { Id = "id-new", Name = "Nouvelle appli", TypeKey = "application", Source = "saisie" };
@@ -90,7 +120,7 @@ public static class ImportTests
             True(line is { Before: "3", After: null }, "valeur saisie effacée au premier retour : une ligne");
             True(report.Notes.Any(n => n.Contains("revenu") && n.Contains("Nouvelle appli")), "le retour est annoncé");
             ArchimateExchange.Import(Fixtures.Stream(Fixtures.Model()), repo);
-            True(created.Archived, "absent du fichier suivant : archivé");
+            True(!created.Archived, "absent du fichier suivant, conservé");
         });
         Test("décision 014 : une valeur saisie ici qu'Archi porte est écrasée avec une ligne au compte rendu ; Archi qui change sa donnée n'en a pas", () =>
         {
@@ -108,7 +138,7 @@ public static class ImportTests
             True(report.Overwrites[0] is { Property: "org.owner", Before: "DSI", After: "Métier" }, "objet, propriété, avant, après");
             Equal(0, ArchimateExchange.Import(Fixtures.Stream(xml), repo).Overwrites.Count, "réimport identique : rien à signaler");
         });
-        Test("décision 015 : une relation créée ici qui revient d'Archi bascule sans être comptée modifiée, puis est archivée si elle disparaît", () =>
+        Test("décision 015 : une relation créée ici qui revient d'Archi bascule sans être comptée modifiée, puis reste active si absente (017)", () =>
         {
             var repo = Imported(out _);
             repo.Relationships["r-saisie"] = new Relationship { Id = "r-saisie", TypeKey = repo.Relationships["id-r3"].TypeKey, SourceId = "id-report", TargetId = "id-itsm", Source = "saisie" };
@@ -116,7 +146,7 @@ public static class ImportTests
             Equal("archi", repo.Relationships["r-saisie"].Source, "source après le retour");
             Equal(0, report.Counts["Relations"].Updated, "la bascule seule n'est pas une modification");
             ArchimateExchange.Import(Fixtures.Stream(Fixtures.Model()), repo);
-            True(repo.Relationships["r-saisie"].Archived, "absente du fichier suivant : archivée");
+            True(!repo.Relationships["r-saisie"].Archived, "absente du fichier suivant, conservée");
         });
         Test("décision 015 : objet renommé ici avant son premier retour, une ligne « Nom » ; aux retours suivants, plus de ligne", () =>
         {

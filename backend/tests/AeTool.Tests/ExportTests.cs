@@ -71,7 +71,7 @@ public static class ExportTests
             Equal(0, report.Counts["Relations"].Updated, "relations signalées modifiées");
             Equal(null, repo.Relationships["id-flux-cat"].ArchimateType, "concept reçu à l'export, sans modification");
         });
-        Test("aller-retour puis réimport sans lui : le flux du catalogue, devenu relation d'Archi, est archivé (décision 015, risque accepté)", () =>
+        Test("aller-retour puis réimport sans lui : le flux du catalogue, devenu relation d'Archi, reste actif (017)", () =>
         {
             var repo = Imported(out _);
             var without = ArchimateExchange.Export(repo).ToString();
@@ -79,8 +79,8 @@ public static class ExportTests
                 SourceId = "id-report", TargetId = "id-itsm", Name = "Flux du catalogue", Source = CatalogueImporter.SourceTag };
             ArchimateExchange.Import(Fixtures.Stream(ArchimateExchange.Export(repo).ToString()), repo);
             var report = ArchimateExchange.Import(Fixtures.Stream(without), repo);
-            Equal(true, repo.Relationships["id-flux-cat"].Archived, "flux archivé, comme toute relation supprimée dans Archi");
-            Equal(1, report.Counts["Relations"].Archived, "relations archivées");
+            Equal(false, repo.Relationships["id-flux-cat"].Archived, "flux conservé");
+            Equal(0, report.Counts["Relations"].Archived, "relations archivées");
         });
         Test("S4 Archi : la vue seule ne transmet ni classement ni texte des dossiers", () =>
         {

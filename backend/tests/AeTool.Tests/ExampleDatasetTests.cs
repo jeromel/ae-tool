@@ -850,9 +850,9 @@ public static class ExampleDatasetTests
             var flows = local.ActiveRelationships.Count();
             using (var s = File.OpenRead(catalogue)) CatalogueImporter.Apply(s, "catalogue.xlsx", local, "test", null);
             Equal(flows, local.ActiveRelationships.Count(), "aucun doublon au réimport du catalogue");
-            // Risque résiduel accepté (015) : un modèle maître qui ne les porte plus les archive, comme toute relation d'Archi supprimée.
+            // ADR 017 : une absence seule ne décide plus du retrait des flux.
             using (var s = File.OpenRead(Path.Combine(dir, "hydreane-referentiel.xml"))) ArchimateExchange.Import(s, local);
-            True(ids.All(i => local.Relationships[i].Archived), "absents du modèle maître : archivés");
+            True(ids.All(i => !local.Relationships[i].Archived), "flux absents conservés en attente de décision");
         });
     }
 

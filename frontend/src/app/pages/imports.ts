@@ -89,7 +89,10 @@ import { Api } from '../api';
         <h2>Modèle Archi</h2>
         <p class="note small">L’import classique peut écraser les valeurs du référentiel, même celles écartées dans le retour contrôlé. Pour choisir les champs à appliquer, utilisez uniquement le panneau de retour ci-dessus.</p>
         <p class="muted small">Dans Archi : Fichier › Exporter › Modèle au format d'échange Open Group (.xml).</p>
-        <label class="btn">Choisir le fichier XML<input type="file" [disabled]="busy() || returnBusy()" accept=".xml" hidden (change)="run('/import/archimate', $event)" /></label>
+        <p class="small">Les objets, relations et vues absents restent actifs. Pour choisir les retraits, utilisez le retour contrôlé.</p>
+        <label class="small"><input type="checkbox" #folders [disabled]="busy() || returnBusy()" /> Modèle complet uniquement · remplacer le classement Archi existant</label>
+        <p class="muted small">Laissez cette case vide pour une vue ou un extrait. Un nouveau classement peut modifier les impacts projet déduits.</p>
+        <label class="btn">Choisir le fichier XML<input type="file" [disabled]="busy() || returnBusy()" accept=".xml" hidden (change)="run('/import/archimate', $event, folders)" /></label>
       </div>
       <div class="card">
         <h2>Classeur d'urbanisation</h2>
@@ -216,7 +219,7 @@ export class ImportsPage {
     return null;
   }
 
-  readonly pending = signal<{file: File; review: IdentityReview} | null>(null);
+  readonly pending = signal<{file: File; review: IdentityReview; replaceFolders: boolean} | null>(null);
   readonly confirmed = signal(false);
 
   async resolve(choices: IdentityChoices) {
@@ -226,9 +229,9 @@ export class ImportsPage {
     this.error.set('');
     try {
       const report = await this.api.post<ImportResult>('/import/archimate/resolve', {
-        content: await fileContent(p.file), token: p.review.token, choices
+        content: await fileContent(p.file), token: p.review.token, choices, replaceFolders: p.replaceFolders
       });
-      this.pending.set(report.identityReview ? {file:p.file, review:report.identityReview} : null);
+      this.pending.set(report.identityReview ? {...p, review:report.identityReview} : null);
       this.confirmed.set(!report.identityReview);
     } catch (e) {
       this.error.set((e as Error).message);
@@ -264,18 +267,24 @@ export class ImportsPage {
     return Object.entries(counts);
   }
 
-  async run(path: string, event: Event): Promise<void> {
+  async run(path: string, event: Event, folders?: HTMLInputElement): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    const replaceFolders = folders?.checked === true;
+    if (folders) folders.checked = false;
+    if (replaceFolders && !confirm('Remplacer le classement Archi avec « ' + file.name + ' » ? Les impacts déduits peuvent changer. Annulez pour un extrait.')) {
+      input.value = '';
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     try {
       this.pending.set(null);
       this.confirmed.set(false);
-      const report = await this.api.upload<ImportResult>(path, file);
+      const report = await this.api.upload<ImportResult>(replaceFolders ? path + '?replaceFolders=true' : path, file);
       if (report.identityReview) {
-        this.pending.set({file, review:report.identityReview});
+        this.pending.set({file, review:report.identityReview, replaceFolders});
         setTimeout(() => document.getElementById('identities')?.scrollIntoView({block:'center'}));
       }
     } catch (e) {

@@ -43,7 +43,7 @@ public static partial class ArchimateExchange
         return repo;
     }
 
-    public static ImportReport Import(Stream xml, Repository repo, string user = "import", IdentityAnswers? answers = null)
+    public static ImportReport Import(Stream xml, Repository repo, string user = "import", IdentityAnswers? answers = null, bool replaceFolders = false)
     {
         var report = new ImportReport { Source = "Archi (format d'échange ArchiMate)" };
         XDocument doc;
@@ -59,9 +59,16 @@ public static partial class ArchimateExchange
         }
 
         var modelId = (string?)model.Attribute("identifier") ?? "";
-        // On n'archive les objets absents du fichier que si l'on réimporte le même modèle.
+        var hasFolders = repo.Folders.Any(f => f.Source is null);
+        if (replaceFolders && hasFolders && (string.IsNullOrWhiteSpace(modelId) || modelId != repo.ModelId))
+        {
+            report.Error("classement-modele", "Remplacement refusé. Sélectionnez le modèle complet portant le même identifiant.");
+            return report;
+        }
         if (!Resolve(model, modelId, repo, report, answers, user)) return report;
-        var sameModel = repo.ModelId != "" && repo.ModelId == modelId;
+        // Un extrait conserve souvent l’identifiant du modèle et peut contenir des dossiers.
+        // Les retraits sont décidés individuellement dans le retour contrôlé (ADR 017).
+        var keepFolders = hasFolders && !replaceFolders;
         repo.ModelId = modelId;
         repo.ModelName = Text(model.Element(A + "name")) ?? repo.ModelName;
         repo.Language = (string?)model.Element(A + "name")?.Attribute(XNamespace.Xml + "lang") ?? repo.Language;
@@ -69,27 +76,19 @@ public static partial class ArchimateExchange
 
         var transcoder = new Transcoder(repo.Metamodel);
         var propertyNames = ImportPropertyDefinitions(model, report, transcoder);
-        var seenObjects = ImportElements(model, repo, report, propertyNames, transcoder, user);
-        var seenRelations = ImportRelationships(model, repo, report, propertyNames, transcoder);
-        ImportFolders(model, repo, report);
-        var seenDiagrams = ImportDiagrams(model, repo, report, propertyNames, transcoder);
+        ImportElements(model, repo, report, propertyNames, transcoder, user);
+        ImportRelationships(model, repo, report, propertyNames, transcoder);
+        if (!keepFolders) ImportFolders(model, repo, report);
+        ImportDiagrams(model, repo, report, propertyNames, transcoder);
 
-        if (sameModel)
-        {
-            report.For("Objets").Archived = ArchiveMissing(repo.Objects.Values.Where(o => o.Source == SourceTag && !o.Archived && !repo.FieldOrigins.ContainsKey(o.Id)),
-                o => o.Id, seenObjects, o => o.Archived = true);
-            report.For("Relations").Archived = ArchiveMissing(repo.Relationships.Values.Where(r => r.Source == SourceTag && !r.Archived),
-                r => r.Id, seenRelations, r => r.Archived = true);
-            report.For("Vues").Archived = ArchiveMissing(repo.Diagrams.Values.Where(d => d.Source == SourceTag && !d.Archived),
-                d => d.Id, seenDiagrams, d => d.Archived = true);
-        }
-        else report.Notes.Add("Premier import de ce modèle : aucun objet existant n'a été archivé.");
+        report.Notes.Add("Les objets, relations et vues absents du fichier sont conservés. Pour les archiver, utilisez le retour contrôlé.");
+        if (keepFolders) report.Notes.Add("Classement Archi existant conservé.");
         if (report.Returned.Count > 0)
             report.Notes.Add($"{report.Returned.Count} objet(s) créé(s) dans l'outil revenu(s) d'Archi : leur nom et leur description se modifient désormais dans Archi ({string.Join(", ", report.Returned.Take(10))}{(report.Returned.Count > 10 ? "…" : "")}).");
         if (report.ReturnedRelations > 0)
-            report.Notes.Add($"{report.ReturnedRelations} relation(s) créée(s) dans l'outil revenue(s) d'Archi : elles se modifient désormais dans Archi, et sont archivées si elles en disparaissent.");
+            report.Notes.Add($"{report.ReturnedRelations} relation(s) créée(s) dans l'outil revenue(s) d'Archi : elles se modifient désormais dans Archi.");
         if (report.ReturnedViews.Count > 0)
-            report.Notes.Add($"{report.ReturnedViews.Count} vue(s) dessinée(s) dans l'outil revenue(s) d'Archi : leur contenu se modifie désormais dans Archi, et elles sont archivées si elles en disparaissent ({string.Join(", ", report.ReturnedViews.Take(10))}{(report.ReturnedViews.Count > 10 ? "…" : "")}).");
+            report.Notes.Add($"{report.ReturnedViews.Count} vue(s) dessinée(s) dans l'outil revenue(s) d'Archi : leur contenu se modifie désormais dans Archi ({string.Join(", ", report.ReturnedViews.Take(10))}{(report.ReturnedViews.Count > 10 ? "…" : "")}).");
         if (report.Overwrites.Count > 0)
             report.Notes.Add($"{report.Overwrites.Count} valeur(s) saisie(s) dans l'outil remplacée(s) ou effacée(s) par Archi : voir le détail.");
 
@@ -103,14 +102,6 @@ public static partial class ArchimateExchange
         report.Notes.Add($"{deduced} impact(s) projet déduit(s) des vues rangées dans « {repo.Metamodel.Settings.ProjectFolderLabel} », à qualifier.");
         repo.Log(user, "Import Archi", modelId, Summary(report));
         return report;
-    }
-
-    private static int ArchiveMissing<T>(IEnumerable<T> items, Func<T, string> id, HashSet<string> seen, Action<T> archive)
-    {
-        var n = 0;
-        foreach (var item in items.ToList())
-            if (!seen.Contains(id(item))) { archive(item); n++; }
-        return n;
     }
 
     private static Dictionary<string, string> ImportPropertyDefinitions(XElement model, ImportReport report, Transcoder transcoder)
@@ -136,7 +127,7 @@ public static partial class ArchimateExchange
         return names;
     }
 
-    private static HashSet<string> ImportElements(XElement model, Repository repo, ImportReport report, Dictionary<string, string> propertyNames, Transcoder transcoder, string user)
+    private static void ImportElements(XElement model, Repository repo, ImportReport report, Dictionary<string, string> propertyNames, Transcoder transcoder, string user)
     {
         var seen = new HashSet<string>();
         var tally = report.For("Objets");
@@ -199,7 +190,6 @@ public static partial class ArchimateExchange
             existing.UpdatedAt = DateTime.UtcNow;
             tally.Updated++;
         }
-        return seen;
     }
 
     /// <summary>
@@ -260,7 +250,7 @@ public static partial class ArchimateExchange
         return (transcoder.EnsureUnmappedType(), null);
     }
 
-    private static HashSet<string> ImportRelationships(XElement model, Repository repo, ImportReport report, Dictionary<string, string> propertyNames, Transcoder transcoder)
+    private static void ImportRelationships(XElement model, Repository repo, ImportReport report, Dictionary<string, string> propertyNames, Transcoder transcoder)
     {
         var seen = new HashSet<string>();
         var tally = report.For("Relations");
@@ -316,7 +306,6 @@ public static partial class ArchimateExchange
             repo.Relationships[id] = incoming;
             tally.Updated++;
         }
-        return seen;
     }
 
     /// <summary>Le marqueur ne se perd plus en silence : clé sans type, ou ancien nom contredit par le marqueur configuré.</summary>
@@ -397,7 +386,7 @@ public static partial class ArchimateExchange
 
     private static int CountFolders(IEnumerable<Folder> folders) => folders.Sum(f => 1 + CountFolders(f.Children));
 
-    private static HashSet<string> ImportDiagrams(XElement model, Repository repo, ImportReport report, Dictionary<string, string> propertyNames, Transcoder transcoder)
+    private static void ImportDiagrams(XElement model, Repository repo, ImportReport report, Dictionary<string, string> propertyNames, Transcoder transcoder)
     {
         var seen = new HashSet<string>();
         var tally = report.For("Vues");
@@ -439,7 +428,6 @@ public static partial class ArchimateExchange
             else if (Json(existing) == Json(diagram)) { tally.Unchanged++; nodeTally.Unchanged += nodeCount; connectionTally.Unchanged += diagram.Connections.Count; }
             else { repo.Diagrams[id] = diagram; tally.Updated++; nodeTally.Updated += nodeCount; connectionTally.Updated += diagram.Connections.Count; }
         }
-        return seen;
     }
 
     private static DiagramNode ReadNode(XElement n) => new()
