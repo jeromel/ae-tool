@@ -4,7 +4,7 @@
 
 | Périmètre | Jalons vérifiés | Prochaine preuve attendue |
 |---|---:|---|
-| R2-A · Comprendre | 0/1 | Terminer les messages de statut et la distinction des exports, puis faire recetter le parcours par un utilisateur |
+| R2-A · Comprendre | 0/1 | Faire recetter par un utilisateur les messages de statut, la prochaine action et la distinction des exports livrés dans `a719747` |
 | R2-B · Simplifier | 0/1 | Prototyper la navigation et faire réussir le parcours à 1920 × 1080 par des personnes non architectes |
 | R2-C · Intervenir | 0/1 | Faire cadrer par l’urbaniste puis examiner par la sécurité, et réaliser le pack hors ligne deux → trois serveurs |
 | R2-D · Consolider | 0/1 | Faire cadrer la provenance et les droits, puis prouver la comparaison à trois colonnes et les refus sans mutation |
@@ -13,7 +13,7 @@
 
 **Produit · 0/4 jalons vérifiés, 0/4 lots entièrement clos (référence R2).** R2-A est partiel ; R2-B, R2-C et R2-D sont à vérifier. Les compteurs A et S sont repris à l’identique de R1 : ils ne valent pas validation du nouveau périmètre R2.
 
-**Jalon en cours · R2-A.** Le jeu Hydréane, les tests et le guide sont livrés dans [la PR #5](https://github.com/jeromel/ae-tool/pull/5). Restent les messages d’écran et la recette utilisateur. La maintenance A2 reste à 5/8, avec l’action 6 comme première action non vérifiée. S3 et S4 restent ouverts.
+**Jalon en cours · R2-A.** Le jeu Hydréane, les messages « non calculé », les libellés des exports, les tests et le guide sont livrés dans [la PR #5](https://github.com/jeromel/ae-tool/pull/5), avec le correctif du faux « Vérifié, sans point » dans `a719747`. Reste la recette par un utilisateur, décrite dans [le guide](../exemples/hydreane/demo-scenarios.md#7-recette-utilisateur-r2-a-à-réaliser). La maintenance A2 reste à 5/8, avec l’action 6 comme première action non vérifiée. S3 et S4 restent ouverts.
 
 ## Règles de lecture
 
@@ -26,7 +26,7 @@
 
 | ID | Résultat attendu | État | Preuve disponible ou écart restant |
 |---|---|---|---|
-| R2-A | Retrouver seul les scénarios, leur statut, la prochaine action et le contenu de chaque export | Partiel | [PR #5](https://github.com/jeromel/ae-tool/pull/5) : jeu PRJ-FAC, guide et tests livrés. Restent les messages « non calculé », les libellés des exports et la recette par un utilisateur |
+| R2-A | Retrouver seul les scénarios, leur statut, la prochaine action et le contenu de chaque export | Partiel | [PR #5](https://github.com/jeromel/ae-tool/pull/5), `a719747` : jeu PRJ-FAC, messages « non calculé », libellés des exports, guide et tests livrés. Huit faux contrôles « Vérifié » sans scénario retenu supprimés. Reste la recette par un utilisateur |
 | R2-B | Suivre le projet avec une navigation et une lecture simplifiées, à 1920 × 1080, clavier et retour conservés | À vérifier | [Proposition](proposition-simplification-scenarios.md) à prototyper avec l’UX ; aucune recette par des personnes non architectes |
 | R2-C | Emporter le périmètre nécessaire, consulter et amender hors ligne propriétés, flux, vues et identités, puis créer un brouillon de retour | À vérifier | Cas deux → trois serveurs documenté dans [le guide](../exemples/hydreane/demo-scenarios.md). Pack enrichi non construit ; cadrage urbaniste puis avis sécurité requis |
 | R2-D | Comparer prévu, constaté et existant actuel, arbitrer les conflits et ne publier qu’après validation | À vérifier | Provenance, comparaison à trois colonnes, droits et refus sans mutation non construits ; cadrage urbaniste puis avis sécurité requis |
@@ -64,5 +64,6 @@ R2 fixe les quatre identifiants R2-A à R2-D, leurs critères de réception et l
 | Référence du code | Mouvement | Produit | Architecture | Sécurité |
 |---|---|---|---|---|
 | 69dd1da (base de code) | Activation documentaire de R2 sur accord explicite du PO · [R1 archivée](archives/avancement-r1.md) avec 16/16, 3/3 et 2/4. À cette référence de code, jeu PRJ-FAC, guide et proposition livrés dans [la PR #5](https://github.com/jeromel/ae-tool/pull/5) ; R2-A partiel, autres lots à vérifier. Construction 892/892 backend et 282/282 frontend sous Linux, .NET 10. Maintenance A2 inchangée à 5/8 ; aucune revue indépendante simulée. | 0/4 | 3/3 | 2/4 |
+| a719747 | R2-A partiel · P3 à P6 distinguent « non calculé », zéro calculé et résultat présent dans Architecture par jalon et Choix et calendrier. Huit faux contrôles « Vérifié, sans point » sans scénario retenu supprimés. Libellés « Exporter en lecture seule (ZIP) » et « Constat hors ligne — champs limités », guide et recette utilisateur à réaliser. Construction sous Linux, .NET 10 : 892/892 backend, 287/287 frontend, 8/8 architecture, 0 avertissement et 0 erreur de compilation. Bundle 503,21 ko, avertissement inchangé de 3,21 ko ; statique 1 668 204 octets. Recette utilisateur non faite ; compteur inchangé, aucune revue indépendante simulée. | 0/4 | 3/3 | 2/4 |
 
 L’historique complet de R1 est conservé dans [son archive](archives/avancement-r1.md).
