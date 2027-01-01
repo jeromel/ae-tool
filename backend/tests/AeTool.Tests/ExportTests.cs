@@ -82,6 +82,27 @@ public static class ExportTests
             Equal(true, repo.Relationships["id-flux-cat"].Archived, "flux archivé, comme toute relation supprimée dans Archi");
             Equal(1, report.Counts["Relations"].Archived, "relations archivées");
         });
+        Test("S4 Archi : la vue seule ne transmet ni classement ni texte des dossiers", () =>
+        {
+            var repo = Imported(out _);
+            repo.Folders[0].Label = "Parent-confidentiel";
+            repo.Folders[0].Documentation = "Note-interne";
+            repo.Folders[0].Children.Add(new Folder { Label = "Dossier-exclu", Documentation = "Description-exclue", Entries = ["id-v-cible"] });
+            repo.Objects["id-itsm"].Documentation = "Autre-application";
+            var one = ArchimateExchange.Export(repo, ["id-v-bi"]);
+            True(!one.Descendants().Any(e => e.Name.LocalName == "organizations"), "aucun classement dans l’extrait");
+            var xml = one.ToString();
+            var full = ArchimateExchange.Export(repo).ToString();
+            foreach (var marker in new[] { "Parent-confidentiel", "Note-interne", "Dossier-exclu", "Description-exclue", "PRJ-ITSM-001", "Autre-application" })
+            {
+                True(full.Contains(marker), "témoin présent dans le modèle complet");
+                True(!xml.Contains(marker), "témoin absent de la vue BI");
+            }
+            var copy = new Repository();
+            ArchimateExchange.Import(Fixtures.Stream(xml), copy);
+            Equal("id-v-bi", copy.Diagrams.Keys.Single());
+            True(copy.Objects.Keys.ToHashSet().SetEquals(["id-ticket", "id-report"]), "références conservées");
+        });
         Test("export d'une seule vue : uniquement ses objets et relations", () =>
         {
             var repo = Imported(out _);

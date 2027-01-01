@@ -597,8 +597,11 @@ public static partial class ArchimateExchange
             f.Children.Where(c => c.Source is null).Select(Item),
             f.Entries.Where(exported.Contains)
                 .Select(e => new XElement(A + "item", new XAttribute("identifierRef", e))));
-        // Export B : pas de dossiers. Archi range les nouveaux objets dans les dossiers par défaut de leur type.
-        var archiFolders = pending is not null ? new List<Folder>() : repo.Folders.Where(f => f.Source is null).ToList();
+        // Seul le modèle complet transporte le classement. Même les dossiers parents
+        // peuvent décrire des projets étrangers à la sélection.
+        var archiFolders = pending is null && onlyDiagramIds is null
+            ? repo.Folders.Where(f => f.Source is null).ToList()
+            : new List<Folder>();
         var organizations = archiFolders.Count == 0 ? null : new XElement(A + "organizations", archiFolders.Select(Item));
 
         var views = diagrams.Count == 0 ? null : new XElement(A + "views", new XElement(A + "diagrams", diagrams.Select(d =>

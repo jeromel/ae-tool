@@ -304,6 +304,7 @@ public static class ScopeTests
             var export = lea.Get("/api/export/archimate?diagram=" + Uri.EscapeDataString(view.Id));
             Equal(HttpStatusCode.OK, export.StatusCode, "export de la vue " + view.Name);
             var xml = export.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            True(!System.Xml.Linq.XDocument.Parse(xml).Descendants().Any(e => e.Name.LocalName == "organizations"), "classement absent pour le lecteur métier");
             True(xml.Contains(ondine) && !xml.Contains(vm), "la vue exportée garde ONDINE, sans VM-FACT-01");
             Equal(HttpStatusCode.OK, tom.Get("/api/export/objects.csv").StatusCode, "export complet ouvert au lecteur « tout »");
             Equal(HttpStatusCode.OK, tom.Get("/api/export/objects.xlsx").StatusCode, "classeur ouvert au lecteur tout");

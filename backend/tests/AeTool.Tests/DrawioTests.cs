@@ -540,6 +540,32 @@ public static class DrawioTests
             True(repo.Diagrams.Values.Any(d => d.Source == "drawio" && !d.Archived), "vue draw.io gardée");
         });
 
+        Test("S4 draw.io : copie de mise en page sans propriétés internes, retour avec références", () =>
+        {
+            var repo = Imported(out _);
+            DrawioImporter.Apply(S(File(("p1", "Vue SI", Page()))), "si.drawio", repo, "claire", null);
+            var view = repo.Diagrams.Values.Single(d => d.Source == "drawio");
+            repo.Objects["id-itsm"].Properties.Add(new() { Key = "interne", Value = "Prive-propriete" });
+            repo.Folders[0].Documentation = "Prive-dossier";
+            repo.Objects["id-srv"].Name = "Prive-serveur";
+            var (version, bytes) = DrawioLayoutXml.Export(repo, view, "Prive-reference");
+            var xml = Encoding.UTF8.GetString(bytes);
+            True(!xml.Contains("Prive-"), "absence des témoins internes");
+            var page = DrawioLayoutXml.Read(xml);
+            Equal(version.ToString("N"), page.Id);
+            var node = view.AllNodes().Single(n => n.ElementId == "id-itsm");
+            var cell = page.Cells.Single(c => c.Id == node.Id);
+            Equal("id-itsm", cell.Data["aeRef"]);
+            Equal("ITSM-SUITE", cell.Label);
+            True(view.Connections.Count > 0, "au moins un lien à contrôler");
+            foreach (var link in view.Connections)
+            {
+                var edge = page.Cells.Single(c => c.Id == link.Id);
+                Equal(link.SourceNodeId, edge.Source);
+                Equal(link.TargetNodeId, edge.Target);
+            }
+        });
+
         Test("export Archi : l'export complet laisse les schémas draw.io, l'export d'une vue choisie les emporte", () =>
         {
             var repo = Imported(out _);
