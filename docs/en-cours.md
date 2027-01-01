@@ -2,7 +2,7 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Lot technique de maintenance A2 · 4/8 actions vérifiées
+## Lot technique de maintenance A2 · 5/8 actions vérifiées
 
 Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit actions](maintenance.md) en `3aa1b27`. Action 2 en `0306ecd`. La modification des couches normalise les clés avant de vérifier unicité et références. Les refus 400 et 409 conservent le classement des couches et ne créent aucune trace de modification. Le contrôle porte sur PUT /api/metamodel/layers. La validation de l’import JSON est prévue à l’action 5.
 
@@ -16,7 +16,11 @@ Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit action
 
 **Preuves de l’action 4.** Release sans avertissement. 94/94 tests ciblés Import, ImportAll, ArchiPending, AccessRules, Scope et Export. 8/8 contrôles d’architecture. SOFIA identite-maint vérifiée avec urbaniste, sécurité et qualité. Consommation de tokens indisponible. Fichiers libérés.
 
-**Suite.** Action 5 du [mandat de maintenance](maintenance.md). Exécuter `python3 outils/mission.py A2 --mode realisation`. Comparer les règles de modification des couches et celles de l’import JSON du métamodèle. Prouver le refus sans écriture partielle. S3 et S4 restent ouverts.
+**Action 5** en `e96ffd3`. L’édition et l’import partagent LayerRules. ImportMetamodel valide les copies des types conservés avant de remplacer le modèle. Les refus testés gardent le fichier, le journal et les types intacts après réouverture. Une sauvegarde préalable reste possible. Voir les [différences de format](decisions/034-migration-modulaire.md#cohérence-des-couches).
+
+**Preuves de l’action 5.** Release sans avertissement. 112/112 tests Metamodel, MetamodelApi, MetamodelInsight, AccessRules, Scope, Views, Transcoding et Upgrade après correction de la migration interne V1 des propriétés seules. 8/8 contrôles d’architecture. SOFIA invariants-maint vérifiée avec urbaniste, sécurité et qualité. Consommation de tokens indisponible. Fichiers libérés.
+
+**Suite.** Action 6 du [mandat de maintenance](maintenance.md). Exécuter `python3 outils/mission.py A2 --mode realisation`. Suivre le renommage et le retrait d’une étape partagée dans CreationPlan, vérifier les usages et les refus sans mutation. S3 et S4 restent ouverts.
 
 ## Lot technique S4 · Retour partiel Archi · 6e29494
 

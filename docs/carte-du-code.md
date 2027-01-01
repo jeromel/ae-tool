@@ -8,7 +8,7 @@ Partir de la décision à modifier. Lire la règle, puis le cas d’usage qui l�
 2. [MetamodelEndpoints](../backend/src/AeTool.Api/Endpoints/MetamodelEndpoints.cs) traite `PUT /api/metamodel/layers`. [AccessRules](../backend/src/AeTool.Api/Auth/AccessRules.cs) réserve l’écriture à l’administrateur.
 3. [ReplaceLayers](../backend/src/AeTool.Application/Catalogue/ReplaceLayers.cs) appelle [LayerRules](../backend/src/AeTool.Core/Catalogue/LayerRules.cs). La règle retire les espaces, conserve la casse, refuse les clés vides ou en double et protège les couches référencées. Le cas d’usage remplace la liste et journalise uniquement en cas de succès.
 4. [Workspace](../backend/src/AeTool.Api/Workspace.cs) porte la transaction. La route renvoie 400 pour une liste invalide, 409 pour une couche utilisée et 200 pour la liste acceptée.
-5. Pour changer la règle, commencer par [MetamodelTests](../backend/tests/AeTool.Tests/MetamodelTests.cs). Pour le contrat, lire [MetamodelApiTests](../backend/tests/AeTool.Tests/MetamodelApiTests.cs). L’import d’un métamodèle JSON est un autre chemin à vérifier séparément.
+5. Pour changer la règle, commencer par [MetamodelTests](../backend/tests/AeTool.Tests/MetamodelTests.cs). Pour le contrat, lire [MetamodelApiTests](../backend/tests/AeTool.Tests/MetamodelApiTests.cs). Pour `POST /api/metamodel/import`, [ImportMetamodel](../backend/src/AeTool.Application/Catalogue/ImportMetamodel.cs) conserve sur des copies les types utilisés absents du fichier, vérifie les couches avec la même règle puis contrôle la matrice. Voir les [différences entre édition et import](decisions/034-migration-modulaire.md#cohérence-des-couches).
 
 ## Exemple · Un valideur acte une décision
 

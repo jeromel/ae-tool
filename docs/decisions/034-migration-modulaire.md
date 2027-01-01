@@ -143,3 +143,18 @@ L’importateur habilité décide si une fiche du référentiel et un élément 
 [ArchiMatching](../../backend/src/AeTool.Core/ArchiMatching.cs) calcule en mémoire un refus, une demande de décision ou des correspondances validées. Le connecteur fournit le calcul du jeton à partir du XML, des propositions et des liens existants. La validation recalcule ces éléments avant écriture. Le connecteur traduit ensuite les identifiants et journalise les choix. Aucun changement de format du référentiel. Les types C# IdentityCandidate, IdentityQuestion, IdentityAnswers et IdentityReview passent dans AeTool.Core, avec les mêmes champs JSON.
 
 Le bilan groupé conserve le motif de blocage. Les candidats et le jeton restent réservés au parcours individuel. Les anciens fichiers et sauvegardes peuvent encore contenir une revue. La durée de conservation reste à définir avec l’exploitation et le RSSI.
+
+## Cohérence des couches
+
+Maintenance A2, action 5. L’administrateur peut modifier les couches ou charger un métamodèle complet. Les deux opérations utilisent [LayerRules](../../backend/src/AeTool.Core/Catalogue/LayerRules.cs). La liste doit contenir au moins une couche. Clé et libellé sont obligatoires. Les clés sont sensibles à la casse et uniques après retrait des espaces de bord. Chaque type, même archivé, doit référencer une couche existante.
+
+| Comportement | Édition | Import d’un fichier |
+|---|---|---|
+| Espaces en bord de clé | Retirés avant enregistrement | Refus pour éviter de renommer une clé référencée |
+| Libellé et ordre | Libellé nettoyé et ordre de la liste | Libellé et valeur Order du format actuel conservés |
+| Couche utilisée absente | Conflit HTTP 409 avec le référentiel | Fichier incohérent, HTTP 400. La référence doit être explicite avant désérialisation |
+| Types utilisés omis | Les types restent en place | Copies archivées dans le candidat, contrôlées avant remplacement |
+
+Le contrôle du fichier V1 précède la fusion avec les couches par défaut. La migration interne des extensions de propriétés seules reste possible. L’ouverture des référentiels locaux ne change pas.
+
+[ImportMetamodel](../../backend/src/AeTool.Application/Catalogue/ImportMetamodel.cs) reçoit un candidat détaché. Seuls les indicateurs d’archivage des copies changent. Les listes et visuels partagés restent en lecture seule pendant la validation. Le contrôle de la matrice précède le remplacement et le journal de succès. Une sauvegarde de précaution peut avoir été créée à l’entrée de Workspace.Write, y compris en cas de refus. Elle reste soumise à la rotation habituelle.
