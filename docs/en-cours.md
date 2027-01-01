@@ -2,7 +2,7 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-**A2 · CSV-1 vérifiée** sur codex/architecture-pilote, code `a4a7b82`. [Bilan et arbitrage CSV-2](consolidation-a2.md). Une séance de réalisation utilisée, tokens non mesurés. Revue qualité SOFIA `csv-un`, deux observations intégrées. Compilation Release, 69/69 tests VueProjet et SourcesApi, 9/9 tests interface architecture et CMDB. Aucun changement produit, aucune recette externe. Fichiers libérés. Après arbitrage, lancer `python3 outils/mission.py A2 --mode realisation` pour CSV-2, puis cadrage urbaniste et sécurité avant conception. S3 et S4 restent ouverts.
+**A2 · Pilote CSV terminé** sur codex/architecture-pilote, code `7d7cbb7`. [Bilan des trois actions](consolidation-a2.md). SOFIA `csv-deux` et `csv-trois` vérifiées. Release sans avertissement, 70/70 tests VueProjet et SourcesApi puis 31/31 VueProjet après renforcement de la seule assertion de contenu, 9/9 tests interface ciblés. Recette Chromium sur le frontend déjà construit, quatre objets Hydréane avec code et nom. Aucun essai CMDB réelle. Fichiers libérés. Reprendre S4 avec `python3 outils/mission.py S4 --mode recette` pour les échanges Archi et draw.io. S3 reste à qualifier sur Windows.
 
 ## Reprise · S4, CSV CMDB après cbc5e60 · 2027-01-01
 
