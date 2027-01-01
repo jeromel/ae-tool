@@ -2,7 +2,7 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
-## Lot technique de maintenance A2 · 3/8 actions vérifiées
+## Lot technique de maintenance A2 · 4/8 actions vérifiées
 
 Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit actions](maintenance.md) en `3aa1b27`. Action 2 en `0306ecd`. La modification des couches normalise les clés avant de vérifier unicité et références. Les refus 400 et 409 conservent le classement des couches et ne créent aucune trace de modification. Le contrôle porte sur PUT /api/metamodel/layers. La validation de l’import JSON est prévue à l’action 5.
 
@@ -12,7 +12,11 @@ Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit action
 
 **Preuves de l’action 3.** Release sans avertissement. 80/80 tests Registre, Avis, AccessRules, Scope et Construction. Après extension du test de panne, 39/39 Registre rejoués. 7/7 tests de frontières frontend. Mission SOFIA registre-maint vérifiée avec urbaniste, sécurité et qualité. Consommation de tokens indisponible. Fichiers libérés.
 
-**Suite.** Action 4 du [mandat de maintenance](maintenance.md). Exécuter `python3 outils/mission.py A2 --mode realisation`. Partir de ArchiIdentity.cs et isoler le rapprochement des identités Archi de la lecture XML. Rejouer Import, ImportAll et ArchiPending. S3 et S4 restent ouverts.
+**Action 4** en `a7e2eb5`. ArchiMatching propose les candidats et valide les choix sans XML. Un lien ambigu bloque l’import. Une référence modifiée invalide la réponse. Le bilan groupé conserve le motif de blocage sans la revue d’identité, vérifié après relecture. Les anciennes copies restent à gérer et la revue individuelle expose toujours les références externes à l’administrateur.
+
+**Preuves de l’action 4.** Release sans avertissement. 94/94 tests ciblés Import, ImportAll, ArchiPending, AccessRules, Scope et Export. 8/8 contrôles d’architecture. SOFIA identite-maint vérifiée avec urbaniste, sécurité et qualité. Consommation de tokens indisponible. Fichiers libérés.
+
+**Suite.** Action 5 du [mandat de maintenance](maintenance.md). Exécuter `python3 outils/mission.py A2 --mode realisation`. Comparer les règles de modification des couches et celles de l’import JSON du métamodèle. Prouver le refus sans écriture partielle. S3 et S4 restent ouverts.
 
 ## Lot technique S4 · Retour partiel Archi · 6e29494
 

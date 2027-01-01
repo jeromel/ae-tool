@@ -135,3 +135,11 @@ Les contrôles de dépendances complètent les tests fonctionnels. Ils ne prouve
 pas une séparation physique de toutes les classes du monolithe. Lors de l’ajout
 d’une propriété mutable aux scénarios, objets ou relations, adapter aussi la
 copie profonde et son test.
+
+## Rapprochement des identités Archi · Maintenance A2, action 4
+
+L’importateur habilité décide si une fiche du référentiel et un élément du modèle représentent le même actif. Le nom ou un alias normalisé et le type permettent une proposition, même unique. Seul un choix explicite crée un rattachement.
+
+[ArchiMatching](../../backend/src/AeTool.Core/ArchiMatching.cs) calcule en mémoire un refus, une demande de décision ou des correspondances validées. Le connecteur fournit le calcul du jeton à partir du XML, des propositions et des liens existants. La validation recalcule ces éléments avant écriture. Le connecteur traduit ensuite les identifiants et journalise les choix. Aucun changement de format du référentiel. Les types C# IdentityCandidate, IdentityQuestion, IdentityAnswers et IdentityReview passent dans AeTool.Core, avec les mêmes champs JSON.
+
+Le bilan groupé conserve le motif de blocage. Les candidats et le jeton restent réservés au parcours individuel. Les anciens fichiers et sauvegardes peuvent encore contenir une revue. La durée de conservation reste à définir avec l’exploitation et le RSSI.
