@@ -2,6 +2,14 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+## Proposition R2 · Démonstration des scénarios · `vibe/demo-scenarios-7a66c6`
+
+**Livré sur la branche.** `trajectoires-prj-fac.json` ajoute à Hydréane un scénario PRJ-FAC proposé et une copie terrain fictive en brouillon : deux serveurs existants conservés, un troisième projeté, des noms, dates, adresses IP fictives et ports distincts. Le rejeu ne double ni n’efface les scénarios ITSM. [Le guide](../exemples/hydreane/demo-scenarios.md) donne le chargement et les résultats attendus ; [la proposition](proposition-simplification-scenarios.md) décrit le pack unique et quatre lots R2 à arbitrer.
+
+**Preuves.** .NET 10 Release sans avertissement. Nouveau domaine `InterventionDataset` 4/4, ensemble ciblé 130/130, construction complète 892/892 backend, 282/282 frontend et 8/8 contrôles d’architecture sous Linux. Bundle initial 503,21 ko, avertissement inchangé de 3,21 ko ; `statique/app.js` 1 664 944 octets. JSON et liens Markdown vérifiés. Compteurs inchangés : produit 16/16, architecture 3/3, sécurité 2/4, maintenance A2 5/8. Consommation de tokens indisponible. Fichiers libérés.
+
+**Limites et suite.** T1 est une démonstration, pas un constat 4d ni une publication. Aucun changement du moteur, des statuts, des droits ou des exports. Aucune revue urbaniste, sécurité, UX ou qualité indépendante n’a été simulée. Le PO doit arbitrer les cinq points de la proposition avant R2 ; l’urbaniste puis la sécurité doivent être réellement consultés avant R2-C/D. A2-6 reste la première action de maintenance non vérifiée ; S3 et S4 restent ouverts.
+
 ## Lot technique de maintenance A2 · 5/8 actions vérifiées
 
 Sur codex/architecture-pilote, [carte du code](carte-du-code.md) et [huit actions](maintenance.md) en `3aa1b27`. Action 2 en `0306ecd`. La modification des couches normalise les clés avant de vérifier unicité et références. Les refus 400 et 409 conservent le classement des couches et ne créent aucune trace de modification. Le contrôle porte sur PUT /api/metamodel/layers. La validation de l’import JSON est prévue à l’action 5.

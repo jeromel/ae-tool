@@ -82,5 +82,6 @@ Domain("Trajectory", () => TrajectoryTests.Run());
 Domain("FieldReturn", () => FieldReturnTests.Run());
 Domain("Catalogue", () => CatalogueTests.Run());
 Domain("ExampleDataset", () => ExampleDatasetTests.Run());
+Domain("InterventionDataset", () => InterventionDatasetTests.Run());
 Domain("RealFile", () => RealFileTests.Run(args));
 return Harness.Finish();

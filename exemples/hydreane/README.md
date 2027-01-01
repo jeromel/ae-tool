@@ -12,9 +12,13 @@ rien anonymiser.
 | `hydreane-catalogue-donnees-flux.xlsx` | catalogue des données et des flux : 23 applications, 18 objets de données, 87 attributs, 30 flux applicatifs, 11 flux techniques, 57 liens de traçabilité, listes de référence |
 | `hydreane-cmdb-postes.csv` | export de la CMDB : 94 postes de travail (et deux autres équipements), avec site, entité, modèle et le code de leur profil de poste |
 | `hydreane-referentiel-urbanisation.xlsx` | classeur d'urbanisation : 38 applications, 1 080 preuves de notation, formules recalculées |
+| `trajectoires-prj-itsm.json` | scénarios S1 à S3 de PRJ-ITSM et dépendance à la migration de la messagerie |
+| `trajectoires-prj-fac.json` | scénario prévu et copie terrain fictive de PRJ-FAC, pour comparer deux serveurs existants et un serveur ajouté |
 | `hydreane-facturation-saas.drawio` | dessin draw.io d'une équipe projet : la facturation en SaaS en formes ArchiMate (page 1) et un croquis de l'existant en formes ordinaires, page compressée (page 2) |
 | `facturation-cible.drawio`, `facturation-cible-v2.drawio`, `infra-facturation-2027.drawio`, `releve-cible.drawio` | dessins « de collègue » pour la recette du rapprochement (EV-05) : formes ordinaires, noms approchés, aucun `ae.id` ; la v2 est une copie de la v1 renvoyée sous un autre nom ; le dessin 3 reprend la v1 comme gabarit |
 | `Hydreane-methode-urbanisation.pptx` | présentation de la méthode de notation et des premiers résultats, chiffres tirés du classeur |
+
+Pour recetter les scénarios pas à pas, avec les valeurs attendues dans chaque écran et les limites des exports, suivre la [démonstration guidée des scénarios et de l’intervention terrain](demo-scenarios.md).
 
 ## Charger le jeu
 
@@ -30,6 +34,8 @@ Pour la vue d'un projet (décision 031), ajoutez dans **Sources de « Tout impor
 **« Trajectoires des projets »**, qui désigne `trajectoires-prj-itsm.json`, après le modèle Archi et le catalogue. Elle charge : les trois scénarios de PRJ-ITSM (S1 écarté, S2
 retenu provisoire, S3 retenu cible) et la date de fin de « 2025-Migration de la messagerie », dont dépend le jalon J2.
 Un second chargement remplace ces scénarios sans les doubler.
+
+Le fichier `trajectoires-prj-fac.json` ajoute, pour PRJ-FAC, un scénario proposé et une copie terrain fictive en brouillon. Il se charge après le modèle Archi avec la même nature « Trajectoires des projets » et ne remplace pas les scénarios de PRJ-ITSM. Ce cas ne vaut ni constat 4d ni publication ; le [guide](demo-scenarios.md) détaille les résultats attendus.
 
 Pour le registre des décisions (décision 033), ajoutez une ligne de nature **« Décisions d'architecture »**, qui désigne
 `decisions-hydreane.json`, après le modèle Archi. Elle charge sept décisions, dans les cinq statuts : la supervision

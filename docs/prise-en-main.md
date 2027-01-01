@@ -371,7 +371,9 @@ choix de solution et les échéances se consultent dans le pilotage du projet. L
 4. Comme valideur, cliquez sur **Examiner le retour terrain**. Vérifiez le nom. La propriété texte d’infrastructure `adresse-ip` est proposée si le métamodèle l’autorise et si elle est modifiable. Utilisez **Appliquer les écarts au scénario** ou confirmez la conformité. En cas de conflit, rouvrez la comparaison.
 5. Le constat daté apparaît dans l’historique du remplacement (50 derniers retours) et le journal. Les corrections s’ajoutent au plan. Cette saisie manuelle ne publie rien dans le SI existant et ne synchronise aucune CMDB.
 
-### Travailler hors ligne sur un scénario
+### Rapporter quelques champs hors ligne (périmètre actuel 041)
+
+Cette fonction ne modifie pas les propriétés techniques, les flux ou les vues et ne crée pas une copie du réalisé liée au scénario initial. Le [parcours Hydréane](../exemples/hydreane/demo-scenarios.md) montre les champs exacts et les limites ; la [proposition de simplification](proposition-simplification-scenarios.md) décrit le pack d’intervention visé.
 
 1. Sur un scénario en brouillon, cliquez sur **Emporter hors ligne**. Pour un scénario proposé ou décidé, faites-en d'abord une copie. Notez le mot de passe, il ne s'affiche qu'une fois.
 2. Relisez les descriptions et les notes : elles partent avec le fichier. Transmettez le fichier et le mot de passe par deux canaux différents.
