@@ -363,6 +363,8 @@ depuis la saisie d'un changement (une propriété déjà modifiée, un objet dé
 l'étape au lieu d'être appliqué en silence. Un lecteur ne voit que les scénarios proposés, pas les brouillons. Les
 choix de solution et les échéances se consultent dans le pilotage du projet. La bascule vers l’existant reste distincte.
 
+Dans **Architecture par jalon** et **Choix et calendrier**, seuls les scénarios **retenus** alimentent la trajectoire, les impacts, les changements et les points d’attention. Sans scénario retenu, chaque section affiche « non calculé » et la raison, jamais un faux « Vérifié, sans point ». Avec un scénario retenu, un zéro ou une liste vide est présenté comme un résultat calculé. **Exporter en lecture seule (ZIP)** produit une consultation statique du projet et du périmètre calculé, sans modification hors ligne ni retour terrain.
+
 ### Préparer une bascule et enregistrer le constat
 
 1. Dans **Trajectoires**, créez un scénario puis cliquez sur **Modifier**. Sur une étape prévue du brouillon, choisissez **Dupliquer un serveur** et donnez au remplaçant un nom distinct.
@@ -375,12 +377,12 @@ choix de solution et les échéances se consultent dans le pilotage du projet. L
 
 Cette fonction ne modifie pas les propriétés techniques, les flux ou les vues et ne crée pas une copie du réalisé liée au scénario initial. Le [parcours Hydréane](../exemples/hydreane/demo-scenarios.md) montre les champs exacts et les limites ; la [proposition de simplification](proposition-simplification-scenarios.md) décrit le pack d’intervention visé.
 
-1. Sur un scénario en brouillon, cliquez sur **Emporter hors ligne**. Pour un scénario proposé ou décidé, faites-en d'abord une copie. Notez le mot de passe, il ne s'affiche qu'une fois.
+1. Sur un scénario en brouillon, cliquez sur **Constat hors ligne — champs limités**. Le texte sous le bouton liste les champs contenus. Pour un scénario proposé ou décidé, faites-en d'abord une copie. Notez le mot de passe, il ne s'affiche qu'une fois.
 2. Relisez les descriptions et les notes : elles partent avec le fichier. Transmettez le fichier et le mot de passe par deux canaux différents.
 3. Ouvrez le fichier dans un navigateur, sans connexion. Modifiez les dates, les descriptions, les noms d'objets envisagés et les notes, puis **Enregistrer le fichier de retour**. Fermer la page sans enregistrer perd la saisie.
-4. Dans la page du projet, **Rapporter un retour** compare chaque ligne au départ et à aujourd'hui. Cochez ce que vous reprenez. Un conflit signale que le scénario a aussi changé depuis le départ.
+4. Dans la page du projet, **Rapporter un constat hors ligne** compare chaque ligne au départ et à aujourd'hui. Cochez ce que vous reprenez. Un conflit signale que le scénario a aussi changé depuis le départ.
 
-Le retour est accepté pendant 30 jours. Il ne modifie que ce brouillon. Pour demander un objet ou un flux de plus, écrivez-le dans une note. Utilisez des données fictives jusqu'à l'avis du RSSI ([041](decisions/041-aller-retour-projet.md)).
+Le retour est accepté pendant 30 jours. Il ne modifie que ce brouillon. Dans le périmètre actuel 041, le nom de l’auteur reste facultatif ; le rendre obligatoire avec la date d’intervention fait partie de la cible acceptée, pas de cette livraison R2-A. Pour demander un objet ou un flux de plus, écrivez-le dans une note. Utilisez des données fictives jusqu'à l'avis du RSSI ([041](decisions/041-aller-retour-projet.md)).
 
 ### Publier ce qui a vraiment été réalisé
 

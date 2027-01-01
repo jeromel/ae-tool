@@ -5,6 +5,10 @@ export interface ReturnRow {
 }
 export interface Review { token: string; author: string | null; rows: ReturnRow[]; }
 
+export const OFFLINE_EXPORT_LABEL = 'Constat hors ligne — champs limités';
+export const OFFLINE_RETURN_LABEL = 'Rapporter un constat hors ligne';
+export const OFFLINE_EXPORT_HELP = 'Extrait 041 chiffré : date et description de l’étape, nom et description de l’objet envisagé, notes des changements. Ni propriétés techniques, ni flux, ni vues modifiables.';
+
 const ORDER = ['conflit', 'applicable', 'non valide', 'impossible', 'déjà fait'];
 const TEXT: Record<ReturnRow['state'], string> = {
   applicable: 'Le scénario n’a pas bougé sur ce point.',

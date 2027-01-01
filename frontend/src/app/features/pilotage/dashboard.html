@@ -101,18 +101,19 @@
               </details>
             }
           </div>
-        } @empty { <p>Aucun jalon visible. Identifier la première transition.</p> }
+        } @empty { <p>{{ notices().timeline || 'Aucun jalon visible. Identifier la première transition.' }}</p> }
       </section>
     </div>
     <section>
         <h2>Alertes et coordination</h2>
-        @if (s.dateIssues.length + s.attention.length) {
+        @if (notices().attention; as notice) { <p>{{ notice }}</p> }
+        @else if (s.dateIssues.length + s.attention.length) {
           <details [open]="s.dateIssues.length + s.attention.length <= 3">
             <summary class="peer">Alertes du référentiel ({{ s.dateIssues.length + s.attention.length }})</summary>
             @for (issue of s.dateIssues; track $index) { <p class="flag">{{ issue.message }}</p> }
             @for (a of s.attention; track $index) { <p class="flag"><b>{{ a.code }}</b> · {{ a.message }}</p> }
           </details>
-        } @else { <p>Aucune alerte calculée. Les dépendances restent à confirmer.</p> }
+        } @else { <p>Aucun point d’attention détecté dans le périmètre calculé. Les dépendances restent à confirmer.</p> }
         <h3>Projets à coordonner</h3>
         @if (matrixFailed()) { <p>Dépendances indisponibles dans cette vue.</p> }
         @else if (matrix()) {

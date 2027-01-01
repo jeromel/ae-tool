@@ -46,7 +46,7 @@ Après le classeur d’urbanisation, **38 applications** sont notées. Les deux 
 
 Pour lire sans interpréter le dessin, utiliser d’abord **P5**, puis ouvrir les objets cités. Dans P4, les signes ont un sens textuel : `+` ajouté, `~` modifié, `−` retiré, gris inchangé et pointillé couche non cochée.
 
-Le bouton **Exporter** de cette page produit un **ZIP de consultation statique**, en lecture seule. Il ne produit pas le paquet d’intervention modifiable.
+Le bouton **Exporter en lecture seule (ZIP)** de cette page produit un **ZIP de consultation statique** du projet et du périmètre calculé. Le texte sous le bouton précise qu’il ne permet ni modification hors ligne ni retour terrain. Il ne produit pas le paquet d’intervention modifiable.
 
 ## 3. Parcours B — comparer le prévu et la copie terrain avec PRJ-FAC
 
@@ -64,20 +64,21 @@ Ouvrir **2027-Facturation en SaaS › Dossier et impacts › Trajectoires**. Deu
 
 Dans chaque scénario, utiliser **Voir le SI à cette étape** ou le sélecteur **SI regardé**. La projection contient **trois serveurs** dans le périmètre choisi. Revenir à **Existant** : VM-FACT-02 et VM-FACT-03 n’y existent pas. T1 ne rejoue pas les identifiants de S1 : c’est une copie autonome, pas une variante héréditaire.
 
-### Résultat actuel dans Architecture par jalon
+### Résultat attendu dans Architecture par jalon
 
-Ce résultat est volontaire dans le code actuel et montre la limite à simplifier :
+S1 est proposé et T1 est un brouillon : aucun scénario n’est retenu. La page doit donc distinguer le scénario visible de les analyses non calculées :
 
-- **P2** montre seulement S1, car T1 est un brouillon ;
-- **P3** affiche « Aucun jalon daté pour un scénario retenu » ;
-- **P4** ne propose aucun jalon ;
-- **P5** affiche « Aucun changement » ;
-- **P6** peut rester muet, alors qu’un message « non calculé » serait plus clair ;
-- côté objets du référentiel, l’export statique se limite au **projet lui-même**, faute de scénario retenu qui touche des objets et leurs voisins.
+- **P2** montre seulement S1 avec son statut « proposé », car T1 est un brouillon ;
+- **P3** affiche « Trajectoire non calculée : aucun scénario n’est retenu » ;
+- **P4** affiche « Impacts non calculés : aucun scénario n’est retenu » et ne propose pas de faux choix de jalon ;
+- **P5** affiche « Changements non calculés : aucun scénario n’est retenu », sans compteur zéro ni bouton Copier ;
+- **P6** affiche « Points d’attention non calculés pour ce scénario tant qu’aucun scénario n’est retenu » et ne déclare aucun contrôle « Vérifié, sans point » ;
+- l’en-tête indique la prochaine action : proposer un scénario dans Trajectoires, puis le faire retenir par un valideur ou un administrateur ;
+- côté objets du référentiel, l’export statique se limite au **projet lui-même**, faute de scénario retenu qui touche des objets et leurs voisins. Ce périmètre limité est un résultat du calcul, pas une architecture complète à emporter.
 
 ### Résultat actuel de l’export hors ligne
 
-Sur T1, **Emporter hors ligne** est disponible parce que le scénario est en brouillon. L’extrait 041 permet seulement de modifier :
+Sur T1, **Constat hors ligne — champs limités** est disponible parce que le scénario est en brouillon. Le texte sous le bouton énumère le contenu de l’extrait 041, qui permet seulement de modifier :
 
 - la date et la description de l’étape ;
 - le nom et la description de l’objet envisagé ;
@@ -85,14 +86,14 @@ Sur T1, **Emporter hors ligne** est disponible parce que le scénario est en bro
 
 Il ne permet pas de modifier l’adresse IP, le port, les flux, les propriétés ou les vues. Le nom de l’auteur est actuellement facultatif. Le retour est chiffré, expire après 30 jours et ne modifie que **ce même brouillon**, ligne par ligne après choix explicite. Sur S1, proposé, il faut d’abord faire une copie.
 
-Le bouton **Examiner le retour terrain** de l’application normale est un autre cas, plus étroit : il concerne un **remplacement de serveur** dans un brouillon et exige le rôle valideur. Il n’apparaît pas pour les simples ajouts de T1.
+Le bouton **Rapporter un constat hors ligne** rouvre le fichier JSON chiffré et compare les champs limités au même brouillon. Le bouton **Examiner le retour terrain** de l’application normale est un autre cas, plus étroit : il concerne un **remplacement de serveur** dans un brouillon et exige le rôle valideur. Il n’apparaît pas pour les simples ajouts de T1.
 
 ## 4. Créer et faire avancer son propre scénario
 
 1. Dans **Dossier et impacts › Trajectoires**, cliquer sur **Nouveau scénario**.
 2. Cliquer sur **Modifier**, renommer l’étape, lui donner une date et ajouter de vrais changements : objet, relation, propriété, retrait ou remplacement. Une date seule ne remplit pas P4 ou P5.
 3. Dans le sélecteur **Statut du scénario**, choisir **Proposé**, puis cliquer sur **Terminer**.
-4. À ce stade, le scénario doit apparaître dans **P2**. P3 à P6 restent non calculés.
+4. À ce stade, le scénario doit apparaître dans **P2** avec le statut « proposé ». P3 à P6 affichent chacun « non calculé », sans zéro trompeur ni contrôle « Vérifié, sans point ».
 5. Avec un compte **valideur ou administrateur**, cliquer sur **Consigner la décision du comité** sous le scénario proposé. Choisir **Retenu**, saisir un motif, attester la décision puis enregistrer.
 6. Rouvrir **Architecture par jalon** : les jalons datés et les changements du scénario retenu alimentent maintenant P3 à P6.
 
@@ -103,6 +104,7 @@ Si P2 reste vide alors que le scénario est bien **Proposé**, signaler le défa
 | Besoin | État actuel démontré |
 |---|---|
 | Comparer des scénarios et projeter leur architecture | Disponible dans l’application |
+| Distinguer « non calculé », zéro calculé et résultat présent | Messages et libellés livrés dans Architecture par jalon et Choix et calendrier ; recette utilisateur encore à faire |
 | Consigner un brouillon sans comité | Disponible, mais invisible dans plusieurs analyses et exports |
 | Exporter une architecture complète à modifier hors ligne | **Non disponible** |
 | Modifier propriétés, flux et vues hors ligne | **Non disponible** |
@@ -121,3 +123,16 @@ dotnet run --project backend/tests/AeTool.Tests -c Release -- --domaine Interven
 ```
 
 Le domaine `InterventionDataset` vérifie le rejeu sans doublon, les trois serveurs projetés, l’existant intact, l’absence de rejeu des identifiants du prévu, le filtrage actuel de la page projet et les champs réellement exposés par l’extrait 041.
+
+## 7. Recette utilisateur R2-A à réaliser
+
+Cette checklist doit être exécutée par une personne qui découvre le parcours, idéalement à **1920 × 1080**. Les tests automatiques ne la remplacent pas et ne cochent pas ces cases à sa place.
+
+- [ ] Sur **PRJ-FAC › Architecture par jalon**, retrouver S1 « proposé » dans P2, comprendre que T1 est un brouillon absent de P2 et lire la prochaine action dans l’en-tête.
+- [ ] Lire dans P3, P4, P5 et P6 la raison « non calculé », sans compteur zéro trompeur et sans mention « Vérifié, sans point ».
+- [ ] Identifier **Exporter en lecture seule (ZIP)** et expliquer avec ses propres mots qu’il s’agit d’une consultation statique, sans retour terrain.
+- [ ] Sur **T1 › Trajectoires**, identifier **Constat hors ligne — champs limités**, retrouver la liste des champs modifiables et expliquer ce qui n’est pas modifiable.
+- [ ] Sur **PRJ-ITSM › Architecture par jalon**, vérifier que les scénarios retenus alimentent bien P3 à P6 et que les messages « non calculé » ont disparu.
+- [ ] Recommencer le même contrôle dans **Choix et calendrier**, puis noter toute hésitation, tout vocabulaire technique et toute action difficile à trouver.
+
+Consigner la personne, la date, le navigateur, la résolution, les réussites et les difficultés. **R2-A reste partiel tant que cette recette utilisateur n’a pas été faite et que ses écarts bloquants ne sont pas traités.**

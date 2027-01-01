@@ -17,15 +17,17 @@ Le cas de référence est le passage de **deux serveurs existants à trois serve
 
 Les personnes qui utilisent ce parcours ne sont pas nécessairement architectes d’entreprise. La navigation, le vocabulaire et les écrans doivent donc être compréhensibles sans connaître ArchiMate, TOGAF ou le fonctionnement interne des projections.
 
-## 2. Constats sur la version actuelle
+## 2. Constats sur la version initiale et corrections R2-A
 
-### Deux exports répondent à deux usages, mais l’interface ne les distingue pas assez
+Les constats de cette section décrivent la base `69dd1da`, sauf mention explicite d’une correction R2-A. Ils ne décrivent pas tous le code livré dans la PR #5.
 
-- **Architecture par jalon › Exporter** produit un site statique de consultation. Son périmètre repose sur les scénarios retenus et leurs voisins (`backend/src/AeTool.Core/ProjectPage.cs:154`, `backend/src/AeTool.Api/ViewExport.cs:40`).
-- **Trajectoires › Emporter hors ligne** produit un extrait chiffré limité à quelques champs d’un brouillon (`backend/src/AeTool.Application/Trajectories/OfflineScenario.cs:35`).
+### Deux exports répondent à deux usages, désormais nommés séparément
+
+- **Architecture par jalon › Exporter en lecture seule (ZIP)** produit un site statique de consultation. Son périmètre repose sur les scénarios retenus et leurs voisins (`backend/src/AeTool.Core/ProjectPage.cs:154`, `backend/src/AeTool.Api/ViewExport.cs:40`).
+- **Trajectoires › Constat hors ligne — champs limités** produit un extrait chiffré limité à quelques champs d’un brouillon (`backend/src/AeTool.Application/Trajectories/OfflineScenario.cs:35`).
 - L’ADR 041 indique déjà que le ZIP de consultation ne convient pas à l’aller-retour modifiable (`docs/decisions/041-aller-retour-projet.md`).
 
-Le problème est donc moins l’existence de deux formats que leur présentation dans le même parcours, sans explication de leur destination.
+Sur la base initiale, ces formats étaient présentés sans explication de leur destination. R2-A rend leurs libellés et leur contenu explicite ; le pack unique reste la cible de R2-C.
 
 ### Le constat terrain est éclaté entre plusieurs fonctions
 
@@ -56,7 +58,7 @@ Il manque une provenance distincte : scénario d’origine, export d’origine, 
 
 - Les intitulés P2 à P6 exposent la structure interne de la page plutôt que la question de l’utilisateur (`frontend/src/app/pages/project-sheet.ts:102`).
 - P4 demande de composer plusieurs couches avant de comprendre le dessin ; le SVG et ses petits textes ne remplacent pas une liste lisible.
-- P6 peut rester muet au lieu de dire « non calculé pour ce scénario ».
+- Sur la base initiale, P6 pouvait rester muet ou déclarer des contrôles vérifiés sans scénario retenu. R2-A affiche désormais « non calculé pour ce scénario » et ne calcule P6 que sur des étapes retenues projetées.
 - Le projet expose plusieurs onglets proches — Objectif et impacts, Choix et calendrier, Dossier et impacts, Architecture par jalon, Avis, Fiche (`frontend/src/app/pages/project-header.ts:20`).
 - Les cartes, pastilles, tableaux, boutons et retours de Chaînes et processus ne sont pas réutilisés de manière uniforme dans le pilotage et la page projet.
 
@@ -67,8 +69,8 @@ Il manque une provenance distincte : scénario d’origine, export d’origine, 
 Dans **Dossier et impacts**, une section **Intervention terrain** regroupe :
 
 - **Préparer le paquet** ;
-- **Emporter hors ligne** ;
-- **Rapporter un retour** ;
+- **Emporter le pack d’intervention** ;
+- **Rapporter le constat terrain** ;
 - **Comparer prévu, constaté et existant** ;
 - **Demander une publication**, action distincte et soumise aux droits.
 
@@ -143,7 +145,7 @@ La référence **R2** est créée sur accord explicite du PO. Chaque lot compte 
 
 | Lot R2 | Contenu | Preuve de réception attendue |
 |---|---|---|
-| **R2-A · Comprendre** | Pack Hydréane complet, parcours guidé, vocabulaire des statuts, messages « non calculé » et distinction des exports. La présente livraison fournit le jeu, les tests et le guide ; les retouches d’écran restent à faire. | Un utilisateur retrouve seul les scénarios, leur statut, la prochaine action et le contenu de chaque export. |
+| **R2-A · Comprendre** | Pack Hydréane complet, parcours guidé, vocabulaire des statuts, messages « non calculé » et distinction des exports. Le jeu, les messages, les libellés et le guide sont livrés ; la recette par un utilisateur reste à faire. | Un utilisateur retrouve seul les scénarios, leur statut, la prochaine action et le contenu de chaque export. |
 | **R2-B · Simplifier** | Navigation du projet, vue simple de P2 à P6, équivalent textuel, composants et typographie communs. | Parcours réussi à 1920 × 1080 par des personnes non architectes, clavier et retour conservés. |
 | **R2-C · Intervenir** | Pack unique enrichi, consultation hors ligne, copie modifiable, propriétés, flux, vues et identités nouvelles. | Cas deux → trois serveurs réalisé hors ligne puis retour créé en brouillon, sans écriture dans l’existant. |
 | **R2-D · Consolider** | Provenance, comparaison à trois colonnes, conflits, droits, validation et publication séparée. | Prévu, constaté et existant comparés ligne par ligne ; refus sans mutation ; publication uniquement après validation. |

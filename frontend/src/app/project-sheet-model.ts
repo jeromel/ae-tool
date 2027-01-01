@@ -23,6 +23,9 @@ export interface SheetPage {
   changes: SheetChange[]; attention: SheetPoint[]; states: SheetState[];
 }
 
+export const STATIC_EXPORT_LABEL = 'Exporter en lecture seule (ZIP)';
+export const STATIC_EXPORT_HELP = 'ZIP de consultation statique du projet et du périmètre calculé, sans modification hors ligne ni retour terrain.';
+
 /** Les trois bandes de P4, de haut en bas (031 §5). */
 export const BANDS = [
   { key: 'metier', label: 'Métier' },
@@ -363,6 +366,38 @@ export function pointGroups(points: SheetPoint[], milestones: SheetMilestone[]):
     personal: lines.filter((l) => PERSONAL.has(l.code)),
     checked: Object.keys(CHECKED_WORDS).filter((c) => !seen.has(c)).map((c) => CHECKED_WORDS[c]),
   };
+}
+
+export type SheetAnalysis = Pick<SheetPage, 'scenarios' | 'milestones' | 'changes' | 'attention'>;
+export interface SheetNotices {
+  timeline: string | null;
+  impacts: string | null;
+  changes: string | null;
+  attention: string | null;
+}
+
+export function sheetNotices(page: SheetAnalysis | null): SheetNotices {
+  if (!page) return { timeline: null, impacts: null, changes: null, attention: null };
+  const retained = page.scenarios.some((s) => s.status === 'Retenu');
+  const projected = page.milestones.length > 0;
+  const dated = page.milestones.some((m) => !!m.date);
+  return {
+    timeline: !retained ? 'Trajectoire non calculée : aucun scénario n’est retenu.'
+      : !projected ? 'Trajectoire non calculée : les scénarios retenus n’ont aucune étape projetée.'
+      : !dated ? 'Aucun jalon daté dans les étapes projetées. La frise apparaîtra après la saisie d’au moins une date.' : null,
+    impacts: !retained ? 'Impacts non calculés : aucun scénario n’est retenu.'
+      : !projected ? 'Impacts non calculés : les scénarios retenus n’ont aucune étape projetée.' : null,
+    changes: !retained ? 'Changements non calculés : aucun scénario n’est retenu.'
+      : !projected ? 'Changements non calculés : les scénarios retenus n’ont aucune étape projetée.'
+      : page.changes.length === 0 ? 'Aucun changement saisi dans les étapes projetées des scénarios retenus.' : null,
+    attention: !retained ? 'Points d’attention non calculés pour ce scénario tant qu’aucun scénario n’est retenu.'
+      : !projected ? 'Points d’attention non calculés : les scénarios retenus n’ont aucune étape projetée.' : null,
+  };
+}
+
+export function calculatedPointGroups(page: SheetAnalysis | null): PointGroups | null {
+  if (!page || sheetNotices(page).attention) return null;
+  return pointGroups(page.attention, page.milestones);
 }
 
 // ------------------------------------------------------------------ P3 : la frise

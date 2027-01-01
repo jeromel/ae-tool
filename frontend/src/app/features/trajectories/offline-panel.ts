@@ -2,7 +2,7 @@ import { Component, computed, ElementRef, inject, input, output, signal, viewChi
 import { DatePipe } from '@angular/common';
 import { Api } from '../../api';
 import type { Scenario } from './scenario';
-import { balance, choosable, explain, Review, shown, sorted } from './offline-return';
+import { balance, choosable, explain, OFFLINE_EXPORT_HELP, OFFLINE_EXPORT_LABEL, OFFLINE_RETURN_LABEL, Review, shown, sorted } from './offline-return';
 
 interface Issued { fileName: string; html: string; password: string; due: string; }
 
@@ -25,17 +25,19 @@ const MAX = 4 * 1024 * 1024;
   `,
   template: `
     @if (!issued() && !review()) {
+      <p class="muted small">{{ offlineExportHelp }}</p>
       <div class="bar">
-        <button type="button" class="ghost" [disabled]="busy()" (click)="take()">Emporter hors ligne</button>
-        <button type="button" class="ghost" [disabled]="busy()" (click)="picker().nativeElement.click()">Rapporter un retour</button>
+        <button type="button" class="ghost" [disabled]="busy()" (click)="take()">{{ offlineExportLabel }}</button>
+        <button type="button" class="ghost" [disabled]="busy()" (click)="picker().nativeElement.click()">{{ offlineReturnLabel }}</button>
       </div>
     }
     <input #file type="file" accept=".json,application/json" hidden aria-label="Fichier de retour" (change)="open($event)" />
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (message()) { <p role="status">{{ message() }}</p> }
     @if (issued(); as i) {
-      <section aria-label="Extrait emporté">
-        <h4 style="margin:0">Fichier enregistré · {{ i.fileName }}</h4>
+      <section aria-label="Constat hors ligne exporté">
+        <h4 style="margin:0">Constat hors ligne enregistré · {{ i.fileName }}</h4>
+        <p class="muted small">{{ offlineExportHelp }}</p>
         <p>Mot de passe, affiché une seule fois : <span class="password">{{ i.password }}</span></p>
         <p class="muted small">Transmettez-le par un autre canal que le fichier. À rapporter avant le {{ i.due | date: 'dd/MM/yyyy' }}.
           Le fichier contient ce scénario et le nom des éléments qu'il cite, y compris dans les descriptions et les notes.</p>
@@ -47,7 +49,7 @@ const MAX = 4 * 1024 * 1024;
     }
     @if (review(); as r) {
       <section aria-label="Tri du retour">
-        <h4 #title tabindex="-1" style="margin:0">Retour hors ligne · {{ balance(r.rows) }}</h4>
+        <h4 #title tabindex="-1" style="margin:0">Retour du constat hors ligne · {{ balance(r.rows) }}</h4>
         <p class="muted small">@if (r.author) { Auteur déclaré, non vérifié : {{ r.author }}. } Cochez ce que vous reprenez. Seul ce brouillon change, le SI existant reste intact.</p>
         @if (rows().length) {
           <div class="wide" tabindex="0" role="region" aria-label="Lignes rapportées"><table>
@@ -88,6 +90,9 @@ export class OfflinePanel {
   busy = signal(false);
   rows = computed(() => sorted(this.review()?.rows ?? []));
   balance = balance; choosable = choosable; explain = explain; shown = shown;
+  readonly offlineExportLabel = OFFLINE_EXPORT_LABEL;
+  readonly offlineReturnLabel = OFFLINE_RETURN_LABEL;
+  readonly offlineExportHelp = OFFLINE_EXPORT_HELP;
   private content = '';
 
   private get path(): string { return `/scenarios/${encodeURIComponent(this.scenario().id)}`; }

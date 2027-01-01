@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bandOffsets, byDate, layerCount, zoneColumns, zoneLabel, changeRows, changesTsv, flowSummary, groupedBands, layout, linkingObjects, look, pointGroups, position,
-  scene, shortCode, timeline, verdict, GROUP_ABOVE,
-  type SheetItem, type SheetMilestone, type SheetState, type SheetScenario,
+  bandOffsets, byDate, calculatedPointGroups, layerCount, zoneColumns, zoneLabel, changeRows, changesTsv, flowSummary, groupedBands, layout, linkingObjects, look,
+  pointGroups, position, scene, sheetNotices, shortCode, STATIC_EXPORT_HELP, STATIC_EXPORT_LABEL, timeline, verdict, GROUP_ABOVE,
+  type SheetAnalysis, type SheetItem, type SheetMilestone, type SheetState, type SheetScenario,
 } from '../src/app/project-sheet-model.ts';
 
 const obj = (id: string, band: string, extra: Partial<SheetItem> = {}): SheetItem =>
@@ -16,6 +16,8 @@ const J1: SheetMilestone = { scenarioId: 's2', scenarioName: 'S2 · SMTPS', step
 const J2: SheetMilestone = { scenarioId: 's3', scenarioName: 'S3 · en ligne', stepId: 'j2', stepName: 'J2 · bascule', date: '2027-09-30', afterLabel: 'après « fin »' };
 
 const st = (stepId: string, stepName: string, items: SheetItem[]): SheetState => ({ stepId, stepName, items, changesByLayer: {}, issues: [] });
+const analysis = (status: string, milestones: SheetMilestone[] = [], changes: SheetAnalysis['changes'] = [], attention: SheetAnalysis['attention'] = []): SheetAnalysis =>
+  ({ scenarios: [{ id: 's', name: 'S · option', status, touchedNames: [] }], milestones, changes, attention });
 
 test('les jalons se rangent par date, un jalon sans date après les datés', () => {
   const sans = { ...J1, stepId: 'x', date: null };
@@ -146,4 +148,37 @@ test('la frise : un losange par jalon dans l’ordre des dates, une barre borné
   assert.equal(s3.verdict, 'retenu, cible déduite, à confirmer');
   assert.equal(verdict(sc('s1', null, null, 'Écarté')), 'écarté');
   assert.equal(timeline([{ ...J1, date: null }], [], 600), null);
+});
+
+test('R2-A : sans scénario retenu, P3 à P6 disent non calculé et P6 ne déclare aucun contrôle vérifié', () => {
+  const page = analysis('Proposé');
+  const notices = sheetNotices(page);
+  for (const message of [notices.timeline, notices.impacts, notices.changes, notices.attention]) assert.match(message!, /non calcul/);
+  assert.match(notices.attention!, /pour ce scénario/);
+  assert.equal(calculatedPointGroups(page), null);
+});
+
+test('R2-A : un scénario retenu sans étape projetée ne fait pas passer des zéros pour des contrôles calculés', () => {
+  const page = analysis('Retenu');
+  const notices = sheetNotices(page);
+  for (const message of [notices.timeline, notices.impacts, notices.changes, notices.attention]) assert.match(message!, /aucune étape projetée/);
+  assert.equal(calculatedPointGroups(page), null);
+});
+
+test('R2-A : jalon non daté et zéro changement se distinguent des analyses non calculées', () => {
+  const page = analysis('Retenu', [{ ...J1, date: null }]);
+  const notices = sheetNotices(page);
+  assert.match(notices.timeline!, /Aucun jalon daté/);
+  assert.equal(notices.impacts, null);
+  assert.match(notices.changes!, /Aucun changement saisi/);
+  assert.equal(notices.attention, null);
+  assert.ok(calculatedPointGroups(page));
+  const withChange = analysis('Retenu', [J1], [{ changeId: 'c', sign: '+', action: 'ajout', element: 'VM', stepId: 'j1', stepName: 'J1', scenarioName: 'S' }]);
+  assert.deepEqual(sheetNotices(withChange), { timeline: null, impacts: null, changes: null, attention: null });
+});
+
+test('R2-A : export statique, son libellé dit la lecture seule et son contenu', () => {
+  assert.equal(STATIC_EXPORT_LABEL, 'Exporter en lecture seule (ZIP)');
+  assert.match(STATIC_EXPORT_HELP, /consultation statique du projet et du périmètre calculé/);
+  assert.match(STATIC_EXPORT_HELP, /sans modification hors ligne ni retour terrain/);
 });
