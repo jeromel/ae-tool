@@ -262,7 +262,9 @@ public sealed class ImportAll
     {
         ImportAllSection Fail(string error) => new(i, e.Nature, label, e.Path, Blocked, error, null, null, new(), 0);
         ImportAllSection Done(ImportReport report, List<ToDecide> toDecide) =>
-            Rejected(report) is { } why ? new(i, e.Nature, label, e.Path, Blocked, why, report, null, new(), 0)
+            // L’arbitrage se refait dans l’import individuel. Ne pas conserver candidats et jeton dans le bilan.
+            Rejected(report) is { } why ? new(i, e.Nature, label, e.Path, Blocked, why,
+                report.IdentityReview is null ? report : null, null, new(), 0)
                                         : new(i, e.Nature, label, e.Path, Imported, null, report, null, toDecide.Take(MaxListed).ToList(), toDecide.Count);
 
         byte[]? bytes = null;

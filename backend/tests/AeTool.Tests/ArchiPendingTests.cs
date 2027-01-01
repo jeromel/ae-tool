@@ -70,6 +70,7 @@ public static class ArchiPendingTests
 
     public static void Run()
     {
+        ArchiMatchingTests.Run();
         Console.WriteLine("Export B, pas encore dans Archi");
 
         Test("Identité Archi : un homonyme CMDB suspend le modèle avant toute écriture", () =>
@@ -98,6 +99,11 @@ public static class ArchiPendingTests
             var review = Load().IdentityReview!;
             Equal("local", review.Items.Single().Candidates.Single().Id, "candidat proposé");
             var choices = new Dictionary<string,string?> { ["id-srv"] = "local" };
+            server.ExternalRefs["cmdb"] = "MAT-02";
+            var beforeChange = JsonSerializer.Serialize(repo);
+            True(Load(new(review.Token, choices)).Anomalies.Any(a => a.Code == "identite-invalide"), "référence modifiée");
+            Equal(beforeChange, JsonSerializer.Serialize(repo), "aucune écriture");
+            server.ExternalRefs["cmdb"] = "MAT-01";
             True(Load(new("périmé", choices)).Counts.Count == 0, "aperçu périmé");
             True(Load(new(review.Token, new() { ["id-srv"] = "autre" })).Counts.Count == 0, "candidat non proposé");
             Equal(1, repo.Objects.Count, "pas de mutation");

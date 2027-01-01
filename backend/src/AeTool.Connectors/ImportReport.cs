@@ -1,3 +1,5 @@
+using AeTool.Core;
+
 namespace AeTool.Connectors;
 
 /// <summary>Anomalie d'import : signalée, jamais corrigée en silence.</summary>

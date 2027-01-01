@@ -60,6 +60,9 @@ public static class ImportAllTests
         return path;
     }
 
+    private static AeTool.Api.Sources.ImportAll Reopen(IServiceProvider s) => new(s.GetRequiredService<AeTool.Api.DataPaths>(), s.GetRequiredService<AeTool.Api.Workspace>(),
+                s.GetRequiredService<AeTool.Api.Sources.SourceStore>(), s.GetRequiredService<AeTool.Api.Sources.SourceService>(),
+                s.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>());
     public static void Run()
     {
         Console.WriteLine("Tout importer");
@@ -119,6 +122,9 @@ public static class ImportAllTests
                     var blocked = Run(server);
                     Equal("bloqué", Statuses(blocked), "aucun choix automatique");
                     True(blocked.GetProperty("sections")[0].GetProperty("error").GetString()!.Contains("rapprochement"), "homonyme à décider");
+                    True(!blocked.GetRawText().Contains(local), "aucune référence au candidat dans le bilan");
+                    var saved = Reopen(server.Services).Last!.Sections.Single();
+                    True(saved.Report is null && saved.Error!.Contains("rapprochement"), "seul le motif subsiste après relecture");
                     var unchanged = State();
                     CheckProject(unchanged);
                     Equal(before.GetProperty("Diagrams").GetProperty("id-v-bi").GetRawText(),
@@ -351,10 +357,7 @@ public static class ImportAllTests
             var run = Run(server);
             var s = server.Services;
             var paths = s.GetRequiredService<AeTool.Api.DataPaths>();
-            AeTool.Api.Sources.ImportAll Reopen() => new(paths, s.GetRequiredService<AeTool.Api.Workspace>(),
-                s.GetRequiredService<AeTool.Api.Sources.SourceStore>(), s.GetRequiredService<AeTool.Api.Sources.SourceService>(),
-                s.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>());
-            var again = Reopen();
+            var again = Reopen(s);
             True(again.Last is not null, "compte rendu relu");
             Equal(Statuses(run), string.Join(",", again.Last!.Sections.Select(x => x.Status)), "statuts relus");
             Equal(run.GetProperty("sections")[1].GetProperty("toDecideTotal").GetInt32(), again.Last.Sections[1].ToDecideTotal, "cas à décider relus");
@@ -371,7 +374,7 @@ public static class ImportAllTests
                 section.AsObject().Remove("resumeToken");
             }
             paths.Files.Write(reportPath, Encoding.UTF8.GetBytes(legacy.ToJsonString()));
-            var legacyRun = Reopen();
+            var legacyRun = Reopen(s);
             True(legacyRun.Last is not null, "ancien compte rendu consultable");
             True(legacyRun.ReadFile(1, null).Stale, "ancien compte rendu à relancer avant reprise");
         });

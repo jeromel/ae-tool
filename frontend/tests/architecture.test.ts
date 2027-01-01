@@ -76,3 +76,11 @@ test('Les règles des commandes restent hors des routes HTTP et des adaptateurs 
     assert.doesNotMatch(readFileSync(resolve('../backend/src/AeTool.' + path + '.cs'), 'utf8'), /JsonSerializer\b/, path);
   }
 });
+
+test('Le rapprochement des identités Archi reste indépendant des formats et du stockage', () => {
+  const rules = readFileSync(resolve('../backend/src/AeTool.Core/ArchiMatching.cs'), 'utf8');
+  assert.doesNotMatch(rules, /System\.(Xml|Text\.Json)|\b(XElement|XDocument|JsonSerializer|File|Directory|ImportReport)\b/);
+  const adapter = readFileSync(resolve('../backend/src/AeTool.Connectors/ArchiIdentity.cs'), 'utf8');
+  assert.match(adapter, /ArchiMatching\.Evaluate\(/);
+  assert.doesNotMatch(adapter, /CreationPlan\.Aliases|\.Candidates\.Any\(/);
+});
