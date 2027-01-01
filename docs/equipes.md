@@ -2,6 +2,8 @@
 
 Le [suivi](avancement.md) est la référence commune. Chaque équipe peut utiliser son propre fournisseur et ses propres modèles. La coordination passe par des branches Git, des contrats de rôle versionnés et des preuves rejouables. Les équipes n’ont pas besoin de partager leurs sessions.
 
+Pour une mission de consolidation A2, consulter [le périmètre et les critères de fin](consolidation-a2.md) avant de réserver les fichiers.
+
 ## Démarrer depuis un dépôt à jour
 
 Dans un clone dédié à l’équipe, trouver la branche d’intégration avec [le guide de reprise](reprise.md), puis la récupérer et ouvrir une branche de travail. Exemple pour une contre-vérification de 2d avec Git et Python 3.11 ou plus récent. Sous Windows, remplacer `python3` par `py -3.11` si nécessaire.

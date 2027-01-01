@@ -2,6 +2,8 @@
 
 État provisoire, réécrit à chaque livraison. La méthode pour le lire et le vérifier est dans [le guide de reprise](reprise.md). Le [suivi](avancement.md) reste la seule référence des jalons et des compteurs.
 
+**Proposition A2 à arbitrer** — [Consolidation de l’export CMDB en trois actions](consolidation-a2.md). Aucun développement engagé. Après accord, commencer par CSV-1. S3 et S4 restent ouverts.
+
 ## Reprise · S4, CSV CMDB après cbc5e60 · 2027-01-01
 
 **Livré.** L’assistant présélectionne uniquement le code externe, avec le changement obligatoire en mode écarts. L’aperçu nomme le profil. Le téléchargement refuse une révision périmée, y compris après remplacement du secret. Une valeur multiple dans une colonne sélectionnée bloque la préparation, même hors des 20 lignes visibles. Les réponses des sources demandent au client de ne pas les conserver. La projection globale est refusée sur les trois routes CSV.
