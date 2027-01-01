@@ -39,15 +39,13 @@ public static class CmdbExportEndpoints
             });
             // Même ordre de verrous que la mise à jour des sources. Aucune attente réseau.
             return store.IfCurrent<IResult>(key, snapshot.Revision, () => ws.Write<IResult>(repo =>
-            {
-                var batch = CmdbExport.Prepare(repo, profile, input, snapshot.ProfileRevision);
-                if (batch.Token != input.Token) return Results.Conflict(new { error = "Actualisez l’aperçu avant de télécharger." });
-                if (batch.Rows.Count == 0) return Results.BadRequest(new { error = "Aucun objet à exporter." });
-                var bytes = CsvCell.File(batch.Rows.Prepend(batch.Headers));
-                repo.Log(User(req), "Export CSV CMDB", null,
-                    $"{key} {FieldOrigin.Version(profile)} · {input.Mode} {input.ProjectId} {input.ScenarioId} {input.StepId} · {batch.Rows.Count} objets · {batch.Headers.Length} colonnes · {batch.Token}");
-                return Results.File(bytes, "text/csv; charset=utf-8", $"cmdb-{key}.csv");
-            }), Results.Conflict(new { error = "Le profil a changé. Actualisez l’aperçu." }));
+                DownloadCmdbCsv.Execute(repo, profile, snapshot.ProfileRevision, input, User(req)) switch
+                {
+                    DownloadCmdbCsv.Expired => Results.Conflict(new { error = "Actualisez l’aperçu avant de télécharger." }),
+                    DownloadCmdbCsv.Empty => Results.BadRequest(new { error = "Aucun objet à exporter." }),
+                    DownloadCmdbCsv.Accepted file => Results.File(file.Bytes, "text/csv; charset=utf-8", $"cmdb-{key}.csv"),
+                    _ => throw new InvalidOperationException()
+                }), Results.Conflict(new { error = "Le profil a changé. Actualisez l’aperçu." }));
         }
         catch (ArgumentException e) { return Results.BadRequest(new { error = e.Message }); }
     }

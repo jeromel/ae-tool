@@ -57,6 +57,43 @@ public static class ProjectPageTests
             Equal(1, AeTool.Application.Projects.ProjectVision.Read(repo, "P").Count, "lien archivé");
         });
 
+        Test("CSV-2 : décision et journal sans HTTP ni disque", () =>
+        {
+            var repo = new Repository();
+            var profile = SourceProfile.FileTemplate();
+            profile.Key = "cmdb";
+            profile.Connection["secret"] = "secret-fictif";
+            var revision = Guid.NewGuid();
+            var obj = new ArchObject { Id = "A", Name = "Cellule fictive" };
+            repo.Objects[obj.Id] = obj;
+            var selection = new ExportRequest(["A"], null, "selection", ["@name"]);
+            var token = CmdbExport.Prepare(repo, profile, selection, revision).Token;
+            var request = selection with { Token = token };
+            DownloadCmdbCsv.Result Run(ExportRequest input) =>
+                DownloadCmdbCsv.Execute(repo, profile, revision, input, "alice");
+
+            True(Run(selection) is DownloadCmdbCsv.Expired, "sans jeton");
+            True(DownloadCmdbCsv.Execute(repo, profile, Guid.NewGuid(), request, "alice") is DownloadCmdbCsv.Expired, "profil remplacé");
+            obj.Name = "Autre cellule";
+            True(Run(request) is DownloadCmdbCsv.Expired, "cellule modifiée");
+            obj.Name = "Cellule fictive";
+            repo.Objects["P"] = new ArchObject { Id = "P", TypeKey = "projet", Name = "Projet vide" };
+            var empty = new ExportRequest([], "P", "current", ["@name"]);
+            True(Run(empty) is DownloadCmdbCsv.Expired, "péremption prioritaire");
+            True(Run(empty with { Token = CmdbExport.Prepare(repo, profile, empty, revision).Token })
+                is DownloadCmdbCsv.Empty, "projet vide");
+            Equal(0, repo.Journal.Count, "aucun succès après refus");
+
+            var file = (DownloadCmdbCsv.Accepted)Run(request);
+            Equal($"\uFEFF\"Nom\"{Environment.NewLine}\"Cellule fictive\"{Environment.NewLine}",
+                System.Text.Encoding.UTF8.GetString(file.Bytes), "CSV limité à la colonne choisie, avec BOM");
+            var entry = repo.Journal.Single();
+            Equal("alice", entry.User);
+            Equal("Export CSV CMDB", entry.Action);
+            True(entry.Detail != null && entry.Detail.Contains(token) && !entry.Detail.Contains(obj.Name)
+                && !entry.Detail.Contains("secret-fictif"), "trace limitée aux métadonnées");
+        });
+
         Test("S4 CSV : contrôler la ligne 21 même hors aperçu, sans bloquer les autres colonnes", () =>
         {
             var repo = new Repository();

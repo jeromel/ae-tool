@@ -61,6 +61,7 @@ test('Les règles des commandes restent hors des routes HTTP et des adaptateurs 
     Portfolio: /ChangeSet\.Between|ScoringEngine\.Complete|input\.Evidences/,
     Project: /repo\.Impacts\.Add|ImpactNature\.All\.Contains/,
     Trajectory: /BuildChange\(|repo\.Log\(|\.Changes\.(Add|RemoveAll)\(/,
+    CmdbExport: /repo\.Log\(|CsvCell\.File\(|batch\.Token\s*(!=|==)/,
   })) {
     const file = resolve('../backend/src/AeTool.Api/Endpoints/' + endpoint + 'Endpoints.cs');
     assert.doesNotMatch(readFileSync(file, 'utf8'), forbidden, endpoint);
