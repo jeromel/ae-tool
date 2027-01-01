@@ -50,4 +50,4 @@ et ce qui a été écarté. Une décision ne se modifie pas : on en écrit une n
 | [043](043-retour-a-un-ancien-etat.md) | Signaler le retour d'un ancien dossier avec son ancien trousseau | Acceptée |
 | [044](044-fiabilite.md) | Fiabilité des échanges et du constat | Mise en œuvre, recette externe en attente |
 | [045](045-pack-intervention-reference-r2.md) | Un pack d’intervention unique au Dossier ; référence R2 et archivage de R1 | Direction produit acceptée ; précisée par la 046 |
-| [046](046-dossier-terrain-retour-unique.md) | Dossier de terrain chiffré enrichi, voisins directs et retour à usage unique | Acceptée pour données fictives ; implémentation réalisée, revue qualité et recette en cours |
+| [046](046-dossier-terrain-retour-unique.md) | Dossier de terrain chiffré enrichi, voisins directs et retour à usage unique | Acceptée pour données fictives ; implémentation réalisée, revue qualité non réalisée après erreurs de passerelle et recette à faire |

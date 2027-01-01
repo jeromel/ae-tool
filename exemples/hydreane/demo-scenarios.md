@@ -127,7 +127,7 @@ Si P2 reste vide alors que le scénario est bien **Proposé**, signaler le défa
 | Comparer prévu, constaté et existant actuel | Trois colonnes, conflits individuels et refus atomiques testés | Recette utilisateur R2-D |
 | Publier dans l’existant | Parcours valideur distinct, vues comprises | Ne pas confondre avec le retour terrain |
 
-La navigation simplifiée et son utilisation par des personnes non architectes restent à recetter à **1920 × 1080**. Les compteurs R2 ne sont pas changés par les seuls tests automatiques.
+La navigation simplifiée et son utilisation par des personnes non architectes restent à recetter à **1920 × 1080**. La revue qualité indépendante demandée sur `fa90fc8` n’a pas abouti après trois erreurs `bad gateway` : elle reste à replanifier et n’a pas été simulée. Les compteurs R2 ne sont pas changés par les seuls tests automatiques.
 
 ## 7. Contrôles automatiques du jeu
 
@@ -138,7 +138,7 @@ dotnet run --project backend/tests/AeTool.Tests -c Release -- --domaine Interven
 ```
 
 - `InterventionDataset` vérifie le rejeu sans doublon, S0 à deux serveurs, les vues emportées, les anciens cas S1/T1 et l’existant intact.
-- `Terrain` vérifie le fichier chiffré, l’auteur et la date, le passage à trois serveurs, les propriétés, les flux, les positions, les trois colonnes, les conflits, les refus atomiques, l’expiration et le rejeu après suppression du brouillon.
+- `Terrain` vérifie le fichier chiffré, l’auteur et la date, le passage à trois serveurs, les propriétés, les flux, les positions, les trois colonnes, les conflits, les refus atomiques, l’expiration et le rejeu après suppression **ou annulation** du brouillon.
 - `HorsLigne` vérifie que l’ancien format 041 reste lisible et que son ancien contrat n’a pas changé.
 - `Realise` et `Publication` vérifient que la publication reste une opération valideur séparée.
 
@@ -172,4 +172,4 @@ Cette checklist doit être exécutée par une personne qui découvre le parcours
 - [ ] Vérifier que S0 et Existant n’ont pas changé, que la projection du nouveau brouillon a trois serveurs et que le même JSON est refusé au second essai.
 - [ ] Expliquer pourquoi la publication valideur est une action séparée.
 
-Consigner la personne, la date, le navigateur, la résolution, les réussites et les difficultés. **R2-A reste partiel et R2-B/C/D restent à vérifier tant que cette recette et le traitement de ses écarts bloquants ne sont pas faits.**
+Consigner la personne, la date, le navigateur, la résolution, les réussites et les difficultés. **R2-A reste partiel et R2-B/C/D restent à vérifier tant que cette recette, la revue qualité à replanifier et le traitement de leurs écarts bloquants ne sont pas faits.**

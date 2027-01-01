@@ -1,6 +1,6 @@
 # 046 · Dossier de terrain chiffré enrichi et retour à usage unique
 
-**État : direction technique acceptée par le PO le 1er janvier 2027 pour des données fictives ; implémentation réalisée, revue qualité indépendante et recette humaine en cours.** Les avis urbaniste, architecte, sécurité et UX ont été rendus séparément avec `mistral-large-latest`, après lecture des personas SOFIA. Le canal du mot de passe avec le RSSI et le passage aux données réelles restent ouverts.
+**État : direction technique acceptée par le PO le 1er janvier 2027 pour des données fictives ; implémentation réalisée dans `fa90fc8` et `5aa3333`, revue qualité indépendante non réalisée et recette humaine à faire.** Les avis urbaniste, architecte, sécurité et UX ont été rendus séparément avec `mistral-large-latest`, après lecture des personas SOFIA. Trois tentatives de revue qualité sur `fa90fc8` ont échoué avec `bad gateway`, sans produire de bilan ; aucune revue n’a été simulée. Le canal du mot de passe avec le RSSI et le passage aux données réelles restent ouverts.
 
 ## Contexte
 
@@ -31,11 +31,12 @@ Le besoin est un aller-retour unique : proposer dans le Dossier, emporter le pé
 
 ## Vérification
 
-Preuves ciblées déjà exécutées sur données fictives :
+Preuves exécutées sous Linux avec .NET 10.0.405 sur données fictives :
 
-- `Terrain` 4/4 : proposé → export → trois serveurs, propriété, flux et vue → nouveau brouillon lié ; auteur/date, plafond du fichier, expiration, conflits, dépendances, rejeu après suppression et publication séparée d’une vue ;
+- suite backend complète **899/899** dans `5aa3333` ;
+- ciblage `Terrain,InterventionDataset` **11/11** : proposé → export → trois serveurs, propriété, flux et vue → nouveau brouillon lié ; auteur/date, plafond du fichier, expiration, conflits, dépendances, rejeu après suppression **et après annulation**, capture filtrée et publication séparée d’une vue ;
 - `InterventionDataset` 5/5 : S0 emporte exactement VM-FACT-01 et VM-FIN-01, leur flux et des vues à positions modifiables ; S1/T1 et le rejeu d’import restent cohérents ;
-- `HorsLigne`, `Trajectory`, `Realise`, `Publication`, `Scope`, `AccessRules`, `OpenApi`, `Storage` et `WorkflowApi` : anciens contrats et non-régression ciblée ;
-- frontend 287/287 et compilation Angular ; bundle initial 503,21 ko, avertissement inchangé de 3,21 ko.
+- frontend **287/287**, contrôles d’architecture **8/8**, compilation Angular et regroupement statique réussis ; bundle initial **503,21 ko**, avertissement inchangé de **3,21 ko**, `statique/app.js` **1 670 943 octets** ;
+- `node --check` sur `terrain.js` et `extrait.js`, et `git diff --check` : réussis.
 
-La construction complète, la revue qualité indépendante sur un commit exact et la recette humaine à 1920 × 1080 restent requises avant de modifier les compteurs R2. Le guide de recette est [`exemples/hydreane/demo-scenarios.md`](../../exemples/hydreane/demo-scenarios.md).
+La revue qualité indépendante sur un commit exact n’a pas abouti : trois appels ont répondu `bad gateway`, sans bilan exploitable. Aucun navigateur ou Playwright n’était disponible dans le sandbox. **La revue qualité à replanifier et la recette humaine à 1920 × 1080 restent requises avant de modifier les compteurs R2.** Le guide de recette est [`exemples/hydreane/demo-scenarios.md`](../../exemples/hydreane/demo-scenarios.md).

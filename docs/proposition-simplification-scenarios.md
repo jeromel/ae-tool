@@ -1,6 +1,6 @@
 # Proposition — simplifier les scénarios et unifier l’intervention terrain
 
-**Statut : direction produit partiellement ratifiée.** Sur accord explicite du propriétaire du produit, les principes « consigner sans comité, publier après validation », « pack unique au Dossier » et « auteur et date d’intervention obligatoires » sont retenus. La référence [R2](avancement.md) est active à **0/4**, avec R2-A partiel ; [R1 est archivée](archives/avancement-r1.md) avec ses compteurs historiques. La [décision 045](decisions/045-pack-intervention-reference-r2.md) consignue cette direction sans valider la conception technique. La navigation reste à prototyper avec l’UX ; les revues urbaniste, sécurité et qualité indépendantes restent requises avant R2-C/D.
+**Statut : proposition historique, direction produit partiellement ratifiée.** Sur accord explicite du propriétaire du produit, les principes « consigner sans comité, publier après validation », « pack unique au Dossier » et « auteur et date d’intervention obligatoires » sont retenus. La référence [R2](avancement.md) reste active à **0/4**, avec R2-A partiel ; [R1 est archivée](archives/avancement-r1.md). Les implémentations techniques R2-B/C/D de `fa90fc8` et `5aa3333` ne valent pas recette. Les avis urbaniste, architecte, sécurité et UX ont depuis été rendus ; la revue qualité n’a pas abouti après trois erreurs `bad gateway` et la recette humaine reste à faire. L’état courant est dans [en-cours.md](en-cours.md) et [la décision 046](decisions/046-dossier-terrain-retour-unique.md) ; les paragraphes ci-dessous conservent la proposition et ses arbitrages à leur date.
 
 ## 1. Besoin exprimé
 
@@ -160,8 +160,8 @@ La qualification avec de vrais utilisateurs, la revue urbaniste puis sécurité 
 4. **À prototyper** : la navigation cible est confiée à l’UX avant toute modification Angular transverse.
 5. **Retenu** : R2 et sa correspondance avec R1 sont créées, notamment pour les anciens jalons 4c et 4d. Le suivi actif est **0/4 produit**, avec **3/3 architecture**, **2/4 sécurité** et **A2 5/8** repris comme compteurs transverses ou distincts. R1 conserve son historique **16/16**, **3/3**, **2/4**.
 
-## 8. Limites de cette proposition
+## 8. Limites historiques de cette proposition
 
-Aucun sous-agent urbaniste, sécurité, UX ou qualité indépendant n’a été mobilisé dans cette session. Cette note est une synthèse de coordination à partir du besoin du PO et du code ; elle ne constitue ni une revue urbaniste, ni un avis sécurité, ni une contre-vérification qualité. Avant R2-C et R2-D, l’urbaniste doit être consulté seul en premier, ses orientations transmises, puis la sécurité et les revues indépendantes doivent être réellement organisées.
+À sa rédaction initiale, aucun sous-agent urbaniste, sécurité, UX ou qualité indépendant n’avait été mobilisé. L’urbaniste, l’architecte, la sécurité et l’UX ont ensuite rendu des avis séparés. La revue qualité demandée sur `fa90fc8` n’a pas abouti après trois erreurs `bad gateway` : elle reste ouverte et n’a pas été simulée. Cette note demeure une synthèse de coordination à partir du besoin du PO et du code ; elle ne constitue ni une revue, ni un avis sécurité, ni une contre-vérification qualité, ni une recette utilisateur.
 
 Le jeu et le guide associés sont dans [Démonstration guidée — scénarios et intervention terrain](../exemples/hydreane/demo-scenarios.md).
