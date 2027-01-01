@@ -24,11 +24,9 @@ console et dans `donnees\code-installation.txt`.
 1. le modèle Archi, exporté par Fichier › Exporter › Modèle au format d'échange Open Group ;
 2. puis le classeur d'urbanisation, rapproché par nom avec les applications.
 
-Les imports sont rejouables : réimporter le même fichier ne crée aucun doublon, met à jour ce qui a changé et archive ce
-qui a disparu. Ce qui a été saisi dans l'outil est conservé, sauf quand Archi porte la même donnée : c'est alors Archi
-qui l'emporte, et le compte rendu d'import donne, pour chaque valeur remplacée, l'ancienne et la nouvelle. Un objet ou
-une relation créé dans l'outil et retrouvé dans le fichier devient un élément d'Archi : son nom et sa description se
-modifient ensuite dans Archi, et il est archivé s'il disparaît du modèle. Une sauvegarde est prise avant chaque import.
+L’import classique Archi met à jour les éléments retrouvés par identifiant. Les objets, relations et vues absents restent actifs, même avec « Tout importer ». Pour choisir les retraits, utilisez le retour contrôlé. Les valeurs présentes dans le fichier peuvent remplacer des saisies locales. Une sauvegarde précède l’import.
+
+Le premier classement Archi est chargé avec le modèle. Ensuite, le classement existant est conservé. Pour le remplacer, cochez **Modèle complet uniquement** avant de choisir le XML, puis confirmez. Vérifiez auprès de l’émetteur que le modèle est complet. L’identifiant doit correspondre au modèle courant, mais ne garantit pas la complétude. Un autre classement peut modifier les impacts projet déduits. La case se décoche après sélection.
 
 ### Les dessins draw.io
 
@@ -109,7 +107,7 @@ Par exemple, pour une application ajoutée dans une nouvelle vue, cocher l’app
 
 Les changements de structure concurrents et les dispositions locales sont protégés. Examiner le motif affiché sur la ligne. Pour qualifier de nouveaux éléments, lever un doute sur un doublon ou préciser le type, utiliser l’assistant de qualification. Les relations et les vues sont remplacées en bloc, sans fusion fine des formes ou des propriétés. Les dossiers de classement ne sont pas repris.
 
-L’import classique du modèle reste indépendant et peut écraser des valeurs ou archiver des éléments absents.
+L’import classique peut écraser des valeurs présentes dans le XML. Il conserve les éléments absents.
 
 ### Rapporter dans le modèle Archi ce qui a été créé ici
 
@@ -140,8 +138,8 @@ que ce qui manque à Archi.
 
 Archi reconnaît chaque objet à son identifiant, qui ne change pas sur ce trajet : la fusion ajoute les nouveaux objets
 sans dupliquer les autres, et un réimport du modèle maître dans l'outil ne crée pas de doublon. Après le trajet, les
-flux venus du catalogue des données et des flux sont des relations d'Archi, comme le reste : supprimés dans Archi, ils
-sont archivés ici au réimport suivant, et le réimport du catalogue les recrée. Leur code et leurs caractéristiques
+flux venus du catalogue des données et des flux sont des relations d'Archi, comme le reste. Une absence dans Archi
+ne suffit plus à les archiver au réimport. Leur code et leurs caractéristiques
 restent tenus par le catalogue : modifiez-les dans le catalogue, pas dans Archi.
 
 L'export complet (**Administration › Imports › Exports › Référentiel au format d'échange ArchiMate**) reste disponible

@@ -34,4 +34,4 @@ La revue documentaire ne vaut ni recette exécutée ni homologation. Voir [l’a
 
 Seul le modèle complet transporte les dossiers Archi. Un extrait de vues omet le bloc `organizations`, y compris les ancêtres partagés. Les noms et les descriptions de ces dossiers peuvent révéler d’autres projets. Le destinataire perd donc le chemin de classement dans un extrait. Les droits restent inchangés. Cette omission évite de sérialiser l’arborescence et ne nécessite aucun service supplémentaire.
 
-Le propriétaire du référentiel vérifie les textes libres et les propriétés avant remise. L’exploitation et le RSSI précisent les conditions de conservation des copies lisibles. Un retour partiel de même identifiant peut entraîner des archivages lors d’un import complet. Utiliser un référentiel vierge pour la [recette des vues](../recette-vues.md).
+Le propriétaire du référentiel vérifie les textes libres et les propriétés avant remise. L’exploitation et le RSSI précisent les conditions de conservation des copies lisibles. La [recette des vues](../recette-vues.md) se fait en environnement de test isolé.

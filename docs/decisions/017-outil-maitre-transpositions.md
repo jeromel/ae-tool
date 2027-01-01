@@ -266,3 +266,9 @@ Le marqueur n'est pas une règle de propriétés, et la table de valeurs ne s'y 
   format ne sert en aller-retour. On paierait une migration pour un besoin qui n'existe pas encore.
 - **Une transposition écrite en code** (une classe par métamodèle) : M5 exige qu'elle se décrive sans code, et la
   forme de la 001 le permet déjà.
+
+### Application du §5 · S4 · Retours partiels Archi
+
+L’identifiant du modèle et la présence de dossiers ne prouvent pas que le XML est exhaustif. L’import classique et « Tout importer » préservent les objets, relations et vues absents. Utiliser le retour contrôlé pour décider des archivages individuellement. Les règles de mise à jour des éléments présents restent en vigueur.
+
+Le premier classement Archi est accepté. Le remplacement d’un classement Archi existant exige un choix explicite de l’administrateur sur un modèle de même identifiant. Le client transmet `replaceFolders=true` pour ce seul fichier et conserve le choix pendant le rapprochement des identités. L’import groupé ne le demande jamais. L’absence de dossiers dans le XML ne vide pas l’arbre. Le changement de classement peut retirer des impacts déduits non qualifiés. Il incombe à l’administrateur de vérifier la complétude avant confirmation. Aucun XML supplémentaire n’est conservé pour cette décision.
