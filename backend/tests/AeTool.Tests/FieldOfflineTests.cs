@@ -171,6 +171,39 @@ public static class FieldOfflineTests
             Equal("Description constatée", draft.Steps.Single(s => s.Name == "Bascule").Description, "seule la ligne choisie est reprise");
         });
 
+        Test("L’annulation retire le brouillon sans rendre le retour rejouable", () =>
+        {
+            using var rig = Rig();
+            var editor = rig.Account("paul-annulation", UserRoles.Contributor, ReadScope.All);
+            var (html, password, _) = Take(editor);
+            var payload = Payload(html, password);
+            var content = payload["content"]!.DeepClone();
+            content["steps"]!.AsArray()[0]!["description"] = "Constat annulé";
+            var file = Return(payload, content, "Camille", "2027-01-03");
+            var review = Client.Json(editor.Post(Url + "/retour/comparaison", new { file }));
+            var applied = editor.Post(Url + "/retour", new
+            {
+                file,
+                token = review.GetProperty("token").GetString(),
+                keys = new[] { "etape:e1:description" },
+            });
+            Equal(HttpStatusCode.OK, applied.StatusCode, Client.Json(applied).GetRawText());
+            Equal(2, Load(rig).Scenarios.Count, "le constat est créé");
+
+            Equal(HttpStatusCode.OK, editor.Post("/api/plan/annulation", new { }).StatusCode, "annulation par son auteur");
+            var after = Load(rig);
+            Equal(1, after.Scenarios.Count, "le brouillon est retiré");
+            Equal(1, after.FieldReturnReceipts.Count, "le reçu survit à l'annulation");
+            Equal(HttpStatusCode.Conflict, editor.Post(Url + "/retour/comparaison", new { file }).StatusCode, "le fichier annulé reste à usage unique");
+            Equal(HttpStatusCode.Conflict, editor.Post(Url + "/retour", new
+            {
+                file,
+                token = review.GetProperty("token").GetString(),
+                keys = new[] { "etape:e1:description" },
+            }).StatusCode, "aucun nouveau brouillon au rejeu");
+            Equal(1, Load(rig).Scenarios.Count, "rejeu après annulation sans mutation");
+        });
+
         Test("Un scénario qui ne modifie qu’une vue reste exportable", () =>
         {
             var repo = Imported(out _, Fixtures.Model());
