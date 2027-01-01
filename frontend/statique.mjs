@@ -19,6 +19,6 @@ await build({ entryPoints: [join(browser, main)], bundle: true, format: 'iife', 
 const css = readdirSync(browser).find((f) => /^styles-.*\.css$/.test(f));
 // La police est appelée par « ./media/… » : relatif, il marche aussi en file://.
 writeFileSync(join(out, 'styles.css'), readFileSync(join(browser, css)));
-cpSync(join(browser, 'media'), join(out, 'media'), { recursive: true });
+cpSync(join(browser, 'media'), join(out, 'media'), { recursive: true, filter: () => true });
 cpSync(join(browser, 'favicon.ico'), join(out, 'favicon.ico'));
 console.log(`statique/app.js : ${readFileSync(join(out, 'app.js')).length} octets`);
