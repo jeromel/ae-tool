@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 using static AeTool.Tests.Harness;
 
 namespace AeTool.Tests;
@@ -70,6 +71,93 @@ public static class ImportAllTests
               <mxCell id="ab" value="Commandes" style="endArrow=block;dashed=1;" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>
             </root></mxGraphModel></diagram></mxfile>
             """;
+
+        foreach (var folders in new[] { false, true })
+            Test($"S4 : retour BI par rapprochement puis Tout importer, dossiers présents = {folders}", () =>
+            {
+                using var server = new ApiTests.Server();
+                var folder = Outside();
+                try
+                {
+                    var path = Path.Combine(folder, "modele.xml");
+                    File.WriteAllText(path, Fixtures.Model());
+                    Configure(server, Entry("archi", path));
+                    Equal("importé", Statuses(Run(server)));
+                    JsonElement State() => server.GetJson("/api/export/json");
+                    var typeKey = State().GetProperty("Objects").GetProperty("id-report").GetProperty("TypeKey").GetString();
+                    var created = Send(server, HttpMethod.Post, "/api/objects", new { name = "Rapports BI", typeKey });
+                    Equal(HttpStatusCode.OK, created.Status);
+                    var local = JsonDocument.Parse(created.Body).RootElement.GetProperty("id").GetString()!;
+                    var before = State();
+                    static string[] Impacts(JsonElement state, string project) => state.GetProperty("Impacts").EnumerateArray()
+                        .Where(i => i.GetProperty("ProjectId").GetString() == project).Select(i => i.GetRawText()).Order().ToArray();
+                    var itsm = Impacts(before, "id-prj1");
+                    True(itsm.Length > 0, "ITSM a des impacts");
+                    void CheckProject(JsonElement state)
+                    {
+                        True(itsm.SequenceEqual(Impacts(state, "id-prj1")), "impacts ITSM conservés");
+                        Equal(before.GetProperty("Folders").GetRawText(), state.GetProperty("Folders").GetRawText(), "classement");
+                        foreach (var (key, id) in new[] { ("Objects", "id-prj1"), ("Objects", "id-itsm"), ("Relationships", "id-r1"), ("Relationships", "id-r3"), ("Diagrams", "id-v-cible") })
+                            Equal(before.GetProperty(key).GetProperty(id).GetRawText(), state.GetProperty(key).GetProperty(id).GetRawText(), id);
+                        Equal(before.GetProperty("Objects").EnumerateObject().Count(), state.GetProperty("Objects").EnumerateObject().Count());
+                        True(!state.GetProperty("Objects").TryGetProperty("id-externe-bi", out _), "aucun doublon");
+                    }
+
+                    var xml = XDocument.Parse(server.Client.GetStringAsync("/api/export/archimate?diagram=id-v-bi").Result);
+                    var ns = xml.Root!.Name.Namespace;
+                    var app = xml.Descendants(ns + "element").Single(e => (string?)e.Attribute("identifier") == "id-report");
+                    app.SetAttributeValue("identifier", "id-externe-bi");
+                    app.Element(ns + "name")!.Value = "Rapports BI";
+                    var occurrence = xml.Descendants(ns + "node").Single(n => (string?)n.Attribute("identifier") == "id-n7");
+                    occurrence.SetAttributeValue("elementRef", "id-externe-bi");
+                    var title = xml.Descendants(ns + "view").Single().Element(ns + "name")!;
+                    title.Value = "BI rapprochée";
+                    if (folders) xml.Root.Add(new XElement(ns + "organizations",
+                        new XElement(ns + "item", new XElement(ns + "label", "Extrait"))));
+                    Equal(folders, xml.Root.Element(ns + "organizations") != null, "classement dans l’extrait");
+                    xml.Save(path);
+                    var blocked = Run(server);
+                    Equal("bloqué", Statuses(blocked), "aucun choix automatique");
+                    True(blocked.GetProperty("sections")[0].GetProperty("error").GetString()!.Contains("rapprochement"), "homonyme à décider");
+                    var unchanged = State();
+                    CheckProject(unchanged);
+                    Equal(before.GetProperty("Diagrams").GetProperty("id-v-bi").GetRawText(),
+                        unchanged.GetProperty("Diagrams").GetProperty("id-v-bi").GetRawText(), "vue inchangée avant décision");
+
+                    const string route = "/api/import/archimate";
+                    var bytes = File.ReadAllBytes(path);
+                    using var first = server.Client.PostAsync(route, new ByteArrayContent(bytes)).Result;
+                    Equal(HttpStatusCode.OK, first.StatusCode);
+                    var review = JsonDocument.Parse(first.Content.ReadAsStringAsync().Result).RootElement.GetProperty("identityReview");
+                    var resolved = Send(server, HttpMethod.Post, route + "/resolve", new
+                    {
+                        content = Convert.ToBase64String(bytes), token = review.GetProperty("token").GetString(),
+                        choices = new Dictionary<string, string> { ["id-externe-bi"] = local }
+                    });
+                    Equal(HttpStatusCode.OK, resolved.Status, "validation de l’homonyme");
+                    void CheckReturn(string name, int x)
+                    {
+                        var state = State();
+                        CheckProject(state);
+                        var view = state.GetProperty("Diagrams").GetProperty("id-v-bi");
+                        Equal(name, view.GetProperty("Name").GetString());
+                        var node = view.GetProperty("Nodes").EnumerateArray().Single(n => n.GetProperty("Id").GetString() == "id-n7");
+                        Equal(local, node.GetProperty("ElementId").GetString(), "occurrence rattachée");
+                        Equal(x, node.GetProperty("X").GetInt32(), "position du fichier reçu");
+                        var match = state.GetProperty("Objects").EnumerateObject().Single(o =>
+                            !o.Value.GetProperty("Archived").GetBoolean() && o.Value.GetProperty("Name").GetString() == "Rapports BI"
+                            && o.Value.GetProperty("TypeKey").GetString() == typeKey);
+                        Equal(local, match.Name, "une seule fiche active");
+                    }
+                    CheckReturn("BI rapprochée", 10);
+                    title.Value = "BI rejouée";
+                    occurrence.SetAttributeValue("x", 55);
+                    xml.Save(path);
+                    Equal("importé", Statuses(Run(server)), "identité mémorisée");
+                    CheckReturn("BI rejouée", 55);
+                }
+                finally { Directory.Delete(folder, recursive: true); }
+            });
 
         Test("tout importer : la reprise refuse une ligne déplacée et un dessin remplacé au même chemin", () =>
         {
