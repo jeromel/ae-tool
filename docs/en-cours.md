@@ -8,7 +8,7 @@ Sur codex/architecture-pilote, import classique et groupé sans archivage des ab
 
 **Preuves.** Release sans avertissement. 171/171 tests ciblés Import, Export, ArchiPending, Composition, ImportAll, Scope, Layout, Drawio, ExampleDataset. Interface 280/280, compilation Angular avec dépassement de 3,21 ko du budget initial. Chromium Hydréane sur import classique, annulation et remplacement volontaire.
 
-**Suite.** Qualifier les éditeurs tiers sur poste. Compléter la recette du cas partiel après homonymie et via Tout importer. Les essais CMDB, le rapport de fouille et S3 sur Windows restent ouverts.
+**Suite.** Qualifier les éditeurs tiers sur poste. Cas partiel après homonymie et via « Tout importer » vérifié dans `156648a` sur codex/architecture-pilote. [Recette](recette-vues.md) avec et sans dossiers, blocage avant décision, rattachement, déplacement de la forme au rejeu et contrôle du projet ITSM. Release sans avertissement, 15/15 tests ImportAll. Revue qualité SOFIA `rejeu-s4` vérifiée. Aucune modification du produit. Fichiers libérés. Les essais CMDB, le rapport de fouille et S3 sur Windows restent ouverts.
 
 ## S4 · Extraits Archi et draw.io · f47a933
 
