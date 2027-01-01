@@ -124,7 +124,7 @@ public static class OfflineTests
             }) Refused(Return(html, password, bad), string.Join(",", bad.Keys));
             True(!string.Concat(messages).Contains("SRV") && !string.Concat(messages).Contains("id-"), "aucun nom hors extrait");
             Refused(Return(html, password, values, twice: true), "clé en double");
-            Equal(HttpStatusCode.RequestEntityTooLarge, rig.Contributor.Post(Url + "/retour/comparaison", new { file = new string('x', 5 * 1024 * 1024 + 10) }).StatusCode);
+            Equal(HttpStatusCode.RequestEntityTooLarge, rig.Contributor.Post(Url + "/retour/comparaison", new { file = new string('x', 5 * 1024 * 1024 + 10) }, expectContinue: true).StatusCode);
 
             foreach (var path in new[] { "/extrait", "/retour/comparaison", "/retour" })
                 Equal(HttpStatusCode.Forbidden, rig.Reader.Post(Url + path, new { file = good }).StatusCode, "lecteur " + path);
