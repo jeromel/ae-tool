@@ -160,8 +160,23 @@ public static class MetamodelApiTests
         {
             using var server = new ApiTests.Server();
             var layers = server.GetJson("/api/metamodel").GetProperty("layers").EnumerateArray().Select(l => new { key = l.GetProperty("key").GetString(), label = l.GetProperty("label").GetString() }).ToList();
+            string LayerState() => server.GetJson("/api/metamodel").GetProperty("layers").GetRawText();
+            int Changes() => server.GetJson("/api/export/json").GetProperty("Journal").EnumerateArray()
+                .Count(e => e.GetProperty("Action").GetString() == "Métamodèle : couches modifiées");
+            var initial = LayerState();
+            void Unchanged()
+            {
+                Equal(initial, LayerState(), "couches conservées après refus");
+                Equal(0, Changes(), "aucune modification journalisée après refus");
+            }
+            var padded = layers.Select(l => new { key = $" {l.key} ", label = $" {l.label} " }).ToList();
+            Equal(HttpStatusCode.BadRequest, Send(server, HttpMethod.Put, "/api/metamodel/layers",
+                padded.Append(new { key = "technique", label = "Doublon" })).Status, "doublon après normalisation");
+            Unchanged();
             Equal(HttpStatusCode.Conflict, Send(server, HttpMethod.Put, "/api/metamodel/layers", layers.Where(l => l.key != "technique")).Status, "couche utilisée");
-            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Put, "/api/metamodel/layers", Enumerable.Reverse(layers)).Status, "réordonnancement");
+            Unchanged();
+            Equal(HttpStatusCode.OK, Send(server, HttpMethod.Put, "/api/metamodel/layers", Enumerable.Reverse(padded)).Status, "réordonnancement");
+            Equal(1, Changes(), "une trace de la modification");
             Equal("autre", server.GetJson("/api/metamodel").GetProperty("layers")[0].GetProperty("key").GetString(), "nouvel ordre");
             var catalog = server.GetJson("/api/metamodel/catalog");
             Equal((13, 3), (catalog.GetProperty("objectRoles").GetArrayLength(), catalog.GetProperty("relationshipRoles").GetArrayLength()), "rôles");

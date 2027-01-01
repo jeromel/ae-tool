@@ -1,3 +1,4 @@
+using AeTool.Application.Catalogue;
 using AeTool.Core;
 using static AeTool.Tests.Harness;
 
@@ -28,6 +29,22 @@ public static class MetamodelTests
     {
         Console.WriteLine("Métamodèle propre et rôles");
 
+        Test("Couches : aucun effet après refus, ordre et journal après validation", () =>
+        {
+            var repo = new Repository();
+            var model = repo.Metamodel;
+            var old = model.Layers;
+            var input = old.AsEnumerable().Reverse().Select(l => new Layer { Key = $" {l.Key} ", Label = $" {l.Label} " }).ToList();
+            LayerRules.Result Apply(List<Layer> list) => ReplaceLayers.Execute(repo, list, "admin");
+            True(Apply([]) is LayerRules.Invalid, "liste vide");
+            True(Apply([.. input, new Layer { Key = "technique", Label = "double" }]) is LayerRules.Invalid, "doublon");
+            True(Apply(input.Where(l => l.Key != " technique ").ToList()) is LayerRules.InUse, "références préservées");
+            True(ReferenceEquals(old, model.Layers) && repo.Journal.Count == 0, "aucune écriture");
+            True(Apply(input) is LayerRules.Accepted, "réordonnancement valide");
+            Equal("admin", repo.Journal.Single().User);
+            True(model.Layers.Select(l => (l.Key, l.Label, l.Order)).SequenceEqual(
+                old.AsEnumerable().Reverse().Select((l, i) => (l.Key, l.Label, i))), "valeurs normalisées dans l’ordre demandé");
+        });
         Test("030 : une passerelle participe aux déclenchements dans les deux sens", () =>
         {
             var m = Metamodel.Default();

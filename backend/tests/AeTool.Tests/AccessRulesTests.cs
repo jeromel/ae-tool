@@ -118,6 +118,7 @@ public static class AccessRulesTests
 
         Test("métamodèle et imports : administrateur", () =>
         {
+            Expect(Roles.Administrator, "PUT", "/api/metamodel/layers");
             Expect(Roles.Administrator, "PUT", "/api/metamodel/scoring");
             Expect(Roles.Administrator, "POST", "/api/metamodel/import");
             Expect(Roles.Administrator, "POST", "/api/import/archimate");

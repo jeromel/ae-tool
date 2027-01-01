@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AeTool.Application.Catalogue;
 using AeTool.Core;
 using static AeTool.Api.Http;
 
@@ -70,18 +71,14 @@ public static class MetamodelEndpoints
     // ------------------------------------------------------------ Couches
 
     private static void MapLayers(RouteGroupBuilder api) =>
-        api.MapPut("/metamodel/layers", (Workspace ws, List<Layer> input, HttpRequest req) => ws.Write(repo =>
-        {
-            if (input.Count == 0 || input.Any(l => string.IsNullOrWhiteSpace(l.Key) || string.IsNullOrWhiteSpace(l.Label)))
-                return Bad("Chaque couche doit avoir une clé et un libellé.");
-            if (input.Select(l => l.Key).Distinct().Count() != input.Count) return Bad("Les clés de couches doivent être uniques.");
-            var kept = input.Select(l => l.Key).ToHashSet();
-            var inUse = repo.Metamodel.ObjectTypes.Where(t => !kept.Contains(t.LayerKey)).Select(t => t.LayerKey).Distinct().ToList();
-            if (inUse.Count > 0) return Refused($"Couche encore utilisée par des types : {string.Join(", ", inUse)}.");
-            repo.Metamodel.Layers = input.Select((l, i) => new Layer { Key = l.Key.Trim(), Label = l.Label.Trim(), Order = i }).ToList();
-            repo.Log(User(req), "Métamodèle : couches modifiées");
-            return Results.Ok(repo.Metamodel.Layers);
-        }));
+        api.MapPut("/metamodel/layers", (Workspace ws, List<Layer> input, HttpRequest req) => ws.Write<IResult>(repo =>
+            ReplaceLayers.Execute(repo, input, User(req)) switch
+            {
+                LayerRules.Invalid invalid => Bad(invalid.Reason),
+                LayerRules.InUse used => Refused(used.Reason),
+                LayerRules.Accepted accepted => Results.Ok(accepted.Layers),
+                _ => throw new InvalidOperationException()
+            }));
 
     // ------------------------------------------------------------ Types d'objets
 
