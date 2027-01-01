@@ -198,6 +198,16 @@ public static class RepositoryUpgrader
     public static Metamodel MigrateMetamodel(JsonNode v1)
     {
         var old = v1.Deserialize<OldMetamodel>() ?? new OldMetamodel();
+        // Contrôler le fichier avant que la migration ne fusionne les couches et ne remplace les références inconnues.
+        if (old.ObjectTypes is null || old.ObjectTypes.Any(t => t is null)
+            || old.RelationshipTypes is null || old.RelationshipTypes.Any(t => t is null)
+            || old.PropertyDefinitions is null || old.PropertyDefinitions.Any(p => p is null) || old.Settings is null
+            || old.Layers is null)
+            throw new JsonException("Métamodèle de version 1 incomplet.");
+        // Une extension V1 limitée aux propriétés ne déclare ni couche ni type.
+        if ((old.ObjectTypes.Count > 0 || old.Layers.Count > 0)
+            && LayerRules.CheckImport(old.Layers, old.ObjectTypes.Select(t => t.LayerKey)) is not LayerRules.Accepted)
+            throw new JsonException("Métamodèle de version 1 incomplet ou couches incohérentes.");
         return MigrateMetamodel(old, new KeyMap(), v1["Scoring"]);
     }
 

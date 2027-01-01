@@ -32,10 +32,10 @@ test('La qualification reste indépendante des adaptateurs et du stockage concre
   }
 });
 
-test('Les parcours projet, métier, impact et terrain restent indépendants des adaptateurs', () => {
+test('Les parcours catalogue, projet, métier, impact et terrain restent indépendants des adaptateurs', () => {
   const sources = ['Analysis', 'DataLineage', 'HostedApplications', 'LineageView', 'ProjectPage',
     'Spaces', 'StepGrid', 'Trajectories', 'TrajectoryChangePolicy', 'PlanningRules', 'Decisions', 'IDecisionBook'].map(name => 'Core/' + name + '.cs');
-  for (const dir of ['Application/Projects', 'Application/Trajectories', 'Application/Groups', 'Application/Origins', 'Application/Sources']) {
+  for (const dir of ['Core/Catalogue', 'Application/Catalogue', 'Application/Projects', 'Application/Trajectories', 'Application/Groups', 'Application/Origins', 'Application/Sources']) {
     for (const file of readdirSync(resolve('../backend/src/AeTool.' + dir), {recursive: true})) {
       if (file.endsWith('.cs')) sources.push(dir + '/' + file);
     }

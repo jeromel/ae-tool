@@ -19,6 +19,13 @@ public sealed class ObjectType
     /// <summary>Rôles fonctionnels portés par le type (voir <see cref="Core.Roles"/>). Vide = aucun effet fonctionnel.</summary>
     public List<string> Roles { get; set; } = new();
     public Visual Visual { get; set; } = new();
+    public ObjectType ArchivedCopy()
+    {
+        var copy = (ObjectType)MemberwiseClone();
+        copy.Archived = true;
+        return copy;
+    }
+
     public bool Archived { get; set; }
 }
 
@@ -38,6 +45,13 @@ public sealed class RelationshipType
     public string? Head { get; set; }
     /// <summary>Couples « TypeSource&gt;TypeCible » autorisés. Vide = aucun contrôle.</summary>
     public List<string> AllowedPairs { get; set; } = new();
+    public RelationshipType ArchivedCopy()
+    {
+        var copy = (RelationshipType)MemberwiseClone();
+        copy.Archived = true;
+        return copy;
+    }
+
     public bool Archived { get; set; }
 }
 

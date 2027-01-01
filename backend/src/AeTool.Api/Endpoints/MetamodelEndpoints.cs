@@ -382,45 +382,35 @@ public static class MetamodelEndpoints
             try
             {
                 var node = JsonNode.Parse(await Body(req)) ?? throw new JsonException("document vide");
+                // En désérialisant directement, une couche omise serait remplacée par « autre ».
+                if (node is not JsonObject document || document["ObjectTypes"] is not JsonArray { Count: > 0 } types
+                    || types.Any(t => t is not JsonObject obj || obj["LayerKey"] is null))
+                    return Bad("Chaque type du fichier doit indiquer sa couche.");
+                if (document.ContainsKey("Transcoding") && document["Transcoding"] is null)
+                    return Bad("Matrice de transcodification absente.");
                 // Un métamodèle exporté en version 1 (sans matrice) est migré comme le sont les fichiers de référentiel.
                 incoming = RepositoryUpgrader.IsV1Metamodel(node) ? RepositoryUpgrader.MigrateMetamodel(node) : node.Deserialize<Metamodel>();
-                incoming?.Transcoding.MigrateLegacyMarker();
+                if (incoming is null || incoming.ObjectTypes is not { Count: > 0 } || incoming.ObjectTypes.Any(t => t is null)
+                    || incoming.RelationshipTypes is null || incoming.RelationshipTypes.Any(t => t is null)
+                    || incoming.PropertyDefinitions is null || incoming.PropertyDefinitions.Any(d => d is null)
+                    || incoming.Transcoding is not { Elements: not null, Relations: not null })
+                    return Bad("Métamodèle vide ou incomplet.");
+                incoming.Transcoding.MigrateLegacyMarker();
             }
             catch (JsonException) { return Bad("JSON invalide : le fichier n'est pas un métamodèle lisible."); }
-            if (incoming is null || incoming.ObjectTypes.Count == 0) return Bad("Métamodèle vide.");
             // Un métamodèle exporté avant la 0.15.49 reçoit les reprises des schémas 5 et 6 (rôles des processus, verbes des
             // relations, libellés du catalogue), comme un référentiel : sans elles, « Composition » revenait à l'écran
             // (revue ET-13 de Colbert). Les trois sont idempotentes et ne touchent jamais un libellé modifié.
             Roles.EnsureProcessRoles(incoming);
             RelationVerbs.RenameDefaults(incoming);
             PropertyLabels.RenameDefaults(incoming);
-            return ws.Write(repo =>
+            return ws.Write<IResult>(repo => ImportMetamodel.Execute(repo, incoming, User(req)) switch
             {
-                KeepUsedTypes(repo, incoming);
-                var errors = Transcoder.Errors(incoming, incoming.Transcoding);
-                if (errors.Count > 0)
-                    return Results.BadRequest(new { error = "Matrice de transcodification invalide.", errors = errors.Select(e => e.Message) });
-                repo.Metamodel = incoming;
-                repo.Log(User(req), "Métamodèle importé");
-                return Results.Ok(incoming);
+                ImportMetamodel.Invalid { Errors: null } invalid => Bad(invalid.Reason),
+                ImportMetamodel.Invalid invalid => Results.BadRequest(new { error = invalid.Reason, errors = invalid.Errors }),
+                ImportMetamodel.Accepted accepted => Results.Ok(accepted.Model),
+                _ => throw new InvalidOperationException()
             }, BackupReasons.MetamodelImport);
         });
-    }
-
-    /// <summary>On ne détruit jamais de données : un type utilisé mais absent du métamodèle importé est conservé, archivé.</summary>
-    private static void KeepUsedTypes(Repository repo, Metamodel incoming)
-    {
-        foreach (var used in repo.Objects.Values.Select(o => o.TypeKey).Distinct())
-            if (incoming.Type(used) is null && repo.Metamodel.Type(used) is { } kept)
-            {
-                kept.Archived = true;
-                incoming.ObjectTypes.Add(kept);
-            }
-        foreach (var used in repo.Relationships.Values.Select(r => r.TypeKey).Distinct())
-            if (incoming.RelType(used) is null && repo.Metamodel.RelType(used) is { } kept)
-            {
-                kept.Archived = true;
-                incoming.RelationshipTypes.Add(kept);
-            }
     }
 }

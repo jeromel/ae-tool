@@ -197,6 +197,58 @@ public static class MetamodelApiTests
             Equal("saisie", created.Body.GetProperty("source").GetString(), "source");
             True(created.Body.GetProperty("archimateType").ValueKind == JsonValueKind.Null, "pas de concept d'origine");
         });
+        Test("import JSON : un refus ne modifie ni les types utilisés, ni le journal, ni le fichier", () =>
+        {
+            using var server = Loaded();
+            var path = Path.Combine(server.DataDirectory, "referentiel.json");
+            var before = File.ReadAllBytes(path);
+            string State() => server.GetJson("/api/export/json").GetRawText();
+            var initial = State();
+            void Reject(string json, string expected)
+            {
+                using var response = server.Client.PostAsync("/api/metamodel/import",
+                    new StringContent(json, Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+                Equal(HttpStatusCode.BadRequest, response.StatusCode, expected);
+                True(response.Content.ReadAsStringAsync().Result.Contains(expected), "motif du refus");
+                Equal(initial, State(), "état et journal inchangés");
+                True(before.SequenceEqual(File.ReadAllBytes(path)), "aucune écriture du référentiel");
+            }
+
+            var model = AeTool.Core.Metamodel.Default();
+            var withoutLayer = JsonSerializer.SerializeToNode(model)!;
+            withoutLayer["ObjectTypes"]![0]!.AsObject().Remove("LayerKey");
+            Reject(withoutLayer.ToJsonString(), "indiquer sa couche");
+            Reject("""{"Layers":[{"Key":"autre","Label":"Autre"}],"ObjectTypes":[{"Key":"Node"}]}""", "indiquer sa couche");
+            model.Layers.Add(new() { Key = " unique ", Label = "Espaces" });
+            Reject(JsonSerializer.Serialize(model), "espaces");
+            model.Layers.RemoveAt(model.Layers.Count - 1);
+            model.Layers.Add(new() { Key = " technique ", Label = "Double" });
+            Reject(JsonSerializer.Serialize(model), "uniques");
+            model.Layers.RemoveAt(model.Layers.Count - 1);
+            model.ObjectTypes.RemoveAll(t => t.LayerKey == "technique");
+            model.RelationshipTypes.Clear();
+            var layer = model.Layers.Single(l => l.Key == "technique");
+            model.Layers.Remove(layer);
+            Reject(JsonSerializer.Serialize(model), "manque");
+            model.Layers.Add(layer);
+            model.Transcoding.FallbackElementType = "invalide";
+            Reject(JsonSerializer.Serialize(model), "Matrice");
+            Reject("""{"Layers":[{"Key":"a","Label":"A"},{"Key":"a","Label":"B"}],"ObjectTypes":[{"Key":"Node","LayerKey":"a"}]}""", "JSON invalide");
+            using var reopened = new ApiTests.Server(file => File.Copy(path, file));
+            Equal(server.GetJson("/api/metamodel").GetRawText(), reopened.GetJson("/api/metamodel").GetRawText(), "après réouverture");
+        });
+
+        Test("import JSON : l’ordre explicite du fichier est conservé", () =>
+        {
+            using var server = Loaded();
+            var model = AeTool.Core.Metamodel.Default();
+            model.Layers[0].Order = 91;
+            using var response = server.Client.PostAsync("/api/metamodel/import",
+                new StringContent(JsonSerializer.Serialize(model), Encoding.UTF8, "application/json")).Result;
+            Equal(HttpStatusCode.OK, response.StatusCode);
+            Equal(91, server.GetJson("/api/metamodel").GetProperty("layers")[0].GetProperty("order").GetInt32());
+        });
+
         Test("conformité et import d'un métamodèle de version 1", () =>
         {
             using var server = Loaded();
