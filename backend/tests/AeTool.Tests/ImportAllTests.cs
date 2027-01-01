@@ -72,7 +72,8 @@ public static class ImportAllTests
             Directory.CreateSymbolicLink(link, target);
             return;
         }
-        catch (UnauthorizedAccessException) when (!Directory.Exists(link)) { }
+        catch (Exception e) when (e is UnauthorizedAccessException ||
+            e is IOException && e.HResult == unchecked((int)0x80070522)) { }
         var start = new System.Diagnostics.ProcessStartInfo
         {
             FileName = "cmd.exe",
