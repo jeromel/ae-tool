@@ -106,6 +106,8 @@ public sealed class CreationPlan
     private readonly DateTime _now;
     /// <summary>L'auteur est valideur : ses modifications d'un objet validé ne le renvoient pas à la validation (M6).</summary>
     private readonly bool _validator;
+    /// <summary>Suivi des usages d'un objet (étapes et processus qui l'emploient), responsabilité à part (A2, action 6).</summary>
+    private readonly ObjectUsages _usages;
 
     public CreationPlan(Repository repo, string user = "saisie", DateTime? now = null, bool validator = false)
     {
@@ -114,6 +116,7 @@ public sealed class CreationPlan
         _user = user;
         _now = now ?? DateTime.UtcNow;
         _validator = validator;
+        _usages = new ObjectUsages(repo);
     }
 
     /// <summary>
@@ -775,33 +778,6 @@ public sealed class CreationPlan
         return d[b.Length] <= max;
     }
 
-    /// <summary>Étapes (processus feuilles) qui emploient l'objet, sauf <paramref name="except"/>, et leurs processus de tête.</summary>
-    public (List<string> Steps, List<string> Processes) Uses(string objectId, string? except = null)
-    {
-        var steps = _repo.ActiveRelationships.Where(r => (r.SourceId == objectId || r.TargetId == objectId) && !IsRel(r.TypeKey, Roles.Decomposition))
-            .Select(r => r.SourceId == objectId ? r.TargetId : r.SourceId)
-            .Where(id => id != except && _repo.Objects.TryGetValue(id, out var x) && !x.Archived && _m.IsA(x.TypeKey, Roles.Process) && !Children(id).Any())
-            .Distinct().ToList();
-        string Top(string id)
-        {
-            var seen = new HashSet<string>();
-            while (seen.Add(id) && _repo.ActiveRelationships.FirstOrDefault(r => r.TargetId == id && IsRel(r.TypeKey, Roles.Decomposition)
-                       && _repo.Objects.TryGetValue(r.SourceId, out var p) && !p.Archived && _m.IsA(p.TypeKey, Roles.Process)) is { } up) id = up.SourceId;
-            return id;
-        }
-        var processes = steps.Select(Top).Distinct().Select(id => _repo.Objects[id].Name).OrderBy(n => n, Text.Order).ToList();
-        return (steps, processes);
-    }
-
-    /// <summary>« sert aussi à 5 autres étapes dans 3 processus : A, B, C » ; ou « ne sert à aucune autre étape ».</summary>
-    private string UsesText(string objectId, string? except)
-    {
-        var (steps, processes) = Uses(objectId, except);
-        if (steps.Count == 0) return except is null ? "ne sert à aucune étape" : "ne sert à aucune autre étape";
-        var other = except is null ? "" : (steps.Count > 1 ? " autres" : " autre");
-        return $"sert {(except is null ? "" : "aussi ")}à {steps.Count}{other} étape{(steps.Count > 1 ? "s" : "")} dans {processes.Count} processus : {string.Join(", ", processes)}";
-    }
-
     private IEnumerable<PlanLine> Renamings(ArchObject step, List<PlanLine> lines, PlanInput input)
     {
         var linked = _repo.ActiveRelationships.Where(r => (r.SourceId == step.Id || r.TargetId == step.Id) && !IsRel(r.TypeKey, Roles.Decomposition) && !IsRel(r.TypeKey, Roles.Sequence))
@@ -815,7 +791,7 @@ public sealed class CreationPlan
             if (!seen.Add(key)) continue;
             var near = linked.Where(o => Fits(o, l.Field) && !kept.Contains(o.Id) && Near(o.Name, l.Typed)).ToList();
             if (near.Count == 0) continue;
-            var candidates = near.Select(o => new PlanCandidate(o.Id, o.Name, o.TypeKey, UsesText(o.Id, step.Id))).ToList();
+            var candidates = near.Select(o => new PlanCandidate(o.Id, o.Name, o.TypeKey, _usages.UsesText(o.Id, step.Id))).ToList();
             input.Choices.TryGetValue(key, out var c);
             if (c == PlanStates.Replace) yield return new PlanLine(key, "renommage", l.Typed, PlanStates.Replace, null, null, candidates, l.Field);
             else if (near.FirstOrDefault(o => o.Id == c) is { } o) yield return new PlanLine(key, "renommage", l.Typed, PlanStates.Rename, o.Id, o.TypeKey, candidates, l.Field);
@@ -848,7 +824,7 @@ public sealed class CreationPlan
     {
         if (!_repo.Objects.TryGetValue(input.ObjectId ?? "", out var o) || o.Archived) return RenameResult.Refused("Objet introuvable.");
         var name = (input.Name ?? "").Trim();
-        var (steps, processes) = Uses(o.Id);
+        var (steps, processes) = _usages.Uses(o.Id);
         var type = _m.Type(o.TypeKey)?.Label ?? o.TypeKey;
         // V2 (Camille) : le mot de la ligne de la vue, pas le type ArchiMate ; le type exact reste sur la fiche.
         var word = Fits(o, "outil") ? "Un autre outil" : Fits(o, "role") ? "Un autre acteur" : Fits(o, "lu") ? "Une autre donnée" : "Un autre objet";

@@ -247,6 +247,107 @@ public static class CreationPlanTests
             Equal(1, leaf.Layers[StepGrid.Data].Count, "la donnée reste");
         });
 
+        Test("plan, A2 action 6 : le suivi des usages (ObjectUsages) compte les étapes feuilles et leurs processus de tête, rien d'autre", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p = plan.Apply(new PlanInput { NewProcessName = "P", Step = new PlanStepInput { Name = "A", Tool = "GESTDEM" } }).ProcessId!;
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "B", Tool = "GESTDEM" } });
+            var q = plan.Apply(new PlanInput { NewProcessName = "Q", Step = new PlanStepInput { Name = "C", Tools = new() { "GESTDEM", "GED" } } }).ProcessId!;
+            var app = repo.ActiveObjects.Single(o => o.Name == "GESTDEM");
+            var ged = repo.ActiveObjects.Single(o => o.Name == "GED");
+            var usages = new ObjectUsages(repo);
+            var a = Leaves(repo, p).Single(c => c.Name == "A").Id;
+            var c = Leaves(repo, q).Single(c => c.Name == "C").Id;
+            var (steps, processes) = usages.Uses(app.Id);
+            Equal(3, steps.Count, "trois étapes feuilles emploient l'outil");
+            Equal("P,Q", string.Join(",", processes), "leurs processus de tête, dans l'ordre");
+            Equal("sert à 3 étapes dans 2 processus : P, Q", usages.UsesText(app.Id, null), "le texte, sans exception");
+            Equal(2, usages.Uses(app.Id, a).Steps.Count, "sauf l'étape exclue");
+            Equal("sert aussi à 2 autres étapes dans 2 processus : P, Q", usages.UsesText(app.Id, a), "le texte, avec exception");
+            Equal("sert à 1 étape dans 1 processus : Q", usages.UsesText(ged.Id, null), "au singulier");
+            Equal("ne sert à aucune autre étape", usages.UsesText(ged.Id, c), "la seule étape est exclue");
+            Equal("ne sert à aucune étape", usages.UsesText("id-inconnu", null), "un objet sans emploi, sans erreur");
+            // Un processus de tête qui emploie l'objet n'est pas une étape : il a des enfants.
+            var serving = repo.ActiveRelationships.First(r => r.SourceId == app.Id || r.TargetId == app.Id).TypeKey;
+            repo.Relationships["lien-tete"] = new Relationship { Id = "lien-tete", TypeKey = serving, SourceId = app.Id, TargetId = p };
+            Equal(3, usages.Uses(app.Id).Steps.Count, "le processus de tête n'est pas compté comme étape");
+            // Une relation de décomposition ne compte pas comme un emploi.
+            var decomposition = repo.ActiveRelationships.First(r => repo.Metamodel.RelType(r.TypeKey)!.Roles.Contains(Roles.Decomposition)).TypeKey;
+            repo.Relationships["lien-comp"] = new Relationship { Id = "lien-comp", TypeKey = decomposition, SourceId = app.Id, TargetId = c };
+            Equal(3, usages.Uses(app.Id).Steps.Count, "une décomposition n'est pas un emploi");
+            // Une étape archivée ne compte plus.
+            repo.Objects[c].Archived = true;
+            Equal(2, usages.Uses(app.Id).Steps.Count, "l'étape archivée sort du suivi");
+            Equal("sert à 2 étapes dans 1 processus : P", usages.UsesText(app.Id, null), "il ne reste que P");
+        });
+
+        Test("plan, A2 action 6 : renommage partout et retrait d'étape partagée conservent leurs effets ; tout refus laisse objets, relations, journal et métamodèle intacts", () =>
+        {
+            var repo = new Repository();
+            var plan = new CreationPlan(repo, "banc");
+            var p = plan.Apply(new PlanInput { NewProcessName = "P", Step = new PlanStepInput { Name = "A", Tool = "GESTDEM" } }).ProcessId!;
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "B", Tool = "GESTDEM" } });
+            plan.Apply(new PlanInput { ProcessId = p, Step = new PlanStepInput { Name = "E" } });
+            var q = plan.Apply(new PlanInput { NewProcessName = "Q", Step = new PlanStepInput { Name = "C", Tool = "GESTDEM" } }).ProcessId!;
+            plan.Apply(new PlanInput { ProcessId = q, Step = new PlanStepInput { Name = "D", Tool = "GED" } });
+            var app = repo.ActiveObjects.Single(o => o.Name == "GESTDEM");
+            var a = Leaves(repo, p).Single(c => c.Name == "A").Id;
+            var b = Leaves(repo, p).Single(c => c.Name == "B").Id;
+            var c = Leaves(repo, q).Single(x => x.Name == "C").Id;
+            // L'étape A sert aussi à Q : elle est partagée. Une rupture porte le passage A → B.
+            var composition = repo.ActiveRelationships.First(r => r.TargetId == a && repo.Metamodel.RelType(r.TypeKey)!.Roles.Contains(Roles.Decomposition));
+            repo.Relationships["comp-q"] = new Relationship { Id = "comp-q", TypeKey = composition.TypeKey, SourceId = q, TargetId = a };
+            var inLink = repo.ActiveRelationships.Single(r => r.SourceId == a && r.TargetId == b && repo.Metamodel.RelType(r.TypeKey)!.Roles.Contains(Roles.Sequence));
+            inLink.Properties.Add(new PropertyValue { Key = StepGrid.RuptureProperty, Value = "Bascule" });
+
+            string Snapshot() =>
+                string.Join("\n", repo.Objects.Values.OrderBy(o => o.Id).Select(o => $"{o.Id}|{o.Name}|{o.Archived}|{o.UpdatedAt}|{o.UpdatedBy}|{o.ValidationStatus}|{string.Join(",", o.Properties.Select(x => x.Key + "=" + x.Value))}"))
+                + "#" + string.Join("\n", repo.Relationships.Values.OrderBy(r => r.Id).Select(r => $"{r.Id}|{r.SourceId}|{r.TargetId}|{r.Archived}|{r.AccessType}|{r.Name}|{string.Join(",", r.Properties.Select(x => x.Key + "=" + x.Value))}"))
+                + "#" + string.Join("\n", repo.Journal.Select(j => $"{j.Action}|{j.TargetId}|{j.Detail}"))
+                + "#" + string.Join(",", repo.Metamodel.PropertyDefinitions.Select(d => d.Key).OrderBy(k => k, StringComparer.Ordinal));
+
+            // (a) Conservation des usages : l'aperçu du « renommer partout » dit les mêmes étapes et processus que le suivi extrait.
+            var usages = new ObjectUsages(repo);
+            var (steps, processes) = usages.Uses(app.Id);
+            var preview = plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM 2" }, apply: false);
+            Equal(steps.Count, preview.Steps, "l'aperçu compte les mêmes étapes que ObjectUsages");
+            Equal(string.Join(",", processes), string.Join(",", preview.Processes), "et les mêmes processus de tête");
+            Equal("P,Q", string.Join(",", preview.Processes), "P et Q, dans l'ordre");
+            Equal(false, preview.Applied, "la simulation n'écrit rien");
+
+            // (b) Refus sans mutation : chaque refus laisse le référentiel, le journal et le métamodèle intacts.
+            var before = Snapshot();
+            Equal("Objet introuvable.", plan.RenameEverywhere(new RenameInput { ObjectId = "id-inconnu", Name = "X" }, true).Problems.Single(), "objet inconnu refusé");
+            Equal(before, Snapshot(), "objet inconnu : rien n'a muté");
+            Equal("Tapez le nouveau nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = " " }, true).Problems.Single(), "nom vide refusé");
+            Equal("C'est déjà son nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM" }, true).Problems.Single(), "nom inchangé refusé");
+            Equal("Un autre outil s'appelle déjà « ged » : choisissez un autre nom.", plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "ged" }, true).Problems.Single(), "homonyme refusé");
+            Equal(before, Snapshot(), "aucun renommage refusé n'a muté quoi que ce soit");
+            Equal("Processus introuvable.", plan.Remove(new RemovalInput { ProcessId = "id-inconnu", StepId = a }, true).Problems.Single(), "processus inconnu refusé");
+            Equal("Étape introuvable dans ce processus.", plan.Remove(new RemovalInput { ProcessId = p, StepId = c }, true).Problems.Single(), "étape hors du processus refusée");
+            var asked = plan.Remove(new RemovalInput { ProcessId = p, StepId = b }, apply: false);
+            True(asked.Question is not null && asked.Options.Count == 2, "la rupture de B pose une question, sans réponse d'avance");
+            Equal(false, plan.Remove(new RemovalInput { ProcessId = p, StepId = b }, apply: true).Applied, "sans réponse, le retrait est refusé");
+            Equal(before, Snapshot(), "aucun retrait refusé n'a muté quoi que ce soit");
+
+            // (c) Les effets appliqués sont conservés : renommage partout, puis retrait de l'étape partagée.
+            True(plan.RenameEverywhere(new RenameInput { ObjectId = app.Id, Name = "GESTDEM 2" }, true).Applied, "renommé partout");
+            Equal("GESTDEM 2", app.Name, "nouveau nom");
+            Equal("GESTDEM", app.Get(CreationPlan.AliasProperty), "l'ancien nom devient un autre nom");
+            Equal(steps.Count, usages.Uses(app.Id).Steps.Count, "le renommage ne perd aucun usage");
+            True(repo.Journal.Any(j => j.Action == "Objet renommé (vue en couloirs)" && j.TargetId == app.Id), "le journal dit le renommage");
+            var sim = plan.Remove(new RemovalInput { ProcessId = p, StepId = a }, apply: false);
+            True(sim.Shared, "l'étape partagée est détectée");
+            True(sim.Effects.Any(e => e.StartsWith("l'étape sert aussi à « Q »")), "dit avant, avec le processus où elle reste");
+            True(plan.Remove(new RemovalInput { ProcessId = p, StepId = a }, apply: true).Applied, "retirée de P");
+            Equal(false, repo.Objects[a].Archived, "l'étape partagée n'est pas archivée");
+            Equal(true, repo.Relationships.Values.Single(r => r.SourceId == p && r.TargetId == a).Archived, "seul son lien avec P est archivé");
+            Equal(false, repo.Relationships["comp-q"].Archived, "son lien avec Q reste actif");
+            True(Leaves(repo, q).Any(x => x.Id == a), "elle reste une étape de Q");
+            True(repo.Journal.Any(j => j.Action == "Étape retirée du processus (vue en couloirs)" && j.TargetId == a), "le journal dit le retrait partagé");
+        });
+
         var dir = ExampleDatasetTests.Locate();
         if (dir is null) return;
         Test("plan : insérer une étape dans le DICT, sur le passage de la rupture n°2 ; la rupture ne bouge jamais en silence", () =>
@@ -478,11 +579,13 @@ public static class CreationPlanTests
             var repo = Fresh();
             var dict = repo.ActiveObjects.Single(o => o.Name == "Traitement d'une déclaration de travaux");
             var plan = new CreationPlan(repo, "banc");
+            // A2 action 6 : le suivi des usages est porté par ObjectUsages, responsabilité extraite de CreationPlan.
+            (List<string> Steps, List<string> Processes) Uses(string id, string? except = null) => new ObjectUsages(repo).Uses(id, except);
             // Une étape dont l'outil sert aussi à d'autres étapes.
             var leaf = Leaves(repo, dict.Id).First(c => Prefill(c).Tools.Count == 1 && Leaves(repo, dict.Id).Count(o => Prefill(o).Tools.SequenceEqual(Prefill(c).Tools)) > 2);
             var tool = Prefill(leaf).Tools[0];
             var toolId = Known(leaf, "outil").Single();
-            var others = plan.Uses(toolId, leaf.Id);
+            var others = Uses(toolId, leaf.Id);
             var typed = tool + " DICT";
             PlanInput Input(Repository r, StepColumn c) { var s = Prefill(c); s.Tools = new() { typed }; return new PlanInput { ProcessId = dict.Id, Step = s }; }
             var input = Input(repo, leaf);
@@ -500,7 +603,7 @@ public static class CreationPlanTests
             var after = Leaves(repo, dict.Id).Single(c => c.Id == leaf.Id);
             Equal(typed, Prefill(after).Tools.Single(), "cette étape a l'outil nouveau");
             Equal(tool, repo.Objects[toolId].Name, "l'ancien garde son nom");
-            Equal(others.Steps.Count, plan.Uses(toolId).Steps.Count, "et ses autres étapes");
+            Equal(others.Steps.Count, Uses(toolId).Steps.Count, "et ses autres étapes");
 
             // Renommer partout, sur un référentiel neuf : même objet, nouveau nom, ancien nom en autre nom, partout.
             repo = Fresh();
@@ -513,7 +616,7 @@ public static class CreationPlanTests
             Equal(objects, repo.Objects.Count, "aucun objet créé");
             Equal(typed, repo.Objects[toolId].Name, "renommé");
             True(repo.Objects[toolId].Get(CreationPlan.AliasProperty)!.Split(';').Contains(tool), "l'ancien nom devient un autre nom");
-            Equal(others.Steps.Count + 1, plan.Uses(toolId).Steps.Count, "toutes ses étapes le gardent");
+            Equal(others.Steps.Count + 1, Uses(toolId).Steps.Count, "toutes ses étapes le gardent");
             True(repo.Journal.Any(j => j.Action == "Objet renommé (vue en couloirs)" && j.TargetId == toolId), "journal");
             // L'ancien nom reconnaît l'objet renommé (autre nom).
             var back = Prefill(Leaves(repo, dict.Id).Single(c => c.Id == leaf.Id));
